@@ -1,0 +1,294 @@
+"use client";
+
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { ClientShell, ProtoBar } from "./ClientShell";
+import { I } from "./icons";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { spring } from "@/lib/motion/tokens";
+import { kcal } from "@/domain/nutrition/macros";
+import * as F from "@/prototype/fixtures";
+
+export type HomeState = "training" | "done" | "rest" | "behind";
+
+export function ClientHome({ state }: { state: HomeState }) {
+  const isRest = state === "rest";
+  const day = isRest ? F.nutrition[1]! : F.nutrition[0]!;
+  const week = state === "behind"
+    ? F.week.map((d, i) => (i === 1 || i === 3 ? { ...d, state: "missed" as const } : d))
+    : state === "done"
+      ? F.week.map((d) => (d.state === "today" ? { ...d, state: "done" as const } : d))
+      : state === "rest"
+        ? F.week.map((d, i) => (i === 5 ? { ...d, label: "Rest", state: "rest" as const } : i === 6 ? { ...d, label: "Upper 3" } : d))
+        : F.week;
+  const doneCount = week.filter((d) => d.state === "done").length;
+  const dueCount = week.filter((d) => d.state === "done" || d.state === "missed" || (d.state === "today" && state === "done")).length;
+
+  return (
+    <ClientShell active="today">
+      <ProtoBar
+        items={[
+          { href: "/client?state=training", label: "Training day", current: state === "training" },
+          { href: "/client?state=done", label: "Session done", current: state === "done" },
+          { href: "/client?state=rest", label: "Rest day", current: state === "rest" },
+          { href: "/client?state=behind", label: "Fallen behind", current: state === "behind" },
+          { href: "/client/workout", label: "Active workout →" },
+          { href: "/coach", label: "Coach workspace →" },
+        ]}
+      />
+
+      <header className="app-top">
+        <Wordmark height={20} />
+        <div className="right">
+          <Pressable className="icon-btn" aria-label="Messages from Rhys, 1 unread" size="small">
+            <I.chat />
+            <span className="dot" />
+          </Pressable>
+          <div className="avatar" aria-label="Jamie Reid">JR</div>
+        </div>
+      </header>
+
+      <section className="phase" aria-label="Current phase">
+        <div>
+          <div className="label gold">Growth · Block {F.client.phase.block}</div>
+          <div className="d-s" style={{ marginTop: 6 }}>Saturday 5 December</div>
+        </div>
+        <div className="meta num">Week {F.client.phase.week} of {F.client.phase.weeks}</div>
+        <div style={{ gridColumn: "1 / -1" }}>
+          <ProgressBar value={F.client.phase.week} max={F.client.phase.weeks} height={3} label="Phase progress" />
+        </div>
+      </section>
+
+      {state === "training" && <TrainingHero />}
+      {state === "done" && <DoneHero />}
+      {state === "rest" && <RestHero />}
+      {state === "behind" && <BehindHero />}
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="This week">
+        <div className="sec-head">
+          <span className="label">This week</span>
+          <span className="t-xs dim num">{state === "behind" ? "Next session is what counts" : `${doneCount} of ${dueCount} done · on plan`}</span>
+        </div>
+        <div className="week">
+          {week.map((d, i) => (
+            <div key={i} className={`day ${d.state}`} title={`${d.label}`}>
+              <span className="dl">{d.d}</span>
+              <span className="mk num" aria-label={`${d.label}, ${d.state}`}>
+                {d.state === "done" ? <DrawnCheck done size={16} stroke={3} /> : d.state === "rest" ? "R" : d.date}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="Today's targets">
+        <div className="sec-head">
+          <span className="label">{isRest ? "Rest day targets" : "Training day targets"}</span>
+          <Link href="#">Food plan</Link>
+        </div>
+        <div className="facts">
+          <div><div className="v num">{kcal(day).toLocaleString("en-GB")}</div><div className="k">kcal</div></div>
+          <div><div className="v num">{day.proteinG}<small>g</small></div><div className="k">Protein</div></div>
+          <div className="hl"><div className="v num">{day.carbsG}<small>g</small></div><div className="k">Carbs</div></div>
+          <div><div className="v num">{day.fatG}<small>g</small></div><div className="k">Fat</div></div>
+        </div>
+        <div className="facts-note">
+          {isRest ? "Carbs drop to 200g on rest days. Protein and fat stay the same." : "Carbs are up today because you train. Get most of them around the session."}
+        </div>
+      </section>
+
+      <div className="sec-gap" />
+      <Habits />
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="Message from your coach">
+        <div className="paper-note">
+          <span className="pr" />
+          <div>
+            <div className="pl">{F.coachMessage.from} · {F.coachMessage.at}</div>
+            <p>{F.coachMessage.body}</p>
+            <div className="act"><button>Reply</button><button>Voice note</button></div>
+          </div>
+        </div>
+      </section>
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="Coming up">
+        <span className="label" style={{ display: "block", marginBottom: 12 }}>Coming up</span>
+        <Pressable className="row" size="large">
+          <div>
+            <div className="rt">Weekly check-in</div>
+            <div className="rs">Due {F.checkIn.due} · about {F.checkIn.minutes} minutes · photos optional</div>
+          </div>
+          <I.chevron />
+        </Pressable>
+      </section>
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="Progress">
+        <span className="label" style={{ display: "block", marginBottom: 12 }}>Progress</span>
+        <div className="milestone">
+          <div className="top">
+            <span className="d-s">100 sessions with RDH</span>
+            <span className="num t-s muted"><b style={{ color: "var(--ink)" }}>{F.client.sessionsCompleted + (state === "done" ? 1 : 0)}</b>/100</span>
+          </div>
+          <ProgressBar value={F.client.sessionsCompleted + (state === "done" ? 1 : 0)} max={100} label="Sessions toward 100" />
+        </div>
+        {F.recentWins.map((w) => (
+          <div className="win" key={w.text}>
+            <span className={`chip ${w.kind === "PR" ? "solid" : "gold"}`}>{w.kind}</span>
+            <span>{w.text}</span>
+            <span className="when">{w.when}</span>
+          </div>
+        ))}
+      </section>
+      <div style={{ height: 32 }} />
+    </ClientShell>
+  );
+}
+
+function StartButton({ label = "Start session" }: { label?: string }) {
+  const { emit } = useFeedback();
+  return (
+    <Link href="/client/workout" style={{ textDecoration: "none" }} onClick={() => emit("confirm")}>
+      <motion.span className="btn btn-gold btn-lg btn-block" whileTap={{ scale: 0.975 }} transition={spring.press}>
+        {label} <I.arrow />
+      </motion.span>
+    </Link>
+  );
+}
+
+function TrainingHero() {
+  const w = F.workout;
+  const top = w.exercises[0]!;
+  return (
+    <section className="hero" aria-label="Today's session">
+      <div className="label">Today's session</div>
+      <h1 className="d-xl hero-title">{w.title}</h1>
+      <div className="hero-sub">{w.subtitle}</div>
+      <div className="hero-facts">
+        <div><div className="v num">{w.exercises.length}</div><div className="k">exercises</div></div>
+        <div><div className="v num">~{w.estMinutes}</div><div className="k">minutes</div></div>
+        <div><div className="v num">80×8</div><div className="k">top set target</div></div>
+      </div>
+      <StartButton />
+      <div className="hero-note">
+        <span className="rule-gold" />
+        <p><b style={{ color: "var(--ink)" }}>{top.ref.name}:</b> {top.note}</p>
+      </div>
+    </section>
+  );
+}
+
+function DoneHero() {
+  return (
+    <section className="hero" aria-label="Session complete">
+      <div className="label gold">Session complete · 10:42</div>
+      <motion.h1 className="d-xl hero-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>Upper 3. Done.</motion.h1>
+      <div className="hero-sub">Two PRs. That's the week finished on plan.</div>
+      <div className="hero-facts">
+        <div><div className="v num"><AnimatedNumber value={58} /></div><div className="k">minutes</div></div>
+        <div><div className="v num"><AnimatedNumber value={19} /></div><div className="k">working sets</div></div>
+        <div><div className="v num gold"><AnimatedNumber value={2} /></div><div className="k">PRs</div></div>
+      </div>
+      <Link href="/client/workout/complete" className="btn btn-line btn-block" style={{ textDecoration: "none" }}>See your session</Link>
+      <div className="hero-note">
+        <span className="rule-gold" />
+        <p>Tomorrow is a rest day. Hit your steps and eat your food. That's where the growing happens.</p>
+      </div>
+    </section>
+  );
+}
+
+function RestHero() {
+  return (
+    <section className="hero" aria-label="Rest day">
+      <div className="label">Today</div>
+      <h1 className="d-xl hero-title">Rest day</h1>
+      <div className="hero-sub">Recovery is part of the plan, not a break from it.</div>
+      <div className="hero-facts">
+        <div><div className="v num">10k</div><div className="k">steps</div></div>
+        <div><div className="v num">10</div><div className="k">min mobility</div></div>
+        <div><div className="v num">8h</div><div className="k">sleep aim</div></div>
+      </div>
+      <div className="hero-note">
+        <span className="rule-gold" />
+        <p>Rest days keep your streak going. Next session: <b style={{ color: "var(--ink)" }}>Upper 3</b> tomorrow.</p>
+      </div>
+    </section>
+  );
+}
+
+function BehindHero() {
+  return (
+    <section className="support" aria-label="Today">
+      <div className="label">Today's session</div>
+      <h1 className="d-xl hero-title" style={{ marginTop: 8 }}>Upper 3</h1>
+      <p>
+        Busy week. It happens, and you don't need to make anything up. Today's session is the one that counts.
+        Rhys has set a shorter version for weeks like this: same top sets, fewer back-off sets, about 40 minutes.
+      </p>
+      <StartButton label="Start the 40 min version" />
+      <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
+        <Link href="/client/workout" className="btn btn-ghost" style={{ textDecoration: "none" }}>Full session instead</Link>
+      </div>
+    </section>
+  );
+}
+
+function Habits() {
+  const { emit } = useFeedback();
+  const [items, setItems] = useState(F.habits);
+  const done = items.filter((h) => h.done).length;
+  const toggle = (id: string) => {
+    setItems((prev) =>
+      prev.map((h) => {
+        if (h.id !== id) return h;
+        emit(h.done ? "confirm" : "habitComplete");
+        return { ...h, done: !h.done };
+      }),
+    );
+  };
+  return (
+    <section className="section" aria-label="Daily habits">
+      <div className="sec-head">
+        <span className="label">Daily habits</span>
+        <span className="t-xs muted num">
+          <AnimatedNumber value={done} durationS={0.35} />/{items.length}
+        </span>
+      </div>
+      <div className="habits">
+        {items.map((h) => (
+          <Pressable key={h.id} className={`habit ${h.done ? "on" : ""}`} onClick={() => toggle(h.id)} aria-pressed={h.done} feedback={null} size="large">
+            <motion.span className="box" animate={h.done ? { scale: [1, 1.18, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
+              <DrawnCheck done={h.done} size={18} stroke={3} />
+            </motion.span>
+            <span>
+              <span className="ht" style={{ display: "block" }}>{h.label}</span>
+              {h.detail && <span className="hd" style={{ display: "block" }}>{h.detail}</span>}
+              {h.progress && (
+                <span className="hp" style={{ display: "block" }}>
+                  <ProgressBar value={h.progress.value} max={h.progress.target} height={3} label="Steps" />
+                </span>
+              )}
+            </span>
+            <AnimatePresence initial={false}>
+              {h.progress ? (
+                <span className="hv num">{h.progress.value.toLocaleString("en-GB")} / {h.progress.target / 1000}k</span>
+              ) : h.done ? (
+                <motion.span key="u" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="t-xs dim">Tap to undo</motion.span>
+              ) : (
+                <span />
+              )}
+            </AnimatePresence>
+          </Pressable>
+        ))}
+      </div>
+    </section>
+  );
+}

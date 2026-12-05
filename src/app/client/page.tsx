@@ -1,0 +1,9 @@
+import { ClientHome, type HomeState } from "@/components/client/ClientHome";
+
+export const metadata = { title: "Today" };
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+  const { state } = await searchParams;
+  const s: HomeState = state === "done" || state === "rest" || state === "behind" ? state : "training";
+  return <ClientHome state={s} />;
+}

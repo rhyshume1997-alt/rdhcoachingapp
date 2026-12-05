@@ -1,0 +1,147 @@
+"use client";
+
+import { motion, useMotionValue, useSpring, useTransform, animate, type HTMLMotionProps } from "motion/react";
+import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
+import { pressScale, spring } from "@/lib/motion/tokens";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import type { FeedbackKind } from "@/lib/feedback/feedback";
+
+type PressableProps = Omit<HTMLMotionProps<"button">, "children"> & {
+  size?: keyof typeof pressScale;
+  /** feedback emitted on press; null for none (the parent emits a richer kind instead) */
+  feedback?: FeedbackKind | null;
+  children?: ReactNode;
+};
+
+/**
+ * Every tappable control. Compresses on pointer down within a frame, springs back on release,
+ * emits level 1 feedback synchronously inside the gesture (required for iOS haptic tick).
+ */
+export const Pressable = forwardRef<HTMLButtonElement, PressableProps>(function Pressable(
+  { size = "medium", feedback = "selection", onPointerDown, children, ...rest },
+  ref,
+) {
+  const { emit } = useFeedback();
+  return (
+    <motion.button
+      ref={ref}
+      whileTap={{ scale: pressScale[size] }}
+      transition={spring.press}
+      onPointerDown={(e) => {
+        if (feedback) emit(feedback);
+        onPointerDown?.(e);
+      }}
+      {...rest}
+    >
+      {children}
+    </motion.button>
+  );
+});
+
+/** Counts to a value with a settling spring. Tabular figures so width never jitters. */
+export function AnimatedNumber({
+  value,
+  format = (n: number) => Math.round(n).toLocaleString("en-GB"),
+  from,
+  className,
+  delay = 0,
+  durationS = 1.1,
+}: {
+  value: number;
+  format?: (n: number) => string;
+  from?: number;
+  className?: string;
+  delay?: number;
+  durationS?: number;
+}) {
+  const { reduced } = useFeedback();
+  const mv = useMotionValue(from ?? value);
+  const [text, setText] = useState(format(from ?? value));
+  useEffect(() => mv.on("change", (v) => setText(format(v))), [mv, format]);
+  useEffect(() => {
+    if (reduced) {
+      mv.set(value);
+      return;
+    }
+    const c = animate(mv, value, { duration: durationS, delay, ease: [0.16, 1, 0.3, 1] });
+    return () => c.stop();
+  }, [value, reduced, mv, delay, durationS]);
+  return (
+    <span className={className} data-num>
+      {text}
+    </span>
+  );
+}
+
+/** Horizontal progress that springs to its value. `pulseKey` changes trigger a small glow. */
+export function ProgressBar({ value, max = 1, tone = "gold", height = 4, label }: { value: number; max?: number; tone?: "gold" | "ink" | "attention"; height?: number; label?: string }) {
+  const pct = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
+  const sv = useSpring(pct, spring.settle);
+  useEffect(() => sv.set(pct), [pct, sv]);
+  const scaleX = useTransform(sv, (v) => v);
+  const color = tone === "gold" ? "var(--gold)" : tone === "attention" ? "var(--attention)" : "var(--ink)";
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct * 100)}
+      style={{ height, background: "var(--line-2)", borderRadius: 1, overflow: "hidden" }}
+    >
+      <motion.div style={{ height: "100%", background: color, transformOrigin: "0 50%", scaleX }} />
+    </div>
+  );
+}
+
+/** Check mark that draws itself. */
+export function DrawnCheck({ done, size = 20, stroke = 2.6, color = "currentColor" }: { done: boolean; size?: number; stroke?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <motion.path
+        d="M4.5 12.5l5 5L19.5 7"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="square"
+        initial={false}
+        animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
+        transition={{ pathLength: { duration: 0.22, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.05 } }}
+      />
+    </svg>
+  );
+}
+
+/** Ring progress (Apple Fitness inspired, flat and gold, no glow). */
+export function Ring({ value, size = 56, stroke = 5, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const sv = useSpring(Math.max(0, Math.min(1, value)), spring.settle);
+  useEffect(() => sv.set(Math.max(0, Math.min(1, value))), [value, sv]);
+  const offset = useTransform(sv, (v) => c * (1 - v));
+  return (
+    <div style={{ position: "relative", width: size, height: size, flex: "none" }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--line)" strokeWidth={stroke} fill="none" />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} stroke="var(--gold)" strokeWidth={stroke} fill="none" strokeDasharray={c} style={{ strokeDashoffset: offset }} />
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>{children}</div>
+    </div>
+  );
+}
+
+/** Measure once mounted (used to avoid SSR mismatch for time based values). */
+export function useMounted() {
+  const [m, setM] = useState(false);
+  useEffect(() => setM(true), []);
+  return m;
+}
+
+export function useInterval(fn: () => void, ms: number | null) {
+  const saved = useRef(fn);
+  saved.current = fn;
+  useEffect(() => {
+    if (ms == null) return;
+    const id = setInterval(() => saved.current(), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+}

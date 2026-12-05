@@ -1,0 +1,112 @@
+/* RDH Coaching app design system.
+   Source of truth: rdhcoaching.com rdh.css (black, warm white, gold; Bebas Neue + Supreme).
+   App additions: tabular numerals, dense data rows, paper surfaces for reading moments,
+   gold reserved for action and earned achievement. */
+
+@font-face{font-family:'Supreme';src:url(/fonts/supreme-400-4ceacf00.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Supreme';src:url(/fonts/supreme-500-f5391dd1.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Supreme';src:url(/fonts/supreme-700-c641dcff.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Supreme';src:url(/fonts/supreme-800-75c6d170.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'Bebas Neue';src:url(/fonts/bebas-neue-400-1f063bd9.woff2) format('woff2');font-weight:400;font-display:swap}
+
+:root{
+  /* surfaces */
+  --bg:#0A0A0A;
+  --bg-2:#121110;
+  --raise:#181715;
+  --raise-2:#211F1C;
+  --raise-3:#2A2824;
+  /* ink */
+  --ink:#F5F2EA;
+  --muted:#BDB8AD;
+  --muted-2:#A39E93;
+  --dim:#77726A;
+  --line:rgba(245,242,234,.14);
+  --line-2:rgba(245,242,234,.08);
+  --line-3:rgba(245,242,234,.22);
+  /* gold: action + earned achievement only */
+  --gold:#C8A45D;
+  --gold-hi:#D9BA76;
+  --gold-deep:#A7843E;
+  --gold-wash:rgba(200,164,93,.13);
+  --gold-wash-2:rgba(200,164,93,.22);
+  --on-gold:#0A0A0A;
+  /* paper: reading moments (coach notes, recipes, receipts, recaps) */
+  --paper:#F5F2EA;
+  --paper-2:#ECE6D8;
+  --paper-ink:#16130E;
+  --paper-muted:#51493B;
+  --paper-gold:#7A5A15;
+  --paper-line:rgba(22,19,14,.18);
+  /* status: supportive, never alarming */
+  --attention:#E0895F;
+  --attention-wash:rgba(224,137,95,.13);
+  --calm:#8FB3A0;
+  --calm-wash:rgba(143,179,160,.12);
+
+  --display:'Bebas Neue','Arial Narrow',Impact,sans-serif;
+  --text:'Supreme',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+
+  --r-xs:3px; --r-sm:4px; --r:6px; --r-lg:10px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px; --s8:40px; --s9:56px;
+  --tap:48px; --tap-lg:56px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ease-in:cubic-bezier(.55,0,1,.45);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit}
+img,svg{display:block;max-width:100%}
+::selection{background:var(--gold);color:var(--on-gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:var(--r-sm)}
+input,textarea{caret-color:var(--gold)}
+.num,[data-num]{font-variant-numeric:tabular-nums}
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- type ---------- */
+.d-xxl{font-family:var(--display);font-size:96px;line-height:.86;letter-spacing:.005em;text-transform:uppercase}
+.d-xl{font-family:var(--display);font-size:64px;line-height:.88;letter-spacing:.008em;text-transform:uppercase}
+.d-l{font-family:var(--display);font-size:44px;line-height:.9;letter-spacing:.01em;text-transform:uppercase}
+.d-m{font-family:var(--display);font-size:32px;line-height:.92;letter-spacing:.012em;text-transform:uppercase}
+.d-s{font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
+.label{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2)}
+.label.gold{color:var(--gold)}
+.t-s{font-size:14px;line-height:1.45}
+.t-xs{font-size:12.5px;line-height:1.4}
+.muted{color:var(--muted)}
+.dim{color:var(--dim)}
+.gold{color:var(--gold)}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:var(--r-sm);font-weight:700;font-size:15.5px;letter-spacing:.005em;user-select:none;-webkit-user-select:none;touch-action:manipulation;will-change:transform;white-space:nowrap}
+.btn-gold{background:var(--gold);color:var(--on-gold)}
+.btn-gold:hover{background:var(--gold-hi)}
+.btn-line{border:1px solid var(--line-3);color:var(--ink)}
+.btn-line:hover{border-color:var(--ink)}
+.btn-ghost{color:var(--muted)}
+.btn-ghost:hover{color:var(--ink)}
+.btn-lg{min-height:var(--tap-lg);font-size:17px;padding:0 24px}
+.btn-block{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:var(--r-xs);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line)}
+.chip.gold{border-color:transparent;background:var(--gold-wash);color:var(--gold)}
+.chip.solid{background:var(--gold);color:var(--on-gold);border-color:transparent}
+.chip.attention{border-color:transparent;background:var(--attention-wash);color:var(--attention)}
+.chip.calm{border-color:transparent;background:var(--calm-wash);color:var(--calm)}
+
+.rule{height:1px;background:var(--line);border:0;margin:0}
+.rule-gold{width:2px;background:var(--gold);align-self:stretch;flex:none}
+
+/* reduced motion: motion components read this too, CSS transitions are cut here */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.001ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
+}

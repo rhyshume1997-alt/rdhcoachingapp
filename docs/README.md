@@ -1,0 +1,93 @@
+# RDH Coaching platform · Phase 0 discovery
+
+Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no deployment, no real client data.
+
+| # | Document | Brief deliverable |
+|---|---|---|
+| 01 | [Architecture and decisions](01-architecture.md) | 1. Recommended product architecture |
+| 02 | [Infrastructure costs](02-infrastructure-costs.md) | 2. Verified cost comparison |
+| 03 | [Design system](03-design-system.md) | 3. Visual direction grounded in RDH branding |
+| 04 | [Database design](04-database.md) + [`db/schema.sql`](../db/schema.sql) | 4. Detailed database design |
+| 07 | [Implementation plan](07-implementation-plan.md) | 5. Prioritised implementation plan |
+| 05 | [Security and privacy](05-security-privacy.md) | 6. Security and privacy assessment |
+| 08 | [Open decisions](08-open-decisions.md) | 7. Unresolved technical decisions |
+| — | Prototype: `npm run dev`, then `/` | 8. Visual prototype (client home, active workout, completion, coach workspace) |
+| 06 | [Haptics and platform feedback](06-platform-feedback.md) | Feedback abstraction, honest iOS limits |
+| 09 | [Kahunas migration](09-kahunas-migration.md) | Migration strategy |
+| 10 | [Datasets and platform facts](10-datasets-and-platform-facts.md) | Licences, food data rules |
+| 11 | [Testing](11-testing.md) | QA strategy |
+| — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |
+
+## Product requirements (summary)
+
+**Goal:** replace Kahunas (£36/month) with an RDH-branded platform that clients enjoy opening daily and that saves Rhys review time. Infrastructure should cost under £10/month at 25–50 clients.
+
+### Client (installed PWA, phone first)
+
+The **Today** tab shows:
+- the phase
+- today's session with a start button, above the fold
+- the week strip
+- macro targets
+- habits
+- Rhys's note
+- the check-in due date
+- recent wins
+
+The **Train** tab:
+- Log offline-safe workouts:
+  - one tap completes a set at the suggested load
+  - a custom keypad for changes
+  - rest timer
+  - supersets
+  - approved swaps
+  - undo
+- PRs are detected deterministically.
+- The completion screen shows volume, a weight comparison, PRs and the week's progress. It has a private-by-default share receipt.
+
+The other tabs:
+- **Food:** day-type macro targets, daily totals, weekly average. Meal plans if prescribed.
+- **Progress:** weight trend (7-day average), lifts, photos (private), roadmap.
+- **Messages:** a thread with Rhys.
+
+### Coach (desktop)
+- A triage table that answers "who needs me today and why". It shows adherence, weight trend and the check-in queue.
+- A client panel with a weight chart and nutrition edits. Edits show a live diff and are scheduled, never applied silently.
+- A programme builder with versions and scheduled publish.
+- A review queue, messaging, data export and an audit trail.
+- Keyboard first: J/K, [ ], M, ⌘K.
+
+### Non-negotiables
+- Synthetic data until migration is approved.
+- Server-side authorisation plus RLS. No admin keys in the browser.
+- No invented nutrition values, no scraped exercise media, no MyFitnessPal.
+- Rest days never break consistency. No rewards for overtraining. No gambling mechanics.
+- Bodyweight and photos are never in shared content.
+- Calm motion: nothing moves on its own. Reduced motion is respected.
+
+## Information architecture
+
+```
+Client PWA (/client)                     Coach workspace (/coach)
+├─ Today (home)                          ├─ Today (triage table + queues)       ← prototype
+│   └─ states: training / done /         ├─ Clients
+│      rest / behind          ← prototype│   └─ Client: overview · training · nutrition ·
+├─ Train                                 │      check-ins · progress · messages · settings
+│   ├─ Active workout         ← prototype├─ Programmes (builder, templates, versions)
+│   ├─ Completion             ← prototype├─ Check-ins (review queue)
+│   └─ History · exercise detail         ├─ Messages
+├─ Food (targets · log · plan)           ├─ Library (exercises, foods, forms)
+├─ Progress (weight · lifts · photos ·   ├─ Automations
+│   roadmap · replay)                    └─ Settings (account, MFA, export, billing)
+└─ Messages
+Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
+```
+
+## Prototype map
+
+| Route | What to try |
+|---|---|
+| `/client` (`?state=done`, `rest`, `behind`) | Home in four states. Tick a habit, then undo. |
+| `/client/workout` | Tap **Log set** repeatedly. Tap a value for the keypad. Hit the top set for a PR. Reload mid-workout. Toggle offline. |
+| `/client/workout/complete` | Completion choreography (tap to skip), share receipt |
+| `/coach` (1440px+) | J/K to move, ⌘K to search, carbs ± to see the kcal diff |

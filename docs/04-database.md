@@ -1,0 +1,74 @@
+# 04 · Database design
+
+Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Postgres 17, London region, accessed only from the server through Drizzle.
+
+## Design rules
+
+1. **Prescribed ≠ observed.**
+   - Programmes, nutrition targets, meal plans and check-in forms are **versioned**. A published version is immutable.
+   - To change one, the coach drafts version n+1, which can be scheduled for a future date (`effective_from`). A cron job publishes it, and the old version becomes `superseded`.
+   - Clients see a human change note ("Swapped flat press for incline from Monday").
+2. **Logs snapshot what they answered.**
+   - `logged_set.prescription_snapshot` freezes the target reps, RIR and rest as they were.
+   - History therefore stays correct after edits, and adherence can be measured against what was actually asked.
+3. **Derived data is rebuildable.**
+   - Personal records, achievements and weekly summaries are computed by `src/domain` functions and can be regenerated from logs.
+   - kcal is **never stored**. It is always 4/4/9 from macros, so the two can never disagree.
+4. **Rest days are data.** `scheduled_day.kind = 'rest'` is how consistency knows a rest day is "on plan".
+5. **Device-generated ids.** Sessions and sets get UUIDs on the phone, so offline logs have stable identities before the server sees them. `processed_op` makes every outbox op idempotent.
+6. **Every client-owned row carries `client_id`.** This keeps RLS policies simple and fast, and makes export and deletion one query per table.
+
+## Entity overview
+
+| Area | Tables | Notes |
+|---|---|---|
+| Identity | `app_user`, `coach`, `client`, `consent` (+ Better Auth tables) | `client` exists before the user accepts the invite |
+| Exercise library | `exercise`, `exercise_swap` | `loading` convention drives volume maths; `source` records licence |
+| Prescription | `programme` → `programme_version` → `workout_template` → `workout_exercise` → `set_prescription` | One published version per programme (partial unique index) |
+| Calendar | `scheduled_day` | Training / rest / deload / off |
+| Observation | `workout_session`, `logged_set`, `processed_op` | Session per workout; sets snapshot prescription |
+| Derived | `personal_record`, `achievement` | Rebuildable |
+| Nutrition | `nutrition_target_version`, `nutrition_day_target`, `nutrition_log`, `food`, `meal_plan_version`, `meal`, `meal_item` | Macros in 5g steps (check constraint); foods must cite a source |
+| Body / habits | `body_metric`, `habit`, `habit_log` | One row per client per day |
+| Check-ins | `checkin_form_version`, `checkin`, `media` | Form versions keep old answers interpretable |
+| Roadmap | `roadmap_phase` | Phase strip on client home |
+| Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
+| Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |
+| Audit | `audit_log` | Append-only; who viewed or exported what |
+
+## Access model
+
+| Role | Can read | Can write |
+|---|---|---|
+| Client | Own rows only; published/superseded prescription versions only | Logs, body metrics, habits, check-ins, messages, own media |
+| Coach | Rows of clients where `client.coach_id = coach` | Everything for own clients, including drafts and versions |
+| Admin (Rhys, break-glass) | Through the coach role plus maintenance scripts run outside the app | Migrations only |
+
+Enforcement happens in layers:
+- **Server `authz` layer (primary).** Every repository function takes the session and scopes its query.
+- **Postgres RLS (secondary).** `can_access_client(client_id)` is checked with `app.user_id` and `app.role` set per transaction. RLS is forced on every client-owned table.
+- **Tests.** Each table gets a cross-tenant test: client A cannot read, update or delete client B's rows, through both the API and raw SQL.
+
+## Sync contract (`POST /api/sync`)
+
+```
+request:  { ops: [{ opId, kind, sessionId, payload, createdAt }] }   // in device order
+response: { results: [{ opId, status: 'applied' | 'duplicate' | 'rejected', reason? }] }
+```
+
+- The server processes ops in order, one transaction each.
+  - If `op_id` is already in `processed_op`, it answers `duplicate` (success).
+  - Validation failures answer `rejected` with a reason. The device parks the op and the coach sees it.
+- `set.upsert` is last-write-wins per set id *within an active session*. After `session.finish`, set edits from the device are rejected, and corrections go through the coach.
+
+## Indexes and size
+- Hot paths:
+  - client home: today's scheduled day, the latest session, this week's nutrition logs
+  - exercise history for suggestions: `logged_set (client_id, exercise_id, completed_at desc)`
+  - the coach triage table: a materialised weekly summary per client, refreshed by cron
+- At 50 clients this stays under ~1 GB for years. Media lives in R2, not Postgres.
+
+## Migrations
+- Drizzle migrations are committed and reviewed.
+- Each migration is applied to a Neon branch (or Supabase branch) first, then promoted. Destructive changes need two steps (expand, then contract).
+- Seed scripts create **synthetic data only**.

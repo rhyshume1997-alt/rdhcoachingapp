@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { Wordmark } from "@/components/brand/Wordmark";
+
+const screens = [
+  { n: "01", href: "/client", t: "Client · Today", d: "Training day, done, rest and fallen-behind states" },
+  { n: "02", href: "/client/workout", t: "Client · Active workout", d: "Single-tap sets, custom keypad, rest timer, live PRs, offline-safe" },
+  { n: "03", href: "/client/workout/complete", t: "Client · Session complete", d: "Animated summary, honest volume comparison, share card" },
+  { n: "04", href: "/coach", t: "Coach · Workspace", d: "Attention queue, ⌘K palette, J/K navigation, 30-second macro edits" },
+];
+
+export default function Index() {
+  return (
+    <main style={{ maxWidth: 1100, margin: "0 auto", padding: "48px 32px 80px" }}>
+      <Wordmark height={30} />
+      <h1 className="d-xxl" style={{ margin: "48px 0 16px", maxWidth: 900 }}>Coaching app<br />phase 0 prototype</h1>
+      <p className="muted" style={{ fontSize: 18, maxWidth: 640, margin: 0 }}>
+        Synthetic data only. Workout sets are saved to this browser&apos;s IndexedDB so a refresh mid-session keeps everything. Nothing is sent anywhere.
+      </p>
+      <div style={{ marginTop: 48, borderTop: "1px solid var(--line)" }}>
+        {screens.map((s) => (
+          <Link key={s.href} href={s.href} style={{ display: "grid", gridTemplateColumns: "80px 1fr auto", alignItems: "baseline", gap: 16, padding: "22px 0", borderBottom: "1px solid var(--line)", textDecoration: "none" }}>
+            <span className="d-m gold">{s.n}</span>
+            <span><span className="d-m" style={{ display: "block" }}>{s.t}</span><span className="muted">{s.d}</span></span>
+            <span className="label">Open →</span>
+          </Link>
+        ))}
+      </div>
+    </main>
+  );
+}

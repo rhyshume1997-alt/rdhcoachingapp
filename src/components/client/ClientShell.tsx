@@ -1,0 +1,46 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { I } from "./icons";
+import "./client.css";
+
+const tabs = [
+  { id: "today", label: "Today", href: "/client", icon: I.today },
+  { id: "train", label: "Train", href: "/client/workout", icon: I.train },
+  { id: "food", label: "Food", href: "/client", icon: I.food },
+  { id: "progress", label: "Progress", href: "/client", icon: I.progress },
+  { id: "coach", label: "Coach", href: "/client", icon: I.chat },
+] as const;
+
+export function ClientShell({ active, children, hideTabs = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean }) {
+  return (
+    <div className="app" style={hideTabs ? { paddingBottom: 0 } : undefined}>
+      {children}
+      {!hideTabs && (
+        <nav className="tabbar" aria-label="Main">
+          {tabs.map((t) => (
+            <Link key={t.id} href={t.href} className="tab" aria-current={t.id === active ? "page" : undefined}>
+              <t.icon />
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** Prototype only: jump between screens and states. Hidden below 1100px wide. */
+export function ProtoBar({ items }: { items: { href: string; label: string; current?: boolean }[] }) {
+  return (
+    <div className="proto-bar" aria-label="Prototype navigation">
+      <div className="pt">Prototype · synthetic data</div>
+      {items.map((i) => (
+        <Link key={i.href} href={i.href} aria-current={i.current ? "true" : undefined}>
+          {i.label}
+        </Link>
+      ))}
+    </div>
+  );
+}

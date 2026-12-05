@@ -1,0 +1,377 @@
+[
+ {
+  "id": "giant-panda-male",
+  "name": "an adult male giant panda",
+  "massKg": 110,
+  "basis": "Adult male giant panda, typical body mass (can exceed 150 kg in zoos)",
+  "confidence": "high",
+  "sources": [
+   "https://ielc.libguides.com/sdzg/factsheets/giantpanda/characteristics",
+   "https://nationalzoo.si.edu/news/giant-panda-program-media-resources"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "reindeer-male",
+  "name": "an adult male reindeer",
+  "massKg": 120,
+  "basis": "Adult male (bull) reindeer, mid-range; varies hugely by subspecies and season",
+  "confidence": "medium",
+  "sources": [
+   "https://www.britannica.com/animal/reindeer",
+   "https://gbif.org/species/195657935",
+   "https://bds.org.uk/?p=79059"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "grizzly-bear-male",
+  "name": "an adult male grizzly bear",
+  "massKg": 200,
+  "basis": "Adult male grizzly (brown) bear, inland North American population",
+  "confidence": "high",
+  "sources": [
+   "https://www.nps.gov/yell/learn/yellowstone-grizzly-bear-facts.htm",
+   "https://www.fws.gov/mountain-prairie/es/grizzlyBear.php"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "upright-piano",
+  "name": "an upright piano",
+  "massKg": 230,
+  "basis": "Typical full-size upright piano; figure is the Yamaha U1 (manufacturer spec ~228 kg)",
+  "confidence": "high",
+  "sources": [
+   "https://usa.yamaha.com/products/musical_instruments/pianos/upright_pianos/u_series/specs.html",
+   "https://markgoodwinpianos.co.uk/info/yamaha-u1-piano-weight"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "polar-bear-male",
+  "name": "an adult male polar bear",
+  "massKg": 450,
+  "basis": "Adult male polar bear, normal range midpoint",
+  "confidence": "high",
+  "sources": [
+   "https://www.polarbearsinternational.org/polar-bears/polar-bear-facts/",
+   "https://www.britannica.com/animal/polar-bear"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "steinway-model-d",
+  "name": "a Steinway Model D concert grand piano",
+  "massKg": 480,
+  "basis": "Net weight of a Steinway D-274 concert grand",
+  "confidence": "high",
+  "sources": [
+   "https://eu.steinway.com/en/dealer/steinway-dresden/pianos/steinway/grand-pianos/d-274/",
+   "https://steinway.co.uk/?p=1831",
+   "https://troy.edu/student-life-resources/arts-culture/davis-theatre/technical-details/steinway-sons-concert-grand-model-d.html"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "holstein-cow",
+  "name": "a Holstein dairy cow",
+  "massKg": 680,
+  "basis": "Mature Holstein(-Friesian) cow, typical",
+  "confidence": "high",
+  "sources": [
+   "https://www2.holsteinusa.com/pdf/fact_sheet_cattle.pdf",
+   "https://holsteinusa.com/holstein_breed/breedhistory.html"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "ford-fiesta",
+  "name": "a Ford Fiesta",
+  "massKg": 1150,
+  "basis": "Kerb weight, final-generation (2017-2023) Fiesta 1.0 EcoBoost hatchback",
+  "confidence": "medium",
+  "sources": [
+   "https://www.auto-data.net/en/ford-fiesta-viii-mk8-facelift-2022-3-door-1.0-ecoboost-100hp-44506",
+   "https://www.topgear.com/car-reviews/ford/fiesta/10-ecoboost-hybrid-mhev-125-trend-5dr/spec",
+   "https://www.autocar.co.uk/car-news/new-cars/ford-fiesta-production-ends-after-47-years"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "vw-golf",
+  "name": "a Volkswagen Golf",
+  "massKg": 1250,
+  "basis": "Kerb weight, Mk8 Golf 1.5 TSI hatchback",
+  "confidence": "medium",
+  "sources": [
+   "https://carbuyer.co.uk/volkswagen/golf/prices-specs/92438/1.5-tsi-style-5dr",
+   "https://autoexpress.co.uk/volkswagen/golf/prices-specs/105175/1.5-tsi-150-style-5dr"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "mini-cooper",
+  "name": "a MINI Cooper",
+  "massKg": 1260,
+  "basis": "Kerb weight (DIN, no driver), current-generation (2024+) MINI Cooper C 3-door",
+  "confidence": "medium",
+  "sources": [
+   "https://www.press.bmwgroup.com/global/article/detail/T0448167EN/technical-specifications-of-the-mini-cooper-3-door-valid-from-03/2024",
+   "https://autotijd.be/en/weight/mini/3-door/cooper-c-4919",
+   "https://www.carexpert.com.au/mini/cooper/2024--jsa8ka8g20240312"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "hippopotamus",
+  "name": "a hippo",
+  "massKg": 1500,
+  "basis": "Adult male common hippopotamus, average",
+  "confidence": "high",
+  "sources": [
+   "https://ielc.libguides.com/sdzg/factsheets/hippopotamus/characteristics",
+   "https://www.britannica.com/animal/hippopotamus-mammal-species"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "london-black-cab",
+  "name": "a London black cab",
+  "massKg": 2200,
+  "basis": "Kerb weight, LEVC TX electric taxi",
+  "confidence": "medium",
+  "sources": [
+   "https://vehiclescore.co.uk/car-weight/levc/tx",
+   "https://www.parkers.co.uk/levc/tx/saloon-2017/110kw-icon-31kwh-4dr-auto-4d/specs/",
+   "https://wikipedia.com/wiki/LEVC_TX"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "shipping-container-20ft-empty",
+  "name": "an empty 20ft shipping container",
+  "massKg": 2250,
+  "basis": "Tare (empty) weight of a standard 20ft steel dry container",
+  "confidence": "high",
+  "sources": [
+   "https://maersk.com/logistics-explained/shipping-documentation/2024/09/16/gross-tare-net-weight",
+   "https://www.conexwest.com/blog/shipping-container-weight-capacity"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "land-rover-defender-110",
+  "name": "a Land Rover Defender 110",
+  "massKg": 2300,
+  "basis": "Kerb weight, current (2020+) Defender 110, typical diesel",
+  "confidence": "medium",
+  "sources": [
+   "https://www.landrover.co.uk/content/dam/lrdx/pdfs/uk/110_Standard_Specification.pdf",
+   "https://landrover.co.uk/defender-wltp",
+   "https://www.autoexpress.co.uk/land-rover/defender/prices-specs/110564/3.0-d350-vertex-110-5dr-auto"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "spitfire-mk-ix",
+  "name": "a Spitfire (Mk IX)",
+  "massKg": 2600,
+  "basis": "Empty weight, Supermarine Spitfire Mk IX",
+  "confidence": "high",
+  "sources": [
+   "https://ingeniumcanada.org/artifact/supermarine-spitfire-lf-mkix",
+   "https://www.museumofflight.org/Exhibits-and-Events/Aircraft/supermarine-spitfire-mkix",
+   "https://warbirdsresourcegroup.org/BARC/spitfire.html"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "asian-elephant-male",
+  "name": "an adult male Asian elephant",
+  "massKg": 4000,
+  "basis": "Adult male Asian elephant, representative",
+  "confidence": "medium",
+  "sources": [
+   "https://ielc.libguides.com/sdzg/factsheets/asianelephant/characteristics",
+   "https://www.denverzoo.org/wp-content/uploads/2018/09/Asian-Elephant.pdf",
+   "https://nationalzoo.si.edu/animals/asian-elephant"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "african-bush-elephant-male",
+  "name": "an adult male African elephant",
+  "massKg": 6000,
+  "basis": "Adult male African bush (savanna) elephant, average",
+  "confidence": "high",
+  "sources": [
+   "https://ielc.libguides.com/sdzg/factsheets/african_elephant/characteristics",
+   "https://www.britannica.com/animal/African-bush-elephant"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "t-rex",
+  "name": "a Tyrannosaurus rex",
+  "massKg": 7000,
+  "basis": "Scientific body-mass estimate for an adult T. rex (Hutchinson et al. 2011, PLoS ONE)",
+  "confidence": "medium",
+  "sources": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC3192160",
+   "https://www.sciencedaily.com/releases/2011/10/111012185634.htm"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "new-routemaster-bus",
+  "name": "a New Routemaster London bus",
+  "massKg": 12500,
+  "basis": "Unladen weight, New Routemaster (Wrightbus NB4L)",
+  "confidence": "medium",
+  "sources": [
+   "https://en.wikipedia.org/wiki/New_Routemaster",
+   "https://www.transportengineer.org.uk/content/features/borismaster-or-saunamaster",
+   "https://foi.tfl.gov.uk/FOI-2180-2021/NRM%20-%20Redacted%20Specification.pdf"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "big-ben-great-bell",
+  "name": "Big Ben (the Great Bell)",
+  "massKg": 13700,
+  "basis": "The Great Bell in the Elizabeth Tower, Palace of Westminster",
+  "confidence": "high",
+  "sources": [
+   "https://webtest.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-bell",
+   "https://www.britannica.com/topic/Big-Ben-clock-London"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "humpback-whale",
+  "name": "a humpback whale",
+  "massKg": 30000,
+  "basis": "Adult humpback whale, typical",
+  "confidence": "medium",
+  "sources": [
+   "https://www.fisheries.noaa.gov/species/humpback-whale",
+   "https://www.britannica.com/print/article/276337",
+   "https://adfg.alaska.gov/static/education/wns/humpback_whale.pdf"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "shipping-container-20ft-max",
+  "name": "a fully loaded 20ft shipping container",
+  "massKg": 30480,
+  "basis": "Maximum gross mass (container + cargo) of a standard 20ft container",
+  "confidence": "high",
+  "sources": [
+   "https://www.conexwest.com/blog/shipping-container-weight-capacity",
+   "https://maersk.com/logistics-explained/shipping-documentation/2024/09/16/gross-tare-net-weight"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "boeing-737-800",
+  "name": "a Boeing 737-800",
+  "massKg": 41400,
+  "basis": "Operating empty weight (OEW), Boeing 737-800",
+  "confidence": "medium",
+  "sources": [
+   "https://aerocorner.com/aircraft/b738",
+   "https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf",
+   "https://rocketroute.com/aircraft/boeing-737-800"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "airbus-a320",
+  "name": "an Airbus A320",
+  "massKg": 42600,
+  "basis": "Typical operating empty weight, A320ceo (150 seats, two-class)",
+  "confidence": "medium",
+  "sources": [
+   "https://airvectors.net/ava320.html",
+   "https://aircraft.airbus.com/sites/g/files/jlcbta126/files/2024-06/AC_A320_0624.pdf"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "space-shuttle-orbiter",
+  "name": "a Space Shuttle orbiter",
+  "massKg": 78000,
+  "basis": "Empty (dry) mass of an orbiter (Endeavour/Discovery), excluding external tank and boosters",
+  "confidence": "medium",
+  "sources": [
+   "https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/Space_Shuttle/Shuttle_technical_facts",
+   "https://coolcosmos.ipac.caltech.edu/ask/268-How-much-did-the-Space-Shuttle-weigh-",
+   "https://www.wikipedia.com/wiki/OV-103_Discovery"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "flying-scotsman",
+  "name": "the Flying Scotsman locomotive",
+  "massKg": 98000,
+  "basis": "LNER A3 No. 4472 Flying Scotsman, locomotive only (excluding tender)",
+  "confidence": "medium",
+  "sources": [
+   "https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman",
+   "https://www.eastlancsrailway.org.uk/about-us/the-flying-scotsman-at-elr/"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "blue-whale",
+  "name": "a blue whale",
+  "massKg": 100000,
+  "basis": "Typical adult blue whale (mid-range of typical 50-150 t)",
+  "confidence": "medium",
+  "sources": [
+   "https://www.nefsc.noaa.gov/faq/whales-faq.html",
+   "https://nammco.no/blue-whale/",
+   "https://thecanadianencyclopedia.ca/en/article/blue-whale"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "boeing-747-400",
+  "name": "a Boeing 747-400 jumbo jet",
+  "massKg": 180000,
+  "basis": "Operating empty weight (OEW), Boeing 747-400",
+  "confidence": "medium",
+  "sources": [
+   "https://aerocorner.com/aircraft/boeing-747-400/",
+   "https://aerospaceweb.org/aircraft/jetliner/b747",
+   "https://www.boeing.com/content/dam/boeing/boeingdotcom/commercial/airports/acaps/747-400_Rev_F.pdf"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "statue-of-liberty",
+  "name": "the Statue of Liberty",
+  "massKg": 254000,
+  "basis": "Total estimated weight of the statue (copper skin + steel framework), excluding pedestal",
+  "confidence": "medium",
+  "sources": [
+   "https://nps.gov/stli/learn/statue-of-liberty-facts.htm",
+   "https://www.nps.gov/stli/historyculture/statue-statistics.htm",
+   "https://copper.org/consumers/arts/2008/february"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ },
+ {
+  "id": "international-space-station",
+  "name": "the International Space Station",
+  "massKg": 420000,
+  "basis": "Mass of the ISS without visiting vehicles",
+  "confidence": "high",
+  "sources": [
+   "https://www.nasa.gov/international-space-station/space-station-facts-and-figures/",
+   "https://www.esa.int/articles/iss-international-space-station"
+  ],
+  "verifiedBy": "search-extract 2026-12-05; page not opened"
+ }
+]
