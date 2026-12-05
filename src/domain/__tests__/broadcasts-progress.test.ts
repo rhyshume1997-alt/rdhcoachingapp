@@ -16,7 +16,8 @@ describe("announcements and files", () => {
     expect(reaches({ kind: "tiers", tierIds: ["tier_2"] }, "c2", "tier_1")).toBe(false);
     expect(reaches({ kind: "clients", clientIds: ["c2"] }, "c1", "tier_2")).toBe(false);
     expect(audienceSize({ kind: "all" }, tiers)).toBe(12);
-    expect(audienceSize({ kind: "tiers", tierIds: ["tier_3"] }, tiers)).toBe(2);
+    expect(audienceSize({ kind: "tiers", tierIds: ["tier_2"] }, tiers)).toBe(4);
+    expect(audienceSize({ kind: "tiers", tierIds: ["tier_5"] }, tiers)).toBe(1);
     expect(audienceLabel({ kind: "clients", clientIds: ["a", "b", "c", "d"] }, (x) => x, (x) => x.toUpperCase())).toBe("A, B and 2 more");
   });
 

@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Announcements & files" })).toBeVisible();
 });
 
-test("an announcement to Level 2 reaches Jamie and nobody on Level 1", async ({ page }) => {
+test("an announcement to The Standard reaches Jamie and nobody on The Foundation", async ({ page }) => {
   const compose = page.getByRole("region", { name: "New announcement" });
   // nothing filled in: plain-English problems, nothing sent
   await compose.getByRole("button", { name: /Send to/ }).click();
@@ -16,15 +16,15 @@ test("an announcement to Level 2 reaches Jamie and nobody on Level 1", async ({ 
 
   await compose.getByRole("radio", { name: "Tiers" }).click();
   await expect(compose.getByRole("button", { name: "Send to 0 clients" })).toBeVisible();
-  await compose.getByLabel("Level 2").check();
+  await compose.getByLabel("The Standard").check();
   await compose.getByLabel("Title").fill("New deload week");
   await compose.getByLabel(/Message/).fill("Next week's a deload. Same sessions, half the sets.");
   await compose.getByLabel(/Pin it/).check();
-  await compose.getByRole("button", { name: "Send to 5 clients" }).click();
-  await expect(page.getByRole("status")).toHaveText("Sent to 5 clients.");
+  await compose.getByRole("button", { name: "Send to 4 clients" }).click();
+  await expect(page.getByRole("status")).toHaveText("Sent to 4 clients.");
   await expect(page.getByRole("region", { name: "Sent" })).toContainText("New deload week");
 
-  // Jamie is on Level 2: it's pinned at the top of Today until read
+  // Jamie is on The Standard: it's pinned at the top of Today until read
   await page.goto("/client");
   const card = page.getByRole("link", { name: "New from Rhys: New deload week" });
   await expect(card).toBeVisible();
@@ -34,10 +34,10 @@ test("an announcement to Level 2 reaches Jamie and nobody on Level 1", async ({ 
   await page.goto("/client");
   await expect(page.getByRole("link", { name: "New from Rhys: New deload week" })).toHaveCount(0);
 
-  // move Jamie to Level 1 and it's gone
+  // move Jamie to The Foundation and it's gone
   await page.goto("/coach/setup");
-  await page.getByRole("tab", { name: /Level 2/ }).click();
-  await page.getByLabel("Move Jamie Reid to another tier").selectOption({ label: "Move to Level 1" });
+  await page.getByRole("tab", { name: /The Standard/ }).click();
+  await page.getByLabel("Move Jamie Reid to another tier").selectOption({ label: "Move to The Foundation" });
   await page.goto("/client/coach");
   await expect(page.getByRole("region", { name: "Announcements" })).not.toContainText("New deload week");
 });

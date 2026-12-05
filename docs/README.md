@@ -16,7 +16,7 @@ Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no d
 | 09 | [Kahunas migration](09-kahunas-migration.md) | Migration strategy |
 | 10 | [Datasets and platform facts](10-datasets-and-platform-facts.md) | Licences, food data rules |
 | 11 | [Testing](11-testing.md) | QA strategy |
-| 12 | [Short-on-time sessions, demos, calculator, notes, check-ins](12-training-and-check-ins.md) | Features added after the Phase 0 review |
+| 12 | [Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps, meal plans](12-training-and-check-ins.md) | Features added after the Phase 0 review |
 | — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |
 
 ## Product requirements (summary)
@@ -101,10 +101,14 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/coach` (1440px+) | J/K to move, ⌘K to search, carbs ± to see the kcal diff |
 | `/client/workout`, kit taken | Tap **Swap** on an exercise. Incline DB Press comes with its own last-time numbers; Machine Row has none, so it asks for a weight. Swap after logging a set and the logged ones stay put |
 | `/coach/library` | Rhys's swap picks per exercise (Barbell Back Squat → Hack, Pendulum, Leg Press). Reorder, remove, switch off suggestions, and the client's swap list changes |
-| `/coach/updates` | Send an announcement to Level 2 (5 clients), pin it, attach a PDF. Upload a PDF (try a non-PDF too). Edit a suggested win and send it. Then open `/client` as Jamie |
+| `/coach/updates` | Send an announcement to The Standard (4 clients), pin it, attach a PDF. Upload a PDF (try a non-PDF too). Edit a suggested win and send it. Then open `/client` as Jamie |
 | `/client/coach` | Announcements (tap to read, the dot clears), wins from Rhys, files (opens the PDF) |
 | `/client/progress` | Then and now for main lifts, Rhys's targets, next milestone, timeline |
-| `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on Level 2. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
+| `/client/roadmap` | Tap the phase strip on Today. Jamie is week 6 of 16 of Growth block 2, mostly on track: sessions and steps close, the rest on track |
+| `/client/food` | The Food tab. Switch training/rest day. Tap **Swap** on the oats and pick rice: 75g, with what else changes. Reload, then **Back to Rhys's plan** |
+| `/coach/plans` | Jamie's roadmap with live status. Untick **Show Jamie the weight trend aim** and check `/client/roadmap`. Make Mini cut 40 weeks to see the overlap warning. Pick Callum (needs a look) or someone with no roadmap |
+| `/coach/plans?tab=meals` | Change the oats to 100g, publish v4, then open `/client/food`. Add a label food with kcal 39 instead of 390 to see it refused |
+| `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on The Standard. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
 | any screen | Theme button (sun/moon) cycles System → Light → Dark |
 
 Screenshots of every screen in both themes are in [`docs/screens/`](screens/) (`*-light.png`, `*-dark.png`).

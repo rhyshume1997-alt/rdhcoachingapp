@@ -1,8 +1,8 @@
 import type { CheckinTemplate, CoachSetup, HabitDef, Question } from "@/domain/coaching/plans";
 
 /**
- * Starter tiers for the prototype. Synthetic, and only placeholders: Rhys replaces these
- * with his own questions and habits in /coach/setup.
+ * Starter tiers for the prototype. The names are Rhys's (first three) and suggestions (last
+ * three). The questions and habits are placeholders: Rhys replaces them in /coach/setup.
  */
 
 const PUBLISHED_AT = "2026-11-02T09:00:00Z";
@@ -144,6 +144,59 @@ const level3: CheckinTemplate = {
   photos: photos(6),
 };
 
+/** The Athlete: The Standard, plus what their sport or event is taking out of them. */
+const athlete: CheckinTemplate = {
+  ...level2,
+  sections: [
+    ...level2.sections.slice(0, 2),
+    {
+      id: "s_sport",
+      title: "Your sport",
+      intro: "So the gym fits round it, not the other way round.",
+      questions: [
+        q("sport_sessions", { kind: "number", label: "Sport or event sessions this week", unit: "sessions", required: true }),
+        q("sport_load", { kind: "scale", label: "How hard was it overall?", low: "Easy week", high: "Battered", required: true }),
+        q("sport_next", { kind: "text", label: "Any games, races or events coming up?", placeholder: "Date and what it is" }),
+      ],
+    },
+    ...level2.sections.slice(2),
+  ],
+};
+
+/** The Prep: The Performer, with the extra detail a shoot or show needs. */
+const prep: CheckinTemplate = {
+  ...level3,
+  sections: [
+    ...level3.sections.slice(0, 1),
+    {
+      id: "s_prep",
+      title: "Prep",
+      questions: [
+        q("weeks_out", { kind: "number", label: "Weeks out", unit: "weeks", required: true }),
+        q("pump", { kind: "scale", label: "How full do you look in the gym?", low: "Flat", high: "Full", required: true }),
+        q("cravings", { kind: "scale", label: "Cravings", low: "None", high: "Constant", required: true }),
+        q("posing", { kind: "number", label: "Posing practice this week", unit: "minutes" }),
+      ],
+    },
+    ...level3.sections.slice(1),
+  ],
+};
+
+/** The Inner Circle: The Performer, plus what to cover on our call. */
+const inner: CheckinTemplate = {
+  ...level3,
+  sections: [
+    ...level3.sections,
+    {
+      id: "s_call",
+      title: "Our call",
+      questions: [
+        q("call_topics", { kind: "text", label: "What do you want to cover on our call?", placeholder: "Anything, big or small", required: true }),
+      ],
+    },
+  ],
+};
+
 const h = (id: string, rest: Omit<HabitDef, "id" | "days"> & { days?: number[] }): HabitDef => ({ id, days: [], ...rest });
 
 const habits1: HabitDef[] = [
@@ -169,22 +222,41 @@ const habits3: HabitDef[] = [
   h("h_mobility", { label: "10 minutes mobility", detail: "Before you train", kind: "tick", days: [1, 2, 4, 5] }),
 ];
 
+const habitsAthlete: HabitDef[] = [
+  ...habits2.filter((x) => x.id !== "h_steps"),
+  h("h_steps", { label: "Steps", detail: "Sport counts towards it", kind: "target", target: 8000, unit: "steps" }),
+  h("h_carbs_around", { label: "Carbs before your sport session", kind: "tick" }),
+];
+
+const habitsPrep: HabitDef[] = [
+  ...habits3,
+  h("h_posing", { label: "Posing practice", detail: "10 minutes", kind: "tick", days: [1, 3, 5, 7] }),
+];
+
+const habitsInner: HabitDef[] = [...habits3];
+
 const pub = <T,>(body: T, version: number) => ({ published: { version, publishedAt: PUBLISHED_AT, body }, draft: null });
 
 export const DEFAULT_SETUP: CoachSetup = {
   tiers: [
-    { id: "tier_1", name: "Level 1", blurb: "New to proper training. Keep it simple." },
-    { id: "tier_2", name: "Level 2", blurb: "Training a while. Ready for more detail." },
-    { id: "tier_3", name: "Level 3", blurb: "Experienced, or prepping for something. The lot." },
+    { id: "tier_1", name: "The Foundation", blurb: "New to proper training. Keep it simple." },
+    { id: "tier_2", name: "The Standard", blurb: "Training a while. Ready for more detail." },
+    { id: "tier_3", name: "The Performer", blurb: "Experienced. The full picture every week." },
+    { id: "tier_4", name: "The Athlete", blurb: "Gym alongside a sport or an event." },
+    { id: "tier_5", name: "The Prep", blurb: "Prepping for a shoot or a show." },
+    { id: "tier_6", name: "The Inner Circle", blurb: "The closest coaching. Calls as well as check-ins." },
   ],
   plans: {
     tier_1: { checkin: pub(level1, 2), habits: pub(habits1, 1) },
     tier_2: { checkin: pub(level2, 4), habits: pub(habits2, 3) },
     tier_3: { checkin: pub(level3, 2), habits: pub(habits3, 2) },
+    tier_4: { checkin: pub(athlete, 1), habits: pub(habitsAthlete, 1) },
+    tier_5: { checkin: pub(prep, 1), habits: pub(habitsPrep, 1) },
+    tier_6: { checkin: pub(inner, 1), habits: pub(habitsInner, 1) },
   },
   clientTier: {
-    c1: "tier_2", c2: "tier_1", c3: "tier_3", c4: "tier_2", c5: "tier_2", c6: "tier_1",
-    c7: "tier_3", c8: "tier_1", c9: "tier_2", c10: "tier_1", c11: "tier_2", c12: "tier_1",
+    c1: "tier_2", c2: "tier_1", c3: "tier_5", c4: "tier_6", c5: "tier_2", c6: "tier_1",
+    c7: "tier_3", c8: "tier_1", c9: "tier_2", c10: "tier_4", c11: "tier_2", c12: "tier_1",
   },
 };
 

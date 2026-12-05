@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type Page = "today" | "setup" | "library" | "updates";
+type Page = "today" | "setup" | "library" | "updates" | "plans";
 
 // Built pages are links. The rest are shown so the shape of the workspace is clear,
 // but they're marked as not built yet rather than pretending to work.
@@ -16,8 +16,7 @@ const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: 
   { label: "Messages", count: "5", hot: true },
   { label: "Announcements & files", href: "/coach/updates", page: "updates" },
   { label: "Programmes" },
-  { label: "Nutrition" },
-  { label: "Meal plans" },
+  { label: "Roadmaps & meal plans", href: "/coach/plans", page: "plans" },
   { label: "Exercise swaps", href: "/coach/library", page: "library" },
 ];
 

@@ -9,7 +9,7 @@
 | ExerciseDB / AscendAPI | Proprietary. Terms **forbid storing or caching** the data and media. | **No.** |
 | MuscleWiki, ExRx, YouTube creators | Proprietary | **No.** Do not scrape or copy demo videos. |
 
-## Food composition (only if food search is built, D-9)
+## Food composition (used by meal plans)
 | Source | Licence | Notes |
 |---|---|---|
 | **CoFID 2021** (McCance & Widdowson, UK) | Open Government Licence v3 | UK foods, 2,887 items. Attribution required. |
@@ -18,6 +18,10 @@
 | MyFitnessPal | n/a | **Excluded by the brief.** |
 
 The rule: **nutritional values are never invented.** Every `food` row needs `source` and `source_ref`. Custom recipes compute from sourced ingredients only.
+
+**In use now:** 60 CoFID 2021 foods (sheet "1.3 Proximates"), extracted by `scripts/cofid-extract.py` into `src/data/cofid-foods.json`. The file records the source spreadsheet's sha256 so anyone can re-run it and get the same numbers. Trace values ("Tr") are stored as 0 and listed per food; foods with "N" (not measured) for protein, fat, carbs or kcal are skipped. Attribution, shown under every plan: "McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (Public Health England). Contains public sector information licensed under the Open Government Licence v3.0."
+
+**Label foods:** branded products (whey isn't in CoFID) are entered by Rhys per 100g from the packet, with `source = 'label'` and the product named in `source_ref`. They must add up (4/4/9 within the larger of 20 kcal or 15%). USDA and Open Food Facts aren't used yet.
 
 ## Weight comparison objects
 - `src/domain/training/weight-objects.json`: 30 objects, each with a source and a typical mass.

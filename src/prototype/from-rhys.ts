@@ -63,7 +63,7 @@ export const DEFAULT_FROM_RHYS: FromRhys = {
   files: [
     { id: "f_travel", title: "Hotel gym and travel sessions", note: "For when you're away", fileName: "travel-sessions.pdf", sizeBytes: 0, addedAt: "2026-12-04T18:20:00Z", audience: { kind: "all" } },
     { id: "f_eating_out", title: "Eating out without wrecking the week", fileName: "eating-out.pdf", sizeBytes: 0, addedAt: "2026-11-14T11:50:00Z", audience: { kind: "all" } },
-    { id: "f_peak_week", title: "Peak week notes", note: "Only if we've talked about it", fileName: "peak-week.pdf", sizeBytes: 0, addedAt: "2026-10-02T10:00:00Z", audience: { kind: "tiers", tierIds: ["tier_3"] } },
+    { id: "f_peak_week", title: "Peak week notes", note: "Only if we've talked about it", fileName: "peak-week.pdf", sizeBytes: 0, addedAt: "2026-10-02T10:00:00Z", audience: { kind: "tiers", tierIds: ["tier_5"] } },
   ],
   wins: [
     { id: "w_1", clientId: "c1", kind: "consistency", sentAt: "2026-11-21T19:05:00Z", text: "Four weeks on plan without a gap. That's the stuff nobody sees and it's why this is working." },

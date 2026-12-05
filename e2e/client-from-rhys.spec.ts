@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test("files open as a PDF in the phone's viewer", async ({ page, context }) => {
   const files = page.getByRole("region", { name: "Files" });
   await expect(files).toContainText("Hotel gym and travel sessions");
-  // Level 3 only: Jamie's on Level 2
+  // The Prep only: Jamie's on The Standard
   await expect(files).not.toContainText("Peak week notes");
   const [popup] = await Promise.all([context.waitForEvent("page"), files.getByRole("button", { name: "Open Hotel gym and travel sessions" }).click()]);
   // headless Chromium has no PDF viewer, so the PDF arrives as a download in the new tab

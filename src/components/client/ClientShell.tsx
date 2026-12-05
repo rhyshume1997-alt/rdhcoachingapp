@@ -8,7 +8,7 @@ import "./client.css";
 const tabs = [
   { id: "today", label: "Today", href: "/client", icon: I.today },
   { id: "train", label: "Train", href: "/client/workout", icon: I.train },
-  { id: "food", label: "Food", href: "/client", icon: I.food },
+  { id: "food", label: "Food", href: "/client/food", icon: I.food },
   { id: "progress", label: "Progress", href: "/client/progress", icon: I.progress },
   { id: "coach", label: "Coach", href: "/client/coach", icon: I.chat },
 ] as const;

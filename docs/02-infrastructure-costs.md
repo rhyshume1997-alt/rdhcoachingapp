@@ -4,6 +4,10 @@ Prepared 5 Dec 2026. Exchange rate **$1 ≈ £0.77** (4 Dec 2026 mid-market; £1
 
 > **How these prices were checked.** Vendor pricing pages could not be opened directly from this build environment; the network blocked them. Figures come from search extracts of the named official pages, cross-checked between sources where possible. Package versions and licences were checked directly against npm and GitHub. **Before any paid sign-up, open each pricing page and confirm the figure.** Prices exclude UK VAT, which some vendors add.
 
+## Where this stands (2026-12-05)
+
+Rhys confirmed the Vercel team is on Pro (D-1) and picked option A with Neon (D-2). **Nothing has been provisioned and nothing is being charged.** The prototype runs locally with demo data. A Neon project, an R2 bucket and a Resend account are only created once Rhys approves phase 1, and anything that costs money needs a separate yes.
+
 ## Workload assumed (25–50 clients)
 
 | Item | Estimate at 50 clients | Basis |
@@ -20,7 +24,7 @@ Prepared 5 Dec 2026. Exchange rate **$1 ≈ £0.77** (4 Dec 2026 mid-market; £1
 
 | Service | Plan | Expected monthly cost | Notes |
 |---|---|---|---|
-| Vercel | Existing account | **£0 extra if your team is already on Pro** | ⚠ Hobby is **non-commercial only**; a paid coaching product must run on Pro ($20 ≈ £15.45). See open decision D-1. |
+| Vercel | Existing account (Pro, confirmed 2026-12-05) | **£0 extra** | ⚠ Hobby is **non-commercial only**; a paid coaching product must run on Pro ($20 ≈ £15.45). See open decision D-1. |
 | Neon Postgres | Launch (usage based, no minimum) | **£2–6** | $0.106/CU-hour, $0.35/GB-month. 40 CU-h + 0.4 GB ≈ $4.40 ≈ £3.40. 7-day PITR. London region. |
 | Better Auth | Library (MIT) | £0 | Runs on our DB |
 | Cloudflare R2 | Free tier, then usage | **£0–0.10** | 10 GB-month free; egress free |

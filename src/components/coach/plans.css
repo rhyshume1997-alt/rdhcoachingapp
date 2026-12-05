@@ -1,0 +1,46 @@
+/* Roadmaps & meal plans (coach). Hairlines, small radii, tokens only. */
+.cp-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:18px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.cp-bar select{min-width:260px}
+.cp-empty{padding:40px 0;display:grid;gap:12px;justify-items:start}
+.cp-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.cp-status{order:-1;border:1px solid var(--line);border-radius:var(--r-sm);padding:16px 18px;background:var(--raise)}
+.cp-status .rm-aims{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+@media (max-width:900px){.cp-status .rm-aims{grid-template-columns:1fr}}
+.cp-phases{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.cp-phase{border-bottom:1px solid var(--line);padding:10px 0}
+.cp-ph-row{display:grid;grid-template-columns:48px minmax(140px,1fr) 130px 150px 82px auto 30px;gap:8px;align-items:center}
+.cp-ph-st{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.cp-phase[data-state="now"] .cp-ph-st{color:var(--accent-ink)}
+.cp-phase[data-state="done"] input:first-of-type{color:var(--muted)}
+.cp-weeks{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted-2)}
+.cp-weeks input{width:54px}
+.cp-goal{margin-top:6px;margin-left:56px;width:calc(100% - 56px)}
+.cp-x{width:30px;height:30px;border-radius:var(--r-sm);font-size:17px;color:var(--muted)}
+.cp-x:hover{background:var(--raise-2);color:var(--ink)}
+.cp-aims{margin:10px 0 4px 56px;border-left:1px solid var(--line-3);padding-left:12px}
+.cp-aim{display:grid;grid-template-columns:170px 1fr 30px;gap:10px;align-items:center;min-height:42px;border-bottom:1px solid var(--line-2)}
+.cp-aim-k{font-size:13.5px;font-weight:700}
+.cp-aim-v{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.cp-aim-v input{width:76px;min-height:34px}
+.cp-aim-v select{min-height:34px}
+.cp-daybar{display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center;margin:16px 0 6px}
+.cp-check{margin-top:0}
+.cp-check>div.off .d{color:var(--attention)}
+.cp-meal-list{list-style:none;margin:10px 0 0;padding:0}
+.cp-meal{border-top:1px solid var(--line);padding:12px 0 14px}
+.cp-meal-head{display:grid;grid-template-columns:minmax(160px,1fr) 90px auto auto;gap:10px;align-items:center}
+.cp-meal-title{font-weight:800}
+.cp-meal-mac{font-size:12.5px;color:var(--muted-2);white-space:nowrap}
+.cp-items{list-style:none;margin:8px 0 0;padding:0}
+.cp-item{display:grid;grid-template-columns:minmax(220px,1fr) 96px 130px 110px 30px;gap:10px;align-items:center;min-height:44px;border-top:1px solid var(--line-2)}
+.cp-g{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted-2)}
+.cp-g input{width:72px;min-height:34px}
+.cp-item select{min-height:34px}
+.cp-item-mac{font-size:12.5px;color:var(--muted)}
+.cp-src{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-add-food{margin-top:8px;max-width:320px;min-height:34px;color:var(--muted)}
+.cp-lower{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:36px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+@media (max-width:1100px){.cp-lower{grid-template-columns:1fr}}
+.cp-label-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cp-label-grid .cs-field.wide{grid-column:span 2}
+.cp-label-grid input,.cp-label-grid select{min-width:0;width:100%}

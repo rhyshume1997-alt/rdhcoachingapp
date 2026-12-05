@@ -63,16 +63,16 @@ export function ClientHome({ state }: { state: HomeState }) {
         </div>
       </header>
 
-      <section className="phase" aria-label="Current phase">
+      <Link href="/client/roadmap" className="phase" aria-label="Current phase: see your roadmap" style={{ textDecoration: "none", color: "inherit" }}>
         <div>
-          <div className="label accent">Growth · Block {F.client.phase.block}</div>
+          <div className="label accent">Growth · Block {F.client.phase.block} · Roadmap ›</div>
           <div className="d-s" style={{ marginTop: 6 }}>Saturday 5 December</div>
         </div>
         <div className="meta num">Week {F.client.phase.week} of {F.client.phase.weeks}</div>
         <div style={{ gridColumn: "1 / -1" }}>
           <ProgressBar value={F.client.phase.week} max={F.client.phase.weeks} height={3} label="Phase progress" />
         </div>
-      </section>
+      </Link>
 
       <AnnouncementCard />
       {state === "training" && <TrainingHero />}
@@ -102,7 +102,7 @@ export function ClientHome({ state }: { state: HomeState }) {
       <section className="section" aria-label="Today's targets">
         <div className="sec-head">
           <span className="label">{isRest ? "Rest day targets" : "Training day targets"}</span>
-          <Link href="#">Food plan</Link>
+          <Link href="/client/food">Meal plan</Link>
         </div>
         <div className="facts">
           <div><div className="v num">{kcal(day).toLocaleString("en-GB")}</div><div className="k">kcal</div></div>

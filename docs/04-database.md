@@ -28,12 +28,12 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Calendar | `scheduled_day` | Training / rest / deload / off |
 | Observation | `workout_session`, `logged_set`, `processed_op`, `client_exercise_note` | Session per workout; sets snapshot prescription; `adapted_plan` keeps the short-on-time version trained; technique sets (`restpause`, `cluster`) count for volume, never records |
 | Derived | `personal_record`, `achievement` | Rebuildable |
-| Nutrition | `nutrition_target_version`, `nutrition_day_target`, `nutrition_log`, `food`, `meal_plan_version`, `meal`, `meal_item` | Macros in 5g steps (check constraint); foods must cite a source |
+| Nutrition | `nutrition_target_version`, `nutrition_day_target`, `nutrition_log`, `food`, `meal_plan_version`, `meal`, `meal_item`, `meal_swap` | Macros in 5g steps (check constraint). `food.source` is `CoFID 2021` (shared, written only by the migration) or `label` (owned by a coach, must add up). `food_group` keeps swaps like for like. One draft and one live plan per client; meals are per `day_type`. A client reads only the live plan and writes only their own swaps inside it |
 | Tiers | `coaching_tier`, `client.tier_id` | Rhys's levels (e.g. Level 1/2/3). A client is on one tier, which decides their check-in and habits |
 | Body / habits | `body_metric`, `habit_plan_version`, `habit_log` | Habits are set per tier and versioned; a log row is per client per day per habit key |
 | Check-ins | `checkin_template_version`, `checkin`, `media` | Templates are per tier and versioned (one draft and one live per tier); a check-in keeps the version it was started on, so old answers stay readable; images (`progress_photo` with `pose`, `checkin_image` with `caption`) are re-encoded on the phone, so no EXIF/GPS reaches the server |
 | From Rhys | `announcement`, `announcement_audience`, `coach_file`, `coach_file_audience`, `coach_win`, `win_suggestion_handled`, `from_rhys_read`, `client_goal` | Audience is `all` or `listed` (tier or client rows). Clients read only what reaches them and never see audience rows. Files are PDF only (content type and ≤20MB checked in the table; magic bytes checked on upload), private R2 keys, soft-deleted. `coach_win.kind` can't be volume or bodyweight |
-| Roadmap | `roadmap_phase` | Phase strip on client home |
+| Roadmap | `roadmap_phase`, `roadmap_aim`, `client.show_weight_aim` | Phases with kind, start and weeks; aims per phase. On-track status is worked out from logs, never stored. Clients read their own and never get the weight aim when Rhys has hidden it |
 | Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
 | Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |
 | Audit | `audit_log` | Append-only; who viewed or exported what |

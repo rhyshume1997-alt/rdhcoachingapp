@@ -1,0 +1,1038 @@
+{
+ "source": "McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (Public Health England)",
+ "licence": "Contains public sector information licensed under the Open Government Licence v3.0.",
+ "file": "cofid.xlsx",
+ "sha256": "436e9445ef2adb2a75f3d7edd51302de3adad25385f9795fc94ba58bd030e97d",
+ "sheet": "1.3 Proximates",
+ "notes": "Values per 100g edible portion. 'trace' lists values published as Tr (trace), stored as 0.",
+ "foods": [
+  {
+   "id": "cofid:18-290",
+   "name": "Chicken, light meat, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 24.0,
+    "fat": 1.1,
+    "carbs": 0.0,
+    "kcal": 106.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-290",
+   "sourceName": "Chicken, light meat, raw",
+   "sourceNote": "31 samples, fresh and frozen"
+  },
+  {
+   "id": "cofid:18-330",
+   "name": "Chicken, light meat, roasted",
+   "group": "protein",
+   "per100g": {
+    "protein": 30.2,
+    "fat": 3.6,
+    "carbs": 0.0,
+    "kcal": 153.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-330",
+   "sourceName": "Chicken, light meat, roasted",
+   "sourceNote": "19 samples, fresh and frozen"
+  },
+  {
+   "id": "cofid:18-508",
+   "name": "Beef mince, extra lean, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 21.9,
+    "fat": 4.2,
+    "carbs": 0.0,
+    "kcal": 130.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-508",
+   "sourceName": "Beef, mince, raw, extra lean",
+   "sourceNote": "10 samples"
+  },
+  {
+   "id": "cofid:18-469",
+   "name": "Beef mince, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 19.7,
+    "fat": 16.2,
+    "carbs": 0.0,
+    "kcal": 225.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-469",
+   "sourceName": "Beef, mince, raw",
+   "sourceNote": "10 samples"
+  },
+  {
+   "id": "cofid:18-043",
+   "name": "Rump steak, lean, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 22.0,
+    "fat": 4.1,
+    "carbs": 0.0,
+    "kcal": 125.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-043",
+   "sourceName": "Beef, rump steak, raw, lean",
+   "sourceNote": "10 samples"
+  },
+  {
+   "id": "cofid:18-356",
+   "name": "Turkey breast, grilled",
+   "group": "protein",
+   "per100g": {
+    "protein": 35.0,
+    "fat": 1.7,
+    "carbs": 0.0,
+    "kcal": 155.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "18-356",
+   "sourceName": "Turkey, breast, fillet, grilled, meat only",
+   "sourceNote": "9 samples; skinless"
+  },
+  {
+   "id": "cofid:16-356",
+   "name": "Salmon, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 20.4,
+    "fat": 15.0,
+    "carbs": 0.0,
+    "kcal": 217.0,
+    "fibre": 0.2
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "16-356",
+   "sourceName": "Salmon, farmed, flesh only, raw",
+   "sourceNote": "10 samples, fresh fillets"
+  },
+  {
+   "id": "cofid:16-359",
+   "name": "Salmon, baked",
+   "group": "protein",
+   "per100g": {
+    "protein": 25.2,
+    "fat": 14.6,
+    "carbs": 0.0,
+    "kcal": 232.0,
+    "fibre": 0.0
+   },
+   "trace": [
+    "fibre"
+   ],
+   "source": "CoFID 2021",
+   "sourceRef": "16-359",
+   "sourceName": "Salmon, farmed, flesh only, baked",
+   "sourceNote": "10 samples, fresh fillets"
+  },
+  {
+   "id": "cofid:16-372",
+   "name": "Cod, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 17.5,
+    "fat": 0.6,
+    "carbs": 0.0,
+    "kcal": 75.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "16-372",
+   "sourceName": "Cod, flesh only, raw",
+   "sourceNote": "11 samples, 11 products, frozen and chilled"
+  },
+  {
+   "id": "cofid:16-416",
+   "name": "Tuna in brine, drained",
+   "group": "protein",
+   "per100g": {
+    "protein": 24.9,
+    "fat": 1.0,
+    "carbs": 0.0,
+    "kcal": 109.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "16-416",
+   "sourceName": "Tuna, canned in brine, drained",
+   "sourceNote": "11 samples, 10 products"
+  },
+  {
+   "id": "cofid:12-937",
+   "name": "Eggs, whole, raw",
+   "group": "protein",
+   "per100g": {
+    "protein": 12.6,
+    "fat": 9.0,
+    "carbs": 0.0,
+    "kcal": 131.0,
+    "fibre": 0.0
+   },
+   "trace": [
+    "carbs"
+   ],
+   "source": "CoFID 2021",
+   "sourceRef": "12-937",
+   "sourceName": "Eggs, chicken, whole, raw",
+   "sourceNote": "12 samples from 3 egg distribution centres, including enriched cage, barn, free-range and organic"
+  },
+  {
+   "id": "cofid:12-174",
+   "name": "Quark",
+   "group": "protein",
+   "per100g": {
+    "protein": 14.6,
+    "fat": 0.0,
+    "carbs": 4.0,
+    "kcal": 74.0,
+    "fibre": null
+   },
+   "trace": [
+    "fat"
+   ],
+   "source": "CoFID 2021",
+   "sourceRef": "12-174",
+   "sourceName": "Cheese, Quark",
+   "sourceNote": "Skimmed milk soft cheese (Magerquark), 10 samples"
+  },
+  {
+   "id": "cofid:12-550",
+   "name": "Cottage cheese, reduced fat",
+   "group": "protein",
+   "per100g": {
+    "protein": 10.6,
+    "fat": 1.5,
+    "carbs": 3.3,
+    "kcal": 68.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-550",
+   "sourceName": "Cheese, cottage, plain, reduced fat",
+   "sourceNote": "20 samples"
+  },
+  {
+   "id": "cofid:12-528",
+   "name": "Fromage frais, fat free, natural",
+   "group": "protein",
+   "per100g": {
+    "protein": 7.7,
+    "fat": 0.1,
+    "carbs": 4.6,
+    "kcal": 49.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-528",
+   "sourceName": "Fromage frais, virtually fat free, natural",
+   "sourceNote": "7 samples, 6 brands"
+  },
+  {
+   "id": "cofid:12-555",
+   "name": "Greek style yoghurt, plain",
+   "group": "dairy",
+   "per100g": {
+    "protein": 5.7,
+    "fat": 10.2,
+    "carbs": 4.8,
+    "kcal": 133.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-555",
+   "sourceName": "Yogurt, Greek style, plain",
+   "sourceNote": "7 samples, 6 brands, made with whole milk"
+  },
+  {
+   "id": "cofid:12-379",
+   "name": "Yoghurt, low fat, plain",
+   "group": "dairy",
+   "per100g": {
+    "protein": 4.8,
+    "fat": 1.0,
+    "carbs": 7.8,
+    "kcal": 57.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-379",
+   "sourceName": "Yogurt, low fat, plain",
+   "sourceNote": "8 samples, 5 brands"
+  },
+  {
+   "id": "cofid:12-313",
+   "name": "Milk, semi-skimmed",
+   "group": "dairy",
+   "per100g": {
+    "protein": 3.5,
+    "fat": 1.7,
+    "carbs": 4.7,
+    "kcal": 46.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-313",
+   "sourceName": "Milk, semi-skimmed, pasteurised, average",
+   "sourceNote": "Average of summer/autumn and winter/spring milk. Samples from 11 areas, in glass bottles (50%), plastic containers (30%) and cartons (20%)"
+  },
+  {
+   "id": "cofid:12-346",
+   "name": "Cheddar",
+   "group": "dairy",
+   "per100g": {
+    "protein": 25.4,
+    "fat": 34.9,
+    "carbs": 0.1,
+    "kcal": 416.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "12-346",
+   "sourceName": "Cheese, Cheddar, English",
+   "sourceNote": "20 samples of English cheddar, including mild and mature, spring and autumn"
+  },
+  {
+   "id": "cofid:11-788",
+   "name": "Porridge oats, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 10.9,
+    "fat": 8.1,
+    "carbs": 70.7,
+    "kcal": 381.0,
+    "fibre": 7.8
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-788",
+   "sourceName": "Porridge oats, unfortified",
+   "sourceNote": "18 samples, 10 products, Quaker and other/own brands"
+  },
+  {
+   "id": "cofid:11-861",
+   "name": "White rice, long grain, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 6.7,
+    "fat": 1.0,
+    "carbs": 85.1,
+    "kcal": 355.0,
+    "fibre": 1.1
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-861",
+   "sourceName": "Rice, white, long grain, raw",
+   "sourceNote": "10 samples, 9 products"
+  },
+  {
+   "id": "cofid:11-862",
+   "name": "White rice, long grain, boiled",
+   "group": "carb",
+   "per100g": {
+    "protein": 2.8,
+    "fat": 0.4,
+    "carbs": 31.1,
+    "kcal": 131.0,
+    "fibre": 0.5
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-862",
+   "sourceName": "Rice, white, long grain, boiled in unsalted water",
+   "sourceNote": "10 samples, 9 products"
+  },
+  {
+   "id": "cofid:11-857",
+   "name": "Basmati rice, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 8.1,
+    "fat": 0.5,
+    "carbs": 83.7,
+    "kcal": 351.0,
+    "fibre": 1.1
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-857",
+   "sourceName": "Rice, white, basmati, raw",
+   "sourceNote": "11 samples, 9 products"
+  },
+  {
+   "id": "cofid:11-858",
+   "name": "Basmati rice, boiled",
+   "group": "carb",
+   "per100g": {
+    "protein": 2.8,
+    "fat": 0.7,
+    "carbs": 26.5,
+    "kcal": 117.0,
+    "fibre": 0.6
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-858",
+   "sourceName": "Rice, white, basmati, boiled in unsalted water",
+   "sourceNote": "11 samples, 9 products"
+  },
+  {
+   "id": "cofid:11-868",
+   "name": "Brown rice, wholegrain, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 7.7,
+    "fat": 1.5,
+    "carbs": 77.0,
+    "kcal": 333.0,
+    "fibre": 3.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-868",
+   "sourceName": "Rice, brown, wholegrain, raw",
+   "sourceNote": "6 samples, 6 products"
+  },
+  {
+   "id": "cofid:11-716",
+   "name": "Pasta, white, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 11.3,
+    "fat": 1.6,
+    "carbs": 75.6,
+    "kcal": 343.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-716",
+   "sourceName": "Pasta, white, dried, raw",
+   "sourceNote": "12 samples, including penne, fusilli, conchiglie, tagliatelle, spaghetti"
+  },
+  {
+   "id": "cofid:11-1129",
+   "name": "Pasta, white, boiled",
+   "group": "carb",
+   "per100g": {
+    "protein": 5.5,
+    "fat": 0.8,
+    "carbs": 37.2,
+    "kcal": 169.0,
+    "fibre": 2.5
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-1129",
+   "sourceName": "Pasta, white, dried, boiled in unsalted water",
+   "sourceNote": "Including pasta tubes, shells, bows and macaroni. Calculated from pasta, white, dried, raw using 106.3% weight gain"
+  },
+  {
+   "id": "cofid:13-490",
+   "name": "Potatoes, boiled",
+   "group": "carb",
+   "per100g": {
+    "protein": 1.8,
+    "fat": 0.1,
+    "carbs": 17.5,
+    "kcal": 74.0,
+    "fibre": 1.6
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-490",
+   "sourceName": "Potatoes, old, boiled in unsalted water, flesh only",
+   "sourceNote": "22 samples, autumn and winter, including white and red varieties, pre-packed and loose"
+  },
+  {
+   "id": "cofid:13-495",
+   "name": "New potatoes, boiled",
+   "group": "carb",
+   "per100g": {
+    "protein": 1.8,
+    "fat": 0.1,
+    "carbs": 14.9,
+    "kcal": 68.0,
+    "fibre": 1.8
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-495",
+   "sourceName": "Potatoes, new and salad, boiled in unsalted water, flesh and skin",
+   "sourceNote": "22 samples, including UK grown and imported, pre-packed and loose"
+  },
+  {
+   "id": "cofid:13-463",
+   "name": "Sweet potato, raw",
+   "group": "carb",
+   "per100g": {
+    "protein": 1.2,
+    "fat": 0.3,
+    "carbs": 21.3,
+    "kcal": 87.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-463",
+   "sourceName": "Sweet potato, raw, flesh only",
+   "sourceNote": "Yellow variety"
+  },
+  {
+   "id": "cofid:11-981",
+   "name": "Wholemeal bread",
+   "group": "carb",
+   "per100g": {
+    "protein": 9.4,
+    "fat": 2.5,
+    "carbs": 42.0,
+    "kcal": 217.0,
+    "fibre": 7.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-981",
+   "sourceName": "Bread, wholemeal, average",
+   "sourceNote": "21 samples, sliced and unsliced"
+  },
+  {
+   "id": "cofid:11-970",
+   "name": "Bagel, plain",
+   "group": "carb",
+   "per100g": {
+    "protein": 10.0,
+    "fat": 1.8,
+    "carbs": 57.8,
+    "kcal": 273.0,
+    "fibre": 3.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-970",
+   "sourceName": "Bagels, plain",
+   "sourceNote": "2 brands"
+  },
+  {
+   "id": "cofid:11-925",
+   "name": "Tortilla wrap",
+   "group": "carb",
+   "per100g": {
+    "protein": 7.8,
+    "fat": 5.7,
+    "carbs": 53.9,
+    "kcal": 285.0,
+    "fibre": 3.6
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-925",
+   "sourceName": "Tortilla, wheat, soft",
+   "sourceNote": "8 samples, 6 products"
+  },
+  {
+   "id": "cofid:11-822",
+   "name": "Rye crispbread",
+   "group": "carb",
+   "per100g": {
+    "protein": 8.6,
+    "fat": 1.4,
+    "carbs": 63.4,
+    "kcal": 284.0,
+    "fibre": 20.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "11-822",
+   "sourceName": "Crispbread, rye",
+   "sourceNote": "5 samples, 2 products, Ryvita original and Ryvita dark"
+  },
+  {
+   "id": "cofid:13-657",
+   "name": "Red lentils, dry",
+   "group": "carb",
+   "per100g": {
+    "protein": 25.6,
+    "fat": 1.8,
+    "carbs": 51.2,
+    "kcal": 311.0,
+    "fibre": 17.4
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-657",
+   "sourceName": "Lentils, red, split, dried, raw",
+   "sourceNote": "10 samples, 10 products, as purchased"
+  },
+  {
+   "id": "cofid:17-050",
+   "name": "Honey",
+   "group": "carb",
+   "per100g": {
+    "protein": 0.4,
+    "fat": 0.0,
+    "carbs": 76.4,
+    "kcal": 288.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "17-050",
+   "sourceName": "Honey",
+   "sourceNote": "8 samples; assorted types"
+  },
+  {
+   "id": "cofid:14-318",
+   "name": "Banana",
+   "group": "fruit",
+   "per100g": {
+    "protein": 1.2,
+    "fat": 0.1,
+    "carbs": 20.3,
+    "kcal": 81.0,
+    "fibre": 1.4
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-318",
+   "sourceName": "Bananas, flesh only",
+   "sourceNote": "11 samples, including Fairtrade and organic, pre-packed and loose"
+  },
+  {
+   "id": "cofid:14-325",
+   "name": "Blueberries",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.9,
+    "fat": 0.2,
+    "carbs": 9.1,
+    "kcal": 40.0,
+    "fibre": 1.5
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-325",
+   "sourceName": "Blueberries",
+   "sourceNote": "21 samples, summer and winter, UK grown and imported"
+  },
+  {
+   "id": "cofid:14-324",
+   "name": "Strawberries",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.6,
+    "fat": 0.5,
+    "carbs": 6.1,
+    "kcal": 30.0,
+    "fibre": 3.8
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-324",
+   "sourceName": "Strawberries, raw",
+   "sourceNote": "19 samples, summer and autumn, UK grown and imported, including Elsanta, Sonata, Ava, Portola and unspecified varieties"
+  },
+  {
+   "id": "cofid:14-375",
+   "name": "Raspberries",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.8,
+    "fat": 0.3,
+    "carbs": 5.1,
+    "kcal": 25.0,
+    "fibre": 3.7
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-375",
+   "sourceName": "Raspberries, raw",
+   "sourceNote": "11 samples, mixture of UK and imported"
+  },
+  {
+   "id": "cofid:14-319",
+   "name": "Apple",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.6,
+    "fat": 0.5,
+    "carbs": 11.6,
+    "kcal": 51.0,
+    "fibre": 1.2
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-319",
+   "sourceName": "Apples, eating, raw, flesh and skin",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported, pre-packed and loose, including Gala, Braeburn, Golden Delicious, Pink Lady, Cox and Granny Smith"
+  },
+  {
+   "id": "cofid:14-350",
+   "name": "Grapes",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.7,
+    "fat": 0.2,
+    "carbs": 16.1,
+    "kcal": 65.0,
+    "fibre": 1.3
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-350",
+   "sourceName": "Grapes, average",
+   "sourceNote": "Average of green (14-322) and red grapes (14-323)"
+  },
+  {
+   "id": "cofid:14-371",
+   "name": "Kiwi",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.8,
+    "fat": 0.9,
+    "carbs": 8.6,
+    "kcal": 44.0,
+    "fibre": 2.7
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-371",
+   "sourceName": "Kiwi fruit, flesh only, raw",
+   "sourceNote": "11 samples, imported. Including flesh and seeds"
+  },
+  {
+   "id": "cofid:14-376",
+   "name": "Pineapple",
+   "group": "fruit",
+   "per100g": {
+    "protein": 0.5,
+    "fat": 0.1,
+    "carbs": 11.4,
+    "kcal": 45.0,
+    "fibre": 1.2
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-376",
+   "sourceName": "Pineapple, flesh only, raw",
+   "sourceNote": "11 samples, imported, whole and prepacked chunks"
+  },
+  {
+   "id": "cofid:13-502",
+   "name": "Broccoli, raw",
+   "group": "veg",
+   "per100g": {
+    "protein": 4.3,
+    "fat": 0.6,
+    "carbs": 3.2,
+    "kcal": 34.0,
+    "fibre": 4.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-502",
+   "sourceName": "Broccoli, green, raw",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported, pre-packed and loose, Calabrese"
+  },
+  {
+   "id": "cofid:13-521",
+   "name": "Baby spinach",
+   "group": "veg",
+   "per100g": {
+    "protein": 2.6,
+    "fat": 0.6,
+    "carbs": 0.2,
+    "kcal": 16.0,
+    "fibre": 1.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-521",
+   "sourceName": "Spinach, baby, raw",
+   "sourceNote": "16 samples, autumn and winter, UK grown and imported"
+  },
+  {
+   "id": "cofid:13-514",
+   "name": "Green beans, raw",
+   "group": "veg",
+   "per100g": {
+    "protein": 2.1,
+    "fat": 0.4,
+    "carbs": 3.1,
+    "kcal": 24.0,
+    "fibre": 3.4
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-514",
+   "sourceName": "Beans, green, raw",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported, pre-packed and loose, including dwarf, fine and extra fine, not runner bean"
+  },
+  {
+   "id": "cofid:13-517",
+   "name": "Tomatoes",
+   "group": "veg",
+   "per100g": {
+    "protein": 0.5,
+    "fat": 0.1,
+    "carbs": 3.0,
+    "kcal": 14.0,
+    "fibre": 1.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-517",
+   "sourceName": "Tomatoes, standard, raw",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported, 'on the vine' and loose"
+  },
+  {
+   "id": "cofid:13-523",
+   "name": "Cucumber",
+   "group": "veg",
+   "per100g": {
+    "protein": 1.0,
+    "fat": 0.6,
+    "carbs": 1.2,
+    "kcal": 14.0,
+    "fibre": 0.7
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-523",
+   "sourceName": "Cucumber, raw, flesh and skin",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported"
+  },
+  {
+   "id": "cofid:13-318",
+   "name": "Green pepper",
+   "group": "veg",
+   "per100g": {
+    "protein": 0.8,
+    "fat": 0.3,
+    "carbs": 2.6,
+    "kcal": 15.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-318",
+   "sourceName": "Peppers, capsicum, green, raw",
+   "sourceNote": "Stalk and seeds removed"
+  },
+  {
+   "id": "cofid:13-499",
+   "name": "Onion",
+   "group": "veg",
+   "per100g": {
+    "protein": 1.0,
+    "fat": 0.1,
+    "carbs": 8.0,
+    "kcal": 35.0,
+    "fibre": 2.2
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-499",
+   "sourceName": "Onions, raw",
+   "sourceNote": "22 samples, autumn and winter, UK grown and imported, pre-packed and loose"
+  },
+  {
+   "id": "cofid:13-505",
+   "name": "Mushrooms",
+   "group": "veg",
+   "per100g": {
+    "protein": 1.0,
+    "fat": 0.2,
+    "carbs": 0.3,
+    "kcal": 7.0,
+    "fibre": 0.7
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-505",
+   "sourceName": "Mushrooms, white, raw",
+   "sourceNote": "11 samples, closed cap and button, UK grown and imported, pre-packed and loose"
+  },
+  {
+   "id": "cofid:13-536",
+   "name": "Peas, frozen, boiled",
+   "group": "veg",
+   "per100g": {
+    "protein": 5.5,
+    "fat": 0.7,
+    "carbs": 11.2,
+    "kcal": 70.0,
+    "fibre": 5.5
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-536",
+   "sourceName": "Peas, frozen, boiled in unsalted water",
+   "sourceNote": "Calculated from raw using a weight loss of 3.8%"
+  },
+  {
+   "id": "cofid:13-497",
+   "name": "Carrots, boiled",
+   "group": "veg",
+   "per100g": {
+    "protein": 0.5,
+    "fat": 0.5,
+    "carbs": 6.0,
+    "kcal": 29.0,
+    "fibre": 2.8
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "13-497",
+   "sourceName": "Carrots, old, boiled in unsalted water",
+   "sourceNote": "As raw, boiled for 5-10 minutes"
+  },
+  {
+   "id": "cofid:17-038",
+   "name": "Olive oil",
+   "group": "fat",
+   "per100g": {
+    "protein": 0.0,
+    "fat": 99.9,
+    "carbs": 0.0,
+    "kcal": 899.0,
+    "fibre": 0.0
+   },
+   "trace": [
+    "protein"
+   ],
+   "source": "CoFID 2021",
+   "sourceRef": "17-038",
+   "sourceName": "Oil, olive",
+   "sourceNote": "Mean of 35 samples; including virgin and extra virgin olive oil"
+  },
+  {
+   "id": "cofid:14-892",
+   "name": "Peanut butter, smooth",
+   "group": "fat",
+   "per100g": {
+    "protein": 22.8,
+    "fat": 51.8,
+    "carbs": 13.1,
+    "kcal": 607.0,
+    "fibre": 6.6
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-892",
+   "sourceName": "Peanut butter, smooth",
+   "sourceNote": "10 samples, 3 brands"
+  },
+  {
+   "id": "cofid:14-896",
+   "name": "Almonds",
+   "group": "fat",
+   "per100g": {
+    "protein": 21.2,
+    "fat": 49.9,
+    "carbs": 5.3,
+    "kcal": 554.0,
+    "fibre": 12.5
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-896",
+   "sourceName": "Almonds, whole kernels",
+   "sourceNote": "Literature sources, Prunus dulcis"
+  },
+  {
+   "id": "cofid:14-879",
+   "name": "Walnuts",
+   "group": "fat",
+   "per100g": {
+    "protein": 14.7,
+    "fat": 68.5,
+    "carbs": 3.3,
+    "kcal": 688.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-879",
+   "sourceName": "Walnuts, kernel only",
+   "sourceNote": "10 samples"
+  },
+  {
+   "id": "cofid:14-386",
+   "name": "Avocado",
+   "group": "fat",
+   "per100g": {
+    "protein": 1.8,
+    "fat": 17.4,
+    "carbs": 1.8,
+    "kcal": 171.0,
+    "fibre": 3.1
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "14-386",
+   "sourceName": "Avocado, Hass, flesh only",
+   "sourceNote": "11 samples, imported, Hass variety, ripe and ripen at home"
+  },
+  {
+   "id": "cofid:17-685",
+   "name": "Butter",
+   "group": "fat",
+   "per100g": {
+    "protein": 0.6,
+    "fat": 82.2,
+    "carbs": 0.6,
+    "kcal": 744.0,
+    "fibre": 0.0
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "17-685",
+   "sourceName": "Butter, salted",
+   "sourceNote": "Average of UK/Irish, Danish, French, New Zealand"
+  },
+  {
+   "id": "cofid:17-491",
+   "name": "Dark chocolate (36-50%)",
+   "group": "fat",
+   "per100g": {
+    "protein": 5.0,
+    "fat": 28.0,
+    "carbs": 63.5,
+    "kcal": 510.0,
+    "fibre": null
+   },
+   "trace": [],
+   "source": "CoFID 2021",
+   "sourceRef": "17-491",
+   "sourceName": "Chocolate, plain",
+   "sourceNote": "6 bars, 3 brands; 36-50% cocoa solids"
+  }
+ ]
+}

@@ -53,6 +53,7 @@ create table client (
   units           text not null default 'metric' check (units in ('metric', 'imperial')),
   started_on      date,
   tier_id         uuid references coaching_tier(id),      -- decides which check-in and habits they get
+  show_weight_aim boolean not null default true,          -- Rhys can keep the weight trend aim off a client's roadmap
   archived_at     timestamptz,
   retention_until date,                                         -- set on archive (see retention policy)
   created_at      timestamptz not null default now()
@@ -292,24 +293,51 @@ create table nutrition_log (                          -- client-reported daily t
   primary key (client_id, day)
 );
 
-create table food (                                   -- composition data, sourced only
+create type food_group as enum ('protein', 'dairy', 'carb', 'fruit', 'veg', 'fat');
+create table food (                                   -- composition data, sourced only. Never typed in from memory.
   id              uuid primary key,
+  coach_id        uuid references coach(user_id),    -- null for CoFID rows (shared); set for a coach's label foods
   name            text not null,
-  per_100g_kcal   numeric(6,1), protein_g numeric(5,2), carbs_g numeric(5,2), fat_g numeric(5,2), fibre_g numeric(5,2),
-  source          text not null,                     -- 'CoFID 2021 (OGL v3)', 'USDA FDC (CC0) #id', 'label'
-  source_ref      text not null
+  food_group      food_group not null,                -- swaps stay inside a group
+  per_100g_kcal   numeric(6,1) not null, protein_g numeric(5,2) not null, carbs_g numeric(5,2) not null, fat_g numeric(5,2) not null,
+  fibre_g         numeric(5,2),
+  source          text not null check (source in ('CoFID 2021', 'label')),
+  source_ref      text not null check (length(trim(source_ref)) > 0),  -- CoFID food code, or brand and pack for a label
+  source_note     text,                                -- e.g. which CoFID values were "Tr" (trace, stored as 0)
+  check ((source = 'CoFID 2021') = (coach_id is null)),
+  -- label values must roughly add up (4/4/9 within max(20 kcal, 15%)): catches typos before they reach a plan
+  check (source <> 'label' or abs(per_100g_kcal - (protein_g * 4 + carbs_g * 4 + fat_g * 9))
+                               <= greatest(20, per_100g_kcal * 0.15))
 );
 create table meal_plan_version (
   id uuid primary key, client_id uuid not null references client(id), version int not null,
-  status version_status not null default 'draft', effective_from date, unique (client_id, version)
+  status version_status not null default 'draft', effective_from date, published_at timestamptz,
+  note text,                                           -- shown above the plan
+  unique (client_id, version)
 );
+create unique index meal_plan_one_draft on meal_plan_version (client_id) where status = 'draft';
+create unique index meal_plan_one_live on meal_plan_version (client_id) where status = 'published';
 create table meal (
   id uuid primary key, meal_plan_version_id uuid not null references meal_plan_version(id),
-  client_id uuid not null references client(id), position int not null, title text not null, method text
+  client_id uuid not null references client(id),
+  day_type text not null check (day_type in ('training', 'rest')),   -- matches nutrition_target day types
+  position int not null, title text not null, time_of_day text, note text
 );
 create table meal_item (
-  meal_id uuid references meal(id), food_id uuid references food(id), grams numeric(6,1) not null,
-  primary key (meal_id, food_id)
+  meal_id uuid not null references meal(id), client_id uuid not null references client(id),
+  position int not null, food_id uuid not null references food(id), grams numeric(6,1) not null check (grams > 0),
+  primary key (meal_id, position)
+);
+-- A client's swap of one item for a same-group food. Kept against the meal and item position so it carries
+-- over to a new version if that meal and item are still there; dropped otherwise.
+create table meal_swap (
+  client_id uuid not null references client(id),
+  meal_id uuid not null references meal(id),
+  position int not null,
+  food_id uuid not null references food(id),
+  grams numeric(6,1) not null check (grams > 0),
+  created_at timestamptz not null default now(),
+  primary key (client_id, meal_id, position)
 );
 
 -- ───────────────────────── body metrics, habits, check-ins ─────────────────────────
@@ -402,9 +430,25 @@ create table media (
 );
 
 -- ───────────────────────── roadmap, messaging, automation ─────────────────────────
+create type phase_kind as enum ('fat_loss', 'diet_break', 'maintenance', 'growth', 'prep', 'recovery');
 create table roadmap_phase (
-  id uuid primary key, client_id uuid not null references client(id), position int not null,
-  title text not null, goal text, starts_on date, ends_on date, status text not null default 'planned'
+  id uuid primary key, client_id uuid not null references client(id),
+  title text not null, kind phase_kind not null, goal text,
+  starts_on date not null, weeks int not null check (weeks between 1 and 52)
+  -- done / now / next is worked out from today's date, never stored
+);
+create type aim_kind as enum ('sessions', 'nutrition', 'steps', 'weight', 'checkins', 'lift');
+-- What "on track" means for a phase. Status is worked out from logged data (last two full weeks), not stored.
+create table roadmap_aim (
+  id uuid primary key, phase_id uuid not null references roadmap_phase(id) on delete cascade,
+  client_id uuid not null references client(id), kind aim_kind not null,
+  days_per_week int, steps_per_day int,                       -- nutrition, steps
+  min_pct_per_week numeric(4,2), max_pct_per_week numeric(4,2), -- weight, % of bodyweight
+  exercise_id uuid references exercise(id), target_kg numeric(6,2), target_reps int,  -- lift
+  check (kind <> 'nutrition' or days_per_week between 1 and 7),
+  check (kind <> 'steps' or steps_per_day > 0),
+  check (kind <> 'weight' or (min_pct_per_week is not null and max_pct_per_week >= min_pct_per_week)),
+  check (kind <> 'lift' or (exercise_id is not null and target_kg > 0 and target_reps > 0))
 );
 
 create table message (
@@ -632,6 +676,57 @@ create policy goal_coach on client_goal using (app_role() = 'coach' and can_acce
   with check (app_role() = 'coach' and can_access_client(client_id));
 create policy goal_client_read on client_goal for select using (app_role() = 'client' and can_access_client(client_id));
 
+-- Roadmaps and meal plans. Rhys writes; the client reads their own. The weight aim is left out at the
+-- database for a client Rhys has hidden it from, so it can't leak through any API that forgets to filter.
+create or replace function shows_weight(cid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$ select coalesce((select show_weight_aim from client where id = cid), true) $$;
+create or replace function client_sees_meal(mid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select exists (select 1 from meal m join meal_plan_version v on v.id = m.meal_plan_version_id
+                 where m.id = mid and v.status in ('published', 'superseded'))
+$$;
+alter table roadmap_phase enable row level security;          alter table roadmap_phase force row level security;
+create policy rp_coach on roadmap_phase using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy rp_client_read on roadmap_phase for select using (app_role() = 'client' and can_access_client(client_id));
+alter table roadmap_aim enable row level security;            alter table roadmap_aim force row level security;
+create policy ra_coach on roadmap_aim using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id)
+              and exists (select 1 from roadmap_phase p where p.id = phase_id and p.client_id = roadmap_aim.client_id));
+create policy ra_client_read on roadmap_aim for select
+  using (app_role() = 'client' and can_access_client(client_id) and (kind <> 'weight' or shows_weight(client_id)));
+alter table food enable row level security;                   alter table food force row level security;
+create policy food_read_cofid on food for select using (coach_id is null and app_role() in ('coach', 'client'));
+create policy food_label_coach on food using (coach_id is not null and is_my_coach_row(coach_id))
+  with check (source = 'label' and is_my_coach_row(coach_id));
+create policy food_label_client_read on food for select using (coach_id = (select c.coach_id from my_client() c));
+-- no policy writes CoFID rows: they're loaded by the migration from the extracted file, nothing else
+alter table meal_plan_version enable row level security;      alter table meal_plan_version force row level security;
+create policy mpv_coach on meal_plan_version using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy mpv_client_read on meal_plan_version for select
+  using (app_role() = 'client' and can_access_client(client_id) and status in ('published', 'superseded'));
+alter table meal enable row level security;                   alter table meal force row level security;
+create policy meal_coach on meal using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id)
+              and exists (select 1 from meal_plan_version v where v.id = meal_plan_version_id and v.client_id = meal.client_id));
+create policy meal_client_read on meal for select using (app_role() = 'client' and can_access_client(client_id) and client_sees_meal(id));
+alter table meal_item enable row level security;              alter table meal_item force row level security;
+create policy mi_coach on meal_item using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id)
+              and exists (select 1 from meal m where m.id = meal_id and m.client_id = meal_item.client_id));
+create policy mi_client_read on meal_item for select using (app_role() = 'client' and can_access_client(client_id) and client_sees_meal(meal_id));
+alter table meal_swap enable row level security;              alter table meal_swap force row level security;
+-- the client swaps within their own published plan; the API also checks the food is in the same group
+create policy ms_client on meal_swap using (app_role() = 'client' and can_access_client(client_id))
+  with check (app_role() = 'client' and can_access_client(client_id) and client_sees_meal(meal_id)
+              and exists (select 1 from meal m where m.id = meal_id and m.client_id = meal_swap.client_id));
+create policy ms_coach_read on meal_swap for select using (app_role() = 'coach' and can_access_client(client_id));
+
+-- Roadmap and meal plan policies verified 2026-12-05 on PGlite (30 checks): a client reads only the live meal plan,
+-- never a draft; reads CoFID plus their own coach's label foods; swaps only inside their live plan; can't edit the plan,
+-- the roadmap or its aims; never gets the weight aim when Rhys has hidden it (Rhys still does); label foods that don't
+-- add up or name no product are rejected; nobody but the migration writes CoFID rows; one live plan per client.
 -- From Rhys policies verified 2026-12-05 on PGlite: Level 1 and Level 2 clients each read only what reaches
 -- them (everyone, their tier, or them by name) from their own coach; taken-down announcements vanish; a file
 -- attached to an announcement opens for whoever got it; clients see no audience rows, can't send announcements

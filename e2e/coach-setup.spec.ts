@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Questions & habits" })).toBeVisible();
 });
 
-test("Rhys adds a question, publishes, and a Level 2 client gets it", async ({ page }) => {
-  await page.getByRole("tab", { name: /Level 2/ }).click();
+test("Rhys adds a question, publishes, and a client on The Standard gets it", async ({ page }) => {
+  await page.getByRole("tab", { name: /The Standard/ }).click();
   await page.getByRole("button", { name: "+ Written" }).first().click();
   await page.getByPlaceholder("What do you want to ask?").fill("How was the new split?");
 
@@ -26,7 +26,7 @@ test("Rhys adds a question, publishes, and a Level 2 client gets it", async ({ p
 });
 
 test("a draft never reaches the client", async ({ page }) => {
-  await page.getByRole("tab", { name: /Level 2/ }).click();
+  await page.getByRole("tab", { name: /The Standard/ }).click();
   await page.getByRole("button", { name: "+ Written" }).first().click();
   await page.getByPlaceholder("What do you want to ask?").fill("Draft only question");
   await page.goto("/client/check-in");
@@ -41,15 +41,15 @@ test("moving a client to another tier changes their habits", async ({ page }) =>
   await expect(habits).not.toContainText("Water");
 
   await page.goto("/coach/setup");
-  await page.getByRole("tab", { name: /Level 2/ }).click();
-  await page.getByLabel("Move Jamie Reid to another tier").selectOption({ label: "Move to Level 1" });
+  await page.getByRole("tab", { name: /The Standard/ }).click();
+  await page.getByLabel("Move Jamie Reid to another tier").selectOption({ label: "Move to The Foundation" });
   await page.goto("/client");
   await expect(habits).toContainText("Water");
   await expect(habits).not.toContainText("Creatine");
 });
 
 test("habit changes publish the same way", async ({ page }) => {
-  await page.getByRole("tab", { name: /Level 2/ }).click();
+  await page.getByRole("tab", { name: /The Standard/ }).click();
   await page.getByRole("tab", { name: /Daily habits/ }).click();
   await page.getByRole("button", { name: /Add a habit/ }).click();
   await page.getByLabel(/^Habit \d+$/).last().fill("Walk after dinner");

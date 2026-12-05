@@ -87,6 +87,15 @@ await shot(p, "29-client-from-rhys");
 await p.goto(`${base}/client/progress`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
 await shot(p, "30-client-progress");
 if (!only || only.test("31")) await p.screenshot({ path: `${out}/31-client-progress-full-${theme}.png`, fullPage: true });
+
+// roadmap and food
+await p.evaluate(() => { localStorage.removeItem("rdh:demo:roadmaps:v1"); localStorage.removeItem("rdh:demo:meal-plans:v1"); });
+await p.goto(`${base}/client/roadmap`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "33-client-roadmap");
+await p.goto(`${base}/client/food`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "34-client-food");
+await p.getByRole("button", { name: "Swap Porridge oats, dry" }).click(); await p.waitForTimeout(700);
+await shot(p, "35-client-food-swap");
 await mctx.close();
 
 // coach
@@ -103,7 +112,7 @@ await shot(c, "21-coach-command-palette");
 await c.keyboard.press("Escape");
 await c.goto(`${base}/coach/setup`, { waitUntil: "networkidle" });
 await c.evaluate(() => localStorage.removeItem("rdh:demo:coach-setup:v1")); await c.reload({ waitUntil: "networkidle" });
-await c.getByRole("tab", { name: /Level 2/ }).click(); await c.waitForTimeout(600);
+await c.getByRole("tab", { name: /The Standard/ }).click(); await c.waitForTimeout(600);
 await shot(c, "22-coach-setup-checkin");
 await c.getByRole("button", { name: "Energy", exact: true }).first().click(); await c.waitForTimeout(500);
 await shot(c, "23-coach-setup-question");
@@ -121,5 +130,10 @@ await shot(c, "28-coach-exercise-swaps");
 await c.goto(`${base}/coach/updates`, { waitUntil: "networkidle" });
 await c.evaluate(() => localStorage.removeItem("rdh:demo:from-rhys:v1")); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(600);
 await shot(c, "32-coach-announcements");
+await c.goto(`${base}/coach/plans`, { waitUntil: "networkidle" });
+await c.evaluate(() => { localStorage.removeItem("rdh:demo:roadmaps:v1"); localStorage.removeItem("rdh:demo:meal-plans:v1"); }); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(600);
+await shot(c, "36-coach-roadmap");
+await c.goto(`${base}/coach/plans?tab=meals`, { waitUntil: "networkidle" }); await c.waitForTimeout(600);
+await shot(c, "37-coach-meal-plan");
 await dctx.close(); await b.close();
 console.log(errs.length ? "CONSOLE ERRORS:\n" + errs.join("\n") : "no console errors");

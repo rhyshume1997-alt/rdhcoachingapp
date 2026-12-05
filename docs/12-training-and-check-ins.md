@@ -1,4 +1,4 @@
-# 12 · Short-on-time sessions, demos, calculator, notes and check-ins
+# 12 · Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps and meal plans
 
 Added after the Phase 0 review. Each feature is in the prototype with synthetic data and tests.
 
@@ -116,7 +116,7 @@ Question types are number, 1–10 scale, pick one, and written. A number can be 
 **Where:** `/coach/setup`, "Questions & habits" in the coach rail (or ⌘K, "Edit check-in questions").
 
 **Tiers:**
-- Rhys names the tiers (the prototype starts with Level 1, 2 and 3) and moves clients between them.
+- Rhys names the tiers and moves clients between them. There are six: The Foundation, The Standard, The Performer, The Athlete, The Prep and The Inner Circle (the last three are suggestions, all editable).
 - A new tier can start blank or as a copy of another. It reaches nobody until it's published.
 - A tier with clients on it can't be deleted.
 
@@ -191,9 +191,54 @@ The "addictive" part is meant to come from Rhys noticing things and the client s
 
 **Logic:** `src/domain/coaching/broadcasts.ts` (audiences, who sees what, PDF checks, win suggestions) and `src/domain/engagement/progress.ts` (then and now, goals, milestones). There are 12 tests in `broadcasts-progress.test.ts`. The prototype keeps it in localStorage, and PDFs in IndexedDB (`rdh-demo-files`). Starter announcements, PDFs, goals and timeline are synthetic placeholders in `src/prototype/from-rhys.ts`.
 
+## 9. Roadmaps: is it working?
+
+Rhys plans each client's year as phases (fat loss, diet break, maintenance, growth, prep, recovery), each with a start date, a length in weeks and a line on what it's for. Each phase has aims, and the app checks them against what the client has actually logged.
+
+| Aim | On track | Close | Off track |
+|---|---|---|---|
+| Planned sessions | 90%+ of what was planned | 75–89% | under 75% |
+| Days on their numbers | at or above Rhys's days a week | one day short | more than that |
+| Daily steps | 95%+ of the aim | 80–94% | under 80% |
+| Weight trend (needs 3 weeks of weigh-ins) | inside the planned % of bodyweight a week | within 0.15% a week of the range | further out, including dropping faster than planned |
+| Check-ins | all in | one missed | more |
+| A lift | on pace for the target by the end of the phase (estimated 1RM, ≤12-rep sets) | a bit behind | well behind |
+
+**Rules:**
+- It's judged on the last two full weeks, so one off day changes nothing.
+- Nothing is judged in the first two weeks of a phase ("Too early to tell").
+- Sessions are capped at the number planned. Training extra never counts for more.
+- Weight dropping faster than planned is off track, and the copy says so. It's never praised.
+- Rhys can hide the weight aim per client. It's then filtered out in Postgres for that client (`roadmap_aim` policy), not just hidden on screen.
+- Status colours are calm (on), muted (close) and attention (off). Blue stays for actions.
+
+**Client (`/client/roadmap`).** Opens from the phase strip on Today. It shows the current phase with "week 6 of 16", an overall line (On track / Mostly on track / Needs a look / Too early to tell), each aim with the number behind it and one line in Rhys's voice ("About 1,300 short a day. A 15 minute walk covers it."), then every phase, done, now and next.
+
+**Coach (`/coach/plans`).** Pick a client. The status panel at the top shows the same assessment, with the weight aim marked if it's hidden from the client. Below it Rhys edits phases (name, type, start, weeks, what it's for), opens a phase to set its aims, adds or removes phases, and gets told if two overlap ("Mini cut runs into Growth block 3."). A client with no roadmap gets a **Start a roadmap** button with sensible aims for the phase type.
+
+**Logic:** `src/domain/coaching/roadmap.ts`. Demo roadmaps for Jamie (on The Standard, mostly on track) and Callum (needs a look) are in `src/prototype/plans.ts`.
+
+## 10. Meal plans
+
+Rhys builds each client a plan for training days and rest days. Every food comes from CoFID 2021 (the UK government's food composition data) or from a packet label Rhys types in. Nothing is typed from memory.
+
+**Coach (`/coach/plans?tab=meals`).**
+- Meals with a name and time; each item is a food and grams, showing its macros and its CoFID code.
+- The day's totals sit against the client's targets, with "Within range" or "14g under" per macro. Tolerance is ±10g protein, ±15g carbs and ±5g fat.
+- **Copy rest day / training day** copies the other day's meals to start from.
+- Edits save as a draft. The client keeps the live version until Rhys publishes. Publishing shows problems first: a missing food or 0g blocks it; being off target is a warning Rhys can publish past.
+- **Add a food from a label** for branded things CoFID doesn't have, like whey. The calories must roughly add up from the macros (4/4/9, within 15% or 20 kcal), and the product must be named, so a typo can't get into a plan. The same check is in the database.
+- The client's swaps are listed so Rhys can see what they actually eat.
+
+**Client (`/client/food`, the Food tab).** The plan for training or rest day, totals against their numbers and each meal's items. **Swap** on an item lists foods from the same group with the amount worked out so the main macro stays the same (protein for protein foods, carbs for carbs, fat for fats; veg is gram for gram). It rounds to 5g and shows what else changes ("+3g protein, −2g fat · +12 kcal"). A swap stays until the client goes **Back to Rhys's plan**.
+
+**Data:** `scripts/cofid-extract.py` pulls 60 foods from the CoFID 2021 spreadsheet into `src/data/cofid-foods.json`, with the file's sha256. "Tr" (trace) is stored as 0 and noted; a food with "N" (not measured) for a main macro is refused. Logic is in `src/domain/nutrition/meal-plans.ts` and `foods.ts`. Jamie's demo plan lands within tolerance on both days.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
 - Video check-ins. The `checkin_video` kind exists in the schema; upload size and cost are decided first.
 - Setting goals from the coach side. The table (`client_goal`) and the client view are built; in the prototype the goals are fixed. They'll go on the client panel in Phase 1.
+- Recipes built from sourced foods, a shopping list from the plan, and clients searching foods to log. See D-9 and D-23.
+- Roadmap status feeding the coach queue ("3 clients need a look"). The logic is there; the queue is Phase 1.
 - Read receipts for Rhys ("seen by 9 of 12") and push notifications for announcements. See D-20.
