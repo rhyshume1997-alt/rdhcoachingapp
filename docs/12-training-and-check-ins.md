@@ -1,4 +1,4 @@
-# 12 · Training, check-ins, roadmaps, meal plans, onboarding and highlights
+# 12 · Training, check-ins, roadmaps, meal plans, onboarding, highlights and reminders
 
 Added after the Phase 0 review. Each feature is in the prototype with synthetic data and tests.
 
@@ -247,19 +247,20 @@ After that they sign in at `/login` with Face ID or fingerprint, or a one-time e
 
 | Step | What happens |
 |---|---|
-| Watch this first | Rhys's welcome video for this client (Loom, YouTube or Vimeo, loads only on tap) and a personal line from Rhys |
+| Watch this first | Rhys's general welcome video (on the step, everyone gets it), then a personal one just for this client, and a personal line from Rhys. Loom, YouTube or Vimeo, each loads only on tap |
 | Tell us your name | Name and kg or lb |
 | Put the app on your phone | The right three steps for iPhone or Android, or an **Install now** button where the phone offers one. It's skipped if they're already in the installed app |
+| Turn on reminders | Asks the phone for permission from a tap (never on its own). On iPhone it says to add the app to the home screen first, because iPhones only allow notifications from home-screen apps |
 | Have a look round | A tour of Today: a ring goes round each part in turn, with one line on what it does (today, the plan, numbers, habits, then each tab). The page can't be tapped by accident during it. Esc or **Skip tour** ends it |
 | Log a practice set | A pretend set with the real buttons and the real haptic. Nothing is saved |
 | Your check-in day | From their tier's live check-in: the day, how many questions, photos, and that Rhys reads every one |
 
-Until they're done, Today shows a **Start here · 2 of 6** card. It doesn't nag beyond that.
+Until they're done, Today shows a **Start here · 2 of 7** card. If it stalls for 2 days they get one nudge, and a second 2 days later at most (section 13).
 
 **Rhys's side (`/coach/onboarding`).**
 - **Clients:** who's invited, who's joined, how far each has got, with the date each step was done. For each client:
   - make or remake the invite link and copy it
-  - add a welcome video (Loom, YouTube or Vimeo; anything else is refused in plain English)
+  - add a personal video just for them (Loom, YouTube or Vimeo; anything else is refused in plain English). The general one goes on the "Watch this first" step and everyone gets it
   - write the line that shows with it
   - **See it as Jamie** opens the client view
 - **Steps for everyone:** reorder the steps, switch built-in ones off, edit the words (160 characters max, one thing per step), add a video to any step, or add your own ("Book your first call"). Changes show straight away for anyone who hasn't done that step yet.
@@ -281,6 +282,49 @@ Below the PRs on the completion screen is a short list of true, good things abou
 
 **Never:** extra volume, extra sessions, bodyweight or a lower weight. Technique sets and warm-ups don't count. There are no made-up compliments.
 
+## 13. Reminders and automations
+
+Rhys decides what goes out on its own, when, and in what words (`/coach/automations`). Clients see what's been sent and their own settings under the bell on Today (`/client/reminders`). Logic: `src/domain/coaching/automations.ts` (18 tests).
+
+**To clients, on a schedule** (default time in brackets):
+
+| Reminder | When | On by default |
+|---|---|---|
+| Check-in tomorrow | The evening before their tier's check-in day (19:00) | Yes |
+| Check-in day | On the day, if it's not in (09:00). Clients can't turn this one off | Yes |
+| Check-in still open | The day after, if it's still not in (10:00). Once | Yes |
+| Training day | Days with a session planned, if it's not done (08:00). Never on rest days | Yes |
+| Habits | If some of today's habits aren't ticked (20:00) | No |
+| Finish setting up | Start here not finished and nothing done for 2 days (18:00). Twice at most | Yes |
+
+**To clients, when Rhys does something:** a check-in reply, an announcement/file/win reaching them, a new programme, meal plan or roadmap.
+
+**To Rhys:** one morning notification (08:30) listing everyone who needs him, never one per client:
+- check-in late (the day after it was due)
+- gone quiet (no session for 5 days)
+- stuck getting started (invite not opened, or Start here untouched, for 3 days)
+- phase ending within 10 days with nothing planned after it
+
+Rhys can switch each one off and change the days.
+
+**Rules that always apply, whatever's switched on:**
+- At most 2 scheduled reminders a day per client. When there are more, check-in ones win. What Rhys sends himself doesn't count.
+- Nothing in the client's quiet hours (21:30 to 07:30 unless they change it). A reminder that would land then is dropped, not saved up.
+- Paused clients get nothing automatic. Clients who haven't joined get nothing in the app. People still on Start here get only the nudge.
+- Never asks for extra sessions or more volume, and no streak threats. The wording check refuses "streak", "don't miss" and "last chance".
+- No health data in the words: weights, kcal and macros are refused, because notifications show on the lock screen. Placeholders come from a fixed list: `{first}`, `{day}`, `{minutes}`, `{session}`, `{step}`, `{left}`, `{what}`, `{count}`.
+- A reminder with a wording problem is held back until it's fixed, so a half-typed edit never goes out.
+- Each one goes by notification if the person allowed it on their phone. Otherwise it goes by email where Rhys ticked "email it", or it just waits in the app's list.
+- Clients can switch off anything except check-in day, and set their own quiet hours.
+
+**Phase 1 (not built yet):**
+- A Vercel cron every 15 minutes runs `dueNow` for each client in their own time zone.
+- Each send is written to `notification` with a dedupe key, so a cron that fires twice sends once.
+- Notifications go by Web Push with VAPID keys (free) and email by Resend (free tier).
+- Tables: `automation`, `notification_pref`, `push_subscription`, `notification` (doc 04).
+
+**In the prototype nothing is sent.** The phone's permission is real and is saved, and the screen says nothing is sent yet. The client's list shows what the rules would have sent this week.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
@@ -289,5 +333,6 @@ Below the PRs on the completion screen is a short list of true, good things abou
 - Recipes built from sourced foods, a shopping list from the plan, and clients searching foods to log. See D-9 and D-23.
 - Roadmap status feeding the coach queue ("3 clients need a look"). The logic is there; the queue is Phase 1.
 - Emailing invites from the app, and real accounts. Both need Phase 1 (Better Auth, Resend). Until then Rhys copies the link into a message.
-- Onboarding steps per tier (one list for everyone for now) and a nudge to Rhys when someone's stuck on a step for 3+ days.
+- Sending for real: the cron, Web Push and Resend (Phase 1).
+- Custom automations of Rhys's own ("two days after a PR, send…"). The built-in ones cover the brief; custom ones need a rule builder and more guard rails.
 - Read receipts for Rhys ("seen by 9 of 12") and push notifications for announcements. See D-20.

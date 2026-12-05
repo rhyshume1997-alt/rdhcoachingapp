@@ -24,6 +24,7 @@ import { Tour, TODAY_TOUR } from "./Tour";
 import { markStep } from "./StartHere";
 import { onboardingStatus } from "@/domain/coaching/onboarding";
 import { useOnboarding } from "@/prototype/onboarding-store";
+import { useBellDot } from "./Reminders";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
@@ -70,6 +71,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
         <Wordmark height={20} />
         <div className="right">
           <ThemeToggle compact />
+          <BellButton />
           <FromRhysButton />
           <div className="avatar" aria-label="Jamie Reid">JR</div>
         </div>
@@ -204,6 +206,16 @@ function FromRhysButton() {
     <Link href="/client/coach" className="icon-btn" aria-label={n ? `From Rhys, ${n} new` : "From Rhys"}>
       <I.chat />
       {n > 0 && <span className="dot" />}
+    </Link>
+  );
+}
+
+function BellButton() {
+  const dot = useBellDot();
+  return (
+    <Link href="/client/reminders" className="icon-btn" aria-label={dot ? "Reminders, new" : "Reminders"}>
+      <I.bell />
+      {dot && <span className="dot" />}
     </Link>
   );
 }

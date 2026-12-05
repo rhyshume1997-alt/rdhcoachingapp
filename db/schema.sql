@@ -603,7 +603,7 @@ create table onboarding_step (
   id              uuid primary key,
   coach_id        uuid not null references coach(user_id),
   position        int not null,
-  kind            text not null check (kind in ('welcome', 'profile', 'install', 'tour', 'practice', 'checkin', 'custom')),
+  kind            text not null check (kind in ('welcome', 'profile', 'install', 'reminders', 'tour', 'practice', 'checkin', 'custom')),
   title           text not null check (length(title) between 1 and 40),
   body            text not null default '' check (length(body) <= 160),
   video_url       text check (video_url is null or video_url like 'https://%'),
@@ -623,6 +623,57 @@ create table client_onboarding_done (
   at              timestamptz not null default now(),
   primary key (client_id, step_id)
 );
+
+-- ───────────────────────── reminders and automations ─────────────────────────
+-- Rhys's automations: one row per kind. The words are checked in the app (no weights, food or answers,
+-- no pressure) and placeholders are filled on the server from a fixed list, so no health data can get in.
+create table automation (
+  coach_id         uuid not null references coach(user_id),
+  kind             text not null check (kind in ('checkin_eve', 'checkin_day', 'checkin_late', 'session_morning', 'habits_evening',
+                     'onboarding_nudge', 'rhys_replied', 'from_rhys', 'plan_changed',
+                     'coach_digest', 'coach_checkin_late', 'coach_quiet', 'coach_onboarding_stuck', 'coach_phase_ending')),
+  enabled          boolean not null default true,
+  send_at          time,
+  days             int check (days between 1 and 30),
+  title            text not null default '' check (length(title) <= 40),
+  body             text not null default '' check (length(body) <= 120),
+  email_if_no_push boolean not null default false,
+  updated_at       timestamptz not null default now(),
+  primary key (coach_id, kind)
+);
+-- A client's own reminder settings. The check-in day reminder can't be switched off.
+create table notification_pref (
+  client_id       uuid primary key references client(id),
+  off             text[] not null default '{}' check (not ('checkin_day' = any (off))),
+  quiet_from      time not null default '21:30',
+  quiet_to        time not null default '07:30',
+  time_zone       text not null default 'Europe/London'
+);
+-- One per device someone allowed notifications on (Web Push). Only the sender reads the keys.
+create table push_subscription (
+  id              uuid primary key,
+  user_id         uuid not null references app_user(id) on delete cascade,
+  endpoint        text not null unique check (endpoint like 'https://%'),
+  p256dh          text not null,
+  auth            text not null,
+  created_at      timestamptz not null default now(),
+  last_ok_at      timestamptz
+);
+-- What went out, as sent. dedupe_key (kind:client:date or kind:client:thing) makes a cron that fires twice harmless.
+-- Written only by the sender's role (the cron job), never by app_rw.
+create table notification (
+  id              uuid primary key,
+  user_id         uuid not null references app_user(id) on delete cascade,
+  client_id       uuid references client(id),
+  kind            text not null,
+  dedupe_key      text not null unique,
+  title           text not null check (length(title) <= 60),
+  body            text not null check (length(body) <= 200),
+  channel         text not null check (channel in ('push', 'email', 'inbox')),
+  sent_at         timestamptz not null default now(),
+  read_at         timestamptz
+);
+create index notification_user_sent on notification (user_id, sent_at desc);
 
 -- ───────────────────────── row level security (defence in depth) ─────────────────────────
 -- The app connects as role app_rw and sets per transaction:
@@ -804,6 +855,27 @@ create policy cod_client on client_onboarding_done using (app_role() = 'client' 
                           and s.coach_id = (select c.coach_id from my_client() c)));
 create policy cod_coach_read on client_onboarding_done for select using (app_role() = 'coach' and can_access_client(client_id));
 -- Invite and onboarding policies verified 2026-12-05 on PGlite: see the note in docs/04-database.md.
+
+-- Reminders. Automations are Rhys's alone; clients never read the rules, only what reached them.
+-- notification and notification_pref use these policies, not the generic client_id one.
+alter table automation enable row level security;         alter table automation force row level security;
+create policy au_coach on automation using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+alter table notification_pref enable row level security;  alter table notification_pref force row level security;
+create policy np_client on notification_pref using (app_role() = 'client' and can_access_client(client_id))
+  with check (app_role() = 'client' and can_access_client(client_id));
+create policy np_coach_read on notification_pref for select using (app_role() = 'coach' and can_access_client(client_id));
+alter table push_subscription enable row level security;  alter table push_subscription force row level security;
+create policy ps_own on push_subscription using (user_id = app_user_id()) with check (user_id = app_user_id());
+alter table notification enable row level security;       alter table notification force row level security;
+create policy n_own_read on notification for select using (user_id = app_user_id());
+create policy n_coach_read on notification for select using (app_role() = 'coach' and client_id is not null and can_access_client(client_id));
+-- no insert/update/delete policy for app_rw: the sender writes, and a person can only mark their own as read
+create or replace function mark_notification_read(nid uuid) returns boolean language sql volatile
+  security definer set search_path = public as $$
+  with u as (update notification set read_at = now() where id = nid and user_id = app_user_id() and read_at is null returning 1)
+  select exists (select 1 from u)
+$$;
+-- Reminder policies verified 2026-12-05 on PGlite: see docs/04-database.md.
 
 -- Roadmap and meal plan policies verified 2026-12-05 on PGlite (30 checks): a client reads only the live meal plan,
 -- never a draft; reads CoFID plus their own coach's label foods; swaps only inside their live plan; can't edit the plan,

@@ -20,6 +20,8 @@ const screens = [
   { n: "15", href: "/join/k7m2q9w4xh3p", t: "Client · Invite link", d: "What a new client opens first. Works once" },
   { n: "16", href: "/client/start", t: "Client · Start here", d: "Rhys's welcome, then one step at a time: install, a tour of the app, a practice set" },
   { n: "17", href: "/coach/onboarding", t: "Coach · Onboarding", d: "Invite links, welcome Looms, your note, the steps everyone gets, and who's done what" },
+  { n: "18", href: "/coach/automations", t: "Coach · Automations", d: "Reminders you set: check-in, training days, finish setting up. Plus your morning list of who needs you" },
+  { n: "19", href: "/client/reminders", t: "Client · Reminders", d: "What's been sent, what they get, quiet hours, notifications on the phone" },
 ];
 
 export default function Index() {

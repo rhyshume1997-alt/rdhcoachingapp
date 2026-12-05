@@ -107,6 +107,11 @@ await p.goto(`${base}/client/start`, { waitUntil: "networkidle" }); await p.wait
 await shot(p, "40-client-start");
 await p.goto(`${base}/client?tour=1`, { waitUntil: "networkidle" }); await p.waitForTimeout(1200);
 await shot(p, "41-client-tour");
+await p.evaluate(() => { localStorage.removeItem("rdh:demo:automations:v1"); localStorage.removeItem("rdh:demo:reminder-prefs:v1"); localStorage.removeItem("rdh:demo:reminders-seen:v1"); });
+// headless Chromium always says notifications are blocked; show what a phone shows before it's asked
+await p.addInitScript(() => { class N { static get permission() { return "default"; } static async requestPermission() { return "default"; } } Object.defineProperty(window, "Notification", { value: N, configurable: true }); });
+await p.goto(`${base}/client/reminders`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "44-client-reminders");
 await mctx.close();
 
 // coach
@@ -151,5 +156,11 @@ await c.evaluate(() => localStorage.removeItem("rdh:demo:onboarding:v1")); await
 await shot(c, "42-coach-onboarding");
 await c.goto(`${base}/coach/onboarding?tab=steps`, { waitUntil: "networkidle" }); await c.waitForTimeout(700);
 await shot(c, "43-coach-onboarding-steps");
+await c.goto(`${base}/coach/automations`, { waitUntil: "networkidle" });
+await c.evaluate(() => localStorage.removeItem("rdh:demo:automations:v1")); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(700);
+await c.getByRole("button", { name: "Edit Check-in day" }).click(); await c.waitForTimeout(300);
+await shot(c, "45-coach-automations");
+await c.goto(`${base}/coach/automations?tab=you`, { waitUntil: "networkidle" }); await c.waitForTimeout(700);
+await shot(c, "46-coach-automations-you");
 await dctx.close(); await b.close();
 console.log(errs.length ? "CONSOLE ERRORS:\n" + errs.join("\n") : "no console errors");

@@ -8,7 +8,7 @@ import { parseDemoUrl } from "../content/demo";
  * can always skip and come back. Nothing here is shown to anyone but that client and Rhys.
  */
 
-export type StepKind = "welcome" | "profile" | "install" | "tour" | "practice" | "checkin" | "custom";
+export type StepKind = "welcome" | "profile" | "install" | "reminders" | "tour" | "practice" | "checkin" | "custom";
 
 export interface OnboardingStep {
   id: string;
@@ -37,12 +37,13 @@ export const BUILT_IN: Record<Exclude<StepKind, "custom">, { title: string; body
   welcome: { title: "Watch this first", body: "A quick hello from Rhys. It's a couple of minutes and it explains how this works.", can: "Plays Rhys's video for this client, or the one on this step" },
   profile: { title: "Tell us your name", body: "What should we call you, and do you lift in kg or lb?", can: "Name and units" },
   install: { title: "Put the app on your phone", body: "So it opens like any other app, straight from your home screen.", can: "Shows the right steps for iPhone or Android" },
+  reminders: { title: "Turn on reminders", body: "So you know when your check-in's due. Never more than two a day, and nothing at night.", can: "Asks the phone for permission to send reminders" },
   tour: { title: "Have a look round", body: "A quick tour. We'll point at each bit and say what it does.", can: "Highlights each part of Today and the tabs, one at a time" },
   practice: { title: "Log a practice set", body: "Try it once here. Nothing gets saved, so you can't get it wrong.", can: "A pretend set with the real buttons" },
   checkin: { title: "Your check-in day", body: "Once a week you tell Rhys how it's going. It takes about 6 minutes.", can: "Shows their check-in day from their tier" },
 };
 
-export const DEFAULT_STEPS: OnboardingStep[] = (["welcome", "profile", "install", "tour", "practice", "checkin"] as const).map((k) => ({
+export const DEFAULT_STEPS: OnboardingStep[] = (["welcome", "profile", "install", "reminders", "tour", "practice", "checkin"] as const).map((k) => ({
   id: `s_${k}`, kind: k, title: BUILT_IN[k].title, body: BUILT_IN[k].body, on: true,
 }));
 

@@ -21,5 +21,6 @@ export const I = {
   camera: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M3.5 7.5h4l2-3h5l2 3h4v12h-17z" /><circle cx="12" cy="13" r="3.5" /></svg>),
   plus: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>),
   clock: (p: { size?: number }) => (<svg width={p.size ?? 16} height={p.size ?? 16} viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>),
+  bell: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15zM10 21h4" /></svg>),
   share: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><path d="M12 3v12M7 8l5-5 5 5M4.5 13v7.5h15V13" /></svg>),
 };

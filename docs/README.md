@@ -108,6 +108,8 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/client/food` | The Food tab. Switch training/rest day. Tap **Swap** on the oats and pick rice: 75g, with what else changes. Reload, then **Back to Rhys's plan** |
 | `/coach/plans` | Jamie's roadmap with live status. Untick **Show Jamie the weight trend aim** and check `/client/roadmap`. Make Mini cut 40 weeks to see the overlap warning. Pick Callum (needs a look) or someone with no roadmap |
 | `/coach/plans?tab=meals` | Change the oats to 100g, publish v4, then open `/client/food`. Add a label food with kcal 39 instead of 390 to see it refused |
+| `/coach/automations` | Reminders to clients and your morning list. Edit the training-day words and watch Jamie's week change; type "82kg" or "streak" and see it refused; switch off "Gone quiet" on **To you** |
+| `/client/reminders` | The bell on Today: what's been sent, which ones Jamie gets, quiet hours, and turning on notifications for the phone |
 | `/coach/onboarding` | Jamie's invite link, welcome video and note, and how far each client has got. Try a non-https link, then a Loom link. **Steps for everyone**: switch one off, add your own |
 | `/join/k7m2q9w4xh3p` | The invite Jamie gets. Accept it, then try the link again (it's used) |
 | `/client/start` | Start here, one step at a time: Rhys's video and note, name, install, the tour, a practice set, check-in day. Then Today loses its Start here card |

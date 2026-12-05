@@ -133,11 +133,11 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
         </div>
 
         <div className="co-block">
-          <div className="label">2 · Your welcome video</div>
+          <div className="label">2 · A video just for {first}</div>
           <label className="cs-field wide" style={{ marginTop: 8 }}><span>Loom, YouTube or Vimeo link</span>
             <input value={c.welcomeVideoUrl ?? ""} onChange={(e) => set({ welcomeVideoUrl: e.target.value })} placeholder="https://www.loom.com/share/…" />
           </label>
-          {vp.length > 0 ? <p className="co-bad">{vp[0]}</p> : c.welcomeVideoUrl ? <p className="co-good">{videoLabel(c.welcomeVideoUrl)}. It plays on their first step, only when they tap.</p> : <p className="t-xs dim">Blank uses the video on the &quot;Watch this first&quot; step, if there is one.</p>}
+          {vp.length > 0 ? <p className="co-bad">{vp[0]}</p> : c.welcomeVideoUrl ? <p className="co-good">{videoLabel(c.welcomeVideoUrl)}. It plays on their first step after your general one, only when they tap.</p> : <p className="t-xs dim">Your general welcome goes on the &quot;Watch this first&quot; step in Steps for everyone. This one plays after it, just for {first}.</p>}
           <label className="cs-field wide" style={{ marginTop: 12 }}><span>A line from you, shown with it</span>
             <textarea rows={3} value={c.note ?? ""} onChange={(e) => set({ note: e.target.value })} placeholder={`${first}, welcome in. Watch the video, then have a look round. Any questions, message me.`} style={{ padding: 10, minHeight: 84 }} />
           </label>
@@ -157,7 +157,7 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
               );
             })}
           </ol>
-          {c.invite?.acceptedAt && !st.finished && <p className="t-xs dim" style={{ marginTop: 8 }}>{first} sees a Start here card on Today until it&apos;s done. Nothing nags.</p>}
+          {c.invite?.acceptedAt && !st.finished && <p className="t-xs dim" style={{ marginTop: 8 }}>{first} sees a Start here card on Today until it&apos;s done, and gets a nudge if it stalls (Automations).</p>}
         </div>
       </section>
     </div>
@@ -193,7 +193,7 @@ function Steps({ flash }: { flash: (t: string) => void }) {
               </div>
               <div className="co-sb">
                 <label className="cs-field wide"><span>What it says ({x.body.length}/160)</span><textarea rows={2} value={x.body} onChange={(e) => patch(x.id, { body: e.target.value })} style={{ padding: 10 }} /></label>
-                <label className="cs-field wide"><span>Video for this step (optional)</span><input value={x.videoUrl ?? ""} onChange={(e) => patch(x.id, { videoUrl: e.target.value })} placeholder="https://www.loom.com/share/…" /></label>
+                <label className="cs-field wide"><span>{x.kind === "welcome" ? "Your general welcome video (everyone gets this)" : "Video for this step (optional)"}</span><input value={x.videoUrl ?? ""} onChange={(e) => patch(x.id, { videoUrl: e.target.value })} placeholder="https://www.loom.com/share/…" /></label>
                 {problems.length > 0 && <ul className="cu-problems" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
               </div>
             </li>

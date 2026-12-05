@@ -24,6 +24,7 @@
 - Logins: invite-only, one account per client, no client passwords (passkey or one-time email link). Invite tokens are stored only as SHA-256, work once, last ≤7 days. The prototype's sign-in and invite screens must keep saying they're a demo until Phase 1 is real.
 - Onboarding: steps and videos are Rhys's (`/coach/onboarding`); don't hard-code onboarding content in client screens. Plain words, one thing per step, everything skippable.
 - End-of-session highlights (`engagement/highlights.ts`) only say true things from logged sets. Never volume, extra sessions or bodyweight; projections only toward Rhys's targets, capped at 1% a week, worded "at this rate".
+- Reminders: Rhys sets them (`/coach/automations`). At most 2 scheduled a day, never in quiet hours, nothing for paused clients, never on rest days, no streak threats, no health data in the words. Clients can't switch off check-in day. Every send has a dedupe key. The prototype sends nothing and must say so.
 - Meal plans: foods come only from `src/data/cofid-foods.json` (made by `scripts/cofid-extract.py`, never hand-edited) or label foods Rhys enters that pass `labelFoodProblems`. Client swaps stay in the same food group with grams worked out on the main macro.
 - Check-in questions and daily habits are Rhys's, set per tier in `/coach/setup`. Clients only ever get the published version for their tier. Don't hard-code questions or habits in client screens.
 
@@ -36,7 +37,7 @@
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts`, meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`)
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts`, meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`, reminders and Rhys's morning list in `coaching/automations.ts`)
 - `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
 - `src/components/{client,coach,motion,feedback,brand,theme}`
 - `src/prototype/library.ts`: synthetic exercise library and Rhys's starting swap picks.

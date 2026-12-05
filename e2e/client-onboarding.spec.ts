@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { clearLocal } from "./helpers";
+import { allowNotifications, clearLocal } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
+  await allowNotifications(page);
   await clearLocal(page, "/client/start");
   await page.evaluate(() => localStorage.clear());
 });
@@ -20,9 +21,9 @@ test("the invite link makes the account and lands on Start here; it only works o
 
 test("Start here walks through every step, with the tour on Today, then says you're set", async ({ page }) => {
   await page.goto("/client");
-  await expect(page.getByRole("link", { name: "Start here: 0 of 6 done" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start here: 0 of 7 done" })).toBeVisible();
   await page.goto("/client/start");
-  await expect(page.getByText("0 of 6")).toBeVisible();
+  await expect(page.getByText("0 of 7")).toBeVisible();
   await expect(page.getByText("Jamie, welcome in.")).toBeVisible();
   await page.getByRole("button", { name: "Watched it" }).click();
   await page.getByLabel("What should we call you?").fill("Jay");
@@ -30,6 +31,7 @@ test("Start here walks through every step, with the tour on Today, then says you
   await page.getByRole("button", { name: "That's me" }).click();
   await expect(page.getByRole("heading", { name: "Hi Jay." })).toBeVisible();
   await page.getByRole("button", { name: "Done it" }).click();
+  await page.getByRole("button", { name: "Turn on notifications" }).click();
 
   await page.getByRole("button", { name: "Start the tour" }).click();
   const tour = page.getByRole("dialog", { name: "Tour of the app" });
@@ -39,7 +41,7 @@ test("Start here walks through every step, with the tour on Today, then says you
   await expect(tour).toContainText("Messages, files and news from Rhys");
   await tour.getByRole("button", { name: "Got it" }).click();
   await expect(page).toHaveURL(/\/client\/start$/);
-  await expect(page.getByText("4 of 6")).toBeVisible();
+  await expect(page.getByText("5 of 7")).toBeVisible();
 
   const done = page.getByRole("button", { name: "Tap Log set first" });
   await expect(done).toBeDisabled();
@@ -61,7 +63,7 @@ test("skipping the tour or a step is fine, and it can be picked up later", async
   await page.getByRole("dialog", { name: "Tour of the app" }).getByRole("button", { name: "Skip tour" }).click();
   await expect(page).toHaveURL(/\/client\/start$/);
   await expect(page.getByText("Skipped for now")).toBeVisible();
-  await expect(page.getByText("0 of 6")).toBeVisible();
+  await expect(page.getByText("0 of 7")).toBeVisible();
 });
 
 test("the end of a session always has something true to say, and never about doing more", async ({ page }) => {

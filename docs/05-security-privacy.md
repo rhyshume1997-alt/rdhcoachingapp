@@ -52,7 +52,8 @@ The legacy app was moved to `legacy/` unchanged and is excluded from the build.
 ### On the device
 - Offline data lives in a per-user IndexedDB that is destroyed on sign-out.
 - The service worker never caches API responses that contain health data. It caches only the app shell and static assets.
-- Notifications and emails never contain health data in their text.
+- Notifications and emails never contain health data in their text. Rhys's reminder wording is checked for weights, kcal and macros, and placeholders come from a fixed list, so none can slip in.
+- Push subscription keys are readable only by the device's owner and the sender job. Rhys can't see them.
 
 ### Data protection (UK GDPR)
 | Requirement | How it is met |

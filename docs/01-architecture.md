@@ -102,6 +102,7 @@ One codebase, one backend, two experiences:
   - the weekly summary
   - retention deletes
 - Every job is idempotent and keyed by date, so a double fire is harmless.
+- Reminders: a job every 15 minutes runs `dueNow` (`src/domain/coaching/automations.ts`) for each client in their own time zone. It writes `notification` rows with a unique dedupe key, then sends by Web Push, or by email where Rhys allows it. Rhys's morning list is one notification. Rules (doc 12, section 13): 2 a day at most, quiet hours, nothing for paused clients, never on rest days.
 
 ### ADR-010 · Short-on-time sessions are deterministic, not AI
 - The time fit (`src/domain/training/time-fit.ts`) is a fixed set of rules with a simple time model. The same inputs always give the same version, and every change is listed with the minutes it saves.

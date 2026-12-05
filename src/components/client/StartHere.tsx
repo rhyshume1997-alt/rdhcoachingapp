@@ -18,6 +18,8 @@ import { DAY_LONG, planForClient } from "@/domain/coaching/plans";
 import * as F from "@/prototype/fixtures";
 import { useOnboarding, type OnboardingState } from "@/prototype/onboarding-store";
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
+import { useReminderPrefs } from "@/prototype/automations-store";
+import { PhoneNotifications } from "./Reminders";
 
 const ME = DEMO_CLIENT_ID;
 
@@ -113,7 +115,7 @@ export function StartHere() {
   );
 }
 
-const stepTime = (s: OnboardingStep) => ({ welcome: "About 2 minutes", profile: "10 seconds", install: "10 seconds", tour: "1 minute", practice: "20 seconds", checkin: "20 seconds", custom: "Quick one" })[s.kind];
+const stepTime = (s: OnboardingStep) => ({ welcome: "About 2 minutes", profile: "10 seconds", install: "10 seconds", reminders: "10 seconds", tour: "1 minute", practice: "20 seconds", checkin: "20 seconds", custom: "Quick one" })[s.kind];
 
 function StepPanel({ step, state, done, onDone, onLater, onTour }: { step: OnboardingStep; state: OnboardingState; done: boolean; onDone: () => void; onLater: () => void; onTour: () => void }) {
   const me = state.clients[ME];
@@ -134,14 +136,22 @@ function StepPanel({ step, state, done, onDone, onLater, onTour }: { step: Onboa
           {me?.note && (
             <div className="paper-note"><span className="pr" /><div><div className="pl">From Rhys</div><p style={{ marginBottom: 0 }}>{me.note}</p></div></div>
           )}
-          <DemoPlayer url={me?.welcomeVideoUrl || step.videoUrl} name="Welcome from Rhys" empty="Rhys's welcome video goes here once it's added." />
-          {go("Watched it")}
+          {step.videoUrl && (
+            <div className="st-vid"><span className="label">How it all works</span><DemoPlayer url={step.videoUrl} name="Welcome from Rhys" /></div>
+          )}
+          {me?.welcomeVideoUrl && (
+            <div className="st-vid"><span className="label accent">Just for you</span><DemoPlayer url={me.welcomeVideoUrl} name="Rhys's video for you" /></div>
+          )}
+          {!step.videoUrl && !me?.welcomeVideoUrl && <DemoPlayer name="Welcome from Rhys" empty="Rhys's welcome video goes here once it's added." />}
+          {go(step.videoUrl && me?.welcomeVideoUrl ? "Watched them" : "Watched it")}
         </>
       );
     case "profile":
       return <ProfileStep body={step.body} done={done} onDone={onDone} />;
     case "install":
       return <InstallStep body={step.body} extra={extraVideo} done={done} onDone={onDone} onLater={onLater} />;
+    case "reminders":
+      return <RemindersStep body={step.body} extra={extraVideo} done={done} onDone={onDone} onLater={onLater} />;
     case "tour":
       return (
         <>
@@ -207,6 +217,21 @@ function InstallStep({ body, extra, done, onDone, onLater }: { body: string; ext
       <div className="st-go">
         {prompt && !done && <Pressable className="btn btn-line btn-lg" onClick={() => { void prompt.prompt(); }}>Install now</Pressable>}
         {!done ? <Pressable className="btn btn-accent btn-lg" feedback="confirm" onClick={onDone}>Done it</Pressable> : <span className="t-s muted">Done.</span>}
+        {!done && <button className="st-later" onClick={onLater}>Later</button>}
+      </div>
+    </>
+  );
+}
+
+function RemindersStep({ body, extra, done, onDone, onLater }: { body: string; extra: React.ReactNode; done: boolean; onDone: () => void; onLater: () => void }) {
+  const [prefs, setPrefs] = useReminderPrefs();
+  return (
+    <>
+      <p>{body}</p>
+      {extra}
+      <PhoneNotifications prefs={prefs} setPrefs={setPrefs} onOn={() => { if (!done) onDone(); }} demoNote="You can change them any time from the bell on Today." />
+      <div className="st-go">
+        {!done ? <Pressable className="btn btn-line btn-lg" onClick={onDone}>Done</Pressable> : <span className="t-s muted">Done.</span>}
         {!done && <button className="st-later" onClick={onLater}>Later</button>}
       </div>
     </>

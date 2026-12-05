@@ -41,3 +41,12 @@ export async function outboxKinds(page: Page): Promise<string[]> {
     return all.map((o) => o.kind);
   });
 }
+
+/** Headless Chromium always reports notifications as blocked, so tests stand in a browser that asks and gets a yes. */
+export async function allowNotifications(page: Page) {
+  await page.addInitScript(() => {
+    let perm: NotificationPermission = "default";
+    class FakeNotification { static get permission() { return perm; } static async requestPermission() { perm = "granted"; return perm; } }
+    Object.defineProperty(window, "Notification", { value: FakeNotification, configurable: true });
+  });
+}

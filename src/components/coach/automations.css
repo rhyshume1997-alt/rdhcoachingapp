@@ -1,0 +1,38 @@
+/* Automations (coach). */
+.au-cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;margin-top:8px;align-items:start}
+.au-h{margin:22px 0 8px}
+.au-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.au-row{border-bottom:1px solid var(--line);padding:12px 0}
+.au-row.off .au-head>div{opacity:.55}
+.au-head{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center}
+.au-head b{font-size:15px}
+.au-tag{display:inline-block;margin:3px 0 2px;font-size:11px;font-weight:700;color:var(--muted-2);border:1px solid var(--line-3);border-radius:var(--r-xs);padding:1px 6px}
+.au-bad{color:var(--attention);margin-top:2px}
+.au-days input{width:64px}
+.au-edit{display:grid;gap:16px;margin:14px 0 4px 38px}
+.au-edit .au-lock{max-width:380px}
+.au-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.au-fields .wide{grid-column:1/-1}
+.au-fields .cu-problems{margin:0}
+.au-email{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.au-email input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.au-lock{margin:0;padding:12px 14px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--raise-2)}
+.au-lh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.au-lh .dim{margin-left:auto}
+.au-app{width:20px;height:20px;border-radius:5px;background:var(--ink);color:var(--bg);font-size:7px;font-weight:900;display:grid;place-items:center;letter-spacing:.02em}
+.au-lt{font-weight:800;font-size:14px}
+.au-lb{font-size:13.5px;color:var(--ink);margin-top:2px}
+.au-lock figcaption{margin-top:10px}
+.au-side{display:grid;gap:18px;position:sticky;top:20px}
+.au-box{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raise);padding:16px}
+.au-rules{margin:10px 0 0;padding-left:18px;display:grid;gap:7px;font-size:13.5px;color:var(--muted)}
+.au-pick{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.au-pick select{max-width:180px}
+.au-week{list-style:none;margin:0;padding:0}
+.au-week>li{border-top:1px solid var(--line-2);padding:8px 0}
+.au-d{margin-bottom:4px;font-weight:700}
+.au-wr{display:grid;grid-template-columns:44px 1fr;gap:8px;padding:4px 0;font-size:14px}
+.au-people{list-style:none;margin:12px 0 0;padding:0}
+.au-people li{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line-2)}
+.au-people a{color:var(--ink)}
+@media (max-width:1180px){.au-cols{grid-template-columns:1fr}.au-side{position:static}.au-edit{margin-left:0}}

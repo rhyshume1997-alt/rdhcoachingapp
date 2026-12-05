@@ -65,3 +65,4 @@
 .auth-err{font-size:14px;color:var(--attention)}
 .auth-foot{font-size:13.5px;color:var(--muted-2)}
 .auth-foot a{color:var(--accent-ink);font-weight:700}
+.st-vid{display:grid;gap:8px;margin:14px 0}

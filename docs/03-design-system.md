@@ -152,7 +152,7 @@ Write it the way Rhys talks to clients in email: plain, short, British, a bit dr
 - Contractions always. Short sentences. UK spelling.
 - Say the thing once. No "not X, but Y" lines, no lists of three for rhythm, no em dashes doing the work of a full stop.
 - No hype words (amazing, crush, unlock, journey, seamless), no "let's", no "you've got this", no exclamation marks, no emoji in chrome, no guilt.
-- App chrome talks about Rhys by name ("Send to Rhys", "Rhys can see it"). Questions and habits Rhys writes are in his own first person ("Anything you want me to look at?").
+- App chrome talks about Rhys by name ("Send to Rhys", "Rhys can see it"). Questions and habits Rhys writes are in Rhys's own first person ("Anything you want me to look at?").
 - Never refer to Rhys with gendered pronouns in copy; use the name.
 - Examples:
   - "Busy week. It happens. Don't try to make the missed ones up, just get today done." (rather than "You're behind!")

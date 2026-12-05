@@ -23,6 +23,7 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Area | Tables | Notes |
 |---|---|---|
 | Identity | `app_user`, `coach`, `client`, `consent`, `client_invite` (+ Better Auth tables) | `client` exists before the user accepts the invite. Invites store only a SHA-256 of the token, last ≤7 days, work once (`accept_invite`), one live per client, and clients can't read them |
+| Reminders | `automation`, `notification_pref`, `push_subscription`, `notification` | Rhys's reminder rules (clients never read them); each client's settings (check-in day can't be switched off); phone push keys, readable only by their owner and the sender; what went out, with a unique dedupe key, written only by the sender |
 | Onboarding | `onboarding_step`, `client_onboarding`, `client_onboarding_done` | Rhys's steps for everyone (built-in ones switch off, own ones can go; videos https only), plus a welcome video and note per client. A client reads only Rhys's enabled steps and their own welcome, and marks only their own steps done |
 | Exercise library | `exercise`, `exercise_swap`, `exercise_swap_setting` | `loading` convention drives volume maths; `source` records licence; `cues`, `demo_url` (https only), `movement_pattern` and `is_compound` feed the workout screen and time fit. `movement`, `primary_muscles` and `kit` drive swaps; `exercise_swap` holds Rhys's picks in order. A swapped set is logged against the exercise done, with `substituted_from` set to the programme's |
 | Prescription | `programme` → `programme_version` → `workout_template` → `workout_exercise` → `set_prescription` | One published version per programme (partial unique index). `workout_exercise.allowed_techniques` limits rest-pause/cluster; `set_prescription.technique` holds their shape |
@@ -38,6 +39,8 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
 | Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |
 | Audit | `audit_log` | Append-only; who viewed or exported what |
+
+Reminder policies were checked on PGlite (24 checks): clients can't read Rhys's rules and another coach can't change them; unknown kinds and long titles are refused; a client changes only their own settings and can't switch off check-in day; Rhys reads settings but can't change them; each person reads only their own notifications (Rhys also reads Rhys's clients'); clients can't write or edit notifications, only mark their own read; a repeat dedupe key is refused; push keys are visible only to their owner, never to Rhys, https only, and nobody can register a device for someone else.
 
 Invite and onboarding policies were checked on PGlite (21 checks): clients can't read invites; another coach can't invite Rhys's clients; invites can't last over 7 days; wrong, expired and reused tokens get nothing; a good token links the account and moves the client to `onboarding`; a client reads only Rhys's enabled steps and their own welcome note; they can mark only their own steps, only enabled ones, only Rhys's; another coach sees no progress.
 
