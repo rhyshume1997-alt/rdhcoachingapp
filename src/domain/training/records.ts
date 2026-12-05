@@ -40,8 +40,10 @@ function recordLoad(s: LoggedSet, ex: ExerciseRef): number | null {
   return s.loadKg != null && s.loadKg > 0 ? s.loadKg : null;
 }
 
+/** Technique sets (rest-pause, clusters, drops) add reps across mini-sets, so they never set records. */
+const NOT_RECORD_ELIGIBLE = new Set(["warmup", "restpause", "cluster", "drop"]);
 function isWorking(s: LoggedSet): boolean {
-  return s.type !== "warmup" && !!s.completedAt && (s.reps ?? 0) > 0;
+  return !NOT_RECORD_ELIGIBLE.has(s.type) && !!s.completedAt && (s.reps ?? 0) > 0;
 }
 
 export interface ExerciseBests {

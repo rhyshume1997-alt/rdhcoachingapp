@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, beforeEach } from "vitest";
 import { openOfflineDB, destroyOfflineDB, RdhOfflineDB } from "../db";
-import { activeSession, completeSet, finishSession, resumeOrStartSession, startSession, uncompleteSet, upsertSet } from "../workout-store";
+import { activeSession, completeSet, finishSession, replanSession, resumeOrStartSession, saveExerciseNote, startSession, uncompleteSet, upsertSet } from "../workout-store";
+import { addImage, getOrCreateDraft, saveDraft, submitCheckin } from "../checkin-store";
 import { flushOutbox, type SyncTransport } from "../sync";
 import type { LoggedSet } from "@/domain/training/types";
 
@@ -117,5 +118,49 @@ describe("sync engine", () => {
     expect(r.parked).toBe(1);
     const op = await db.outbox.where("sessionId").equals(s.id).first();
     expect(op?.lastError).toBe("parked:validation");
+  });
+});
+
+describe("time fit plan, notes and check-ins on device", () => {
+  const init = { ownerKey: owner, workoutId: "w1", prescriptionVersion: 1, title: "Push", sets: [blank(0), blank(1)] };
+
+  it("stores the chosen plan with the session and queues it for the coach", async () => {
+    const plan = { minutes: 35, methods: ["superset" as const], changes: [], estimateSec: 2000, exercises: [] };
+    const { session } = await resumeOrStartSession(db, { ...init, plan });
+    expect((await db.sessions.get(session.id))!.plan!.minutes).toBe(35);
+    const op = (await db.outbox.toArray()).find((o) => o.kind === "session.start")!;
+    expect((op.payload as { plan: { minutes: number } }).plan.minutes).toBe(35);
+  });
+
+  it("allows a replan before any set is logged and locks it after", async () => {
+    const { session } = await resumeOrStartSession(db, init);
+    const re = await replanSession(db, session.id, undefined, [blank(0)]);
+    expect(re.sets).toHaveLength(1);
+    await completeSet(db, session.id, "set-0", { loadKg: 100, reps: 5 });
+    await expect(replanSession(db, session.id, undefined, [blank(0), blank(1)])).rejects.toThrow(/locked/);
+  });
+
+  it("exercise notes persist across sessions and an empty note deletes", async () => {
+    await saveExerciseNote(db, "bench", "  Seat 4, pin 3  ");
+    expect((await db.notes.get("bench"))!.text).toBe("Seat 4, pin 3");
+    await saveExerciseNote(db, "bench", "");
+    expect(await db.notes.get("bench")).toBeUndefined();
+    expect(await db.outbox.where("sessionId").equals("notes").count()).toBe(2);
+  });
+
+  it("check-in drafts survive, required answers are enforced, and submit is idempotent", async () => {
+    const c = await getOrCreateDraft(db, { formId: "weekly", formVersion: 3, dueOn: "2026-12-06", prefill: { weight: 82.1 } });
+    const again = await getOrCreateDraft(db, { formId: "weekly", formVersion: 3, dueOn: "2026-12-06" });
+    expect(again.id).toBe(c.id);
+    const img = await addImage(db, { blob: new Blob(["x"]), width: 10, height: 10 }, "progress_photo");
+    await saveDraft(db, c.id, { answers: { weight: 82.1, energy: 7 }, media: [{ id: img, slot: "front", caption: "" }] });
+    await expect(submitCheckin(db, c.id, ["energy", "win"])).rejects.toThrow(/win/);
+    await saveDraft(db, c.id, { answers: { weight: 82.1, energy: 7, win: "Hit 80 for 8" } });
+    const sent = await submitCheckin(db, c.id, ["energy", "win"]);
+    expect(sent.status).toBe("submitted");
+    await submitCheckin(db, c.id, ["energy", "win"]);
+    const ops = await db.outbox.where("sessionId").equals(`checkin:${c.id}`).toArray();
+    expect(ops.map((o) => o.kind).sort()).toEqual(["checkin.submit", "media.upload"]);
+    await expect(saveDraft(db, c.id, { answers: {} })).rejects.toThrow(/already been sent/);
   });
 });

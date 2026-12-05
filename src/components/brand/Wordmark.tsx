@@ -1,6 +1,7 @@
-/* The RDH wordmark. The source asset still carries the retired blue/purple gradient, so it is
-   rendered white exactly as the website does (brightness(0) invert(1)) until a mono asset exists. */
-export function Wordmark({ height = 22, tone = "white" }: { height?: number; tone?: "white" | "black" }) {
+/* The RDH wordmark. The source asset still carries the retired gradient, so it is rendered as a
+   single ink colour that follows the theme (--logo-filter) until a mono SVG exists. */
+export function Wordmark({ height = 22, tone = "theme" }: { height?: number; tone?: "theme" | "white" | "black" }) {
+  const filter = tone === "theme" ? "var(--logo-filter)" : tone === "white" ? "brightness(0) invert(1)" : "brightness(0)";
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -8,7 +9,7 @@ export function Wordmark({ height = 22, tone = "white" }: { height?: number; ton
       alt="RDH Coaching"
       width={Math.round((height * 480) / 228)}
       height={height}
-      style={{ height, width: "auto", filter: tone === "white" ? "brightness(0) invert(1)" : "brightness(0)" }}
+      style={{ height, width: "auto", filter }}
     />
   );
 }

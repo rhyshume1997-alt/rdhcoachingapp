@@ -2,19 +2,28 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { kcal } from "@/domain/nutrition/macros";
 import * as F from "@/prototype/fixtures";
+import { DEMO_OWNER } from "@/prototype/demo";
+import { openOfflineDB, type OfflineCheckin } from "@/lib/offline/db";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
 export function ClientHome({ state }: { state: HomeState }) {
+  const [checkin, setCheckin] = useState<Pick<OfflineCheckin, "status" | "answers"> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void openOfflineDB(DEMO_OWNER).checkins.where("dueOn").equals(F.checkIn.dueDate).first().then((c) => { if (alive && c) setCheckin(c); });
+    return () => { alive = false; };
+  }, []);
   const isRest = state === "rest";
   const day = isRest ? F.nutrition[1]! : F.nutrition[0]!;
   const week = state === "behind"
@@ -43,6 +52,7 @@ export function ClientHome({ state }: { state: HomeState }) {
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right">
+          <ThemeToggle compact />
           <Pressable className="icon-btn" aria-label="Messages from Rhys, 1 unread" size="small">
             <I.chat />
             <span className="dot" />
@@ -53,7 +63,7 @@ export function ClientHome({ state }: { state: HomeState }) {
 
       <section className="phase" aria-label="Current phase">
         <div>
-          <div className="label gold">Growth · Block {F.client.phase.block}</div>
+          <div className="label accent">Growth · Block {F.client.phase.block}</div>
           <div className="d-s" style={{ marginTop: 6 }}>Saturday 5 December</div>
         </div>
         <div className="meta num">Week {F.client.phase.week} of {F.client.phase.weeks}</div>
@@ -120,13 +130,19 @@ export function ClientHome({ state }: { state: HomeState }) {
       <div className="sec-gap" />
       <section className="section" aria-label="Coming up">
         <span className="label" style={{ display: "block", marginBottom: 12 }}>Coming up</span>
-        <Pressable className="row" size="large">
+        <Link href="/client/check-in" className="row" style={{ textDecoration: "none" }}>
           <div>
             <div className="rt">Weekly check-in</div>
-            <div className="rs">Due {F.checkIn.due} · about {F.checkIn.minutes} minutes · photos optional</div>
+            <div className="rs">
+              {checkin?.status === "submitted"
+                ? <>Sent to Rhys · replies come in Messages</>
+                : checkin
+                  ? <>Due {F.checkIn.due} · started, saved on this phone</>
+                  : <>Due {F.checkIn.due} · about {F.checkIn.minutes} minutes · photos optional</>}
+            </div>
           </div>
-          <I.chevron />
-        </Pressable>
+          {checkin?.status === "submitted" ? <span className="chip calm">Sent</span> : <I.chevron />}
+        </Link>
       </section>
 
       <div className="sec-gap" />
@@ -141,7 +157,7 @@ export function ClientHome({ state }: { state: HomeState }) {
         </div>
         {F.recentWins.map((w) => (
           <div className="win" key={w.text}>
-            <span className={`chip ${w.kind === "PR" ? "solid" : "gold"}`}>{w.kind}</span>
+            <span className={`chip ${w.kind === "PR" ? "solid" : "accent"}`}>{w.kind}</span>
             <span>{w.text}</span>
             <span className="when">{w.when}</span>
           </div>
@@ -156,7 +172,7 @@ function StartButton({ label = "Start session" }: { label?: string }) {
   const { emit } = useFeedback();
   return (
     <Link href="/client/workout" style={{ textDecoration: "none" }} onClick={() => emit("confirm")}>
-      <motion.span className="btn btn-gold btn-lg btn-block" whileTap={{ scale: 0.975 }} transition={spring.press}>
+      <motion.span className="btn btn-accent btn-lg btn-block" whileTap={{ scale: 0.975 }} transition={spring.press}>
         {label} <I.arrow />
       </motion.span>
     </Link>
@@ -173,12 +189,12 @@ function TrainingHero() {
       <div className="hero-sub">{w.subtitle}</div>
       <div className="hero-facts">
         <div><div className="v num">{w.exercises.length}</div><div className="k">exercises</div></div>
-        <div><div className="v num">~{w.estMinutes}</div><div className="k">minutes</div></div>
+        <div><div className="v num">~{F.plannedMinutes}</div><div className="k">minutes</div></div>
         <div><div className="v num">80×8</div><div className="k">top set target</div></div>
       </div>
       <StartButton />
       <div className="hero-note">
-        <span className="rule-gold" />
+        <span className="rule-accent" />
         <p><b style={{ color: "var(--ink)" }}>{top.ref.name}:</b> {top.note}</p>
       </div>
     </section>
@@ -188,17 +204,17 @@ function TrainingHero() {
 function DoneHero() {
   return (
     <section className="hero" aria-label="Session complete">
-      <div className="label gold">Session complete · 10:42</div>
+      <div className="label accent">Session complete · 10:42</div>
       <motion.h1 className="d-xl hero-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>Upper 3. Done.</motion.h1>
       <div className="hero-sub">Two PRs. That's the week finished on plan.</div>
       <div className="hero-facts">
         <div><div className="v num"><AnimatedNumber value={58} /></div><div className="k">minutes</div></div>
         <div><div className="v num"><AnimatedNumber value={19} /></div><div className="k">working sets</div></div>
-        <div><div className="v num gold"><AnimatedNumber value={2} /></div><div className="k">PRs</div></div>
+        <div><div className="v num accent"><AnimatedNumber value={2} /></div><div className="k">PRs</div></div>
       </div>
       <Link href="/client/workout/complete" className="btn btn-line btn-block" style={{ textDecoration: "none" }}>See your session</Link>
       <div className="hero-note">
-        <span className="rule-gold" />
+        <span className="rule-accent" />
         <p>Tomorrow is a rest day. Hit your steps and eat your food. That's where the growing happens.</p>
       </div>
     </section>
@@ -217,7 +233,7 @@ function RestHero() {
         <div><div className="v num">8h</div><div className="k">sleep aim</div></div>
       </div>
       <div className="hero-note">
-        <span className="rule-gold" />
+        <span className="rule-accent" />
         <p>Rest days keep your streak going. Next session: <b style={{ color: "var(--ink)" }}>Upper 3</b> tomorrow.</p>
       </div>
     </section>

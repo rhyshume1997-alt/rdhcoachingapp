@@ -23,14 +23,14 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Area | Tables | Notes |
 |---|---|---|
 | Identity | `app_user`, `coach`, `client`, `consent` (+ Better Auth tables) | `client` exists before the user accepts the invite |
-| Exercise library | `exercise`, `exercise_swap` | `loading` convention drives volume maths; `source` records licence |
-| Prescription | `programme` → `programme_version` → `workout_template` → `workout_exercise` → `set_prescription` | One published version per programme (partial unique index) |
+| Exercise library | `exercise`, `exercise_swap` | `loading` convention drives volume maths; `source` records licence; `cues`, `demo_url` (https only), `movement_pattern` and `is_compound` feed the workout screen and time fit |
+| Prescription | `programme` → `programme_version` → `workout_template` → `workout_exercise` → `set_prescription` | One published version per programme (partial unique index). `workout_exercise.allowed_techniques` limits rest-pause/cluster; `set_prescription.technique` holds their shape |
 | Calendar | `scheduled_day` | Training / rest / deload / off |
-| Observation | `workout_session`, `logged_set`, `processed_op` | Session per workout; sets snapshot prescription |
+| Observation | `workout_session`, `logged_set`, `processed_op`, `client_exercise_note` | Session per workout; sets snapshot prescription; `adapted_plan` keeps the short-on-time version trained; technique sets (`restpause`, `cluster`) count for volume, never records |
 | Derived | `personal_record`, `achievement` | Rebuildable |
 | Nutrition | `nutrition_target_version`, `nutrition_day_target`, `nutrition_log`, `food`, `meal_plan_version`, `meal`, `meal_item` | Macros in 5g steps (check constraint); foods must cite a source |
 | Body / habits | `body_metric`, `habit`, `habit_log` | One row per client per day |
-| Check-ins | `checkin_form_version`, `checkin`, `media` | Form versions keep old answers interpretable |
+| Check-ins | `checkin_form_version`, `checkin`, `media` | Form versions keep old answers interpretable; images (`progress_photo` with `pose`, `checkin_image` with `caption`) are re-encoded on the phone, so no EXIF/GPS reaches the server |
 | Roadmap | `roadmap_phase` | Phase strip on client home |
 | Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
 | Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |
@@ -60,6 +60,9 @@ response: { results: [{ opId, status: 'applied' | 'duplicate' | 'rejected', reas
   - If `op_id` is already in `processed_op`, it answers `duplicate` (success).
   - Validation failures answer `rejected` with a reason. The device parks the op and the coach sees it.
 - `set.upsert` is last-write-wins per set id *within an active session*. After `session.finish`, set edits from the device are rejected, and corrections go through the coach.
+- `session.replan` is rejected once the session has a completed set (the device enforces the same rule).
+- `note.upsert` is keyed by exercise, last write wins; an empty body deletes.
+- `media.upload` ops carry the media id only. The device asks for a presigned R2 PUT, uploads the blob, then sends the op. `checkin.submit` is accepted only when every referenced media id exists, and only once per check-in.
 
 ## Indexes and size
 - Hot paths:

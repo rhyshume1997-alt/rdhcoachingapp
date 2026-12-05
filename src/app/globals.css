@@ -1,7 +1,7 @@
 /* RDH Coaching app design system.
-   Source of truth: rdhcoaching.com rdh.css (black, warm white, gold; Bebas Neue + Supreme).
-   App additions: tabular numerals, dense data rows, paper surfaces for reading moments,
-   gold reserved for action and earned achievement. */
+   Warm neutrals (oat, sand, warm charcoal) with a soft blue accent. Light and dark themes.
+   Bebas Neue + Supreme type, tabular numerals, hairlines, small radii, paper cards for reading.
+   Accent = action and earned achievement only. Theme is set on <html data-theme> before paint. */
 
 @font-face{font-family:'Supreme';src:url(/fonts/supreme-400-4ceacf00.woff2) format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Supreme';src:url(/fonts/supreme-500-f5391dd1.woff2) format('woff2');font-weight:500;font-display:swap}
@@ -9,65 +9,113 @@
 @font-face{font-family:'Supreme';src:url(/fonts/supreme-800-75c6d170.woff2) format('woff2');font-weight:800;font-display:swap}
 @font-face{font-family:'Bebas Neue';src:url(/fonts/bebas-neue-400-1f063bd9.woff2) format('woff2');font-weight:400;font-display:swap}
 
+/* LIGHT (default). Contrast on --bg: ink 14.1, muted 6.4, muted-2 4.9, dim 4.7, accent-ink 5.4, attention 4.9, calm 4.9 */
 :root{
-  /* surfaces */
-  --bg:#0A0A0A;
-  --bg-2:#121110;
-  --raise:#181715;
-  --raise-2:#211F1C;
-  --raise-3:#2A2824;
-  /* ink */
-  --ink:#F5F2EA;
-  --muted:#BDB8AD;
-  --muted-2:#A39E93;
-  --dim:#77726A;
-  --line:rgba(245,242,234,.14);
-  --line-2:rgba(245,242,234,.08);
-  --line-3:rgba(245,242,234,.22);
-  /* gold: action + earned achievement only */
-  --gold:#C8A45D;
-  --gold-hi:#D9BA76;
-  --gold-deep:#A7843E;
-  --gold-wash:rgba(200,164,93,.13);
-  --gold-wash-2:rgba(200,164,93,.22);
-  --on-gold:#0A0A0A;
-  /* paper: reading moments (coach notes, recipes, receipts, recaps) */
-  --paper:#F5F2EA;
-  --paper-2:#ECE6D8;
-  --paper-ink:#16130E;
-  --paper-muted:#51493B;
-  --paper-gold:#7A5A15;
-  --paper-line:rgba(22,19,14,.18);
+  --bg:#F6F1E9;          /* oat */
+  --bg-2:#EFE8DD;
+  --raise:#FFFCF7;       /* cards, rows */
+  --raise-2:#F1EADF;
+  --raise-3:#E6DDCF;
+  --ink:#25221E;
+  --muted:#5D574E;
+  --muted-2:#6F685E;
+  --dim:#726A5F;         /* metadata only, still ≥4.5:1 on bg and raise */
+  --line:rgba(37,34,30,.14);
+  --line-2:rgba(37,34,30,.08);
+  --line-3:rgba(37,34,30,.24);
+  --shadow:0 1px 2px rgba(60,45,25,.06),0 6px 20px rgba(60,45,25,.06);
+  /* soft blue: --accent for fills, --accent-ink for text/strokes on the page */
+  --accent:#6A93D5;
+  --accent-hi:#7DA2DC;
+  --accent-ink:#3A62A6;
+  --accent-wash:rgba(106,147,213,.14);
+  --accent-wash-2:rgba(106,147,213,.24);
+  --on-accent:#0E1B30;
+  /* warm support colours */
+  --warm:#E3A57E;        /* apricot: confetti, illustrations */
+  --sand:#D9C7A7;
+  /* paper: reading moments (coach notes, receipts, recaps) */
+  --paper:#FFFDF9;
+  --paper-2:#F4EDE1;
+  --paper-ink:#22201C;
+  --paper-muted:#5A5246;
+  --paper-accent:#365C9E;
+  --paper-line:rgba(34,32,28,.14);
+  --paper-border:rgba(37,34,30,.12);
   /* status: supportive, never alarming */
-  --attention:#E0895F;
-  --attention-wash:rgba(224,137,95,.13);
-  --calm:#8FB3A0;
-  --calm-wash:rgba(143,179,160,.12);
+  --attention:#A84F2A;
+  --attention-wash:rgba(196,105,62,.13);
+  --calm:#43735A;
+  --calm-wash:rgba(67,115,90,.12);
+  --scrim:rgba(37,30,22,.38);
+  --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
   --display:'Bebas Neue','Arial Narrow',Impact,sans-serif;
   --text:'Supreme',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
 
-  --r-xs:3px; --r-sm:4px; --r:6px; --r-lg:10px;
+  --r-xs:3px; --r-sm:5px; --r:7px; --r-lg:12px;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:32px; --s8:40px; --s9:56px;
   --tap:48px; --tap-lg:56px;
   --ease:cubic-bezier(.22,1,.36,1);
   --ease-in:cubic-bezier(.55,0,1,.45);
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
+  --logo-filter:brightness(0) saturate(0) opacity(.88);
+  color-scheme:light;
+}
+
+/* DARK: warm charcoal, never pure black. Contrast on --bg: ink 15:1, muted 9.6:1, accent 8:1 */
+:root[data-theme="dark"]{
+  --bg:#1A1816;
+  --bg-2:#201D1A;
+  --raise:#252220;
+  --raise-2:#2E2A27;
+  --raise-3:#38332F;
+  --ink:#F2ECE3;
+  --muted:#C6BEB2;
+  --muted-2:#ABA397;
+  --dim:#948D82;
+  --line:rgba(242,236,227,.13);
+  --line-2:rgba(242,236,227,.07);
+  --line-3:rgba(242,236,227,.22);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  --accent:#8FB1E6;
+  --accent-hi:#A3C0EC;
+  --accent-ink:#A6C3EF;
+  --accent-wash:rgba(143,177,230,.13);
+  --accent-wash-2:rgba(143,177,230,.22);
+  --on-accent:#0E1B30;
+  --warm:#E8AE88;
+  --sand:#CDB894;
+  --paper:#F3EDE3;
+  --paper-2:#E8DFD0;
+  --paper-ink:#1F1C18;
+  --paper-muted:#564E42;
+  --paper-accent:#345A9B;
+  --paper-line:rgba(31,28,24,.16);
+  --paper-border:transparent;
+  --attention:#E59B74;
+  --attention-wash:rgba(229,155,116,.13);
+  --calm:#9DC4AE;
+  --calm-wash:rgba(157,196,174,.12);
+  --scrim:rgba(0,0,0,.55);
+  --stage:#121110;
+  --logo-filter:brightness(0) invert(1) opacity(.95);
   color-scheme:dark;
 }
 
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
+html,body{margin:0;background:var(--bg);color:var(--ink);transition:background-color .2s var(--ease),color .2s var(--ease)}
+html{accent-color:var(--accent)}
 body{font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 a{color:inherit}
 img,svg{display:block;max-width:100%}
-::selection{background:var(--gold);color:var(--on-gold)}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:var(--r-sm)}
-input,textarea{caret-color:var(--gold)}
+::selection{background:var(--accent);color:var(--on-accent)}
+:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px;border-radius:var(--r-sm)}
+input,textarea{caret-color:var(--accent-ink)}
 .num,[data-num]{font-variant-numeric:tabular-nums}
 .sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
@@ -78,17 +126,17 @@ input,textarea{caret-color:var(--gold)}
 .d-m{font-family:var(--display);font-size:32px;line-height:.92;letter-spacing:.012em;text-transform:uppercase}
 .d-s{font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
 .label{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2)}
-.label.gold{color:var(--gold)}
+.label.accent{color:var(--accent-ink)}
 .t-s{font-size:14px;line-height:1.45}
 .t-xs{font-size:12.5px;line-height:1.4}
 .muted{color:var(--muted)}
 .dim{color:var(--dim)}
-.gold{color:var(--gold)}
+.accent{color:var(--accent-ink)}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:var(--r-sm);font-weight:700;font-size:15.5px;letter-spacing:.005em;user-select:none;-webkit-user-select:none;touch-action:manipulation;will-change:transform;white-space:nowrap}
-.btn-gold{background:var(--gold);color:var(--on-gold)}
-.btn-gold:hover{background:var(--gold-hi)}
+.btn-accent{background:var(--accent);color:var(--on-accent)}
+.btn-accent:hover{background:var(--accent-hi)}
 .btn-line{border:1px solid var(--line-3);color:var(--ink)}
 .btn-line:hover{border-color:var(--ink)}
 .btn-ghost{color:var(--muted)}
@@ -98,13 +146,22 @@ input,textarea{caret-color:var(--gold)}
 .btn[disabled]{opacity:.45;pointer-events:none}
 
 .chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:var(--r-xs);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line)}
-.chip.gold{border-color:transparent;background:var(--gold-wash);color:var(--gold)}
-.chip.solid{background:var(--gold);color:var(--on-gold);border-color:transparent}
+.chip.accent{border-color:transparent;background:var(--accent-wash);color:var(--accent-ink)}
+.chip.solid{background:var(--accent);color:var(--on-accent);border-color:transparent}
 .chip.attention{border-color:transparent;background:var(--attention-wash);color:var(--attention)}
 .chip.calm{border-color:transparent;background:var(--calm-wash);color:var(--calm)}
 
+/* theme controls */
+.theme-btn{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.theme-btn:hover{color:var(--ink);background:var(--raise-2)}
+.seg{display:inline-flex;border:1px solid var(--line-3);border-radius:var(--r-sm);overflow:hidden}
+.seg button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;font-size:13px;font-weight:700;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg svg{flex:none;width:16px;height:16px}
+.seg button[aria-checked="true"]{background:var(--ink);color:var(--bg)}
+
 .rule{height:1px;background:var(--line);border:0;margin:0}
-.rule-gold{width:2px;background:var(--gold);align-self:stretch;flex:none}
+.rule-accent{width:2px;background:var(--accent);align-self:stretch;flex:none}
 
 /* reduced motion: motion components read this too, CSS transitions are cut here */
 @media (prefers-reduced-motion:reduce){

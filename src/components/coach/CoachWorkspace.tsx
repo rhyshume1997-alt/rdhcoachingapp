@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./coach.css";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AnimatedNumber, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -71,6 +72,7 @@ export function CoachWorkspace() {
           </a>
         ))}
         <div className="sp" />
+        <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
         <button className="search-hint" onClick={() => setCmdk(true)}>Search or jump to… <span className="kbd">⌘K</span></button>
       </aside>
 
@@ -83,14 +85,14 @@ export function CoachWorkspace() {
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <Pressable className="btn btn-line" onClick={() => setCmdk(true)}>Assign programme</Pressable>
-            <Pressable className="btn btn-gold" onClick={() => flash("Review mode: 7 check-ins queued")}>Start check-ins · 7</Pressable>
+            <Pressable className="btn btn-accent" onClick={() => flash("Review mode: 7 check-ins queued")}>Start check-ins · 7</Pressable>
           </div>
         </div>
 
         <div className="cfacts">
           {[
             { v: F.coachCounts.active, k: "Active clients", cls: "" },
-            { v: F.coachCounts.checkinsToReview, k: "Check-ins to review", cls: "gold", f: "checkin" as Filter },
+            { v: F.coachCounts.checkinsToReview, k: "Check-ins to review", cls: "accent", f: "checkin" as Filter },
             { v: F.coachCounts.attention, k: "Need attention", cls: "att", f: "attention" as Filter },
             { v: F.coachCounts.unread, k: "Unread messages", cls: "" },
             { v: F.coachCounts.prsThisWeek, k: "PRs this week", cls: "", f: "prs" as Filter },
@@ -230,10 +232,10 @@ function WeightChart({ c }: { c: F.CoachClient }) {
           <g key={g}><line x1={gutter} x2={W} y1={y(g)} y2={y(g)} stroke="var(--line-2)" /><text x={gutter - 6} y={y(g) + 3} textAnchor="end" fontSize="10" fill="var(--dim)">{g.toFixed(1)}</text></g>
         ))}
         {days.map((d, i) => d == null ? <line key={i} x1={x(i)} x2={x(i)} y1={H - 12} y2={H - 6} stroke="var(--attention)" strokeWidth={1.5} /> : <circle key={i} cx={x(i)} cy={y(d)} r={1.8} fill="var(--dim)" />)}
-        {segs.map((s, i) => <motion.path key={i} d={s} fill="none" stroke="var(--gold)" strokeWidth={2.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />)}
+        {segs.map((s, i) => <motion.path key={i} d={s} fill="none" stroke="var(--accent)" strokeWidth={2.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />)}
       </svg>
       <div className="chart-cap">
-        <span><b style={{ color: "var(--gold)" }}>—</b> 7-day avg · <span className="num">{lastAvg.toFixed(1)}kg</span></span>
+        <span><b style={{ color: "var(--accent-ink)" }}>—</b> 7-day avg · <span className="num">{lastAvg.toFixed(1)}kg</span></span>
         <span className="num">{weekly >= 0 ? "+" : ""}{weekly}kg/wk</span>
         <span style={{ color: missing ? "var(--attention)" : undefined }}>{missing} days missing</span>
       </div>
@@ -256,7 +258,7 @@ function ClientPanel({ c, onPrev, onNext, onToast }: { c: F.CoachClient; onPrev:
           <span>Quick view</span>
           <button onClick={onNext} className="kb">Next <span className="kbd">]</span></button>
         </div>
-        <div className="pn-name"><h2 className="d-l" style={{ margin: 0 }}>{c.name}</h2><span className={`chip ${c.status === "active" ? "calm" : c.status === "onboarding" ? "gold" : ""}`}>{c.status}</span></div>
+        <div className="pn-name"><h2 className="d-l" style={{ margin: 0 }}>{c.name}</h2><span className={`chip ${c.status === "active" ? "calm" : c.status === "onboarding" ? "accent" : ""}`}>{c.status}</span></div>
         <div className="pn-meta">{c.phase} · week {c.week} · last check-in {c.lastCheckIn}</div>
       </div>
       <div className="pn-sec"><span className="label">Bodyweight · 8 weeks</span><WeightChart c={c} /></div>
@@ -284,7 +286,7 @@ function ClientPanel({ c, onPrev, onNext, onToast }: { c: F.CoachClient; onPrev:
                 <div className="dr"><span>Weekly</span><b>{after.weeklyKcal - before.weeklyKcal > 0 ? "+" : ""}{(after.weeklyKcal - before.weeklyKcal).toLocaleString("en-GB")} kcal</b></div>
               </div>
               <div className="pn-actions">
-                <Pressable className="btn btn-gold" style={{ flex: 1 }} onClick={() => { emit("success"); onToast(`Scheduled for Mon 7 Dec. ${c.name.split(" ")[0]} will see it then.`); }}>Publish from Monday</Pressable>
+                <Pressable className="btn btn-accent" style={{ flex: 1 }} onClick={() => { emit("success"); onToast(`Scheduled for Mon 7 Dec. ${c.name.split(" ")[0]} will see it then.`); }}>Publish from Monday</Pressable>
                 <Pressable className="btn btn-line" onClick={() => setDraft(base)}>Discard</Pressable>
               </div>
             </motion.div>

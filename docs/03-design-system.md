@@ -2,47 +2,75 @@
 
 ## Source of truth
 
-The direction is taken from **rdhcoaching.com** (repo `rhyshume1997-alt/rdhcoaching`, files `brand.css`, `rdh.css`, `home.css`, fonts in `fonts/`). It is not invented.
+**Decision (Rhys, Phase 0 review):** the app is *not* black and gold. It uses **warm neutrals with a soft blue accent**, in a **light and a dark theme**. This overrides the website palette for the app.
 
-- **Palette:** black `#0A0A0A`, warm white `#F5F2EA`, gold `#C8A45D` (hover `#D6B571`/`#D9BA76`), paper `#ECE6D8`, muted `#BDB8AD`.
+What is still taken from **rdhcoaching.com** (repo `rhyshume1997-alt/rdhcoaching`):
 - **Type:** Bebas Neue for display, Supreme for text.
 - **Calm-site policy (`brand.css`):** "Nothing moves on its own, nothing hides until you scroll, one menu, clear text", written for visitors with OCD, ADHD or anxiety. The app keeps this policy.
-- **Retired:** the old blue `#5271FF` and purple `#C46BE4` (still in `legacy/` and the logo file's original colours). `brand.css` explicitly forces them out on the site, and the app does the same.
+- **Retired:** the old blue `#5271FF` and purple `#C46BE4` (still in `legacy/` and the logo file's original colours). The new blue is deliberately softer and warmer than `#5271FF`, and there is still no purple.
 
-> **Not found:** the "Website Design Director" skill named in the brief is not installed in this environment and is not in any repo this session can reach. The direction below is grounded in the website code instead. **Please share its location** so the direction can be checked against it before Phase 2 polish.
+> **Not found:** the "Website Design Director" skill named in the brief is not installed in this environment and is not in any repo this session can reach. **Please share its location** so the direction can be checked against it before Phase 2 polish.
 
 ## Character
 
-**"Training receipt."** Gym-floor black, printed gold rules, big condensed numbers, and paper for anything you read slowly. It should feel like a premium logbook, not a SaaS dashboard.
+**"Warm training notebook."** Oat paper and warm charcoal, a calm soft blue for the thing to do next, big condensed numbers, and paper cards for anything you read slowly. It should feel like a well-kept logbook, not a SaaS dashboard, in daylight or at a 6am gym.
 
 ### What makes it RDH and not generic
-- Hairline rules (1px, 8–22% warm white) and **left gold rules** instead of boxes and drop shadows.
-- Radii of 3–6px. No pill cards, no 24px "bubbly" corners. Pills are used only for the website's existing CTA shape.
-- **Gold means "act" or "earned".** It appears only on the primary action, the current tab rule, PRs, milestones and today's macro target. Gold used for decoration is a bug.
-- **Paper surfaces** (`#F5F2EA` on black) for the coach's note, the completion PR card, recipes, the share receipt and weekly recaps. Reading happens on paper.
+- Hairline rules and **left accent rules** instead of boxes and heavy shadows.
+- Radii of 3–12px. No pill cards, no 24px "bubbly" corners.
+- **Blue means "act" or "earned".** It appears on the primary action, the current tab, selected options, PRs, milestones and today's target. Blue used for decoration is a bug.
+- **Warm support colours** (apricot `--warm`, sand `--sand`) are for illustrations, confetti and technique sets (rest-pause, cluster). They never carry an action.
+- **Paper surfaces** for the coach's note, the completion PR card, recipes, the share receipt and weekly recaps. Reading happens on paper, in both themes.
 - Big Bebas numerals with tabular figures for every number a client checks mid-set.
-- No gradients, no glass, no purple, no emoji in UI chrome, no stock illustration. Illustrations are thin gold line drawings (completion comparisons).
+- No gradients, no glass, no purple, no emoji in UI chrome, no stock illustration. Illustrations are thin line drawings in `--accent-ink`.
+
+## Themes
+
+- **Light** is the default `:root`. **Dark** is `:root[data-theme="dark"]`.
+- The client chooses **System, Light or Dark** (`ThemeToggle`, stored in `localStorage` as `rdh:theme:v1`). An inline script in `<head>` (`src/lib/theme.ts`) resolves it before first paint, so there is no flash.
+- `applyTheme` also updates `<meta name="theme-color">` so the iOS and Android status bars match.
+- Components never hard-code colours. They use the tokens below. The share card is the only exception: it is rendered to a PNG with its own fixed light palette, so a shared image looks the same whatever theme the sender uses.
 
 ## Tokens (implemented in `src/app/globals.css`)
 
+| Group | Light | Dark |
+|---|---|---|
+| Background `--bg` / `--bg-2` | oat `#F6F1E9` / `#EFE8DD` | warm charcoal `#1A1816` / `#201D1A` |
+| Raised `--raise` / `-2` / `-3` | `#FFFCF7` / `#F1EADF` / `#E6DDCF` | `#252220` / `#2E2A27` / `#38332F` |
+| Ink `--ink` | `#25221E` | `#F2ECE3` |
+| Muted `--muted` / `--muted-2` / `--dim` | `#5D574E` / `#6F685E` / `#726A5F` | `#C6BEB2` / `#ABA397` / `#948D82` |
+| Accent fill `--accent` | soft blue `#6A93D5` | `#8FB1E6` |
+| Accent text and strokes `--accent-ink` | `#3A62A6` | `#A6C3EF` |
+| Text on accent `--on-accent` | `#0E1B30` | `#0E1B30` |
+| Warm support `--warm` / `--sand` | apricot `#E3A57E` / `#D9C7A7` | `#E8AE88` / `#CDB894` |
+| Paper `--paper` / `--paper-ink` / `--paper-accent` | `#FFFDF9` / `#22201C` / `#365C9E` | `#F3EDE3` / `#1F1C18` / `#345A9B` |
+| Status `--attention` (soft clay, never alarm red) / `--calm` | `#A84F2A` / `#43735A` | `#E59B74` / `#9DC4AE` |
+| Scrim `--scrim`, desktop stage `--stage` | warm 38% / `#E9E1D4` | black 55% / `#121110` |
+
+Lines are `--line`, `--line-2` and `--line-3` (ink at 7–24%). The rest is shared by both themes:
+
 | Group | Tokens |
 |---|---|
-| Surface | `--bg #0A0A0A`, `--bg-2`, `--raise`, `--raise-2`, `--raise-3` (warm greys, never blue-grey) |
-| Ink | `--ink #F5F2EA`, `--muted`, `--muted-2`, `--dim`; lines `--line`, `--line-2`, `--line-3` |
-| Gold | `--gold`, `--gold-hi`, `--gold-deep`, `--gold-wash`, `--on-gold` |
-| Paper | `--paper`, `--paper-2`, `--paper-ink`, `--paper-muted`, `--paper-gold`, `--paper-line` |
-| Status | `--attention #E0895F` (soft clay, never alarm red), `--calm #8FB3A0` |
 | Type | `.d-xxl 96`, `.d-xl 64`, `.d-l 44`, `.d-m 32`, `.d-s 24` (Bebas, uppercase); `.label` (11px, 0.16em tracking); body Supreme 16 / line height 1.5 |
-| Radius | `--r-xs 3`, `--r-sm 4`, `--r 6`, `--r-lg 10` |
+| Radius | `--r-xs 3`, `--r-sm 5`, `--r 7`, `--r-lg 12` |
 | Space | 4-point scale `--s1`…`--s9` |
-| Touch | `--tap 48px`, `--tap-lg 56px`; primary workout actions use 56–64px |
+| Touch | `--tap 48px`, `--tap-lg 56px`; primary workout actions use 56–64px; check-in scale buttons are 44px tall |
 
-**Contrast:**
-- Body text on black ≥ 12:1.
-- `--muted` on black ≈ 9.9:1.
-- `--dim` (≈ 4.6:1) is only for non-essential metadata.
-- Gold on black ≈ 8.6:1.
-- Paper-ink on paper ≥ 15:1.
+**Why two accent tokens:** a soft blue light enough to feel calm as a button fill is too light for small text on oat. `--accent` is for fills (with `--on-accent` text), `--accent-ink` is for text, icons and rules on the page.
+
+**Contrast (WCAG, measured on `--bg`):**
+
+| Pair | Light | Dark |
+|---|---|---|
+| Ink | 14.1:1 | 15.1:1 |
+| Muted / muted-2 | 6.4 / 4.9 | 9.6 / 7.1 |
+| Dim (metadata only) | 4.7 | 5.4 |
+| Accent-ink | 5.4 | 9.8 |
+| Attention / calm | 4.9 / 4.9 | 7.8 / 9.2 |
+| On-accent on accent (button text) | 5.5 | 7.9 |
+| Paper-ink on paper | 16.0 | 14.6 |
+
+Every text pair meets WCAG AA (4.5:1) in both themes.
 
 ## Layout rules
 
@@ -62,7 +90,7 @@ The direction is taken from **rdhcoaching.com** (repo `rhyshume1997-alt/rdhcoach
 
 ### Data visualisation
 - Lines are drawn in ink.
-- Gold is used only for the target or the latest value.
+- Blue is used only for the target or the latest value.
 - Missing days show as hollow markers, never interpolated silently.
 - The 7-day average is shown only when 4 of 7 days have data.
 
@@ -91,7 +119,7 @@ Press scale depends on control size: 0.92 small, 0.96 medium, 0.975 large. Big b
 | 1 | Tap, stepper, toggle off | Press scale | Selection tick |
 | 2 | Set complete, habit done | Check draws (pathLength), number settles, 1.12 pop | Light impact |
 | 3 | Workout finished, check-in sent | Full-screen choreographed completion; tap anywhere skips | Success |
-| 4 | Personal record, milestone | Gold card + 60 gold/paper confetti pieces, 1.8s, falls once | Success, heavier |
+| 4 | Personal record, milestone | Accent card + 60 blue/apricot/sand confetti pieces, 1.8s, falls once | Success, heavier |
 | 5 | Phase complete, annual recap | Takeover, 120 pieces, 3.2s | Native pattern only |
 
 ### The Candy Crush tension, and how it is resolved
@@ -126,10 +154,11 @@ The result reads as premium and satisfying rather than casino-like.
 - No exclamation marks in system messages, no emoji in chrome, no guilt.
 
 ## Component inventory (prototype)
-- **Buttons:** `btn-gold`, `btn-line`, `btn-ghost`, sizes `lg` and `block`
-- **Chips:** gold, solid, attention, calm
+- **Buttons:** `btn-accent`, `btn-line`, `btn-ghost`, sizes `lg` and `block`
+- **Chips:** accent, solid, attention, calm
+- **Theme:** `ThemeToggle` (compact icon button or System/Light/Dark segmented control)
 - **Primitives:** `Pressable`, `AnimatedNumber`, `ProgressBar`, `DrawnCheck`, `Ring`
 - **Overlays:** `Celebration`
-- **Sheets:** bottom sheet (keypad, info, share)
-- **Client:** set row, rest timer dock, toast with undo
+- **Sheets:** bottom sheet (keypad, demo and cues, calculator, note, session version, share)
+- **Client:** set row (incl. rest-pause and cluster rows with a hint line), aim line, exercise tools row, rest timer dock, toast with undo, time-fit panel and change list, demo player, check-in question types (number, 1–10 scale, choice, text), photo slots
 - **Coach:** facts strip, triage table row, sparkline, stepper, diff box, command palette

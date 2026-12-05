@@ -4,6 +4,7 @@
  */
 import type { ExerciseRef, LoggedSet, SetPrescription } from "@/domain/training/types";
 import type { DayTypeTarget } from "@/domain/nutrition/macros";
+import { estimateSeconds, FIT_ORDER, type FitExercise, type FitMethod, type MovementPattern } from "@/domain/training/time-fit";
 
 export const TODAY = "2026-12-05"; // Saturday
 
@@ -20,7 +21,13 @@ export const client = {
 export const coach = { firstName: "Rhys", initials: "RH" };
 
 export interface ExercisePlan {
-  ref: ExerciseRef & { equipment: string; incrementKg: number; cues: string[]; alternatives: string[]; muscles: string };
+  ref: ExerciseRef & {
+    equipment: string; incrementKg: number; cues: string[]; alternatives: string[]; muscles: string;
+    /** time fit metadata, set by the coach in the exercise library */
+    pattern: MovementPattern; compound: boolean; techniques?: ("rest_pause" | "cluster")[];
+    /** coach supplied demo: own upload or a pasted link (YouTube, Vimeo, any https page) */
+    demo?: { url: string; label: string };
+  };
   supersetGroup?: string;
   sets: SetPrescription[];
   /** last time's sets, same order as `sets` */
@@ -40,7 +47,8 @@ export const workout = {
   exercises: [
     {
       ref: {
-        id: "ex_incline_smith", name: "Incline Smith Press", loading: "bilateral_total", equipment: "Smith machine", incrementKg: 2.5,
+        id: "ex_incline_smith", name: "Incline Smith Press", loading: "bilateral_total", equipment: "Smith machine", incrementKg: 2.5, pattern: "push", compound: true, techniques: ["cluster"],
+        demo: { url: "https://www.rdhcoaching.com/4-form-fix-checklist.html", label: "Form fix checklist" },
         muscles: "Upper chest · front delts · triceps",
         cues: ["Bench at 30°, bar to upper chest", "Shoulder blades pinned, 2 seconds down", "Stop 1 rep shy on the top set"],
         alternatives: ["Incline DB Press", "Incline Machine Press"],
@@ -52,7 +60,8 @@ export const workout = {
     },
     {
       ref: {
-        id: "ex_seated_db_press", name: "Seated DB Shoulder Press", loading: "per_hand_pair", equipment: "Dumbbells", incrementKg: 2,
+        id: "ex_seated_db_press", name: "Seated DB Shoulder Press", loading: "per_hand_pair", equipment: "Dumbbells", incrementKg: 2, pattern: "push", compound: true,
+        demo: { url: "https://www.rdhcoaching.com/4-form-fix-checklist.html", label: "Form fix checklist" },
         muscles: "Front & side delts · triceps",
         cues: ["Bench one notch off upright", "Elbows slightly forward of the bar path", "Control the bottom, no bounce"],
         alternatives: ["Machine Shoulder Press", "Smith Seated Press"],
@@ -63,7 +72,7 @@ export const workout = {
     },
     {
       ref: {
-        id: "ex_ct_row", name: "Chest Supported T-Bar Row", loading: "plate_loaded_per_side", equipment: "Plate loaded", incrementKg: 2.5,
+        id: "ex_ct_row", name: "Chest Supported T-Bar Row", loading: "plate_loaded_per_side", equipment: "Plate loaded", incrementKg: 2.5, pattern: "pull", compound: true, techniques: ["rest_pause"],
         muscles: "Upper back · lats",
         cues: ["Chest stays on the pad", "Drive elbows back, pause 1s", "Full stretch at the bottom"],
         alternatives: ["Chest Supported DB Row", "Seated Cable Row"],
@@ -74,7 +83,7 @@ export const workout = {
     },
     {
       ref: {
-        id: "ex_cable_lateral", name: "Cable Lateral Raise", loading: "unilateral_per_side", equipment: "Cable", incrementKg: 1.25,
+        id: "ex_cable_lateral", name: "Cable Lateral Raise", loading: "unilateral_per_side", equipment: "Cable", incrementKg: 1.25, pattern: "delts", compound: false, techniques: ["rest_pause"],
         muscles: "Side delts",
         cues: ["Cable behind you, lead with the elbow", "Stop at shoulder height"],
         alternatives: ["DB Lateral Raise", "Machine Lateral Raise"],
@@ -86,7 +95,7 @@ export const workout = {
     },
     {
       ref: {
-        id: "ex_rope_pushdown", name: "Rope Pushdown", loading: "bilateral_total", equipment: "Cable", incrementKg: 2.5,
+        id: "ex_rope_pushdown", name: "Rope Pushdown", loading: "bilateral_total", equipment: "Cable", incrementKg: 2.5, pattern: "arms", compound: false, techniques: ["rest_pause"],
         muscles: "Triceps",
         cues: ["Elbows pinned to your sides", "Split the rope at the bottom"],
         alternatives: ["Straight Bar Pushdown", "Overhead Cable Extension"],
@@ -98,7 +107,7 @@ export const workout = {
     },
     {
       ref: {
-        id: "ex_pullup", name: "Pull-up", loading: "bodyweight", bodyweightFraction: 1, equipment: "Bodyweight", incrementKg: 2.5,
+        id: "ex_pullup", name: "Pull-up", loading: "bodyweight", bodyweightFraction: 1, equipment: "Bodyweight", incrementKg: 2.5, pattern: "pull", compound: true,
         muscles: "Lats · biceps",
         cues: ["Dead hang start", "Chest to the bar, not chin over"],
         alternatives: ["Assisted Pull-up", "Lat Pulldown"],
@@ -109,6 +118,18 @@ export const workout = {
     },
   ] satisfies ExercisePlan[],
 };
+
+/** What Rhys allows clients to change when they are short on time (per programme). */
+export const timeFit: { allowed: FitMethod[]; minMinutes: number } = { allowed: FIT_ORDER, minMinutes: 25 };
+
+/** The prescribed session in the shape the time fitter understands. */
+export function fitBase(): FitExercise[] {
+  return (workout.exercises as unknown as ExercisePlan[]).map((p) => ({
+    id: p.ref.id, name: p.ref.name, pattern: p.ref.pattern, compound: p.ref.compound, techniques: p.ref.techniques,
+    supersetGroup: p.supersetGroup, sets: p.sets.map((s, i) => ({ ...s, src: i })),
+  }));
+}
+export const plannedMinutes = Math.round(estimateSeconds(fitBase()) / 60);
 
 export const exerciseIndex: Record<string, ExerciseRef> = Object.fromEntries(workout.exercises.map((e) => [e.ref.id, e.ref]));
 
@@ -218,3 +239,63 @@ export const reviewQueue = [
   { client: "Euan Campbell", submitted: "Sat 12:30", flags: ["Sleep 5.4h avg"], est: "3 min" },
   { client: "Lewis Grant", submitted: "Sat 15:47", flags: [], est: "2 min" },
 ];
+
+/* ---------------- check-in form (synthetic; Rhys builds these in the coach app) ---------------- */
+
+export type CheckinQuestion =
+  | { id: string; kind: "number"; label: string; unit: string; help?: string; required?: boolean; prefill?: number; step?: number }
+  | { id: string; kind: "scale"; label: string; low: string; high: string; required?: boolean }
+  | { id: string; kind: "choice"; label: string; options: string[]; required?: boolean }
+  | { id: string; kind: "text"; label: string; placeholder?: string; required?: boolean };
+
+export interface CheckinForm {
+  id: string;
+  version: number;
+  title: string;
+  sections: { title: string; intro?: string; questions: CheckinQuestion[] }[];
+  photos: { slots: { id: string; label: string }[]; extras: number };
+}
+
+export const checkinForm: CheckinForm = {
+  id: "weekly",
+  version: 3,
+  title: "Weekly check-in",
+  sections: [
+    {
+      title: "Numbers",
+      questions: [
+        { id: "avg_weight", kind: "number", label: "Average weight this week", unit: "kg", step: 0.1, prefill: 82.1, required: true, help: "Worked out from your 6 weigh-ins. Change it if something looks off." },
+        { id: "waist", kind: "number", label: "Waist at the belly button", unit: "cm", step: 0.5, help: "Optional. Same spot, same time of day." },
+        { id: "steps", kind: "number", label: "Average daily steps", unit: "steps", step: 100, prefill: 8740, help: "From your phone this week." },
+      ],
+    },
+    {
+      title: "How the week felt",
+      intro: "1 is low, 10 is high. Go with your gut.",
+      questions: [
+        { id: "energy", kind: "scale", label: "Energy", low: "Flat", high: "Flying", required: true },
+        { id: "sleep", kind: "scale", label: "Sleep quality", low: "Poor", high: "Great", required: true },
+        { id: "hunger", kind: "scale", label: "Hunger", low: "Never hungry", high: "Starving", required: true },
+        { id: "stress", kind: "scale", label: "Stress", low: "Calm", high: "Very stressed", required: true },
+        { id: "training", kind: "scale", label: "Training performance", low: "Struggled", high: "Strong", required: true },
+        { id: "digestion", kind: "choice", label: "Digestion", options: ["Normal", "Bloated", "Irregular", "Not great"] },
+      ],
+    },
+    {
+      title: "Nutrition",
+      questions: [
+        { id: "adherence", kind: "choice", label: "How close were you to your targets?", options: ["Spot on most days", "Close most days", "About half the week", "Rough week"], required: true },
+        { id: "off_plan", kind: "text", label: "Any meals out or off-plan days?", placeholder: "e.g. Saturday dinner out, guessed the macros" },
+      ],
+    },
+    {
+      title: "In your words",
+      questions: [
+        { id: "win", kind: "text", label: "Biggest win this week", placeholder: "Big or small", required: true },
+        { id: "struggle", kind: "text", label: "What got in the way?", placeholder: "Work, sleep, cravings, anything" },
+        { id: "for_rhys", kind: "text", label: "Anything you want Rhys to look at?", placeholder: "Form, a niggle, a question" },
+      ],
+    },
+  ],
+  photos: { slots: [{ id: "front", label: "Front" }, { id: "side", label: "Side" }, { id: "back", label: "Back" }], extras: 6 },
+};

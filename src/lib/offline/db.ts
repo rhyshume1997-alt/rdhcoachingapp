@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
-import type { LoggedSet } from "@/domain/training/types";
+import type { LoggedSet, SetPrescription } from "@/domain/training/types";
+import type { FitChange, FitMethod } from "@/domain/training/time-fit";
 
 /**
  * Durable on device workout storage.
@@ -20,12 +21,65 @@ export interface OfflineSession {
   finishedAt: string | null;
   sets: LoggedSet[];
   notes: string;
+  /** The version of the workout the client chose (time fit). Absent = as prescribed. */
+  plan?: SessionPlan;
   /** Monotonic local revision, bumped on every mutation. */
   rev: number;
   updatedAt: string;
 }
 
-export type OutboxKind = "session.start" | "set.upsert" | "set.delete" | "session.notes" | "session.finish";
+/** A client-chosen adaptation of the prescribed workout, recorded so the coach sees it. */
+export interface SessionPlan {
+  minutes: number | null; // null = full session
+  methods: FitMethod[];
+  changes: FitChange[];
+  estimateSec: number;
+  exercises: { id: string; supersetGroup?: string; sets: (SetPrescription & { src: number })[] }[];
+}
+
+/** Client notes that belong to an exercise rather than a session (seat height, grip, how it felt). */
+export interface ExerciseNote {
+  exerciseId: string;
+  text: string;
+  updatedAt: string;
+}
+
+export type CheckinAnswer = string | number | null;
+
+export interface OfflineCheckin {
+  id: string;
+  formId: string;
+  formVersion: number;
+  dueOn: string;
+  status: "draft" | "submitted";
+  answers: Record<string, CheckinAnswer>;
+  /** media ids, in display order, per slot ("front", "side", "back", "extra") */
+  media: { id: string; slot: string; caption: string }[];
+  updatedAt: string;
+  submittedAt: string | null;
+}
+
+export interface OfflineMedia {
+  id: string;
+  kind: "progress_photo" | "checkin_image";
+  blob: Blob;
+  width: number;
+  height: number;
+  bytes: number;
+  createdAt: string;
+  uploaded: boolean;
+}
+
+export type OutboxKind =
+  | "session.start"
+  | "session.replan"
+  | "set.upsert"
+  | "set.delete"
+  | "session.notes"
+  | "session.finish"
+  | "note.upsert"
+  | "checkin.submit"
+  | "media.upload";
 
 export interface OutboxOp {
   seq?: number; // auto increment, preserves order
@@ -41,12 +95,23 @@ export interface OutboxOp {
 export class RdhOfflineDB extends Dexie {
   sessions!: Table<OfflineSession, string>;
   outbox!: Table<OutboxOp, number>;
+  notes!: Table<ExerciseNote, string>;
+  checkins!: Table<OfflineCheckin, string>;
+  media!: Table<OfflineMedia, string>;
 
   constructor(name: string) {
     super(name);
     this.version(1).stores({
       sessions: "id, status, updatedAt",
       outbox: "++seq, &opId, sessionId",
+    });
+    // v2: exercise notes, check-in drafts and on-device images (additive, no data migration)
+    this.version(2).stores({
+      sessions: "id, status, updatedAt",
+      outbox: "++seq, &opId, sessionId",
+      notes: "exerciseId",
+      checkins: "id, status, dueOn",
+      media: "id, uploaded",
     });
   }
 }

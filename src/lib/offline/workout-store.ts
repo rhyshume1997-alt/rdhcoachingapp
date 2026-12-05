@@ -1,5 +1,5 @@
 import type { LoggedSet } from "@/domain/training/types";
-import { type OfflineSession, type OutboxKind, type RdhOfflineDB } from "./db";
+import { type OfflineSession, type OutboxKind, type RdhOfflineDB, type SessionPlan } from "./db";
 
 /**
  * Workout mutations. Each one writes the new session snapshot AND an outbox operation in a
@@ -77,7 +77,7 @@ export async function activeSession(db: RdhOfflineDB): Promise<OfflineSession | 
  */
 export async function resumeOrStartSession(
   db: RdhOfflineDB,
-  init: Pick<OfflineSession, "ownerKey" | "workoutId" | "prescriptionVersion" | "title" | "sets">,
+  init: Pick<OfflineSession, "ownerKey" | "workoutId" | "prescriptionVersion" | "title" | "sets"> & { plan?: SessionPlan },
 ): Promise<{ session: OfflineSession; resumed: boolean }> {
   return db.transaction("rw", db.sessions, db.outbox, async () => {
     const existing = await db.sessions.where("status").equals("active").first();
@@ -86,10 +86,41 @@ export async function resumeOrStartSession(
     await db.sessions.add(session);
     await db.outbox.add({
       opId: uuid(), sessionId: session.id, kind: "session.start",
-      payload: { workoutId: session.workoutId, prescriptionVersion: session.prescriptionVersion, startedAt: session.startedAt },
+      payload: { workoutId: session.workoutId, prescriptionVersion: session.prescriptionVersion, startedAt: session.startedAt, plan: session.plan ?? null },
       createdAt: now(), attempts: 0, lastError: null,
     });
     return { session, resumed: false };
+  });
+}
+
+/** Read the active session without starting one (used to decide whether to show the time check). */
+export async function findActiveSession(db: RdhOfflineDB) {
+  return db.sessions.where("status").equals("active").first();
+}
+
+/**
+ * Change the chosen version (time fit) before any set is logged. Once a set is complete the
+ * plan is locked, so logged history always matches the version that was trained.
+ */
+export function replanSession(db: RdhOfflineDB, sessionId: string, plan: SessionPlan | undefined, sets: LoggedSet[]) {
+  return mutate(db, sessionId, "session.replan", { plan: plan ?? null }, (s) => {
+    if (s.sets.some((x) => x.completedAt)) throw new Error("Sets are already logged, so this session's plan is locked");
+    return { ...s, plan, sets };
+  });
+}
+
+export function setSessionNotes(db: RdhOfflineDB, sessionId: string, notes: string) {
+  return mutate(db, sessionId, "session.notes", { notes }, (s) => ({ ...s, notes }));
+}
+
+/** Exercise notes persist across sessions on this device and sync to the coach. */
+export async function saveExerciseNote(db: RdhOfflineDB, exerciseId: string, text: string) {
+  const clean = text.trim().slice(0, 500);
+  return db.transaction("rw", db.notes, db.outbox, async () => {
+    if (clean) await db.notes.put({ exerciseId, text: clean, updatedAt: now() });
+    else await db.notes.delete(exerciseId);
+    await db.outbox.add({ opId: uuid(), sessionId: "notes", kind: "note.upsert", payload: { exerciseId, text: clean }, createdAt: now(), attempts: 0, lastError: null });
+    return clean;
   });
 }
 

@@ -1,15 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-async function freshWorkout(page: import("@playwright/test").Page) {
-  await page.goto("/client/workout");
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    await Promise.all(dbs.map((d) => new Promise((r) => { const q = indexedDB.deleteDatabase(d.name!); q.onsuccess = q.onerror = q.onblocked = () => r(null); })));
-    sessionStorage.clear();
-  });
-  await page.reload();
-  await expect(page.locator(".log-btn")).toBeVisible();
-}
+import { freshWorkout } from "./helpers";
 
 test("logging sets survives a hard reload", async ({ page }) => {
   await freshWorkout(page);

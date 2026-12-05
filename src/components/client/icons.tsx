@@ -14,5 +14,12 @@ export const I = {
   info: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>),
   swap: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" /></svg>),
   device: (p: { size?: number }) => (<svg width={p.size ?? 14} height={p.size ?? 14} viewBox="0 0 24 24" {...S}><rect x="6.5" y="2.5" width="11" height="19" /><path d="M11 18.5h2" /></svg>),
+  play: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>),
+  link: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><path d="M10 14l4-4M8.5 11.5L6 14a3.5 3.5 0 005 5l2.5-2.5M15.5 12.5L18 10a3.5 3.5 0 00-5-5l-2.5 2.5" /></svg>),
+  note: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><path d="M5 3.5h10l4 4v13H5z" /><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" /></svg>),
+  calc: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><rect x="5" y="3" width="14" height="18" /><path d="M8 7h8M8 11.5h1M11.5 11.5h1M15 11.5h1M8 15h1M11.5 15h1M15 15h1M8 18.5h1M11.5 18.5h1M15 18.5h1" /></svg>),
+  camera: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M3.5 7.5h4l2-3h5l2 3h4v12h-17z" /><circle cx="12" cy="13" r="3.5" /></svg>),
+  plus: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S} strokeWidth={2}><path d="M12 5v14M5 12h14" /></svg>),
+  clock: (p: { size?: number }) => (<svg width={p.size ?? 16} height={p.size ?? 16} viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>),
   share: (p: { size?: number }) => (<svg width={p.size ?? 18} height={p.size ?? 18} viewBox="0 0 24 24" {...S}><path d="M12 3v12M7 8l5-5 5 5M4.5 13v7.5h15V13" /></svg>),
 };

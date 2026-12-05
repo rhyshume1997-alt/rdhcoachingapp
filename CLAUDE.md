@@ -12,20 +12,24 @@
 - Never invent nutritional values. Every food row needs a source. Do not use MyFitnessPal.
 - Do not scrape proprietary exercise libraries or media (e.g. ExerciseDB terms forbid storage).
 - Bodyweight, photos and nutrition are never shareable (`ShareCardData` in `share-card.ts` has no fields for them).
+- Check-in images are re-encoded on the device (no EXIF/GPS) before they are stored. Never store or upload the original file.
+- Time fit never touches warm-ups or the top set, keeps 2+ working sets, and only uses techniques the coach allowed. Technique sets (rest-pause, cluster) never count as records.
+- Demo links are https only. YouTube loads via youtube-nocookie and only on tap.
 - Rest days never break consistency. Do not reward extra volume or sessions. No gambling mechanics.
 - Never claim iOS PWA haptics beyond the iOS 18+ switch tick.
 - Do not modify other repos or production systems.
 
 ## Design rules
-- Black `#0A0A0A`, warm white `#F5F2EA`, gold `#C8A45D` (action or earned only), paper for reading. Fonts are Bebas Neue and Supreme.
-- No purple, no gradients, no glass, no big rounded cards. Use hairlines and 3–6px radii.
+- Warm neutrals with a soft blue accent, in light (default) and dark themes. Never black and gold. Use tokens only (`--bg`, `--raise`, `--ink`, `--muted`, `--accent` for fills, `--accent-ink` for text/strokes, `--on-accent`, `--warm`, `--paper`). Blue means action or earned only. Paper for reading. Fonts are Bebas Neue and Supreme. See `docs/03-design-system.md`.
+- Every screen must work in both themes; `THEME=dark node scripts/review-shots.mjs` checks it.
+- No purple, no gradients, no glass, no big rounded cards. Use hairlines and 3–12px radii.
 - Motion comes only from `src/lib/motion/tokens.ts`. Nothing moves on its own. Celebrations never block input.
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons)
-- `src/lib/offline/`: Dexie outbox and sync. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens.
-- `src/components/{client,coach,motion,feedback,brand}`
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links)
+- `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
+- `src/components/{client,coach,motion,feedback,brand,theme}`
 - `db/schema.sql`: draft schema (not applied)
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 

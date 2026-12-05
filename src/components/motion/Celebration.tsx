@@ -17,7 +17,7 @@ export interface CelebrationSpec {
 /**
  * Level 4 and 5 celebration layer. Sits above the UI with pointer-events: none on everything
  * except a tap-to-dismiss scrim, so the client can keep logging straight through it.
- * Confetti is gold and paper rectangles (the brand's rule motif), falling once, never looping.
+ * Confetti is soft blue, apricot and sand rectangles (the hairline motif), falling once, never looping.
  */
 export function Celebration({ spec, reduced, onDone }: { spec: CelebrationSpec | null; reduced: boolean; onDone: () => void }) {
   useEffect(() => {
@@ -45,13 +45,13 @@ export function Celebration({ spec, reduced, onDone }: { spec: CelebrationSpec |
             exit={{ y: -12, opacity: 0 }}
             transition={spring.reward}
             style={{
-              background: "var(--gold)",
-              color: "var(--on-gold)",
+              background: "var(--accent)",
+              color: "var(--on-accent)",
               padding: "14px 20px 16px",
               borderRadius: "var(--r-sm)",
               minWidth: 260,
               maxWidth: 340,
-              boxShadow: "0 18px 50px rgba(0,0,0,.55)",
+              boxShadow: "var(--shadow)",
               textAlign: "left",
             }}
           >
@@ -77,7 +77,8 @@ function Confetti({ count }: { count: number }) {
     cv.height = h * dpr;
     const ctx = cv.getContext("2d")!;
     ctx.scale(dpr, dpr);
-    const colors = ["#C8A45D", "#D9BA76", "#F5F2EA", "#A7843E"];
+    const css = getComputedStyle(document.documentElement);
+    const colors = ["--accent", "--accent-ink", "--warm", "--sand"].map((v) => css.getPropertyValue(v).trim() || "#8FB1E6");
     const origin = { x: w / 2, y: h * 0.24 };
     const ps = Array.from({ length: count }, (_, i) => {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.3;

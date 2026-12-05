@@ -74,12 +74,12 @@ export function AnimatedNumber({
 }
 
 /** Horizontal progress that springs to its value. `pulseKey` changes trigger a small glow. */
-export function ProgressBar({ value, max = 1, tone = "gold", height = 4, label }: { value: number; max?: number; tone?: "gold" | "ink" | "attention"; height?: number; label?: string }) {
+export function ProgressBar({ value, max = 1, tone = "accent", height = 4, label }: { value: number; max?: number; tone?: "accent" | "ink" | "attention"; height?: number; label?: string }) {
   const pct = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
   const sv = useSpring(pct, spring.settle);
   useEffect(() => sv.set(pct), [pct, sv]);
   const scaleX = useTransform(sv, (v) => v);
-  const color = tone === "gold" ? "var(--gold)" : tone === "attention" ? "var(--attention)" : "var(--ink)";
+  const color = tone === "accent" ? "var(--accent)" : tone === "attention" ? "var(--attention)" : "var(--ink)";
   return (
     <div
       role="progressbar"
@@ -111,7 +111,7 @@ export function DrawnCheck({ done, size = 20, stroke = 2.6, color = "currentColo
   );
 }
 
-/** Ring progress (Apple Fitness inspired, flat and gold, no glow). */
+/** Ring progress (Apple Fitness inspired, flat soft blue, no glow). */
 export function Ring({ value, size = 56, stroke = 5, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -122,7 +122,7 @@ export function Ring({ value, size = 56, stroke = 5, children }: { value: number
     <div style={{ position: "relative", width: size, height: size, flex: "none" }}>
       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }} aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--line)" strokeWidth={stroke} fill="none" />
-        <motion.circle cx={size / 2} cy={size / 2} r={r} stroke="var(--gold)" strokeWidth={stroke} fill="none" strokeDasharray={c} style={{ strokeDashoffset: offset }} />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} stroke="var(--accent)" strokeWidth={stroke} fill="none" strokeDasharray={c} style={{ strokeDashoffset: offset }} />
       </svg>
       <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>{children}</div>
     </div>

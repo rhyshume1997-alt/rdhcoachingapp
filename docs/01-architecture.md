@@ -76,7 +76,9 @@ One codebase, one backend, two experiences:
 - **Rejected:** Vercel Blob (egress cost, public by default); public buckets for anything personal (never).
 
 ### ADR-005 · Offline workout logging: Dexie outbox, idempotent sync
-- **Built and tested in the prototype** (`src/lib/offline/*`, 35 unit tests and Playwright journeys).
+- **Built and tested in the prototype** (`src/lib/offline/*`, unit tests with fake-indexeddb and Playwright journeys).
+- Dexie schema v2 holds `sessions` (with the chosen time-fit `plan`), `outbox`, `notes` (per exercise), `checkins` (drafts and sent) and `media` (re-encoded image blobs until uploaded).
+- Op kinds: `session.start`, `session.replan`, `session.notes`, `session.finish`, `set.upsert`, `set.delete`, `note.upsert`, `checkin.submit`, `media.upload`.
 - Every mutation writes the session snapshot and an outbox op in one IndexedDB transaction. Each op carries an `opId`.
   - The server stores processed `opId`s, so a retry after a lost response never duplicates a set.
   - Ops are replayed in order. Transient errors back off with jitter. Permanent rejections are parked for the coach to see, never silently dropped.
@@ -100,6 +102,20 @@ One codebase, one backend, two experiences:
   - the weekly summary
   - retention deletes
 - Every job is idempotent and keyed by date, so a double fire is harmless.
+
+### ADR-010 · Short-on-time sessions are deterministic, not AI
+- The time fit (`src/domain/training/time-fit.ts`) is a fixed set of rules with a simple time model. The same inputs always give the same version, and every change is listed with the minutes it saves.
+- That makes it predictable for the client and auditable for Rhys, who sees which version was trained. It runs on the phone, so it works offline.
+- Rhys controls it: which methods are on, and which exercises allow rest-pause or clusters. Warm-ups, the top set and a minimum of two working sets are never touched.
+- See [12-training-and-check-ins.md](12-training-and-check-ins.md).
+
+### ADR-011 · Images are cleaned on the phone
+- Check-in images are re-encoded through a canvas before they are stored or uploaded. This strips EXIF, including GPS, fixes rotation and caps size (long edge 1600px), so no location data reaches R2 and uploads stay small on gym Wi-Fi.
+- The server still validates type and size and never trusts the client's dimensions for anything security relevant.
+
+### ADR-012 · Light and dark themes from one token set
+- Colours are CSS variables only. Light is the default, dark is `data-theme="dark"`, and System follows the OS.
+- The choice is resolved by an inline script before first paint (no flash) and stored on the device.
 
 ### ADR-009 · AI (optional, later)
 - Off by default. When on, it drafts only. Examples: check-in summary bullets for the coach, and a first draft of a reply.
@@ -127,7 +143,11 @@ src/
 |---|---|
 | Offline-first logging that survives a hard reload, rapid taps and offline mode | Real auth, a real server, real sync endpoint |
 | Idempotent outbox (no duplicates after a lost response) | Postgres schema applied anywhere |
-| PR detection, volume conventions, double progression | Programme builder UI |
-| Completion choreography, weight comparison, share card with privacy defaults | Check-in forms, photo upload |
+| PR detection, volume conventions, double progression, load calculator | Programme builder UI |
+| Short-on-time versions (supersets, shorter rest, rest-pause, clusters, fewer sets) | Coach controls for time-fit defaults |
+| Exercise cues, demo/guide links, client notes | Own demo video library |
+| Completion choreography, weight comparison, share card with privacy defaults | Coach check-in review, real photo upload to R2 |
+| Check-in form with drafts, required answers and photos cleaned on the phone | Form editor |
+| Light and dark themes | |
 | Coach triage table, keyboard flow, macro edit with live diff | Messaging, notifications, cron |
 | Reduced motion, haptic adapters, calm-motion policy | Native shell |

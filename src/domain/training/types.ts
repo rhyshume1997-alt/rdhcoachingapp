@@ -6,7 +6,15 @@
  * a completed workout keeps meaning even after the programme is edited.
  */
 
-export type SetType = "warmup" | "top" | "backoff" | "straight" | "drop" | "restpause" | "amrap";
+export type SetType = "warmup" | "top" | "backoff" | "straight" | "drop" | "restpause" | "cluster" | "amrap";
+
+/**
+ * Intensity techniques. A technique set is logged as one row: load, and total reps across
+ * all mini-sets or clusters. Technique sets count towards volume but never towards records.
+ */
+export type SetTechnique =
+  | { kind: "restpause"; miniSets: number; pauseSeconds: number }
+  | { kind: "cluster"; clusters: number; repsPerCluster: number; intraRestSeconds: number };
 
 /**
  * How the number a client types maps to external load moved.
@@ -46,6 +54,7 @@ export interface SetPrescription {
   /** Relative load for back off sets, e.g. -0.1 for 10 percent lighter than the top set. */
   loadDropFromTop?: number;
   restSeconds?: number;
+  technique?: SetTechnique;
 }
 
 export interface LoggedSet {

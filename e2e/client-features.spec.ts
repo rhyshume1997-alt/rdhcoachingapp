@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+import { clearLocal, freshWorkout, makePng, outboxKinds } from "./helpers";
+
+test("short on time: a 35 minute version adapts the plan and says what changed", async ({ page }) => {
+  await clearLocal(page, "/client/workout");
+  await page.getByRole("radio", { name: "35 min", exact: true }).click();
+  await expect(page.getByText(/become a superset/).first()).toBeVisible();
+  await page.getByRole("button", { name: /Start workout/ }).click();
+  await expect(page.getByRole("button", { name: "35-min version" })).toBeVisible();
+  await expect(page.locator(".tech-hint").first()).toBeVisible();
+  // the chosen version survives a reload
+  await page.reload();
+  await expect(page.getByRole("button", { name: "35-min version" })).toBeVisible();
+});
+
+test("methods Rhys hasn't allowed can't be switched on, and too little time is flagged", async ({ page }) => {
+  await clearLocal(page, "/client/workout");
+  await page.getByRole("radio", { name: "25 min", exact: true }).click();
+  await page.getByRole("checkbox", { name: /Rest-pause sets/ }).click();
+  await page.getByRole("checkbox", { name: /Cluster sets/ }).click();
+  await expect(page.getByText(/Still about \d+ min over/)).toBeVisible();
+});
+
+test("calculator fills the next set and the client can still overwrite it", async ({ page }) => {
+  await freshWorkout(page);
+  await page.getByRole("button", { name: "Calculator" }).first().click();
+  const sheet = page.getByRole("dialog", { name: /load calculator/ });
+  await sheet.getByLabel("Load in kg").fill("80");
+  await sheet.getByLabel("Reps", { exact: true }).fill("8");
+  await sheet.getByLabel("Reps in reserve").fill("1");
+  await expect(sheet.getByRole("table", { name: "Suggested loads" })).toBeVisible();
+  await sheet.getByRole("button", { name: /^Use for/ }).first().click();
+  await expect(sheet).toBeHidden();
+  const entered = page.locator(".set .cell.entered").first();
+  await expect(entered).toBeVisible();
+  await entered.click();
+  await page.locator(".key").filter({ hasText: /^9$/ }).dispatchEvent("pointerdown");
+  await page.locator(".key.go").dispatchEvent("pointerdown");
+  await expect(page.locator(".set .cell.entered").filter({ hasText: /^9$/ }).first()).toBeVisible();
+});
+
+test("exercise note is kept on the device and shown next time", async ({ page }) => {
+  await freshWorkout(page);
+  await page.getByRole("button", { name: "Add note" }).first().click();
+  await page.locator(".note-input").fill("Seat 4, pin 3");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByText("Seat 4, pin 3")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".ex-mynote").first()).toContainText("Seat 4, pin 3");
+});
+
+test("cues are shown under each exercise and the guide opens", async ({ page }) => {
+  await freshWorkout(page);
+  await expect(page.locator(".ex-cues").first().locator("li").first()).toBeVisible();
+  await page.locator(".ex-tools").first().getByRole("button").first().click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: /Form fix checklist/ })).toBeVisible();
+});
+
+test("check-in: required answers, photos, then sent and queued", async ({ page }) => {
+  await clearLocal(page, "/client/check-in");
+  await page.getByRole("button", { name: /Send to Rhys/ }).click();
+  await expect(page.getByText("Rhys needs this one").first()).toBeVisible();
+
+  for (const g of await page.getByRole("radiogroup").all()) {
+    const r = g.getByRole("radio");
+    await ((await r.count()) === 10 ? r.nth(6) : r.first()).click();
+  }
+  await page.locator("#in-win").fill("Hit all four sessions");
+  await page.getByLabel("Add front photo").setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(page) });
+  await page.getByLabel("Attach images").setInputFiles({ name: "meal.png", mimeType: "image/png", buffer: await makePng(page, "#efe6d6", "#c98d5d") });
+  await expect(page.locator(".ci img")).toHaveCount(2);
+
+  // draft survives a reload
+  await page.reload();
+  await expect(page.locator(".ci img")).toHaveCount(2);
+  await expect(page.locator("#in-win")).toHaveValue("Hit all four sessions");
+
+  await page.getByRole("button", { name: /Send to Rhys/ }).click();
+  await expect(page.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  const kinds = await outboxKinds(page);
+  expect(kinds.filter((k) => k === "media.upload")).toHaveLength(2);
+  expect(kinds).toContain("checkin.submit");
+});
+
+test("check-in images are re-encoded (no EXIF survives)", async ({ page }) => {
+  await clearLocal(page, "/client/check-in");
+  await page.getByLabel("Add side photo").setInputFiles({ name: "side.png", mimeType: "image/png", buffer: await makePng(page) });
+  await expect(page.locator(".ci img")).toHaveCount(1);
+  const info = await page.evaluate(async () => {
+    const name = (await indexedDB.databases()).find((d) => d.name?.startsWith("rdh-offline"))!.name!;
+    const db: IDBDatabase = await new Promise((res) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); });
+    const [m]: { blob: Blob; width: number; height: number }[] = await new Promise((res) => { const q = db.transaction("media").objectStore("media").getAll(); q.onsuccess = () => res(q.result); });
+    const head = new Uint8Array(await m!.blob.slice(0, 4096).arrayBuffer());
+    const hasExif = Array.from(head).some((_, i) => head[i] === 0xff && head[i + 1] === 0xe1);
+    return { type: m!.blob.type, w: m!.width, h: m!.height, hasExif };
+  });
+  expect(info.type).toBe("image/jpeg");
+  expect(Math.max(info.w, info.h)).toBeLessThanOrEqual(1600);
+  expect(info.hasExif).toBe(false);
+});

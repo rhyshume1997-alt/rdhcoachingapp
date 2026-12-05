@@ -73,8 +73,12 @@ create table exercise (
   primary_muscles text[] not null default '{}',
   loading         loading_convention not null,
   default_increment_kg numeric(5,2) not null default 2.5,
-  cues            text[] not null default '{}',
+  cues            text[] not null default '{}',     -- short how-to lines shown under the exercise
+  movement_pattern text check (movement_pattern in ('push', 'pull', 'legs', 'hinge', 'delts', 'arms', 'core')),
+  is_compound     boolean not null default false,   -- longer rest floor when shortening rest
   demo_media_id   uuid,                              -- references media(id); own footage only
+  demo_url        text check (demo_url is null or demo_url like 'https://%'),  -- or a link: own YouTube/Vimeo upload or an rdhcoaching.com guide
+  demo_label      text,
   source          text not null,                     -- 'rdh', 'free-exercise-db (Unlicense)', 'wger (CC-BY-SA, <author>)'
   source_ref      text,
   archived_at     timestamptz,
@@ -130,10 +134,12 @@ create table workout_exercise (
   position        int not null,
   exercise_id     uuid not null references exercise(id),
   superset_group  text,                              -- 'A' for A1/A2
-  notes           text
+  notes           text,
+  -- intensity techniques Rhys allows when a client is short on time
+  allowed_techniques text[] not null default '{}' check (allowed_techniques <@ array['rest_pause', 'cluster'])
 );
 
-create type set_type as enum ('warmup', 'working', 'top', 'backoff', 'drop', 'amrap', 'myorep');
+create type set_type as enum ('warmup', 'working', 'top', 'backoff', 'drop', 'amrap', 'myorep', 'restpause', 'cluster');
 
 create table set_prescription (
   id              uuid primary key,
@@ -147,6 +153,8 @@ create table set_prescription (
   rpe             numeric(3,1),
   load_drop_from_top numeric(4,3),                   -- 0.100 = 10% under the top set
   rest_seconds    int,
+  -- {"kind":"restpause","miniSets":2,"pauseSeconds":15} or {"kind":"cluster","clusters":4,"repsPerCluster":4,"intraRestSeconds":20}
+  technique       jsonb,
   check (reps_min is null or reps_max is null or reps_min <= reps_max)
 );
 
@@ -171,6 +179,11 @@ create table workout_session (
   started_at      timestamptz not null,
   finished_at     timestamptz,
   client_notes    text,
+  -- time-fit version the client chose before starting (null = full session as written).
+  -- {minutes, methods[], changes[{method, exerciseIds, text, savedSec}], estimateSec, exercises[...]}
+  -- Kept whole so Rhys sees exactly which version was trained, even after the programme changes.
+  adapted_plan    jsonb,
+  adapted_minutes int generated always as ((adapted_plan->>'minutes')::int) stored,
   device_rev      int not null default 1,
   created_at      timestamptz not null default now()
 );
@@ -291,6 +304,15 @@ create table habit_log (
   done boolean not null, primary key (habit_id, day)
 );
 
+-- a client's own note on an exercise (seat height, grip, how it felt); shown every time, visible to the coach
+create table client_exercise_note (
+  client_id       uuid not null references client(id),
+  exercise_id     uuid not null references exercise(id),
+  body            text not null check (length(body) between 1 and 500),
+  updated_at      timestamptz not null default now(),
+  primary key (client_id, exercise_id)
+);
+
 create table checkin_form_version (
   id uuid primary key, coach_id uuid not null references coach(user_id), name text not null,
   version int not null, questions jsonb not null, unique (coach_id, name, version)
@@ -301,7 +323,7 @@ create table checkin (
   form_version_id uuid not null references checkin_form_version(id),
   due_on          date not null,
   submitted_at    timestamptz,
-  answers         jsonb,
+  answers         jsonb,                            -- keyed by question id from the form version
   reviewed_at     timestamptz,
   coach_reply     text,
   unique (client_id, due_on)
@@ -310,11 +332,14 @@ create table checkin (
 create table media (
   id              uuid primary key,
   owner_client_id uuid references client(id),       -- null for coach library media
-  kind            text not null check (kind in ('progress_photo', 'checkin_video', 'exercise_demo', 'message_attachment')),
+  kind            text not null check (kind in ('progress_photo', 'checkin_image', 'checkin_video', 'exercise_demo', 'message_attachment')),
   object_key      text not null unique,              -- R2 key, random, no PII in it
   content_type    text not null,
   bytes           int not null,
   pose            text,                              -- 'front', 'side', 'back'
+  caption         text check (caption is null or length(caption) <= 140),
+  width           int,
+  height          int,                               -- images are re-encoded on the device: no EXIF/GPS, long edge <= 1600
   taken_on        date,
   checkin_id      uuid references checkin(id),
   created_at      timestamptz not null default now(),

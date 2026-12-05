@@ -95,7 +95,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
       <ProtoBar items={[{ href: "/client?state=done", label: "← Today (done state)" }, { href: "/client/workout", label: "Active workout" }, { href: "/coach", label: "Coach workspace →" }]} />
       <div className="cp" onPointerDown={() => setSkip(true)}>
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
-        <motion.div className="label gold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
+        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
           Done.
         </motion.h1>
@@ -133,7 +133,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
 
         {stats.prs.length > 0 && (
           <motion.section className="cp-prs" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(2.3) }}>
-            <div className="cp-prs-h"><span className="chip solid">PR ×{stats.prs.length}</span><span className="label" style={{ color: "var(--paper-gold)" }}>Personal records</span></div>
+            <div className="cp-prs-h"><span className="chip solid">PR ×{stats.prs.length}</span><span className="label" style={{ color: "var(--paper-accent)" }}>Personal records</span></div>
             {stats.prs.map((p, i) => (
               <motion.div key={p.rec.setId} className="cp-pr" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring.snap, delay: d(2.45 + i * 0.12) }}>
                 <div className="n">{p.name}</div>
@@ -161,7 +161,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
 
         <div className="cp-actions">
           <Pressable className="btn btn-line btn-lg" onClick={() => setShare(true)}><I.share /> Share</Pressable>
-          <Link href="/client?state=done" className="btn btn-gold btn-lg" style={{ textDecoration: "none", flex: 1 }} onClick={() => emit("confirm")}>Done</Link>
+          <Link href="/client?state=done" className="btn btn-accent btn-lg" style={{ textDecoration: "none", flex: 1 }} onClick={() => emit("confirm")}>Done</Link>
         </div>
       </div>
       <AnimatePresence>{share && <ShareSheet data={shareData} onClose={() => setShare(false)} />}</AnimatePresence>
@@ -196,7 +196,7 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
   };
   return (
     <>
-      <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", zIndex: 60 }} />
+      <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} style={{ position: "fixed", inset: 0, background: "var(--scrim)", zIndex: 60 }} />
       <motion.div className="share-sheet" role="dialog" aria-label="Share session" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
         <div className="grab" />
         <div className="share-prev">
@@ -217,7 +217,7 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
           ))}
           <div className="t-xs dim" style={{ marginTop: 8 }}>Bodyweight, photos and nutrition are never added to shared images.</div>
         </div>
-        <Pressable className="btn btn-gold btn-lg btn-block" onClick={save} disabled={busy}>{busy ? "Making image…" : "Save story image"}</Pressable>
+        <Pressable className="btn btn-accent btn-lg btn-block" onClick={save} disabled={busy}>{busy ? "Making image…" : "Save story image"}</Pressable>
       </motion.div>
     </>
   );

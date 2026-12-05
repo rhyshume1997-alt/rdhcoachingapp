@@ -23,8 +23,8 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d")!;
-  const paper = "#F5F2EA", ink = "#16130E", muted = "#51493B", gold = "#7A5A15", black = "#0A0A0A";
-  x.fillStyle = black; x.fillRect(0, 0, W, H);
+  const paper = "#FFFDF9", ink = "#22201C", muted = "#5A5246", accent = "#365C9E", backdrop = "#C9D8EF";
+  x.fillStyle = backdrop; x.fillRect(0, 0, W, H);
   // receipt body with torn bottom edge
   const L = 110, R = W - 110, T = 250, B = 1640;
   x.fillStyle = paper;
@@ -40,7 +40,7 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
   };
   const dash = () => { x.strokeStyle = "rgba(22,19,14,.35)"; x.setLineDash([10, 10]); x.lineWidth = 3; x.beginPath(); x.moveTo(L + 70, y); x.lineTo(R - 70, y); x.stroke(); x.setLineDash([]); };
 
-  text("RDH COACHING · TRAINING RECEIPT", 30, "t", gold, 800); y += 120;
+  text("RDH COACHING · TRAINING RECEIPT", 30, "t", accent, 800); y += 120;
   text(d.title.toUpperCase(), 150, "d"); y += 64;
   text(d.date, 34, "t", muted, 600); y += 60; dash(); y += 90;
 
@@ -48,7 +48,7 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
   if (d.durationMin != null) row("Duration", `${d.durationMin} MIN`);
   if (d.workingSets != null) row("Working sets", `${d.workingSets}`);
   if (d.volumeKg != null) row("Total volume", `${d.volumeKg.toLocaleString("en-GB")} KG`);
-  if (d.comparison) { y -= 10; text(d.comparison, 32, "t", gold, 700); y += 40; text("All working reps added together.", 26, "t", muted, 500); y += 60; }
+  if (d.comparison) { y -= 10; text(d.comparison, 32, "t", accent, 700); y += 40; text("All working reps added together.", 26, "t", muted, 500); y += 60; }
   dash(); y += 80;
 
   if (d.lines?.length) {
@@ -56,8 +56,8 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
     y += 20; dash(); y += 80;
   }
   if (d.prs?.length) {
-    x.fillStyle = "#C8A45D"; x.fillRect(L + 70, y - 52, 150, 66);
-    text("PR ×" + d.prs.length, 52, "d", black, 400, "left", L + 86); y += 70;
+    x.fillStyle = "#8FB1E6"; x.fillRect(L + 70, y - 52, 150, 66);
+    text("PR ×" + d.prs.length, 52, "d", "#0E1B30", 400, "left", L + 86); y += 70;
     for (const p of d.prs.slice(0, 3)) { text(p.exercise, 36, "t", ink, 700); y += 48; text(p.detail, 30, "t", muted, 600); y += 64; }
   }
   y = B - 60;

@@ -1,6 +1,6 @@
-/* Comparison illustrations: single weight gold line drawings, square caps, built on a 160x90 grid
+/* Comparison illustrations: single weight accent line drawings, square caps, built on a 160x90 grid
    so every object sits on the same ground line. Deliberately plain: a sketch, not clip art. */
-const S = { fill: "none", stroke: "var(--gold)", strokeWidth: 2, strokeLinecap: "square" as const, strokeLinejoin: "miter" as const };
+const S = { fill: "none", stroke: "var(--accent-ink)", strokeWidth: 2, strokeLinecap: "square" as const, strokeLinejoin: "miter" as const };
 
 export function ObjectIllustration({ id, width = 200 }: { id: string; width?: number }) {
   const kind = /bus/.test(id) ? "bus" : /elephant/.test(id) ? "elephant" : /737|a320|747|spitfire|shuttle|airbus|boeing/.test(id) ? "plane" : /cab|golf|fiesta|mini|defender|car/.test(id) ? "car" : /piano/.test(id) ? "piano" : "block";
@@ -20,7 +20,7 @@ export function ObjectIllustration({ id, width = 200 }: { id: string; width?: nu
           <path d="M30 80V54c0-18 14-30 36-30h28c18 0 30 12 30 28v28" />
           <path d="M48 80V62M106 80V62M124 52c8 0 12 6 12 14v10c0 4 4 6 8 4" />
           <path d="M100 32c-6 2-10 10-8 18 4 10 16 10 20 2" />
-          <circle cx="116" cy="40" r="1.5" fill="var(--gold)" />
+          <circle cx="116" cy="40" r="1.5" fill="var(--accent-ink)" />
           <path d="M30 56c-6 2-8 8-6 14" />
         </g>
       )}

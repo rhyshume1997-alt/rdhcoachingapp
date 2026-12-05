@@ -1,16 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
+import { THEME_COLORS, themeBootScript } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: { default: "RDH Coaching", template: "%s · RDH Coaching" },
   description: "RDH Coaching client and coach app (Phase 0 prototype, synthetic data).",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "RDH", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "RDH", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A0A0A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -18,7 +22,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" suppressHydrationWarning>
+      <head>
+        {/* sets data-theme before first paint (no flash of the wrong theme) */}
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <FeedbackProvider>{children}</FeedbackProvider>
       </body>

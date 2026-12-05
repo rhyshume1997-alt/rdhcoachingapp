@@ -11,11 +11,12 @@ Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no d
 | 07 | [Implementation plan](07-implementation-plan.md) | 5. Prioritised implementation plan |
 | 05 | [Security and privacy](05-security-privacy.md) | 6. Security and privacy assessment |
 | 08 | [Open decisions](08-open-decisions.md) | 7. Unresolved technical decisions |
-| — | Prototype: `npm run dev`, then `/` | 8. Visual prototype (client home, active workout, completion, coach workspace) |
+| — | Prototype: `npm run dev`, then `/` | 8. Visual prototype (client home, active workout, completion, check-in, coach workspace), light and dark |
 | 06 | [Haptics and platform feedback](06-platform-feedback.md) | Feedback abstraction, honest iOS limits |
 | 09 | [Kahunas migration](09-kahunas-migration.md) | Migration strategy |
 | 10 | [Datasets and platform facts](10-datasets-and-platform-facts.md) | Licences, food data rules |
 | 11 | [Testing](11-testing.md) | QA strategy |
+| 12 | [Short-on-time sessions, demos, calculator, notes, check-ins](12-training-and-check-ins.md) | Features added after the Phase 0 review |
 | — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |
 
 ## Product requirements (summary)
@@ -31,7 +32,7 @@ The **Today** tab shows:
 - macro targets
 - habits
 - Rhys's note
-- the check-in due date
+- the check-in due date (opens the weekly check-in: questions, progress photos and other images, saved as a draft on the phone)
 - recent wins
 
 The **Train** tab:
@@ -42,6 +43,9 @@ The **Train** tab:
   - supersets
   - approved swaps
   - undo
+  - "How long have you got?": fit the session to 25–45 minutes with supersets, shorter rest, rest-pause, clusters or fewer sets, each change listed
+  - how-to cues under every exercise, a demo or guide link, and a load calculator with an "aim for" line
+  - the client's own notes per exercise and per workout
 - PRs are detected deterministically.
 - The completion screen shows volume, a weight comparison, PRs and the week's progress. It has a private-by-default share receipt.
 
@@ -64,16 +68,18 @@ The other tabs:
 - Rest days never break consistency. No rewards for overtraining. No gambling mechanics.
 - Bodyweight and photos are never in shared content.
 - Calm motion: nothing moves on its own. Reduced motion is respected.
+- Light and dark themes (System by default), warm neutrals with a soft blue accent.
 
 ## Information architecture
 
 ```
 Client PWA (/client)                     Coach workspace (/coach)
 ├─ Today (home)                          ├─ Today (triage table + queues)       ← prototype
-│   └─ states: training / done /         ├─ Clients
-│      rest / behind          ← prototype│   └─ Client: overview · training · nutrition ·
+│   ├─ states: training / done /         ├─ Clients
+│   │  rest / behind          ← prototype│   └─ Client: overview · training · nutrition ·
+│   └─ Weekly check-in        ← prototype│
 ├─ Train                                 │      check-ins · progress · messages · settings
-│   ├─ Active workout         ← prototype├─ Programmes (builder, templates, versions)
+│   ├─ Time fit → active workout ← proto ├─ Programmes (builder, templates, versions)
 │   ├─ Completion             ← prototype├─ Check-ins (review queue)
 │   └─ History · exercise detail         ├─ Messages
 ├─ Food (targets · log · plan)           ├─ Library (exercises, foods, forms)
@@ -88,6 +94,10 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | Route | What to try |
 |---|---|
 | `/client` (`?state=done`, `rest`, `behind`) | Home in four states. Tick a habit, then undo. |
-| `/client/workout` | Tap **Log set** repeatedly. Tap a value for the keypad. Hit the top set for a PR. Reload mid-workout. Toggle offline. |
+| `/client/workout` | Pick a time (try 35 min) or Full session. Tap **Log set** repeatedly. Tap a value for the keypad. Hit the top set for a PR. Open **Calculator**, **Guide** and **Add note** under an exercise. Reload mid-workout. Toggle offline. |
+| `/client/check-in` | Answer, press send with gaps, attach photos, reload (the draft stays), send |
 | `/client/workout/complete` | Completion choreography (tap to skip), share receipt |
 | `/coach` (1440px+) | J/K to move, ⌘K to search, carbs ± to see the kcal diff |
+| any screen | Theme button (sun/moon) cycles System → Light → Dark |
+
+Screenshots of every screen in both themes are in [`docs/screens/`](screens/) (`*-light.png`, `*-dark.png`).
