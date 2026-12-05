@@ -1,0 +1,43 @@
+"use client";
+
+import Link from "next/link";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+
+type Page = "today" | "setup";
+
+// Built pages are links. The rest are shown so the shape of the workspace is clear,
+// but they're marked as not built yet rather than pretending to work.
+const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: boolean }[] = [
+  { label: "Today", href: "/coach", page: "today" },
+  { label: "Clients", count: "38" },
+  { label: "Check-ins", count: "7", hot: true },
+  { label: "Questions & habits", href: "/coach/setup", page: "setup" },
+  { label: "Messages", count: "5", hot: true },
+  { label: "Programmes" },
+  { label: "Nutrition" },
+  { label: "Meal plans" },
+  { label: "Library" },
+];
+
+export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {
+  return (
+    <aside className="rail" aria-label="Coach navigation">
+      <div className="brand"><Wordmark height={24} /></div>
+      {ITEMS.map((it) =>
+        it.href ? (
+          <Link key={it.label} href={it.href} className="nav-i" aria-current={it.page === current ? "page" : undefined}>
+            {it.label}{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
+          </Link>
+        ) : (
+          <span key={it.label} className="nav-i off" aria-disabled="true" title="Not built in the prototype yet">
+            {it.label}{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
+          </span>
+        ),
+      )}
+      <div className="sp" />
+      <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
+      {onSearch && <button className="search-hint" onClick={onSearch}>Search or jump to… <span className="kbd">⌘K</span></button>}
+    </aside>
+  );
+}

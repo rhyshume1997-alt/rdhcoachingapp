@@ -1,0 +1,508 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import "./coach.css";
+import "@/components/client/checkin.css";
+import "./setup.css";
+import { CoachRail } from "./CoachRail";
+import { Pressable } from "@/components/motion/primitives";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { QuestionField } from "@/components/checkin/QuestionField";
+import { spring } from "@/lib/motion/tokens";
+import type { CheckinAnswer } from "@/lib/offline/db";
+import {
+  addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, DAY_LONG, DAY_SHORT, daysLabel,
+  diffCheckin, diffHabits, diffIsEmpty, EMPTY_CHECKIN, habitProblems, MAX_HABITS, moveItem, newId, publishCheckin, publishHabits,
+  PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, working,
+  type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
+} from "@/domain/coaching/plans";
+import { DEMO_WEEK } from "@/prototype/coach-setup";
+import { resetSetup, useCoachSetup } from "@/prototype/setup-store";
+import * as F from "@/prototype/fixtures";
+
+const KIND_LABEL: Record<QuestionKind, string> = { number: "Number", scale: "1 to 10", choice: "Pick one", text: "Written" };
+const KINDS: QuestionKind[] = ["number", "scale", "choice", "text"];
+const nameOf = (id: string) => F.coachClients.find((c) => c.id === id)?.name ?? id;
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+type Tab = "checkin" | "habits";
+
+export function CoachSetup() {
+  const { emit } = useFeedback();
+  const [setup, update, hydrated] = useCoachSetup();
+  const [tierId, setTierId] = useState(setup.tiers[0]?.id ?? "");
+  const [tab, setTab] = useState<Tab>("checkin");
+  const [openQ, setOpenQ] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const tier = setup.tiers.find((t) => t.id === tierId) ?? setup.tiers[0];
+  if (!hydrated || !tier) return <div className="cw cs"><CoachRail current="setup" /><main className="main" /></div>;
+  const plan = setup.plans[tier.id]!;
+  const clients = clientsInTier(setup, tier.id);
+
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+
+  const ck = working(plan.checkin, EMPTY_CHECKIN);
+  const hb = working(plan.habits, [] as HabitDef[]);
+  const editCk = (fn: (t: CheckinTemplate) => CheckinTemplate) => update((s) => setCheckinDraft(s, tier.id, fn(structuredClone(working(s.plans[tier.id]!.checkin, EMPTY_CHECKIN)))));
+  const editHb = (fn: (h: HabitDef[]) => HabitDef[]) => update((s) => setHabitsDraft(s, tier.id, fn(structuredClone(working(s.plans[tier.id]!.habits, [] as HabitDef[])))));
+
+  const isDraft = tab === "checkin" ? !!plan.checkin.draft : !!plan.habits.draft;
+  const live = tab === "checkin" ? plan.checkin.published : plan.habits.published;
+  const problems = tab === "checkin" ? checkinProblems(ck) : habitProblems(hb);
+  const diff: Diff = tab === "checkin" ? diffCheckin(plan.checkin.published?.body ?? null, ck) : diffHabits(plan.habits.published?.body ?? null, hb);
+
+  const publish = () => {
+    try {
+      update((s) => (tab === "checkin" ? publishCheckin(s, tier.id, new Date().toISOString()) : publishHabits(s, tier.id, new Date().toISOString())));
+      emit("success");
+      setConfirm(false);
+      flash(`${tier.name} ${tab === "checkin" ? "check-in" : "habits"} published to ${clients.length} client${clients.length === 1 ? "" : "s"}`);
+    } catch (e) {
+      emit("warning");
+      if (e instanceof PublishError) flash(e.problems[0]!);
+    }
+  };
+
+  const discard = () => {
+    update((s) => ({ ...s, plans: { ...s.plans, [tier.id]: { ...s.plans[tier.id]!, [tab]: { ...s.plans[tier.id]![tab], draft: null } } } }));
+    emit("selection");
+    flash("Changes thrown away. Back to what's live.");
+  };
+
+  return (
+    <div className="cw cs">
+      <CoachRail current="setup" />
+
+      <main className="main">
+        <div className="mh">
+          <div>
+            <div className="label">Your setup</div>
+            <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Questions &amp; habits</h1>
+            <div className="sub">What each tier gets asked every week and ticks off every day. Nothing changes for a client until you publish.</div>
+          </div>
+          <button className="btn btn-ghost t-xs" onClick={() => { resetSetup(); flash("Demo setup reset"); }}>Reset demo</button>
+        </div>
+
+        <Tiers setup={setup} current={tier.id} onPick={(id) => { setTierId(id); setOpenQ(null); emit("selection"); }} adding={adding} setAdding={setAdding}
+          onAdd={(name, from) => { const r = addTier(setup, name, from || undefined); update(r.setup); setTierId(r.tierId); setAdding(false); emit("confirm"); flash(`${name} added. Write its questions, then publish.`); }} />
+
+        <section className="cs-tier">
+          <div className="cs-tier-head">
+            <input className="cs-tier-name" value={tier.name} aria-label="Tier name" onChange={(e) => update((s) => renameTier(s, tier.id, e.target.value))} />
+            <input className="cs-tier-blurb" value={tier.blurb} placeholder="Who's this tier for? (only you see this)" aria-label="Who this tier is for" onChange={(e) => update((s) => renameTier(s, tier.id, s.tiers.find((t) => t.id === tier.id)!.name, e.target.value))} />
+            {clients.length === 0 && setup.tiers.length > 1 && (
+              <button className="btn btn-ghost t-xs" onClick={() => { update((s) => removeTier(s, tier.id)); setTierId(setup.tiers.find((t) => t.id !== tier.id)!.id); flash(`${tier.name} deleted`); }}>Delete tier</button>
+            )}
+          </div>
+          <ClientList ids={clients} setup={setup} tierId={tier.id} onMove={(cid, to) => { update((s) => assignTier(s, cid, to)); emit("confirm"); flash(`${nameOf(cid).split(" ")[0]} moved to ${setup.tiers.find((t) => t.id === to)!.name}. They'll get its questions from their next check-in.`); }} />
+        </section>
+
+        <div className="cs-tabs" role="tablist">
+          {(["checkin", "habits"] as Tab[]).map((t) => {
+            const v = t === "checkin" ? plan.checkin : plan.habits;
+            return (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setOpenQ(null); emit("selection"); }}>
+                {t === "checkin" ? "Weekly check-in" : "Daily habits"}
+                <span className="cs-v">{v.published ? `v${v.published.version}` : "not live"}{v.draft ? " · edited" : ""}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={`cs-status ${isDraft ? "draft" : ""}`} aria-live="polite">
+          {isDraft ? (
+            <>
+              <span><b>Not published.</b> {live ? `Clients still get v${live.version} from ${fmtDate(live.publishedAt)}.` : "Nobody on this tier gets anything until you publish."}</span>
+              <button className="btn btn-ghost" onClick={discard}>Throw away changes</button>
+              <Pressable className="btn btn-accent" feedback="selection" onClick={() => setConfirm(true)}>Publish to {clients.length} client{clients.length === 1 ? "" : "s"}</Pressable>
+            </>
+          ) : live ? (
+            <span>Live for {clients.length} client{clients.length === 1 ? "" : "s"} · v{live.version}, published {fmtDate(live.publishedAt)}. Edit anything below and it saves as a draft.</span>
+          ) : (
+            <span>Nothing written yet.</span>
+          )}
+        </div>
+
+        {tab === "checkin" ? (
+          <CheckinEditor t={ck} edit={editCk} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
+        ) : (
+          <HabitsEditor hs={hb} edit={editHb} emit={emit} />
+        )}
+      </main>
+
+      <aside className="cs-preview" aria-label="Client preview">
+        <div className="label" style={{ marginBottom: 10 }}>What {tier.name} clients see</div>
+        <div className="cs-phone">
+          {tab === "checkin" ? <CheckinPreview t={ck} key={`${tier.id}-${questionCount(ck)}`} /> : <HabitsPreview hs={hb} />}
+        </div>
+        <p className="t-xs dim" style={{ marginTop: 10 }}>This is your draft. Tap around, nothing is saved from here.</p>
+      </aside>
+
+      <AnimatePresence>
+        {confirm && (
+          <>
+            <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
+            <motion.div className="cs-modal" role="dialog" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+              <div className="label accent">{tier.name} · {tab === "checkin" ? "weekly check-in" : "daily habits"}</div>
+              <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(live?.version ?? 0) + 1}?</h2>
+              {problems.length > 0 ? (
+                <>
+                  <p className="t-s" style={{ color: "var(--attention)", margin: "0 0 8px" }}>Sort these first:</p>
+                  <ul className="cs-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                </>
+              ) : (
+                <>
+                  <DiffList d={diff} />
+                  <p className="t-s muted" style={{ margin: "14px 0 0" }}>
+                    {tab === "checkin"
+                      ? `${clients.length} client${clients.length === 1 ? "" : "s"} get this from their next check-in. If someone's already started this week's, they finish it on the old questions.`
+                      : `${clients.length} client${clients.length === 1 ? "" : "s"} see the new habits from tomorrow morning. Today's ticks stay as they are.`}
+                  </p>
+                </>
+              )}
+              <div className="cs-modal-go">
+                <button className="btn btn-line" onClick={() => setConfirm(false)}>Back</button>
+                <Pressable className="btn btn-accent" feedback={null} onClick={publish} disabled={problems.length > 0}>Publish</Pressable>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div className="cs-toast" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={spring.snap}>{toast}</motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ------------------------------ tiers ------------------------------ */
+
+function Tiers({ setup, current, onPick, adding, setAdding, onAdd }: {
+  setup: Setup; current: string; onPick: (id: string) => void; adding: boolean; setAdding: (v: boolean) => void; onAdd: (name: string, from: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [from, setFrom] = useState(setup.tiers.at(-1)?.id ?? "");
+  return (
+    <div className="cs-tiers" role="tablist" aria-label="Tiers">
+      {setup.tiers.map((t) => {
+        const n = clientsInTier(setup, t.id).length;
+        const p = setup.plans[t.id]!;
+        const edited = !!(p.checkin.draft || p.habits.draft);
+        return (
+          <button key={t.id} role="tab" aria-selected={t.id === current} className="cs-tierbtn" onClick={() => onPick(t.id)}>
+            <span className="tn">{t.name || "Untitled tier"}{edited && <span className="dot" aria-label="unpublished changes" />}</span>
+            <span className="tc">{n} client{n === 1 ? "" : "s"} · {p.checkin.published ? questionCount(p.checkin.published.body) : 0} questions · {p.habits.published?.body.length ?? 0} habits</span>
+          </button>
+        );
+      })}
+      {adding ? (
+        <form className="cs-newtier" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onAdd(name.trim(), from); setName(""); } }}>
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Comp prep" aria-label="New tier name" />
+          <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Start from">
+            <option value="">Start blank</option>
+            {setup.tiers.map((t) => <option key={t.id} value={t.id}>Copy {t.name}</option>)}
+          </select>
+          <button className="btn btn-accent" type="submit" disabled={!name.trim()}>Add</button>
+          <button className="btn btn-ghost" type="button" onClick={() => setAdding(false)}>Cancel</button>
+        </form>
+      ) : (
+        <button className="cs-tierbtn add" onClick={() => setAdding(true)}>+ New tier</button>
+      )}
+    </div>
+  );
+}
+
+function ClientList({ ids, setup, tierId, onMove }: { ids: string[]; setup: Setup; tierId: string; onMove: (cid: string, to: string) => void }) {
+  if (ids.length === 0) return <p className="t-xs dim" style={{ margin: "8px 0 0" }}>No clients on this tier yet. Move someone here from another tier.</p>;
+  return (
+    <div className="cs-clients">
+      {ids.map((id) => (
+        <label key={id} className="cs-client">
+          <span>{nameOf(id)}</span>
+          <select value={tierId} onChange={(e) => onMove(id, e.target.value)} aria-label={`Move ${nameOf(id)} to another tier`}>
+            {setup.tiers.map((t) => <option key={t.id} value={t.id}>{t.id === tierId ? t.name : `Move to ${t.name}`}</option>)}
+          </select>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------ check-in editor ------------------------------ */
+
+function CheckinEditor({ t, edit, openQ, setOpenQ, emit }: {
+  t: CheckinTemplate; edit: (fn: (t: CheckinTemplate) => CheckinTemplate) => void; openQ: string | null; setOpenQ: (id: string | null) => void; emit: (k: "selection" | "confirm") => void;
+}) {
+  const setQ = (si: number, qi: number, q: Question) => edit((x) => { x.sections[si]!.questions[qi] = q; return x; });
+  const addQ = (si: number, kind: QuestionKind) => {
+    const q = blankQuestion(kind);
+    edit((x) => { x.sections[si]!.questions.push(q); return x; });
+    setOpenQ(q.id);
+    emit("confirm");
+  };
+  let n = 0;
+  return (
+    <div className="cs-editor">
+      <div className="cs-row2">
+        <label className="cs-field"><span>Name clients see</span><input value={t.title} onChange={(e) => edit((x) => ({ ...x, title: e.target.value }))} /></label>
+        <label className="cs-field"><span>Due every</span>
+          <select value={t.dueDay} onChange={(e) => edit((x) => ({ ...x, dueDay: Number(e.target.value) }))}>
+            {DAY_LONG.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {t.sections.map((s, si) => (
+        <section key={s.id} className="cs-sec">
+          <div className="cs-sec-head">
+            <input className="cs-sec-title" value={s.title} placeholder="Section title" aria-label="Section title" onChange={(e) => edit((x) => { x.sections[si]!.title = e.target.value; return x; })} />
+            <div className="cs-acts">
+              <button onClick={() => edit((x) => ({ ...x, sections: moveItem(x.sections, si, si - 1) }))} disabled={si === 0} aria-label={`Move ${s.title} up`}>↑</button>
+              <button onClick={() => edit((x) => ({ ...x, sections: moveItem(x.sections, si, si + 1) }))} disabled={si === t.sections.length - 1} aria-label={`Move ${s.title} down`}>↓</button>
+              <button onClick={() => edit((x) => ({ ...x, sections: x.sections.filter((_, i) => i !== si) }))} aria-label={`Delete section ${s.title}`}>Delete</button>
+            </div>
+          </div>
+          <input className="cs-sec-intro" value={s.intro ?? ""} placeholder="A line under the title (optional)" aria-label="Section intro" onChange={(e) => edit((x) => { x.sections[si]!.intro = e.target.value; return x; })} />
+
+          <ol className="cs-qs">
+            {s.questions.map((q, qi) => {
+              n += 1;
+              const open = openQ === q.id;
+              return (
+                <li key={q.id} className={`cs-q ${open ? "open" : ""}`}>
+                  <div className="cs-q-row">
+                    <span className="cs-n num">{n}</span>
+                    <button className="cs-q-label" onClick={() => { setOpenQ(open ? null : q.id); emit("selection"); }} aria-expanded={open}>
+                      {q.label || <span className="dim">Untitled question</span>}
+                    </button>
+                    <span className="cs-tag">{KIND_LABEL[q.kind]}</span>
+                    {q.required && <span className="cs-tag req">Must answer</span>}
+                    <div className="cs-acts">
+                      <button onClick={() => edit((x) => { x.sections[si]!.questions = moveItem(x.sections[si]!.questions, qi, qi - 1); return x; })} disabled={qi === 0} aria-label={`Move "${q.label}" up`}>↑</button>
+                      <button onClick={() => edit((x) => { x.sections[si]!.questions = moveItem(x.sections[si]!.questions, qi, qi + 1); return x; })} disabled={qi === s.questions.length - 1} aria-label={`Move "${q.label}" down`}>↓</button>
+                      <button onClick={() => edit((x) => { x.sections[si]!.questions.splice(qi, 1); return x; })} aria-label={`Delete "${q.label}"`}>✕</button>
+                    </div>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring.snap} style={{ overflow: "hidden" }}>
+                        <QuestionEditor q={q} onChange={(nq) => setQ(si, qi, nq)} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="cs-addq">
+            <span className="t-xs muted">Add a question:</span>
+            {KINDS.map((k) => <button key={k} onClick={() => addQ(si, k)}>+ {KIND_LABEL[k]}</button>)}
+          </div>
+        </section>
+      ))}
+
+      <button className="cs-addsec" onClick={() => { edit((x) => ({ ...x, sections: [...x.sections, { id: newId("s"), title: "", questions: [] }] })); emit("confirm"); }}>+ Add a section</button>
+
+      <section className="cs-sec">
+        <div className="cs-sec-head"><span className="cs-sec-title static">Photos</span></div>
+        <div className="cs-photos">
+          {[{ id: "front", label: "Front" }, { id: "side", label: "Side" }, { id: "back", label: "Back" }].map((sl) => {
+            const on = t.photos.slots.some((x) => x.id === sl.id);
+            return (
+              <label key={sl.id} className="cs-check">
+                <input type="checkbox" checked={on} onChange={() => edit((x) => ({ ...x, photos: { ...x.photos, slots: on ? x.photos.slots.filter((y) => y.id !== sl.id) : [...x.photos.slots, sl].sort((a, b) => ["front", "side", "back"].indexOf(a.id) - ["front", "side", "back"].indexOf(b.id)) } }))} />
+                {sl.label} photo
+              </label>
+            );
+          })}
+          <label className="cs-field inline"><span>Other images allowed</span>
+            <input type="number" min={0} max={12} value={t.photos.extras} onChange={(e) => edit((x) => ({ ...x, photos: { ...x.photos, extras: Math.max(0, Math.min(12, Number(e.target.value) || 0)) } }))} />
+          </label>
+        </div>
+        <p className="t-xs dim" style={{ margin: "8px 0 0" }}>Photos are always optional for the client, and never end up in anything they share.</p>
+      </section>
+    </div>
+  );
+}
+
+function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Question) => void }) {
+  const set = (patch: Partial<Question>) => onChange({ ...q, ...patch });
+  return (
+    <div className="cs-qe">
+      <label className="cs-field wide"><span>Question</span><input autoFocus value={q.label} placeholder="What do you want to ask?" onChange={(e) => set({ label: e.target.value })} /></label>
+      <div className="cs-field"><span>Answer type</span>
+        <div className="seg" role="radiogroup" aria-label="Answer type">
+          {KINDS.map((k) => <button key={k} role="radio" aria-checked={q.kind === k} onClick={() => q.kind !== k && onChange(changeKind(q, k))}>{KIND_LABEL[k]}</button>)}
+        </div>
+      </div>
+      <label className="cs-check"><input type="checkbox" checked={q.required} onChange={(e) => set({ required: e.target.checked })} /> They have to answer this</label>
+
+      {q.kind === "number" && (
+        <div className="cs-row2">
+          <label className="cs-field"><span>Unit</span><input value={q.unit ?? ""} placeholder="kg, cm, steps, hours" onChange={(e) => set({ unit: e.target.value })} /></label>
+          <label className="cs-field"><span>Fill it in for them from</span>
+            <select value={q.prefillFrom ?? ""} onChange={(e) => set({ prefillFrom: (e.target.value || undefined) as Question["prefillFrom"] })}>
+              <option value="">Nothing, they type it</option>
+              <option value="weight_avg">Their weigh-ins (weekly average)</option>
+              <option value="steps_avg">Their phone (average steps)</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {q.kind === "scale" && (
+        <div className="cs-row2">
+          <label className="cs-field"><span>Word under 1</span><input value={q.low ?? ""} placeholder="e.g. Rubbish" onChange={(e) => set({ low: e.target.value })} /></label>
+          <label className="cs-field"><span>Word under 10</span><input value={q.high ?? ""} placeholder="e.g. Great" onChange={(e) => set({ high: e.target.value })} /></label>
+        </div>
+      )}
+      {q.kind === "choice" && (
+        <div className="cs-field wide"><span>Answers they pick from</span>
+          <div className="cs-opts">
+            {(q.options ?? []).map((o, i) => (
+              <div key={i} className="cs-opt">
+                <input value={o} placeholder={`Answer ${i + 1}`} aria-label={`Answer ${i + 1}`} onChange={(e) => set({ options: (q.options ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+                <button onClick={() => set({ options: (q.options ?? []).filter((_, j) => j !== i) })} aria-label={`Remove answer ${i + 1}`} disabled={(q.options ?? []).length <= 2}>✕</button>
+              </div>
+            ))}
+            <button className="cs-link" onClick={() => set({ options: [...(q.options ?? []), ""] })} disabled={(q.options ?? []).length >= 8}>+ Add an answer</button>
+          </div>
+        </div>
+      )}
+      {q.kind === "text" && (
+        <label className="cs-field wide"><span>Greyed-out example in the box</span><input value={q.placeholder ?? ""} placeholder="e.g. Work, sleep, the kids" onChange={(e) => set({ placeholder: e.target.value })} /></label>
+      )}
+      <label className="cs-field wide"><span>Small print under it (optional)</span><input value={q.help ?? ""} placeholder="e.g. Same spot, same time of day" onChange={(e) => set({ help: e.target.value })} /></label>
+    </div>
+  );
+}
+
+/* ------------------------------ habits editor ------------------------------ */
+
+function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: HabitDef[]) => HabitDef[]) => void; emit: (k: "selection" | "confirm") => void }) {
+  const set = (i: number, patch: Partial<HabitDef>) => edit((x) => x.map((h, j) => (j === i ? { ...h, ...patch } : h)));
+  return (
+    <div className="cs-editor">
+      <p className="t-s muted" style={{ margin: "0 0 14px" }}>These show on their Today screen. Pick the days each one counts. On days it doesn&apos;t, it isn&apos;t shown and can&apos;t be missed.</p>
+      <ol className="cs-habits">
+        {hs.map((h, i) => (
+          <li key={h.id} className="cs-habit">
+            <div className="cs-habit-main">
+              <input className="cs-habit-label" value={h.label} placeholder="What should they do?" aria-label={`Habit ${i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
+              <input className="cs-habit-detail" value={h.detail ?? ""} placeholder="Detail (optional), e.g. 5g, any time" aria-label={`Detail for habit ${i + 1}`} onChange={(e) => set(i, { detail: e.target.value })} />
+            </div>
+            <div className="cs-acts">
+              <button onClick={() => edit((x) => moveItem(x, i, i - 1))} disabled={i === 0} aria-label={`Move "${h.label}" up`}>↑</button>
+              <button onClick={() => edit((x) => moveItem(x, i, i + 1))} disabled={i === hs.length - 1} aria-label={`Move "${h.label}" down`}>↓</button>
+              <button onClick={() => edit((x) => x.filter((_, j) => j !== i))} aria-label={`Delete "${h.label}"`}>✕</button>
+            </div>
+            <div className="cs-habit-opts">
+            <div className="cs-habit-kind">
+              <div className="seg" role="radiogroup" aria-label={`How "${h.label}" is tracked`}>
+                <button role="radio" aria-checked={h.kind === "tick"} onClick={() => set(i, { kind: "tick", target: undefined, unit: undefined })}>Tick</button>
+                <button role="radio" aria-checked={h.kind === "target"} onClick={() => set(i, { kind: "target", target: h.target ?? 0, unit: h.unit ?? "" })}>Number</button>
+              </div>
+              {h.kind === "target" && (
+                <span className="cs-target">
+                  <input type="number" min={0} step="any" value={h.target ?? 0} aria-label={`Target for ${h.label}`} onChange={(e) => set(i, { target: Number(e.target.value) })} />
+                  <input value={h.unit ?? ""} placeholder="unit" aria-label={`Unit for ${h.label}`} onChange={(e) => set(i, { unit: e.target.value })} />
+                </span>
+              )}
+            </div>
+            <div className="cs-days" role="group" aria-label={`Days for ${h.label}`}>
+              {DAY_SHORT.map((d, di) => {
+                const day = di + 1;
+                const on = h.days.length === 0 || h.days.includes(day);
+                return (
+                  <button key={di} aria-pressed={on} aria-label={DAY_LONG[di]} onClick={() => {
+                    const cur = h.days.length === 0 ? [1, 2, 3, 4, 5, 6, 7] : h.days;
+                    const next = on ? cur.filter((x) => x !== day) : [...cur, day];
+                    set(i, { days: next.length === 7 ? [] : next.sort() });
+                  }}>{d}</button>
+                );
+              })}
+              <span className="t-xs dim">{h.days.length === 0 ? "Every day" : daysLabel(h.days)}</span>
+            </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <button className="cs-addsec" disabled={hs.length >= MAX_HABITS} onClick={() => { edit((x) => [...x, blankHabit()]); emit("confirm"); }}>+ Add a habit</button>
+    </div>
+  );
+}
+
+/* ------------------------------ previews + diff ------------------------------ */
+
+function CheckinPreview({ t }: { t: CheckinTemplate }) {
+  const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>(() => {
+    const a: Record<string, CheckinAnswer> = {};
+    for (const q of t.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) a[q.id] = DEMO_WEEK[q.prefillFrom];
+    return a;
+  });
+  return (
+    <div className="ci cs-ci">
+      <div className="cs-ci-top"><div className="d-s">{t.title || "Check-in"}</div><div className="t-xs muted">Due {DAY_LONG[t.dueDay - 1]}</div></div>
+      {t.sections.length === 0 && <p className="t-s muted" style={{ padding: 20 }}>No questions yet.</p>}
+      {t.sections.map((s) => (
+        <section key={s.id} className="ci-sec">
+          <h2 className="ci-h">{s.title || "Untitled section"}</h2>
+          {s.intro && <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>{s.intro}</p>}
+          {s.questions.map((q) => (
+            <QuestionField key={q.id} idPrefix="pv-" q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
+          ))}
+        </section>
+      ))}
+      {(t.photos.slots.length > 0 || t.photos.extras > 0) && (
+        <section className="ci-sec">
+          <h2 className="ci-h">Photos</h2>
+          <p className="t-xs muted" style={{ margin: "-6px 0 0" }}>
+            {[t.photos.slots.map((s) => s.label.toLowerCase()).join(", "), t.photos.extras ? `up to ${t.photos.extras} other images` : ""].filter(Boolean).join(" and ")}. Optional.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function HabitsPreview({ hs }: { hs: HabitDef[] }) {
+  const today = 6; // the prototype's "today" is a Saturday
+  const shown = hs.filter((h) => h.days.length === 0 || h.days.includes(today));
+  const hidden = hs.length - shown.length;
+  return (
+    <div className="cs-hp">
+      <div className="label" style={{ padding: "16px 16px 10px" }}>Daily habits · Saturday</div>
+      {shown.length === 0 && <p className="t-s muted" style={{ padding: "0 16px" }}>Nothing on today.</p>}
+      {shown.map((h) => (
+        <div key={h.id} className="cs-hp-row">
+          <span className="box" />
+          <span>
+            <span className="ht">{h.label || <span className="dim">Untitled habit</span>}</span>
+            {h.detail && <span className="hd">{h.detail}</span>}
+          </span>
+          {h.kind === "target" && <span className="hv num">0 / {h.target?.toLocaleString("en-GB")} {h.unit}</span>}
+        </div>
+      ))}
+      {hidden > 0 && <p className="t-xs dim" style={{ padding: "10px 16px 0" }}>{hidden} more on other days</p>}
+    </div>
+  );
+}
+
+function DiffList({ d }: { d: Diff }) {
+  if (diffIsEmpty(d)) return <p className="t-s muted" style={{ margin: 0 }}>Only the wording around the questions changed (titles, order or photos).</p>;
+  const rows: [string, string[], string][] = [["Added", d.added, "add"], ["Changed", d.changed, "chg"], ["Removed", d.removed, "rem"]];
+  return (
+    <dl className="cs-diff">
+      {rows.filter(([, xs]) => xs.length).map(([k, xs, cls]) => (
+        <div key={k} className={cls}><dt>{k}</dt><dd>{xs.map((x) => <span key={x}>{x}</span>)}</dd></div>
+      ))}
+    </dl>
+  );
+}
+

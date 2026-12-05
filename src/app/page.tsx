@@ -5,9 +5,10 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 const screens = [
   { n: "01", href: "/client", t: "Client · Today", d: "Training day, done, rest and fallen-behind states" },
   { n: "02", href: "/client/workout", t: "Client · Workout", d: "Fit it to your time, cues and demos, load calculator, notes, single-tap sets, offline-safe" },
-  { n: "03", href: "/client/workout/complete", t: "Client · Session complete", d: "Animated summary, honest volume comparison, share card" },
+  { n: "03", href: "/client/workout/complete", t: "Client · Session complete", d: "Summary, volume against last time, share card" },
   { n: "04", href: "/client/check-in", t: "Client · Weekly check-in", d: "Questions, progress photos and images, draft saved on the phone" },
   { n: "05", href: "/coach", t: "Coach · Workspace", d: "Attention queue, ⌘K palette, J/K navigation, 30-second macro edits" },
+  { n: "06", href: "/coach/setup", t: "Coach · Questions & habits", d: "Your check-in questions and daily habits for each tier. Publish, and that tier gets them" },
 ];
 
 export default function Index() {

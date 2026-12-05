@@ -85,14 +85,9 @@ Added after the Phase 0 review. Each feature is in the prototype with synthetic 
 
 **Where:** `/client/check-in`, from the "Weekly check-in" row on Today.
 
-**Form:** the form is versioned (`checkin_form_version.questions` jsonb). The prototype form has:
-- **Numbers.** Weight is pre-filled from the week's weigh-ins and steps from the phone.
-- **How the week felt:** 1–10 scales for energy, sleep, hunger, stress and training.
-- **Nutrition:** adherence.
-- **In your words:** win, struggle, anything for Rhys.
-- **Progress photos:** front, side and back, plus up to 6 other images with captions.
+**Form:** Rhys writes it, per tier, in `/coach/setup` (section 6). The client gets the published version for their tier. Once they've started a check-in it keeps that version, even if Rhys publishes a new one halfway through the week.
 
-Question types are number, 1–10 scale, choice and text. Required questions have an asterisk. Pressing send with gaps scrolls to the first gap and says "Rhys needs this one".
+Question types are number, 1–10 scale, pick one, and written. A number can be filled in for them from their weigh-ins or step count. Required questions have an asterisk. Pressing send with gaps scrolls to the first gap and says "Fill this one in". Photo slots (front, side, back) and how many other images are allowed are set per tier too.
 
 **Drafts:**
 - Every answer saves to the device (IndexedDB).
@@ -116,8 +111,31 @@ Question types are number, 1–10 scale, choice and text. Required questions hav
 - After sending the draft is locked, and the sent screen says so plainly.
 - The push notification Rhys's reply triggers carries no health details.
 
+## 6. Questions and habits per tier (coach)
+
+**Where:** `/coach/setup`, "Questions & habits" in the coach rail (or ⌘K, "Edit check-in questions").
+
+**Tiers:**
+- Rhys names the tiers (the prototype starts with Level 1, 2 and 3) and moves clients between them.
+- A new tier can start blank or as a copy of another. It reaches nobody until it's published.
+- A tier with clients on it can't be deleted.
+
+**Check-in editor:** sections with a title and an optional line under it, questions inside. Each question has its wording, answer type, whether it must be answered, and type-specific bits (unit and prefill, the words under 1 and 10, the answers to pick from, a greyed-out example, small print). Reorder, delete, add. Changing the type keeps the wording.
+
+**Habits editor:** each habit is a tick or a number with a target and unit (10,000 steps, 3 L), with an optional detail line, on chosen days. On days a habit isn't set it doesn't show, so it can't be missed. Rest days still never break anything.
+
+**Drafts and publishing:**
+- Every edit saves as a draft. Clients keep getting the live version until Rhys publishes.
+- Undoing an edit back to what's live clears the draft.
+- Publish shows what was added, removed and reworded, how many clients get it, and refuses with a plain reason if something's broken (a question with no wording, a pick-one with fewer than two answers, a number habit with no target).
+- Publishing bumps the version. Old versions stay so old answers still make sense.
+- The preview on the right is the client's own question component, so what Rhys sees is what they get.
+
+**Logic:** `src/domain/coaching/plans.ts` (15 tests). Schema: `coaching_tier`, `checkin_template_version`, `habit_plan_version`, `client.tier_id`, with RLS so a client can only read non-draft versions for their own tier (checked on PGlite).
+
+**Prototype only:** the setup is kept in the browser's localStorage (`src/prototype/setup-store.ts`) so the coach and client screens can talk to each other without a server. "Reset demo" puts the starter tiers back. In Phase 1 this is the API and the tables above.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
 - Video check-ins. The `checkin_video` kind exists in the schema; upload size and cost are decided first.
-- Rhys editing the check-in form in the app. The prototype form is a fixture.

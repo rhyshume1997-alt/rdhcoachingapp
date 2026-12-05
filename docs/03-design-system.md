@@ -147,11 +147,18 @@ The result reads as premium and satisfying rather than casino-like.
 - The streak is called "on plan", not "streak". The word frames consistency with the plan rather than daily grinding.
 
 ## Copy voice
-- Plain, warm, UK English, written as Rhys.
+Write it the way Rhys talks to clients in email: plain, short, British, a bit dry. If it sounds like an app or a marketing page, rewrite it.
+
+- Contractions always. Short sentences. UK spelling.
+- Say the thing once. No "not X, but Y" lines, no lists of three for rhythm, no em dashes doing the work of a full stop.
+- No hype words (amazing, crush, unlock, journey, seamless), no "let's", no "you've got this", no exclamation marks, no emoji in chrome, no guilt.
+- App chrome talks about Rhys by name ("Send to Rhys", "Rhys can see it"). Questions and habits Rhys writes are in his own first person ("Anything you want me to look at?").
+- Never refer to Rhys with gendered pronouns in copy; use the name.
 - Examples:
-  - "Rhys has set a shorter version for weeks like this" (rather than "You're behind!").
-  - "Every working rep added together, not one lift" (an honest caption on volume comparisons).
-- No exclamation marks in system messages, no emoji in chrome, no guilt.
+  - "Busy week. It happens. Don't try to make the missed ones up, just get today done." (rather than "You're behind!")
+  - "It's a guide. If it moves quicker than you expect, put more on."
+  - "Your weight, photos and food never go on these."
+- Check-in questions and habits are Rhys's to write, per tier, in `/coach/setup`. The starter ones in `src/prototype/coach-setup.ts` are placeholders.
 
 ## Component inventory (prototype)
 - **Buttons:** `btn-accent`, `btn-line`, `btn-ghost`, sizes `lg` and `block`

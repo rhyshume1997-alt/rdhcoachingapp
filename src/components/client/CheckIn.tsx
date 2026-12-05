@@ -13,10 +13,11 @@ import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/of
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
 import { DEMO_OWNER } from "@/prototype/demo";
 import * as F from "@/prototype/fixtures";
+import { DEMO_WEEK } from "@/prototype/coach-setup";
+import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
+import { DAY_LONG, planForClient, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
+import { QuestionField } from "@/components/checkin/QuestionField";
 
-const form = F.checkinForm;
-const questions = form.sections.flatMap((s) => s.questions);
-const REQUIRED = questions.filter((q) => q.required).map((q) => q.id);
 const MAX_EDGE = 1600;
 
 /**
@@ -39,6 +40,24 @@ async function prepareImage(file: File): Promise<{ blob: Blob; width: number; he
 }
 
 export function CheckIn() {
+  const [setup, , hydrated] = useCoachSetup();
+  const plan = hydrated ? planForClient(setup, DEMO_CLIENT_ID) : null;
+  if (!hydrated) return <ClientShell active="today" hideTabs><div /></ClientShell>;
+  if (!plan?.checkin) {
+    return (
+      <ClientShell active="today" hideTabs>
+        <div className="ci ci-done">
+          <h1 className="d-l" style={{ margin: "0 0 10px" }}>No check-in yet</h1>
+          <p className="t-s muted">Rhys hasn&apos;t set your check-in yet. It&apos;ll show up here when it&apos;s ready.</p>
+          <Link href="/client" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none", marginTop: 18 }}>Back to today</Link>
+        </div>
+      </ClientShell>
+    );
+  }
+  return <CheckInForm published={plan.checkin.body} version={plan.checkin.version} tierId={plan.tier.id} />;
+}
+
+function CheckInForm({ published, version, tierId }: { published: CheckinTemplate; version: number; tierId: string }) {
   const { emit } = useFeedback();
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(DEMO_OWNER)), []);
   const [c, setC] = useState<OfflineCheckin | null>(null);
@@ -57,8 +76,8 @@ export function CheckIn() {
     let alive = true;
     (async () => {
       const prefill: Record<string, CheckinAnswer> = {};
-      for (const q of questions) if (q.kind === "number" && q.prefill != null) prefill[q.id] = q.prefill;
-      const draft = await getOrCreateDraft(db, { formId: form.id, formVersion: form.version, dueOn: F.checkIn.dueDate, prefill });
+      for (const q of published.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) prefill[q.id] = DEMO_WEEK[q.prefillFrom];
+      const draft = await getOrCreateDraft(db, { formId: `checkin:${tierId}`, formVersion: version, form: published, dueOn: F.checkIn.dueDate, prefill });
       const map: Record<string, string> = {};
       for (const m of draft.media) {
         const rec = await db.media.get(m.id);
@@ -67,7 +86,12 @@ export function CheckIn() {
       if (alive) { latest.current = draft; setC(draft); setUrls(map); }
     })();
     return () => { alive = false; };
-  }, [db]);
+  }, [db, published, version, tierId]);
+
+  // a started check-in keeps the questions it opened with, even if Rhys publishes new ones
+  const form = (c?.form as CheckinTemplate | undefined) ?? published;
+  const questions = form.sections.flatMap((s) => s.questions);
+  const REQUIRED = requiredIds(form);
 
   // revoke object URLs only when leaving the screen (they are still on show until then)
   const urlsRef = useRef(urls);
@@ -196,13 +220,13 @@ export function CheckIn() {
           </motion.div>
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
-          <p className="t-s muted" style={{ margin: 0 }}>Rhys reviews check-ins over the weekend and replies in Messages. You&apos;ll get a notification, without any of your details in it.</p>
+          <p className="t-s muted" style={{ margin: 0 }}>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</p>
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>
             <div><b className="num">{photos}</b><span>{photos === 1 ? "progress photo" : "progress photos"}</span></div>
             <div><b className="num">{extras}</b><span>{extras === 1 ? "other image" : "other images"}</span></div>
           </div>
-          <p className="t-xs dim">Saved on this device and queued to send. If you&apos;re offline it goes as soon as you&apos;re back.</p>
+          <p className="t-xs dim">Saved on your phone. If you&apos;re offline it&apos;ll send when you&apos;re back.</p>
           <Link href="/client" className="btn btn-accent btn-lg btn-block" style={{ textDecoration: "none", marginTop: 18 }}>Back to today</Link>
         </div>
       </ClientShell>
@@ -217,63 +241,26 @@ export function CheckIn() {
           <Link href="/client" className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
-            <div className="t-xs muted">Due {F.checkIn.due} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
+            <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
           </div>
           <div className="ci-count num" aria-label={`${answered} of ${questions.length} answered`}>{answered}/{questions.length}</div>
         </header>
         <div className="ci-prog"><motion.div animate={{ scaleX: answered / questions.length }} transition={spring.settle} /></div>
 
         {form.sections.map((sec) => (
-          <section key={sec.title} className="ci-sec">
+          <section key={sec.id} className="ci-sec">
             <h2 className="ci-h">{sec.title}</h2>
             {sec.intro && <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>{sec.intro}</p>}
-            {sec.questions.map((q) => {
-              const v = c.answers[q.id];
-              const miss = showMissing && missing.includes(q.id);
-              return (
-                <div key={q.id} id={`q-${q.id}`} className={`ci-q ${miss ? "miss" : ""}`}>
-                  <label className="ci-ql" htmlFor={`in-${q.id}`}>
-                    {q.label}{q.required ? <span className="req" aria-label="required">*</span> : <span className="opt">optional</span>}
-                  </label>
-                  {q.kind === "number" && (
-                    <>
-                      <div className="ci-num">
-                        <input id={`in-${q.id}`} inputMode="decimal" value={v == null ? "" : String(v)} onChange={(e) => { const t = e.target.value.replace(/[^0-9.]/g, ""); answer(q.id, t === "" ? null : t.endsWith(".") ? t : Number(t)); }} />
-                        <span>{q.unit}</span>
-                      </div>
-                      {q.help && <div className="ci-help">{q.help}</div>}
-                    </>
-                  )}
-                  {q.kind === "scale" && (
-                    <>
-                      <div className="ci-scale" role="radiogroup" aria-label={q.label}>
-                        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                          <button key={n} role="radio" aria-checked={v === n} onClick={() => { emit("selection"); answer(q.id, n); }}>{n}</button>
-                        ))}
-                      </div>
-                      <div className="ci-ends"><span>{q.low}</span><span>{q.high}</span></div>
-                    </>
-                  )}
-                  {q.kind === "choice" && (
-                    <div className="ci-choice" role="radiogroup" aria-label={q.label}>
-                      {q.options.map((o) => (
-                        <button key={o} role="radio" aria-checked={v === o} onClick={() => { emit("selection"); answer(q.id, v === o ? null : o); }}>{o}</button>
-                      ))}
-                    </div>
-                  )}
-                  {q.kind === "text" && (
-                    <textarea id={`in-${q.id}`} rows={3} maxLength={2000} placeholder={q.placeholder} value={typeof v === "string" ? v : ""} onChange={(e) => answer(q.id, e.target.value)} />
-                  )}
-                  {miss && <div className="ci-missmsg">Rhys needs this one</div>}
-                </div>
-              );
-            })}
+            {sec.questions.map((q) => (
+              <QuestionField key={q.id} q={q} value={c.answers[q.id]} onChange={(v) => answer(q.id, v)} onTap={() => emit("selection")} missing={showMissing && missing.includes(q.id)} />
+            ))}
           </section>
         ))}
 
-        <section className="ci-sec">
+        {(form.photos.slots.length > 0 || form.photos.extras > 0) && <section className="ci-sec">
+          {form.photos.slots.length > 0 && <>
           <h2 className="ci-h">Progress photos</h2>
-          <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>Optional. Same light, same spot each week. Only you and Rhys can see them, and they&apos;re never added to anything you share. Location data is removed on your phone before upload.</p>
+          <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>Optional. Same light, same spot each week. Only you and Rhys see these, and they never go on anything you share. Your phone strips the location data before they upload.</p>
           <div className="ci-slots">
             {form.photos.slots.map((sl) => {
               const m = c.media.find((x) => x.slot === sl.id);
@@ -295,7 +282,9 @@ export function CheckIn() {
               );
             })}
           </div>
+          </>}
 
+          {form.photos.extras > 0 && <>
           <h3 className="ci-h2">Other images</h3>
           <p className="t-xs muted" style={{ margin: "0 0 10px" }}>Meals, a screenshot of your steps, a form check still. Up to {form.photos.extras}.</p>
           <div className="ci-extras">
@@ -318,8 +307,9 @@ export function CheckIn() {
               </label>
             )}
           </div>
+          </>}
           {error && <p className="t-xs" role="alert" style={{ color: "var(--attention)" }}>{error}</p>}
-        </section>
+        </section>}
       </div>
 
       <div className="ci-go">

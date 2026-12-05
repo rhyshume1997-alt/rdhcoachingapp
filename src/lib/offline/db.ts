@@ -50,6 +50,11 @@ export interface OfflineCheckin {
   id: string;
   formId: string;
   formVersion: number;
+  /**
+   * The questions exactly as they were when the client opened this check-in. If Rhys
+   * publishes new questions mid-week, a half-filled check-in keeps the ones it started with.
+   */
+  form?: unknown;
   dueOn: string;
   status: "draft" | "submitted";
   answers: Record<string, CheckinAnswer>;

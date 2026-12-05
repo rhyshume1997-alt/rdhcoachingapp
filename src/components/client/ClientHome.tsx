@@ -13,6 +13,8 @@ import { spring } from "@/lib/motion/tokens";
 import { kcal } from "@/domain/nutrition/macros";
 import * as F from "@/prototype/fixtures";
 import { DEMO_OWNER } from "@/prototype/demo";
+import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
+import { habitsForDay, planForClient, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
 import { openOfflineDB, type OfflineCheckin } from "@/lib/offline/db";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
@@ -81,7 +83,7 @@ export function ClientHome({ state }: { state: HomeState }) {
       <section className="section" aria-label="This week">
         <div className="sec-head">
           <span className="label">This week</span>
-          <span className="t-xs dim num">{state === "behind" ? "Next session is what counts" : `${doneCount} of ${dueCount} done · on plan`}</span>
+          <span className="t-xs dim num">{state === "behind" ? "Pick it up from the next one" : `${doneCount} of ${dueCount} done · on plan`}</span>
         </div>
         <div className="week">
           {week.map((d, i) => (
@@ -215,7 +217,7 @@ function DoneHero() {
       <Link href="/client/workout/complete" className="btn btn-line btn-block" style={{ textDecoration: "none" }}>See your session</Link>
       <div className="hero-note">
         <span className="rule-accent" />
-        <p>Tomorrow is a rest day. Hit your steps and eat your food. That's where the growing happens.</p>
+        <p>Rest day tomorrow. Hit your steps and eat your food, that's where the growing happens.</p>
       </div>
     </section>
   );
@@ -226,7 +228,7 @@ function RestHero() {
     <section className="hero" aria-label="Rest day">
       <div className="label">Today</div>
       <h1 className="d-xl hero-title">Rest day</h1>
-      <div className="hero-sub">Recovery is part of the plan, not a break from it.</div>
+      <div className="hero-sub">No gym today. Get your steps in and eat your food.</div>
       <div className="hero-facts">
         <div><div className="v num">10k</div><div className="k">steps</div></div>
         <div><div className="v num">10</div><div className="k">min mobility</div></div>
@@ -246,8 +248,8 @@ function BehindHero() {
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title" style={{ marginTop: 8 }}>Upper 3</h1>
       <p>
-        Busy week. It happens, and you don't need to make anything up. Today's session is the one that counts.
-        Rhys has set a shorter version for weeks like this: same top sets, fewer back-off sets, about 40 minutes.
+        Busy week. It happens. Don't try to make the missed ones up, just get today done.
+        There's a shorter version for weeks like this. Same top sets, fewer back-off sets, about 40 minutes.
       </p>
       <StartButton label="Start the 40 min version" />
       <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
@@ -257,54 +259,67 @@ function BehindHero() {
   );
 }
 
+// what the phone already knows today (synthetic): steps from the phone, the rest typed in
+const TODAY_VALUES: Record<string, number> = { h_steps: F.targets.stepsToday, h_water: 1.5, h_sleep: 7.2 };
+const TODAY_DETAIL: Record<string, string> = { h_weigh: "82.4kg logged 07:12" };
+
 function Habits() {
   const { emit } = useFeedback();
-  const [items, setItems] = useState(F.habits);
-  const done = items.filter((h) => h.done).length;
-  const toggle = (id: string) => {
-    setItems((prev) =>
-      prev.map((h) => {
-        if (h.id !== id) return h;
-        emit(h.done ? "confirm" : "habitComplete");
-        return { ...h, done: !h.done };
-      }),
-    );
+  const [setup, , hydrated] = useCoachSetup();
+  const plan = hydrated ? planForClient(setup, DEMO_CLIENT_ID) : null;
+  const items = habitsForDay(plan?.habits?.body ?? [], weekdayOf(F.TODAY));
+  const [done, setDone] = useState<Record<string, boolean>>({ h_weigh: true });
+  const isDone = (h: HabitDef) => done[h.id] ?? (h.kind === "target" && (TODAY_VALUES[h.id] ?? 0) >= (h.target ?? Infinity));
+  const count = items.filter(isDone).length;
+  const toggle = (h: HabitDef) => {
+    const was = isDone(h);
+    emit(was ? "confirm" : "habitComplete");
+    setDone((d) => ({ ...d, [h.id]: !was }));
   };
+  if (!hydrated) return <section className="section" aria-label="Daily habits" style={{ minHeight: 220 }} />;
+  if (items.length === 0) return null; // nothing set for today: no empty box to feel bad about
   return (
     <section className="section" aria-label="Daily habits">
       <div className="sec-head">
         <span className="label">Daily habits</span>
         <span className="t-xs muted num">
-          <AnimatedNumber value={done} durationS={0.35} />/{items.length}
+          <AnimatedNumber value={count} durationS={0.35} />/{items.length}
         </span>
       </div>
       <div className="habits">
-        {items.map((h) => (
-          <Pressable key={h.id} className={`habit ${h.done ? "on" : ""}`} onClick={() => toggle(h.id)} aria-pressed={h.done} feedback={null} size="large">
-            <motion.span className="box" animate={h.done ? { scale: [1, 1.18, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
-              <DrawnCheck done={h.done} size={18} stroke={3} />
-            </motion.span>
-            <span>
-              <span className="ht" style={{ display: "block" }}>{h.label}</span>
-              {h.detail && <span className="hd" style={{ display: "block" }}>{h.detail}</span>}
-              {h.progress && (
-                <span className="hp" style={{ display: "block" }}>
-                  <ProgressBar value={h.progress.value} max={h.progress.target} height={3} label="Steps" />
-                </span>
-              )}
-            </span>
-            <AnimatePresence initial={false}>
-              {h.progress ? (
-                <span className="hv num">{h.progress.value.toLocaleString("en-GB")} / {h.progress.target / 1000}k</span>
-              ) : h.done ? (
-                <motion.span key="u" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="t-xs dim">Tap to undo</motion.span>
-              ) : (
-                <span />
-              )}
-            </AnimatePresence>
-          </Pressable>
-        ))}
+        {items.map((h) => {
+          const on = isDone(h);
+          const value = TODAY_VALUES[h.id] ?? 0;
+          const detail = (on && TODAY_DETAIL[h.id]) || h.detail;
+          return (
+            <Pressable key={h.id} className={`habit ${on ? "on" : ""}`} onClick={() => toggle(h)} aria-pressed={on} feedback={null} size="large">
+              <motion.span className="box" animate={on ? { scale: [1, 1.18, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
+                <DrawnCheck done={on} size={18} stroke={3} />
+              </motion.span>
+              <span>
+                <span className="ht" style={{ display: "block" }}>{h.label}</span>
+                {detail && <span className="hd" style={{ display: "block" }}>{detail}</span>}
+                {h.kind === "target" && (
+                  <span className="hp" style={{ display: "block" }}>
+                    <ProgressBar value={Math.min(value, h.target!)} max={h.target!} height={3} label={h.label} />
+                  </span>
+                )}
+              </span>
+              <AnimatePresence initial={false}>
+                {h.kind === "target" ? (
+                  <span className="hv num">{fmtTarget(value)} / {fmtTarget(h.target!)}{h.unit && h.unit.length <= 2 ? h.unit : ""}</span>
+                ) : on ? (
+                  <motion.span key="u" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="t-xs dim">Tap to undo</motion.span>
+                ) : (
+                  <span />
+                )}
+              </AnimatePresence>
+            </Pressable>
+          );
+        })}
       </div>
     </section>
   );
 }
+
+const fmtTarget = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 })}k` : n.toLocaleString("en-GB"));

@@ -2,9 +2,9 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import "./coach.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { CoachRail } from "./CoachRail";
 import { AnimatedNumber, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -22,6 +22,7 @@ const FILTERS: { id: Filter; label: string; test: (c: F.CoachClient) => boolean 
 
 export function CoachWorkspace() {
   const { emit } = useFeedback();
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("attention");
   const rows = useMemo(() => F.coachClients.filter(FILTERS.find((f) => f.id === filter)!.test), [filter]);
   const [selId, setSelId] = useState<string>(rows[0]?.id ?? F.coachClients[0]!.id);
@@ -62,19 +63,7 @@ export function CoachWorkspace() {
 
   return (
     <div className="cw">
-      <aside className="rail" aria-label="Coach navigation">
-        <div className="brand"><Wordmark height={24} /></div>
-        {[
-          ["Today", null, true], ["Clients", "38"], ["Check-ins", "7", false, true], ["Messages", "5", false, true], ["Programmes", null], ["Nutrition", null], ["Meal plans", null], ["Roadmaps", null], ["Library", null], ["Automations", null],
-        ].map(([l, c, cur, hot]) => (
-          <a key={l as string} href="#" className="nav-i" aria-current={cur ? "page" : undefined}>
-            {l}{c && <span className={`c ${hot ? "hot" : ""}`}>{c}</span>}
-          </a>
-        ))}
-        <div className="sp" />
-        <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
-        <button className="search-hint" onClick={() => setCmdk(true)}>Search or jump to… <span className="kbd">⌘K</span></button>
-      </aside>
+      <CoachRail current="today" onSearch={() => setCmdk(true)} />
 
       <main className="main">
         <div className="mh">
@@ -157,7 +146,7 @@ export function CoachWorkspace() {
 
       <ClientPanel key={sel.id} c={sel} onToast={flash} onPrev={() => { const a = F.coachClients; const i = a.findIndex((x) => x.id === sel.id); setSelId(a[(i + a.length - 1) % a.length]!.id); }} onNext={() => { const a = F.coachClients; const i = a.findIndex((x) => x.id === sel.id); setSelId(a[(i + 1) % a.length]!.id); }} />
 
-      <AnimatePresence>{cmdk && <CommandPalette onClose={() => setCmdk(false)} onPick={(id, label) => { setCmdk(false); if (id.startsWith("c")) setSelId(id); else flash(label); }} />}</AnimatePresence>
+      <AnimatePresence>{cmdk && <CommandPalette onClose={() => setCmdk(false)} onPick={(id, label) => { setCmdk(false); if (id.startsWith("c")) setSelId(id); else if (id === "a3") router.push("/coach/setup"); else flash(label); }} />}</AnimatePresence>
       <AnimatePresence>{toast && <motion.div className="toast-c" initial={{ opacity: 0, y: 10, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, x: "-50%" }}>{toast}</motion.div>}</AnimatePresence>
     </div>
   );
@@ -313,7 +302,7 @@ function CommandPalette({ onClose, onPick }: { onClose: () => void; onPick: (id:
       ...F.coachClients.map((c) => ({ id: c.id, group: "Clients", label: c.name, hint: `${c.phase} · wk ${c.week}` })),
       { id: "a1", group: "Actions", label: "Assign programme…", hint: "A" },
       { id: "a2", group: "Actions", label: "Adjust macros…", hint: "N" },
-      { id: "a3", group: "Actions", label: "New check-in template", hint: "" },
+      { id: "a3", group: "Actions", label: "Edit check-in questions", hint: "" },
       { id: "p1", group: "Programmes", label: "Upper / Lower · 4 day · Growth", hint: "v4 · 14 clients" },
       { id: "p2", group: "Programmes", label: "Full Body · 3 day · Busy weeks", hint: "v2 · 6 clients" },
       { id: "e1", group: "Exercises", label: "Incline Smith Press", hint: "Chest · Smith" },

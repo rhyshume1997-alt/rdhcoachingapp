@@ -29,8 +29,9 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Observation | `workout_session`, `logged_set`, `processed_op`, `client_exercise_note` | Session per workout; sets snapshot prescription; `adapted_plan` keeps the short-on-time version trained; technique sets (`restpause`, `cluster`) count for volume, never records |
 | Derived | `personal_record`, `achievement` | Rebuildable |
 | Nutrition | `nutrition_target_version`, `nutrition_day_target`, `nutrition_log`, `food`, `meal_plan_version`, `meal`, `meal_item` | Macros in 5g steps (check constraint); foods must cite a source |
-| Body / habits | `body_metric`, `habit`, `habit_log` | One row per client per day |
-| Check-ins | `checkin_form_version`, `checkin`, `media` | Form versions keep old answers interpretable; images (`progress_photo` with `pose`, `checkin_image` with `caption`) are re-encoded on the phone, so no EXIF/GPS reaches the server |
+| Tiers | `coaching_tier`, `client.tier_id` | Rhys's levels (e.g. Level 1/2/3). A client is on one tier, which decides their check-in and habits |
+| Body / habits | `body_metric`, `habit_plan_version`, `habit_log` | Habits are set per tier and versioned; a log row is per client per day per habit key |
+| Check-ins | `checkin_template_version`, `checkin`, `media` | Templates are per tier and versioned (one draft and one live per tier); a check-in keeps the version it was started on, so old answers stay readable; images (`progress_photo` with `pose`, `checkin_image` with `caption`) are re-encoded on the phone, so no EXIF/GPS reaches the server |
 | Roadmap | `roadmap_phase` | Phase strip on client home |
 | Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
 | Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |

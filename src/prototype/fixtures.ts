@@ -155,21 +155,6 @@ export const nutrition: DayTypeTarget[] = [
 
 export const targets = { steps: 10000, stepsToday: 6240, waterL: 3, cardio: null as null | string };
 
-export interface Habit {
-  id: string;
-  label: string;
-  detail?: string;
-  done: boolean;
-  progress?: { value: number; target: number; unit: string };
-}
-
-export const habits: Habit[] = [
-  { id: "h_weigh", label: "Morning weigh-in", detail: "82.4kg logged 07:12", done: true },
-  { id: "h_creatine", label: "Creatine", detail: "5g, any time", done: false },
-  { id: "h_steps", label: "Steps", done: false, progress: { value: 6240, target: 10000, unit: "steps" } },
-  { id: "h_bed", label: "In bed by 23:00", done: false },
-];
-
 export type DayState = "done" | "rest" | "today" | "upcoming" | "missed";
 export const week: { d: string; date: number; label: string; state: DayState }[] = [
   { d: "M", date: 30, label: "Upper 1", state: "done" },
@@ -191,7 +176,7 @@ export const checkIn = { due: "Sunday", dueDate: "2026-12-06", type: "Weekly che
 
 export const recentWins = [
   { kind: "PR", text: "Hack squat 140kg × 8", when: "Tue" },
-  { kind: "ON PLAN", text: "Every prescribed session for 5 weeks", when: "This week" },
+  { kind: "ON PLAN", text: "Every session done, 5 weeks running", when: "This week" },
 ];
 
 /* ---------------- coach workspace ---------------- */
@@ -239,63 +224,3 @@ export const reviewQueue = [
   { client: "Euan Campbell", submitted: "Sat 12:30", flags: ["Sleep 5.4h avg"], est: "3 min" },
   { client: "Lewis Grant", submitted: "Sat 15:47", flags: [], est: "2 min" },
 ];
-
-/* ---------------- check-in form (synthetic; Rhys builds these in the coach app) ---------------- */
-
-export type CheckinQuestion =
-  | { id: string; kind: "number"; label: string; unit: string; help?: string; required?: boolean; prefill?: number; step?: number }
-  | { id: string; kind: "scale"; label: string; low: string; high: string; required?: boolean }
-  | { id: string; kind: "choice"; label: string; options: string[]; required?: boolean }
-  | { id: string; kind: "text"; label: string; placeholder?: string; required?: boolean };
-
-export interface CheckinForm {
-  id: string;
-  version: number;
-  title: string;
-  sections: { title: string; intro?: string; questions: CheckinQuestion[] }[];
-  photos: { slots: { id: string; label: string }[]; extras: number };
-}
-
-export const checkinForm: CheckinForm = {
-  id: "weekly",
-  version: 3,
-  title: "Weekly check-in",
-  sections: [
-    {
-      title: "Numbers",
-      questions: [
-        { id: "avg_weight", kind: "number", label: "Average weight this week", unit: "kg", step: 0.1, prefill: 82.1, required: true, help: "Worked out from your 6 weigh-ins. Change it if something looks off." },
-        { id: "waist", kind: "number", label: "Waist at the belly button", unit: "cm", step: 0.5, help: "Optional. Same spot, same time of day." },
-        { id: "steps", kind: "number", label: "Average daily steps", unit: "steps", step: 100, prefill: 8740, help: "From your phone this week." },
-      ],
-    },
-    {
-      title: "How the week felt",
-      intro: "1 is low, 10 is high. Go with your gut.",
-      questions: [
-        { id: "energy", kind: "scale", label: "Energy", low: "Flat", high: "Flying", required: true },
-        { id: "sleep", kind: "scale", label: "Sleep quality", low: "Poor", high: "Great", required: true },
-        { id: "hunger", kind: "scale", label: "Hunger", low: "Never hungry", high: "Starving", required: true },
-        { id: "stress", kind: "scale", label: "Stress", low: "Calm", high: "Very stressed", required: true },
-        { id: "training", kind: "scale", label: "Training performance", low: "Struggled", high: "Strong", required: true },
-        { id: "digestion", kind: "choice", label: "Digestion", options: ["Normal", "Bloated", "Irregular", "Not great"] },
-      ],
-    },
-    {
-      title: "Nutrition",
-      questions: [
-        { id: "adherence", kind: "choice", label: "How close were you to your targets?", options: ["Spot on most days", "Close most days", "About half the week", "Rough week"], required: true },
-        { id: "off_plan", kind: "text", label: "Any meals out or off-plan days?", placeholder: "e.g. Saturday dinner out, guessed the macros" },
-      ],
-    },
-    {
-      title: "In your words",
-      questions: [
-        { id: "win", kind: "text", label: "Biggest win this week", placeholder: "Big or small", required: true },
-        { id: "struggle", kind: "text", label: "What got in the way?", placeholder: "Work, sleep, cravings, anything" },
-        { id: "for_rhys", kind: "text", label: "Anything you want Rhys to look at?", placeholder: "Form, a niggle, a question" },
-      ],
-    },
-  ],
-  photos: { slots: [{ id: "front", label: "Front" }, { id: "side", label: "Side" }, { id: "back", label: "Back" }], extras: 6 },
-};

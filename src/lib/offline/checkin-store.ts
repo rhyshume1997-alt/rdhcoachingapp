@@ -9,11 +9,11 @@ import { uuid } from "./workout-store";
 
 const now = () => new Date().toISOString();
 
-export async function getOrCreateDraft(db: RdhOfflineDB, init: { formId: string; formVersion: number; dueOn: string; prefill?: Record<string, CheckinAnswer> }) {
+export async function getOrCreateDraft(db: RdhOfflineDB, init: { formId: string; formVersion: number; form?: unknown; dueOn: string; prefill?: Record<string, CheckinAnswer> }) {
   return db.transaction("rw", db.checkins, async () => {
     const existing = await db.checkins.where("dueOn").equals(init.dueOn).first();
     if (existing) return existing;
-    const c: OfflineCheckin = { id: uuid(), formId: init.formId, formVersion: init.formVersion, dueOn: init.dueOn, status: "draft", answers: { ...(init.prefill ?? {}) }, media: [], updatedAt: now(), submittedAt: null };
+    const c: OfflineCheckin = { id: uuid(), formId: init.formId, formVersion: init.formVersion, form: init.form, dueOn: init.dueOn, status: "draft", answers: { ...(init.prefill ?? {}) }, media: [], updatedAt: now(), submittedAt: null };
     await db.checkins.add(c);
     return c;
   });

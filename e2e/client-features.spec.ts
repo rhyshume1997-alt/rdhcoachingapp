@@ -44,7 +44,7 @@ test("exercise note is kept on the device and shown next time", async ({ page })
   await page.getByRole("button", { name: "Add note" }).first().click();
   await page.locator(".note-input").fill("Seat 4, pin 3");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(page.getByText("Seat 4, pin 3")).toBeVisible();
+  await expect(page.locator(".ex-mynote").first()).toContainText("Seat 4, pin 3");
   await page.reload();
   await expect(page.locator(".ex-mynote").first()).toContainText("Seat 4, pin 3");
 });
@@ -59,7 +59,7 @@ test("cues are shown under each exercise and the guide opens", async ({ page }) 
 test("check-in: required answers, photos, then sent and queued", async ({ page }) => {
   await clearLocal(page, "/client/check-in");
   await page.getByRole("button", { name: /Send to Rhys/ }).click();
-  await expect(page.getByText("Rhys needs this one").first()).toBeVisible();
+  await expect(page.getByText("Fill this one in").first()).toBeVisible();
 
   for (const g of await page.getByRole("radiogroup").all()) {
     const r = g.getByRole("radio");

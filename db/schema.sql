@@ -33,6 +33,16 @@ create table coach (
 
 create type client_status as enum ('invited', 'onboarding', 'active', 'paused', 'archived');
 
+-- Rhys's tiers (e.g. Level 1/2/3). Each tier has its own check-in and daily habits.
+create table coaching_tier (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  name            text not null check (length(name) between 1 and 60),
+  blurb           text not null default '',               -- coach-only note, never sent to clients
+  sort            int not null default 0,
+  archived_at     timestamptz
+);
+
 create table client (
   id              uuid primary key,
   user_id         uuid unique references app_user(id),          -- null until invite accepted
@@ -42,6 +52,7 @@ create table client (
   date_of_birth   date,                                        -- special-category adjacent, optional
   units           text not null default 'metric' check (units in ('metric', 'imperial')),
   started_on      date,
+  tier_id         uuid references coaching_tier(id),      -- decides which check-in and habits they get
   archived_at     timestamptz,
   retention_until date,                                         -- set on archive (see retention policy)
   created_at      timestamptz not null default now()
@@ -295,13 +306,31 @@ create table body_metric (
   primary key (client_id, day)
 );
 
-create table habit (
-  id uuid primary key, client_id uuid not null references client(id), title text not null,
-  cadence text not null default 'daily', target int, active_from date not null, active_to date
+-- Tier content is edited as one draft and published as a new version. Clients only ever read
+-- published rows for their own tier. body is jsonb in the shapes of src/domain/coaching/plans.ts.
+create type plan_status as enum ('draft', 'published', 'superseded');
+
+create table habit_plan_version (
+  id              uuid primary key,
+  tier_id         uuid not null references coaching_tier(id),
+  version         int not null,
+  status          plan_status not null default 'draft',
+  body            jsonb not null,                   -- HabitDef[]: id, label, detail, kind, target, unit, days
+  published_at    timestamptz,
+  unique (tier_id, version),
+  check ((status = 'draft') = (published_at is null))
 );
+create unique index habit_plan_one_draft on habit_plan_version (tier_id) where status = 'draft';
+create unique index habit_plan_one_live  on habit_plan_version (tier_id) where status = 'published';
+
 create table habit_log (
-  habit_id uuid references habit(id), client_id uuid not null references client(id), day date not null,
-  done boolean not null, primary key (habit_id, day)
+  client_id       uuid not null references client(id),
+  day             date not null,
+  habit_key       text not null,                    -- HabitDef.id, stable across versions
+  plan_version_id uuid not null references habit_plan_version(id),
+  done            boolean not null,
+  value           numeric(8,2),                     -- for target habits (steps, litres, hours)
+  primary key (client_id, day, habit_key)
 );
 
 -- a client's own note on an exercise (seat height, grip, how it felt); shown every time, visible to the coach
@@ -313,14 +342,23 @@ create table client_exercise_note (
   primary key (client_id, exercise_id)
 );
 
-create table checkin_form_version (
-  id uuid primary key, coach_id uuid not null references coach(user_id), name text not null,
-  version int not null, questions jsonb not null, unique (coach_id, name, version)
+create table checkin_template_version (
+  id              uuid primary key,
+  tier_id         uuid not null references coaching_tier(id),
+  version         int not null,
+  status          plan_status not null default 'draft',
+  body            jsonb not null,                   -- CheckinTemplate: title, dueDay, sections[questions], photos
+  published_at    timestamptz,
+  unique (tier_id, version),
+  check ((status = 'draft') = (published_at is null))
 );
+create unique index checkin_template_one_draft on checkin_template_version (tier_id) where status = 'draft';
+create unique index checkin_template_one_live  on checkin_template_version (tier_id) where status = 'published';
+
 create table checkin (
   id              uuid primary key,
   client_id       uuid not null references client(id),
-  form_version_id uuid not null references checkin_form_version(id),
+  template_version_id uuid not null references checkin_template_version(id), -- fixed when they start it
   due_on          date not null,
   submitted_at    timestamptz,
   answers         jsonb,                            -- keyed by question id from the form version
@@ -410,6 +448,31 @@ create or replace function can_access_client(cid uuid) returns boolean language 
   )
 $$;
 
+-- Tier content: the coach who owns the tier reads and writes everything; a client reads only
+-- published (or since-superseded, for a check-in they started) versions for their own tier. Drafts never reach a client.
+create or replace function owns_tier(tid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select app_role() = 'coach' and exists (select 1 from coaching_tier t where t.id = tid and t.coach_id = app_user_id())
+$$;
+create or replace function on_tier(tid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select app_role() = 'client' and exists (select 1 from client c where c.user_id = app_user_id() and c.tier_id = tid)
+$$;
+alter table coaching_tier enable row level security;
+alter table coaching_tier force row level security;
+create policy coaching_tier_coach on coaching_tier using (owns_tier(id)) with check (app_role() = 'coach' and coach_id = app_user_id());
+-- clients have no policy on coaching_tier: the API sends them the tier's published content, not its name or blurb
+alter table checkin_template_version enable row level security;
+alter table checkin_template_version force row level security;
+create policy ctv_coach on checkin_template_version using (owns_tier(tier_id)) with check (owns_tier(tier_id));
+create policy ctv_client_read on checkin_template_version for select using (status <> 'draft' and on_tier(tier_id));
+alter table habit_plan_version enable row level security;
+alter table habit_plan_version force row level security;
+create policy hpv_coach on habit_plan_version using (owns_tier(tier_id)) with check (owns_tier(tier_id));
+create policy hpv_client_read on habit_plan_version for select using (status <> 'draft' and on_tier(tier_id));
+
+-- Tier policies verified 2026-12-05 on PGlite: a client reads only non-draft versions for their own tier, sees no
+-- coaching_tier rows and can't write templates; a coach can't write another coach's tier; one draft and one live per tier.
 -- Verified 2026-12-05 on embedded Postgres 17 (PGlite): client A reads only own rows, coach reads both,
 -- no session reads nothing, cross-tenant insert is rejected and cross-tenant update touches 0 rows.
 -- Applied to every table with client_id (generated in the migration for each table):

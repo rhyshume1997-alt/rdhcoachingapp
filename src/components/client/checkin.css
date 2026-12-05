@@ -8,25 +8,6 @@
 .ci-sec{padding:26px 20px 6px;border-bottom:1px solid var(--line)}
 .ci-h{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;letter-spacing:.012em;text-transform:uppercase;margin:0 0 14px}
 .ci-h2{font-size:14px;font-weight:800;margin:22px 0 4px}
-.ci-q{padding:12px 0 16px;border-top:1px solid var(--line-2);scroll-margin-top:90px}
-.ci-q.miss .ci-ql{color:var(--attention)}
-.ci-ql{display:flex;align-items:baseline;gap:6px;font-weight:700;font-size:15.5px;margin-bottom:10px}
-.ci-ql .req{color:var(--accent-ink)}
-.ci-ql .opt{font-size:11px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-left:auto}
-.ci-help{font-size:12.5px;color:var(--muted-2);margin-top:6px}
-.ci-num{display:flex;align-items:center;gap:10px}
-.ci-num input{width:150px;height:52px;padding:0 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-family:var(--display);font-size:30px}
-.ci-num span{font-size:14px;color:var(--muted);font-weight:600}
-.ci-scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
-.ci-scale button{height:44px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--raise);font-family:var(--display);font-size:20px;color:var(--muted);touch-action:manipulation}
-.ci-scale button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.ci-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted-2);margin-top:6px}
-.ci-choice{display:flex;flex-wrap:wrap;gap:6px}
-.ci-choice button{min-height:42px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-weight:600;font-size:14px}
-.ci-choice button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.ci-q textarea{width:100%;padding:12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:15px;line-height:1.45;resize:vertical}
-.ci-q input:focus,.ci-q textarea:focus,.ci-cap:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
-.ci-missmsg{margin-top:8px;font-size:12.5px;font-weight:700;color:var(--attention)}
 .ci-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ci-slot{position:relative;aspect-ratio:3/4;border-radius:var(--r-sm);overflow:hidden;background:var(--raise)}
 .ci-slot img,.ci-extra img{width:100%;height:100%;object-fit:cover;display:block}

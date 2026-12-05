@@ -98,6 +98,7 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/client/check-in` | Answer, press send with gaps, attach photos, reload (the draft stays), send |
 | `/client/workout/complete` | Completion choreography (tap to skip), share receipt |
 | `/coach` (1440px+) | J/K to move, ⌘K to search, carbs ± to see the kcal diff |
+| `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on Level 2. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
 | any screen | Theme button (sun/moon) cycles System → Light → Dark |
 
 Screenshots of every screen in both themes are in [`docs/screens/`](screens/) (`*-light.png`, `*-dark.png`).

@@ -433,7 +433,7 @@ export function ActiveWorkout() {
         <section className="wk-notes">
           <label className="label" htmlFor="wk-notes">Notes for this workout</label>
           <textarea id="wk-notes" value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} onBlur={saveSessionNote} rows={3} maxLength={1000} placeholder="How it felt, anything you want Rhys to see…" />
-          <div className="t-xs dim">Saved on this device and sent with your session.</div>
+          <div className="t-xs dim">Saved on your phone and sent with your session.</div>
         </section>
       </div>
 
@@ -748,7 +748,7 @@ export function ActiveWorkout() {
     return sheet("note", `Note for ${p.ref.name}`, () => setNoteFor(null), (
       <>
         <div className="label accent">Your note · {p.ref.name}</div>
-        <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Seat height, grip, cable pin, how it felt. It shows here every time you do this exercise, and Rhys can see it.</p>
+        <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Seat height, grip, which pin. It'll be here every time you do this one, and Rhys can see it.</p>
         <textarea className="note-input" autoFocus value={noteFor.text} maxLength={500} rows={4} onChange={(e) => setNoteFor({ ...noteFor, text: e.target.value })} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           {notes[noteFor.exId] && <button className="btn btn-line" onClick={() => saveNote(noteFor.exId, "")}>Delete</button>}
@@ -764,9 +764,9 @@ export function ActiveWorkout() {
         <div className="label accent">Today&apos;s version</div>
         <h3 className="d-m" style={{ margin: "4px 0 2px" }}>{plan.minutes} minutes</h3>
         <div className="t-s muted">About {Math.round(plan.estimateSec / 60)} min instead of ~{F.plannedMinutes}. Rhys will see this version on your log.</div>
-        {plan.changes.length ? <ChangeList changes={plan.changes} /> : <p className="t-s muted">No changes were needed.</p>}
+        {plan.changes.length ? <ChangeList changes={plan.changes} /> : <p className="t-s muted">Nothing needed changing.</p>}
         {locked ? (
-          <p className="t-xs dim" style={{ marginTop: 10 }}>Locked now that you&apos;ve logged a set, so your log matches what you did.</p>
+          <p className="t-xs dim" style={{ marginTop: 10 }}>Locked once you&apos;ve logged a set, so your log matches what you actually did.</p>
         ) : (
           <button className="btn btn-line btn-block" style={{ marginTop: 12 }} onClick={() => { setPlanSheet(false); setSetup("replan"); }}>Change time or options</button>
         )}
@@ -838,7 +838,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
         <label><span>reps</span><input inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, ""))} aria-label="Reps" /></label>
         <label><span>reps left</span><input inputMode="numeric" value={r} onChange={(e) => setR(e.target.value.replace(/\D/g, ""))} aria-label="Reps in reserve" /></label>
       </div>
-      {N > 12 && <p className="t-xs" style={{ color: "var(--attention)" }}>Use a set of 12 reps or fewer. Higher rep sets make the estimate unreliable.</p>}
+      {N > 12 && <p className="t-xs" style={{ color: "var(--attention)" }}>Use a set of 12 reps or fewer. Any higher and the estimate is guesswork.</p>}
       {e1rm > 0 && (
         <>
           <div className="calc-sum">Estimated max <b className="num">{Math.round(e1rm * 10) / 10}kg</b> · targets leave {rir} rep{rir === 1 ? "" : "s"} in the tank, rounded down to {increment}kg</div>
@@ -854,7 +854,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
               );
             })}
           </div>
-          <p className="t-xs dim" style={{ marginTop: 10 }}>A guide, not a rule. If it moves faster than expected, add weight. You can always type your own numbers.</p>
+          <p className="t-xs dim" style={{ marginTop: 10 }}>It's a guide. If it moves quicker than you expect, put more on. You can always type your own numbers in.</p>
         </>
       )}
     </>

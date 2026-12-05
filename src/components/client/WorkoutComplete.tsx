@@ -117,7 +117,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
               </motion.div>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(2.0) }}>
                 <div className="cp-comp-t">{comparisonSentence(stats.comp)}</div>
-                <div className="cp-comp-s">Every working rep added together, not one lift.</div>
+                <div className="cp-comp-s">Every working set, weight times reps, added up.</div>
               </motion.div>
             </div>
           ) : (
@@ -146,7 +146,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
         <motion.section className="cp-rows" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(2.8) }}>
           <div className="cp-row">
             <Ring value={1} size={52} stroke={5}><span className="d-s num" style={{ fontSize: 18 }}>5/5</span></Ring>
-            <div><div className="t">Week complete</div><div className="s">Every prescribed session, plus both rest days. Five weeks running.</div></div>
+            <div><div className="t">Week complete</div><div className="s">Every session done and both rest days taken. Five weeks on the bounce.</div></div>
           </div>
           <div className="cp-row">
             <div className="delta num">{stats.delta >= 0 ? "+" : ""}{stats.delta}%</div>
@@ -215,7 +215,7 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
           {([["duration", "Duration & sets"], ["volume", "Volume & comparison"], ["prs", "Personal records"], ["lines", "Best set per exercise"]] as const).map(([k, l]) => (
             <label key={k} className="opt"><span>{l}</span><input type="checkbox" checked={inc[k]} onChange={(e) => { emit("selection"); setInc({ ...inc, [k]: e.target.checked }); }} /></label>
           ))}
-          <div className="t-xs dim" style={{ marginTop: 8 }}>Bodyweight, photos and nutrition are never added to shared images.</div>
+          <div className="t-xs dim" style={{ marginTop: 8 }}>Your weight, photos and food never go on these.</div>
         </div>
         <Pressable className="btn btn-accent btn-lg btn-block" onClick={save} disabled={busy}>{busy ? "Making image…" : "Save story image"}</Pressable>
       </motion.div>

@@ -18,18 +18,21 @@
 - Rest days never break consistency. Do not reward extra volume or sessions. No gambling mechanics.
 - Never claim iOS PWA haptics beyond the iOS 18+ switch tick.
 - Do not modify other repos or production systems.
+- Check-in questions and daily habits are Rhys's, set per tier in `/coach/setup`. Clients only ever get the published version for their tier. Don't hard-code questions or habits in client screens.
 
 ## Design rules
 - Warm neutrals with a soft blue accent, in light (default) and dark themes. Never black and gold. Use tokens only (`--bg`, `--raise`, `--ink`, `--muted`, `--accent` for fills, `--accent-ink` for text/strokes, `--on-accent`, `--warm`, `--paper`). Blue means action or earned only. Paper for reading. Fonts are Bebas Neue and Supreme. See `docs/03-design-system.md`.
 - Every screen must work in both themes; `THEME=dark node scripts/review-shots.mjs` checks it.
 - No purple, no gradients, no glass, no big rounded cards. Use hairlines and 3–12px radii.
 - Motion comes only from `src/lib/motion/tokens.ts`. Nothing moves on its own. Celebrations never block input.
+- Copy is in Rhys's voice: plain, short, British, contractions, no hype, no "not X, but Y". Refer to Rhys by name, never a gendered pronoun. See the copy voice section in `docs/03-design-system.md`.
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links)
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`)
 - `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
 - `src/components/{client,coach,motion,feedback,brand,theme}`
+- `src/prototype/coach-setup.ts`: starter tiers, questions and habits (placeholders). `setup-store.ts` keeps them in localStorage for the prototype only.
 - `db/schema.sql`: draft schema (not applied)
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 

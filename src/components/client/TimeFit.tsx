@@ -10,8 +10,8 @@ import { estimateSeconds, FIT_ORDER, fitToTime, type FitChange, type FitExercise
 
 export const METHOD_COPY: Record<FitMethod, { title: string; body: string; short: string }> = {
   superset: { title: "Supersets", short: "Superset", body: "Pair exercises that don't compete and rest after both." },
-  shorter_rest: { title: "Shorter rest", short: "Less rest", body: "About a third less rest. Heavy sets keep at least 2 minutes." },
-  rest_pause: { title: "Rest-pause sets", short: "Rest-pause", body: "Fold the last sets into one: go to 1 rep shy, breathe 15s, go again." },
+  shorter_rest: { title: "Shorter rest", short: "Less rest", body: "About a third less rest. Heavy sets still get 2 minutes." },
+  rest_pause: { title: "Rest-pause sets", short: "Rest-pause", body: "Turn the last sets into one. Go to 1 rep shy, breathe for 15s, go again." },
   cluster: { title: "Cluster sets", short: "Cluster", body: "Same weight, split into mini-sets with 20s breaks." },
   fewer_sets: { title: "Fewer sets", short: "Fewer sets", body: "Drop the last set where there are 3 or more. Never below 2." },
 };
@@ -82,8 +82,8 @@ export function TimeFitPanel({
       <AnimatePresence initial={false}>
         {minutes != null && (
           <motion.section className="tf-sec" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.snap} style={{ overflow: "hidden" }}>
-            <h2 className="tf-h">How should we fit it in?</h2>
-            <p className="t-xs muted" style={{ margin: "-4px 0 10px" }}>The smallest change is used first, and only as much as needed.</p>
+            <h2 className="tf-h">What can change?</h2>
+            <p className="t-xs muted" style={{ margin: "-4px 0 10px" }}>It makes the smallest change that gets you done in time.</p>
             <div className="tf-methods">
               {FIT_ORDER.map((m) => {
                 const ok = allowed.includes(m);
@@ -111,8 +111,8 @@ export function TimeFitPanel({
             <span className="tf-unit">min</span>
             {result && result.changes.length > 0 && <span className="t-xs muted" style={{ marginLeft: "auto" }}>was ~{planned} min</span>}
           </div>
-          {minutes == null && <p className="t-s muted" style={{ margin: "6px 0 0" }}>Everything exactly as Rhys wrote it.</p>}
-          {result && result.changes.length === 0 && result.fits && <p className="t-s muted" style={{ margin: "6px 0 0" }}>That fits as written. Nothing changes.</p>}
+          {minutes == null && <p className="t-s muted" style={{ margin: "6px 0 0" }}>Exactly as Rhys wrote it.</p>}
+          {result && result.changes.length === 0 && result.fits && <p className="t-s muted" style={{ margin: "6px 0 0" }}>It fits. Nothing changes.</p>}
           {result && !result.fits && (
             <p className="t-s" style={{ margin: "6px 0 0", color: "var(--attention)" }}>
               Still about {Math.max(1, Math.round((result.estimateSec - result.targetSec) / 60))} min over. Turn on another option, or train for the time you have and finish early.
