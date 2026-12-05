@@ -19,10 +19,22 @@ import { openOfflineDB, type OfflineCheckin } from "@/lib/offline/db";
 import { forClient, todayCard } from "@/domain/coaching/broadcasts";
 import { useFromRhys, useReadIds } from "@/prototype/from-rhys-store";
 import "./from-rhys.css";
+import { useRouter } from "next/navigation";
+import { Tour, TODAY_TOUR } from "./Tour";
+import { markStep } from "./StartHere";
+import { onboardingStatus } from "@/domain/coaching/onboarding";
+import { useOnboarding } from "@/prototype/onboarding-store";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
-export function ClientHome({ state }: { state: HomeState }) {
+export function ClientHome({ state, tour = false }: { state: HomeState; tour?: boolean }) {
+  const router = useRouter();
+  const [onb, setOnb, onbReady] = useOnboarding();
+  const endTour = (done: boolean) => {
+    const id = onb.steps.find((x) => x.kind === "tour")?.id;
+    if (id) setOnb((x) => markStep(x, id, done ? "done" : "skip"));
+    router.push("/client/start");
+  };
   const [checkin, setCheckin] = useState<Pick<OfflineCheckin, "status" | "answers"> | null>(null);
   useEffect(() => {
     let alive = true;
@@ -63,7 +75,10 @@ export function ClientHome({ state }: { state: HomeState }) {
         </div>
       </header>
 
-      <Link href="/client/roadmap" className="phase" aria-label="Current phase: see your roadmap" style={{ textDecoration: "none", color: "inherit" }}>
+      {onbReady && !tour && <StartHereCard />}
+      {onbReady && tour && <Tour steps={TODAY_TOUR} onDone={() => endTour(true)} onSkip={() => endTour(false)} />}
+
+      <Link href="/client/roadmap" className="phase" data-tour="phase" aria-label="Current phase: see your roadmap" style={{ textDecoration: "none", color: "inherit" }}>
         <div>
           <div className="label accent">Growth · Block {F.client.phase.block} · Roadmap ›</div>
           <div className="d-s" style={{ marginTop: 6 }}>Saturday 5 December</div>
@@ -99,7 +114,7 @@ export function ClientHome({ state }: { state: HomeState }) {
       </section>
 
       <div className="sec-gap" />
-      <section className="section" aria-label="Today's targets">
+      <section className="section" aria-label="Today's targets" data-tour="targets">
         <div className="sec-head">
           <span className="label">{isRest ? "Rest day targets" : "Training day targets"}</span>
           <Link href="/client/food">Meal plan</Link>
@@ -221,11 +236,29 @@ function StartButton({ label = "Start session" }: { label?: string }) {
   );
 }
 
+/** Shown until the client has done Rhys's onboarding steps. */
+function StartHereCard() {
+  const [s] = useOnboarding();
+  const st = onboardingStatus(s.steps, s.clients[DEMO_CLIENT_ID]);
+  if (st.finished || st.total === 0) return null;
+  return (
+    <Link href="/client/start" className="st-card" aria-label={`Start here: ${st.done} of ${st.total} done`}>
+      <div>
+        <div className="label accent">Start here · {st.done} of {st.total}</div>
+        <div className="t" style={{ marginTop: 4 }}>{st.next ? `Next: ${st.next.title}` : "Nearly there"}</div>
+        <div className="s">A few quick things to get you set up.</div>
+      </div>
+      <span aria-hidden>›</span>
+      <div className="bar"><ProgressBar value={st.done} max={st.total} height={3} label="Setup progress" /></div>
+    </Link>
+  );
+}
+
 function TrainingHero() {
   const w = F.workout;
   const top = w.exercises[0]!;
   return (
-    <section className="hero" aria-label="Today's session">
+    <section className="hero" aria-label="Today's session" data-tour="today">
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title">{w.title}</h1>
       <div className="hero-sub">{w.subtitle}</div>
@@ -245,7 +278,7 @@ function TrainingHero() {
 
 function DoneHero() {
   return (
-    <section className="hero" aria-label="Session complete">
+    <section className="hero" aria-label="Session complete" data-tour="today">
       <div className="label accent">Session complete · 10:42</div>
       <motion.h1 className="d-xl hero-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>Upper 3. Done.</motion.h1>
       <div className="hero-sub">Two PRs. That's the week finished on plan.</div>
@@ -265,7 +298,7 @@ function DoneHero() {
 
 function RestHero() {
   return (
-    <section className="hero" aria-label="Rest day">
+    <section className="hero" aria-label="Rest day" data-tour="today">
       <div className="label">Today</div>
       <h1 className="d-xl hero-title">Rest day</h1>
       <div className="hero-sub">No gym today. Get your steps in and eat your food.</div>
@@ -284,7 +317,7 @@ function RestHero() {
 
 function BehindHero() {
   return (
-    <section className="support" aria-label="Today">
+    <section className="support" aria-label="Today" data-tour="today">
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title" style={{ marginTop: 8 }}>Upper 3</h1>
       <p>
@@ -319,7 +352,7 @@ function Habits() {
   if (!hydrated) return <section className="section" aria-label="Daily habits" style={{ minHeight: 220 }} />;
   if (items.length === 0) return null; // nothing set for today: no empty box to feel bad about
   return (
-    <section className="section" aria-label="Daily habits">
+    <section className="section" aria-label="Daily habits" data-tour="habits">
       <div className="sec-head">
         <span className="label">Daily habits</span>
         <span className="t-xs muted num">

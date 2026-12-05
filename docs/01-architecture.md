@@ -64,7 +64,7 @@ One codebase, one backend, two experiences:
 - **Rejected:** Vercel Postgres (discontinued, now Neon); SQLite/Turso (fine technically, but weaker RLS story for special-category data); Firebase (document model fights versioned programmes and reporting).
 
 ### ADR-003 · Auth: Better Auth on our own Postgres
-- Email + password with **mandatory TOTP MFA for the coach role**, optional for clients. Passkeys enabled for both. Email magic link as a client fallback.
+- **Coach:** email + password with **mandatory TOTP MFA**, plus a passkey. **Clients:** no password. A passkey (Face ID / fingerprint) set up from Rhys's invite link, with a one-time email link as the fallback. Invite-only: no public sign-up (updated 2026-12-05, see doc 05).
 - Sessions in the database, HttpOnly + Secure + SameSite=Lax cookies, rotation on privilege change, idle timeout 30 days for clients and 12 hours for the coach.
 - **Why:** free, MIT, now backed by Vercel; Auth.js tells new projects to use Better Auth. Supabase Auth is equally good if ADR-002 picks Supabase.
 - **Rejected:** Clerk (MFA needs the $25/month Pro plan); rolling our own.

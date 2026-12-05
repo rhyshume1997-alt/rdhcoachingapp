@@ -4,13 +4,14 @@ import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type Page = "today" | "setup" | "library" | "updates" | "plans";
+type Page = "today" | "setup" | "library" | "updates" | "plans" | "onboarding";
 
 // Built pages are links. The rest are shown so the shape of the workspace is clear,
 // but they're marked as not built yet rather than pretending to work.
 const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: boolean }[] = [
   { label: "Today", href: "/coach", page: "today" },
   { label: "Clients", count: "38" },
+  { label: "Onboarding", href: "/coach/onboarding", page: "onboarding" },
   { label: "Check-ins", count: "7", hot: true },
   { label: "Questions & habits", href: "/coach/setup", page: "setup" },
   { label: "Messages", count: "5", hot: true },

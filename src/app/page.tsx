@@ -16,6 +16,10 @@ const screens = [
   { n: "11", href: "/client/roadmap", t: "Client · Roadmap", d: "Where they are in the plan, and whether each aim is on track" },
   { n: "12", href: "/client/food", t: "Client · Meal plan", d: "Rhys's plan for training and rest days, with like-for-like swaps" },
   { n: "13", href: "/coach/plans", t: "Coach · Roadmaps & meal plans", d: "Plan phases and aims, see how each client is doing, build and publish meal plans from CoFID foods" },
+  { n: "14", href: "/login", t: "Sign in", d: "Face ID or fingerprint, or an email link. Every client has their own login (demo)" },
+  { n: "15", href: "/join/k7m2q9w4xh3p", t: "Client · Invite link", d: "What a new client opens first. Works once" },
+  { n: "16", href: "/client/start", t: "Client · Start here", d: "Rhys's welcome, then one step at a time: install, a tour of the app, a practice set" },
+  { n: "17", href: "/coach/onboarding", t: "Coach · Onboarding", d: "Invite links, welcome Looms, your note, the steps everyone gets, and who's done what" },
 ];
 
 export default function Index() {

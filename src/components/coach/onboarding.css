@@ -1,0 +1,32 @@
+/* Onboarding (coach). */
+.co-cols{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;margin-top:20px;align-items:start}
+.co-list ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.co-list button{display:grid;gap:3px;width:100%;text-align:left;padding:10px 10px;border-bottom:1px solid var(--line-2)}
+.co-list button[aria-current="true"]{background:var(--raise-2)}
+.co-list .n{font-weight:700;font-size:14.5px}
+.co-st{font-size:12px;color:var(--muted-2)}
+.co-st.ok{color:var(--calm)}
+.co-bar{height:3px;background:var(--line-2);border-radius:2px;overflow:hidden}
+.co-bar span{display:block;height:100%;background:var(--accent)}
+.co-dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.co-block{padding:18px 0;border-bottom:1px solid var(--line)}
+.co-row{display:flex;align-items:flex-end;gap:10px}
+.co-link{display:flex;align-items:center;gap:10px;margin-top:8px}
+.co-link code{flex:1;font-size:13px;padding:10px 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-good{font-size:13px;color:var(--calm);margin:6px 0 0}
+.co-bad{font-size:13px;color:var(--attention);margin:6px 0 0}
+.co-steps{list-style:none;margin:8px 0 0;padding:0}
+.co-steps li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;min-height:38px;border-bottom:1px solid var(--line-2);font-size:14px}
+.co-steps li .num{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line-3);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--muted)}
+.co-steps li[data-done] .num{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.co-steps li[data-done]>span:nth-child(2){color:var(--muted)}
+.co-stepsed ol{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}
+.co-stepsed li{border-bottom:1px solid var(--line);padding:12px 0}
+.co-stepsed li.off{opacity:.55}
+.co-sh{display:grid;grid-template-columns:26px 24px minmax(180px,280px) 1fr auto;gap:10px;align-items:center}
+.co-n{font-size:12px;font-weight:800;color:var(--muted-2)}
+.co-title{font-weight:700}
+.co-kind{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-sb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0 60px}
+.co-sb .cu-problems{grid-column:1/-1;margin:0}
+@media (max-width:1100px){.co-cols{grid-template-columns:1fr}.co-sb{grid-template-columns:1fr;margin-left:0}}

@@ -19,14 +19,20 @@ import { performedId, type LoggedSet } from "@/domain/training/types";
 import { LIBRARY } from "@/prototype/library";
 import * as F from "@/prototype/fixtures";
 import { DEMO_OWNER, demoFinishedSets } from "@/prototype/demo";
+import { sessionHighlights, type Highlight, type HighlightKind } from "@/domain/engagement/highlights";
+import { position } from "@/domain/coaching/roadmap";
+import { GOALS, LIFT_HISTORY } from "@/prototype/from-rhys";
+import { useRoadmaps } from "@/prototype/plans-store";
+import { DEMO_CLIENT_ID } from "@/prototype/setup-store";
 
-interface Loaded { sets: LoggedSet[]; durationMin: number; demo: boolean }
+interface Loaded { sets: LoggedSet[]; durationMin: number; demo: boolean; shortMinutes: number | null }
 
 export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
   const { emit, celebrate, reduced } = useFeedback();
   const [data, setData] = useState<Loaded | null>(null);
   const [skip, setSkip] = useState(false);
   const [share, setShare] = useState(false);
+  const [roadmaps] = useRoadmaps();
 
   useEffect(() => {
     (async () => {
@@ -34,11 +40,11 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
         const s = await openOfflineDB(DEMO_OWNER).sessions.get(sessionId);
         if (s && s.sets.some((x) => x.completedAt)) {
           const mins = Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000));
-          setData({ sets: s.sets, durationMin: mins, demo: false });
+          setData({ sets: s.sets, durationMin: mins, demo: false, shortMinutes: s.plan?.minutes ?? null });
           return;
         }
       }
-      setData({ sets: demoFinishedSets(), durationMin: 58, demo: true });
+      setData({ sets: demoFinishedSets(), durationMin: 58, demo: true, shortMinutes: null });
     })();
   }, [sessionId]);
 
@@ -66,8 +72,9 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     const exercisesDone = new Set(working.map((s) => s.exerciseId)).size;
     const comp = pickComparison(vol.totalKg, F.client.sessionsCompleted);
     const delta = vol.totalKg > 0 ? Math.round(((vol.totalKg - F.lastSessionVolumeKg) / F.lastSessionVolumeKg) * 100) : 0;
-    return { working: working.length, exercisesDone, vol, prs: [...byEx.values()], comp, delta };
-  }, [data]);
+    const highlights = buildHighlights(data, [...byEx.keys()], roadmaps[DEMO_CLIENT_ID]);
+    return { working: working.length, exercisesDone, vol, prs: [...byEx.values()], comp, delta, highlights };
+  }, [data, roadmaps]);
 
   // sequence: level 3 on arrival, level 4 for records once the numbers have landed
   useEffect(() => {
@@ -149,7 +156,20 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
           </motion.section>
         )}
 
-        <motion.section className="cp-rows" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(2.8) }}>
+        <section className="cp-hl" aria-label="What today showed">
+          <motion.div className="label" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(2.7) }}>What today showed</motion.div>
+          <ul>
+            {stats.highlights.map((h, i) => (
+              <motion.li key={`${h.kind}-${h.exerciseId ?? i}`} data-kind={h.kind} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(2.8 + i * 0.12) }}>
+                <span className="k">{KIND_LABEL[h.kind]}</span>
+                <div className="t">{h.title}</div>
+                <div className="s">{h.detail}</div>
+              </motion.li>
+            ))}
+          </ul>
+        </section>
+
+        <motion.section className="cp-rows" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(3.3) }}>
           <div className="cp-row">
             <Ring value={1} size={52} stroke={5}><span className="d-s num" style={{ fontSize: 18 }}>5/5</span></Ring>
             <div><div className="t">Week complete</div><div className="s">Every session done and both rest days taken. Five weeks on the bounce.</div></div>
@@ -173,6 +193,36 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
       <AnimatePresence>{share && <ShareSheet data={shareData} onClose={() => setShare(false)} />}</AnimatePresence>
     </ClientShell>
   );
+}
+
+const KIND_LABEL: Record<HighlightKind, string> = {
+  goal_hit: "Target hit", beat_last: "Beat last time", projection: "On course", since_start: "Since you started", held: "Held it",
+  near_best: "Close to your best", all_sets: "All in", short_day: "Short on time", week: "This week", turned_up: "Showed up",
+};
+
+/** Today's sets, grouped by the exercise actually done, against last time, Rhys's targets and the phase. */
+function buildHighlights(data: Loaded, prIds: string[], roadmap: Parameters<typeof position>[0] | undefined): Highlight[] {
+  const ids = [...new Set(data.sets.map((s) => performedId(s)))];
+  const exercises = ids.map((id) => {
+    const mine = data.sets.filter((s) => performedId(s) === id).map((s) => ({ ...s, exerciseId: id }));
+    const hist = F.historyWithSwaps.filter((s) => s.exerciseId === id && s.type !== "warmup" && s.completedAt);
+    const lastDay = hist.map((s) => s.completedAt!.slice(0, 10)).sort().at(-1);
+    const last = lastDay ? hist.filter((s) => s.completedAt!.startsWith(lastDay)).sort((a, b) => a.setIndex - b.setIndex).map((s) => ({ loadKg: s.loadKg ?? 0, reps: s.reps ?? 0 })) : null;
+    const ref = LIBRARY[id];
+    return {
+      id, name: ref?.name ?? id, sets: mine, last,
+      plannedWorking: mine.filter((s) => s.type !== "warmup").length,
+      repsOnly: ref?.loading === "bodyweight" || ref?.loading === "assisted",
+    };
+  });
+  const pos = roadmap ? position(roadmap, F.TODAY) : null;
+  const phase = pos?.state === "in" && pos.phase ? { title: pos.phase.title, startsOn: pos.phase.startsOn, weeks: pos.phase.weeks } : null;
+  const planned = F.week.filter((d) => d.label !== "Rest").length;
+  const done = F.week.filter((d) => d.state === "done" || d.state === "today").length;
+  return sessionHighlights({
+    today: F.TODAY, exercises, lifts: LIFT_HISTORY, goals: GOALS, phase, prExerciseIds: prIds,
+    shortOnTime: data.shortMinutes ? { minutes: data.shortMinutes } : null, week: { planned, done },
+  });
 }
 
 function prDetail(r: PersonalRecord) {

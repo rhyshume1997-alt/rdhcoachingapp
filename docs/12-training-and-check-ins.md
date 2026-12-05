@@ -1,4 +1,4 @@
-# 12 · Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps and meal plans
+# 12 · Training, check-ins, roadmaps, meal plans, onboarding and highlights
 
 Added after the Phase 0 review. Each feature is in the prototype with synthetic data and tests.
 
@@ -234,6 +234,53 @@ Rhys builds each client a plan for training days and rest days. Every food comes
 
 **Data:** `scripts/cofid-extract.py` pulls 60 foods from the CoFID 2021 spreadsheet into `src/data/cofid-foods.json`, with the file's sha256. "Tr" (trace) is stored as 0 and noted; a food with "N" (not measured) for a main macro is refused. Logic is in `src/domain/nutrition/meal-plans.ts` and `foods.ts`. Jamie's demo plan lands within tolerance on both days.
 
+## 11. Logins and onboarding
+
+**Logins.** Every client has their own account and only ever sees their own things (RLS, doc 04). Nobody signs up on their own:
+1. Rhys makes the client.
+2. Rhys makes an invite link in `/coach/onboarding`.
+3. The client opens it (`/join/…`), taps **Set up Face ID or fingerprint** (or picks email links instead), and lands on Start here.
+
+After that they sign in at `/login` with Face ID or fingerprint, or a one-time email link. Clients never have a password. Links work once and run out after 7 days, and a new link kills the old one. Security details are in doc 05. **In the prototype nothing is real:** no account is made and no email is sent, and both screens say so.
+
+**Start here (`/client/start`).** One step at a time, in very plain words, with big buttons. Every step has **Later**, and nothing can go wrong. The default steps:
+
+| Step | What happens |
+|---|---|
+| Watch this first | Rhys's welcome video for this client (Loom, YouTube or Vimeo, loads only on tap) and a personal line from Rhys |
+| Tell us your name | Name and kg or lb |
+| Put the app on your phone | The right three steps for iPhone or Android, or an **Install now** button where the phone offers one. It's skipped if they're already in the installed app |
+| Have a look round | A tour of Today: a ring goes round each part in turn, with one line on what it does (today, the plan, numbers, habits, then each tab). The page can't be tapped by accident during it. Esc or **Skip tour** ends it |
+| Log a practice set | A pretend set with the real buttons and the real haptic. Nothing is saved |
+| Your check-in day | From their tier's live check-in: the day, how many questions, photos, and that Rhys reads every one |
+
+Until they're done, Today shows a **Start here · 2 of 6** card. It doesn't nag beyond that.
+
+**Rhys's side (`/coach/onboarding`).**
+- **Clients:** who's invited, who's joined, how far each has got, with the date each step was done. For each client:
+  - make or remake the invite link and copy it
+  - add a welcome video (Loom, YouTube or Vimeo; anything else is refused in plain English)
+  - write the line that shows with it
+  - **See it as Jamie** opens the client view
+- **Steps for everyone:** reorder the steps, switch built-in ones off, edit the words (160 characters max, one thing per step), add a video to any step, or add your own ("Book your first call"). Changes show straight away for anyone who hasn't done that step yet.
+
+**Logic:** `src/domain/coaching/onboarding.ts`. The prototype keeps it in localStorage (`src/prototype/onboarding-store.ts`). The demo codes there aren't secrets.
+
+## 12. What today showed (end of every session)
+
+Below the PRs on the completion screen is a short list of true, good things about the session, so even a rough day ends on something real. Every line comes from logged sets (`src/domain/engagement/highlights.ts`, 11 tests). Up to four lines, in this order:
+
+1. **Target hit:** a target Rhys set, hit for the first time ("You hit Rhys's target: Incline Smith 85kg for 6").
+2. **Beat last time:** set by set against last session, more reps at the same weight or more weight for the same reps ("beat last time on 2 of 3 sets: 32.5kg × 12, last time 32.5kg × 11"). Lifts that set a PR are left to the PR section.
+3. **On course:** a projection to Rhys's target, e.g. "around week 9 of Growth block 2 (26 Dec)". It only appears when the trend is rising over 3+ sessions and 6+ weeks, uses the last 9 months, never assumes more than 1% a week on the estimated max, and gives up if it's over a year out. Worded as "at the rate you're going", never a promise.
+4. **Since you started:** the biggest change on a lift done today, as real sets ("22kg × 10 in Sept 2025. 30kg × 10 now.").
+5. **Held it:** matched last time exactly.
+6. **Close to your best:** on a day with nothing above, the set closest to their best ever, if it's within 10%.
+7. **All in:** every planned set done. **Short on time:** they used a shorter version and still trained. **This week:** "Session 3 of 4" or "Week done".
+8. **Showed up:** if there's under two things to say. It's always true.
+
+**Never:** extra volume, extra sessions, bodyweight or a lower weight. Technique sets and warm-ups don't count. There are no made-up compliments.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
@@ -241,4 +288,6 @@ Rhys builds each client a plan for training days and rest days. Every food comes
 - Setting goals from the coach side. The table (`client_goal`) and the client view are built; in the prototype the goals are fixed. They'll go on the client panel in Phase 1.
 - Recipes built from sourced foods, a shopping list from the plan, and clients searching foods to log. See D-9 and D-23.
 - Roadmap status feeding the coach queue ("3 clients need a look"). The logic is there; the queue is Phase 1.
+- Emailing invites from the app, and real accounts. Both need Phase 1 (Better Auth, Resend). Until then Rhys copies the link into a message.
+- Onboarding steps per tier (one list for everyone for now) and a nudge to Rhys when someone's stuck on a step for 3+ days.
 - Read receipts for Rhys ("seen by 9 of 12") and push notifications for announcements. See D-20.

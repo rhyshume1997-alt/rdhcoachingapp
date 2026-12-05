@@ -578,6 +578,52 @@ create table audit_log (
 );
 create index on audit_log (client_id, at desc);
 
+
+-- ───────────────────────── invites and onboarding ─────────────────────────
+-- Every client has their own login. Nobody signs up on their own: Rhys makes the client row, then an
+-- invite. The link carries 32 random bytes; only their SHA-256 is stored, it works once, and it runs
+-- out after 7 days. Accepting it (server only, through accept_invite) links the new app_user to the
+-- client row. Sign-in after that is a passkey (Face ID / fingerprint) or a one-time email link.
+create table client_invite (
+  id              uuid primary key,
+  client_id       uuid not null references client(id),
+  coach_id        uuid not null references coach(user_id),
+  email           citext not null,
+  token_hash      bytea not null unique check (length(token_hash) = 32),
+  created_at      timestamptz not null default now(),
+  expires_at      timestamptz not null,
+  used_at         timestamptz,
+  revoked_at      timestamptz,
+  check (expires_at > created_at and expires_at <= created_at + interval '7 days')
+);
+create unique index client_invite_one_live on client_invite (client_id) where used_at is null and revoked_at is null;
+
+-- Rhys's onboarding steps, for every new client, in order. Built-in kinds can be switched off; own steps can go.
+create table onboarding_step (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  position        int not null,
+  kind            text not null check (kind in ('welcome', 'profile', 'install', 'tour', 'practice', 'checkin', 'custom')),
+  title           text not null check (length(title) between 1 and 40),
+  body            text not null default '' check (length(body) <= 160),
+  video_url       text check (video_url is null or video_url like 'https://%'),
+  enabled         boolean not null default true,
+  unique (coach_id, position) deferrable initially deferred
+);
+create table client_onboarding (
+  client_id         uuid primary key references client(id),
+  welcome_video_url text check (welcome_video_url is null or welcome_video_url like 'https://%'),
+  note              text check (length(note) <= 600),
+  finished_at       timestamptz
+);
+create table client_onboarding_done (
+  client_id       uuid not null references client(id),
+  step_id         uuid not null references onboarding_step(id) on delete cascade,
+  outcome         text not null check (outcome in ('done', 'skipped')),
+  at              timestamptz not null default now(),
+  primary key (client_id, step_id)
+);
+
 -- ───────────────────────── row level security (defence in depth) ─────────────────────────
 -- The app connects as role app_rw and sets per transaction:
 --   select set_config('app.user_id', '<uuid>', true), set_config('app.role', 'client'|'coach', true);
@@ -722,6 +768,42 @@ create policy ms_client on meal_swap using (app_role() = 'client' and can_access
   with check (app_role() = 'client' and can_access_client(client_id) and client_sees_meal(meal_id)
               and exists (select 1 from meal m where m.id = meal_id and m.client_id = meal_swap.client_id));
 create policy ms_coach_read on meal_swap for select using (app_role() = 'coach' and can_access_client(client_id));
+
+-- Invites and onboarding. Invites are coach-only: a client never reads the table, and the link is
+-- checked by accept_invite on the server (security definer), which compares the hash, checks it's
+-- unused, unrevoked and in date, marks it used and links the user. Wrong, used or old links all get
+-- the same answer, so a link can't be used to find out who's a client.
+alter table client_invite enable row level security;          alter table client_invite force row level security;
+create policy inv_coach on client_invite using (is_my_coach_row(coach_id) and can_access_client(client_id))
+  with check (is_my_coach_row(coach_id) and can_access_client(client_id));
+create or replace function accept_invite(raw_token bytea, new_user uuid) returns uuid language plpgsql
+  security definer set search_path = public as $$
+declare inv client_invite;
+begin
+  select * into inv from client_invite
+   where token_hash = sha256(raw_token) and used_at is null and revoked_at is null and expires_at > now()
+   for update;
+  if not found then return null; end if;
+  update client set user_id = new_user, status = 'onboarding' where id = inv.client_id and user_id is null;
+  if not found then return null; end if;           -- already has a login: leave the invite as it is
+  update client_invite set used_at = now() where id = inv.id;
+  return inv.client_id;
+end $$;
+revoke all on function accept_invite(bytea, uuid) from public;  -- the auth server's role is granted it, nothing else
+alter table onboarding_step enable row level security;         alter table onboarding_step force row level security;
+create policy os_coach on onboarding_step using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy os_client_read on onboarding_step for select using (enabled and coach_id = (select c.coach_id from my_client() c));
+alter table client_onboarding enable row level security;       alter table client_onboarding force row level security;
+create policy co_coach on client_onboarding using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy co_client_read on client_onboarding for select using (app_role() = 'client' and can_access_client(client_id));
+alter table client_onboarding_done enable row level security;  alter table client_onboarding_done force row level security;
+create policy cod_client on client_onboarding_done using (app_role() = 'client' and can_access_client(client_id))
+  with check (app_role() = 'client' and can_access_client(client_id)
+              and exists (select 1 from onboarding_step s where s.id = step_id and s.enabled
+                          and s.coach_id = (select c.coach_id from my_client() c)));
+create policy cod_coach_read on client_onboarding_done for select using (app_role() = 'coach' and can_access_client(client_id));
+-- Invite and onboarding policies verified 2026-12-05 on PGlite: see the note in docs/04-database.md.
 
 -- Roadmap and meal plan policies verified 2026-12-05 on PGlite (30 checks): a client reads only the live meal plan,
 -- never a draft; reads CoFID plus their own coach's label foods; swaps only inside their live plan; can't edit the plan,

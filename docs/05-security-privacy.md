@@ -19,6 +19,8 @@ The legacy app was moved to `legacy/` unchanged and is excluded from the build.
 - Better Auth (or Supabase Auth if ADR-002 flips) with email verification.
 - **TOTP MFA mandatory for coach/admin.** It is enforced server-side at sign-in, not by hiding a button.
 - Passkeys are offered to everyone. Clients get magic links as a fallback.
+- **Every client has their own login, and nobody signs up on their own.** Rhys creates the client, then an invite. The link carries 32 random bytes; only the SHA-256 is stored (`client_invite.token_hash`). It works once, lasts at most 7 days (a table check), and making a new one revokes the old. `accept_invite` runs on the server as a security-definer function. A wrong, used or expired link all get the same answer, so a link can't be used to find out who's a client. Invite pages send `Referrer-Policy: no-referrer` so the token doesn't leak to embeds.
+- Clients sign in with a passkey (Face ID / fingerprint) or a one-time email link (15 minutes, single use). The "link sent" message is the same whether or not the email has an account. No client passwords to leak or reuse.
 - Rate limiting and lockout on sign-in, OTP and reset endpoints. Breached-password check (k-anonymity) on set and reset.
 - Sessions in the database, revocable from the coach panel ("sign out all devices"). Cookies are HttpOnly, Secure and SameSite=Lax.
 

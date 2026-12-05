@@ -95,7 +95,7 @@ export const lib = (id: string): LibraryExercise => {
   return e;
 };
 
-/** Rhys's picks (synthetic starting point, he changes these in /coach/library). */
+/** Rhys's picks (synthetic starting point; Rhys changes these in /coach/library). */
 export const DEFAULT_SWAP_RULES: Record<string, SwapRule> = {
   ex_back_squat: { picks: ["ex_hack_squat", "ex_pendulum_squat", "ex_leg_press"], matches: true },
   ex_incline_smith: { picks: ["ex_incline_db", "ex_incline_machine"], matches: true },

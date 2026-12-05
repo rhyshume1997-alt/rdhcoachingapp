@@ -1,11 +1,12 @@
 /**
- * Exercise demo media. Rhys pastes a link or uploads his own video. We never scrape or
- * re-host other people's videos: YouTube and Vimeo play through their own privacy-enhanced
- * embeds, loaded only when the client taps, and anything else opens in a new tab.
+ * Demo and onboarding media. Rhys pastes a link or uploads a video of their own. We never scrape or
+ * re-host other people's videos: YouTube, Vimeo and Loom play through their own embeds
+ * (privacy-enhanced where offered), loaded only when the client taps, and anything else opens in a new tab.
  */
 export type Demo =
   | { kind: "youtube"; id: string; start?: number; url: string }
   | { kind: "vimeo"; id: string; url: string }
+  | { kind: "loom"; id: string; url: string }
   | { kind: "video"; src: string } // own upload (R2 signed URL in production)
   | { kind: "link"; url: string; host: string };
 
@@ -31,6 +32,10 @@ export function parseDemoUrl(raw: string): Demo | null {
     const m = u.pathname.match(/^\/(\d+)/);
     return m ? { kind: "vimeo", id: m[1]!, url: u.toString() } : null;
   }
+  if (host === "loom.com") {
+    const m = u.pathname.match(/^\/(?:share|embed)\/([0-9a-f]{32})/i);
+    return m ? { kind: "loom", id: m[1]!.toLowerCase(), url: u.toString() } : null;
+  }
   if (/\.(mp4|webm|mov)$/i.test(u.pathname)) return { kind: "video", src: u.toString() };
   return { kind: "link", url: u.toString(), host };
 }
@@ -38,5 +43,6 @@ export function parseDemoUrl(raw: string): Demo | null {
 export function embedSrc(d: Demo): string | null {
   if (d.kind === "youtube") return `https://www.youtube-nocookie.com/embed/${d.id}?rel=0&modestbranding=1&playsinline=1${d.start ? `&start=${d.start}` : ""}`;
   if (d.kind === "vimeo") return `https://player.vimeo.com/video/${d.id}?dnt=1`;
+  if (d.kind === "loom") return `https://www.loom.com/embed/${d.id}?hide_owner=true&hide_title=true`;
   return null;
 }

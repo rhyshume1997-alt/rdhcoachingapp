@@ -96,6 +96,17 @@ await p.goto(`${base}/client/food`, { waitUntil: "networkidle" }); await p.waitF
 await shot(p, "34-client-food");
 await p.getByRole("button", { name: "Swap Porridge oats, dry" }).click(); await p.waitForTimeout(700);
 await shot(p, "35-client-food-swap");
+
+// logins and onboarding
+await p.evaluate(() => localStorage.removeItem("rdh:demo:onboarding:v1"));
+await p.goto(`${base}/login`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "38-login");
+await p.goto(`${base}/join/k7m2q9w4xh3p`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "39-client-join");
+await p.goto(`${base}/client/start`, { waitUntil: "networkidle" }); await p.waitForTimeout(900);
+await shot(p, "40-client-start");
+await p.goto(`${base}/client?tour=1`, { waitUntil: "networkidle" }); await p.waitForTimeout(1200);
+await shot(p, "41-client-tour");
 await mctx.close();
 
 // coach
@@ -135,5 +146,10 @@ await c.evaluate(() => { localStorage.removeItem("rdh:demo:roadmaps:v1"); localS
 await shot(c, "36-coach-roadmap");
 await c.goto(`${base}/coach/plans?tab=meals`, { waitUntil: "networkidle" }); await c.waitForTimeout(600);
 await shot(c, "37-coach-meal-plan");
+await c.goto(`${base}/coach/onboarding?client=c1`, { waitUntil: "networkidle" });
+await c.evaluate(() => localStorage.removeItem("rdh:demo:onboarding:v1")); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(700);
+await shot(c, "42-coach-onboarding");
+await c.goto(`${base}/coach/onboarding?tab=steps`, { waitUntil: "networkidle" }); await c.waitForTimeout(700);
+await shot(c, "43-coach-onboarding-steps");
 await dctx.close(); await b.close();
 console.log(errs.length ? "CONSOLE ERRORS:\n" + errs.join("\n") : "no console errors");

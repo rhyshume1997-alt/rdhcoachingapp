@@ -108,6 +108,12 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/client/food` | The Food tab. Switch training/rest day. Tap **Swap** on the oats and pick rice: 75g, with what else changes. Reload, then **Back to Rhys's plan** |
 | `/coach/plans` | Jamie's roadmap with live status. Untick **Show Jamie the weight trend aim** and check `/client/roadmap`. Make Mini cut 40 weeks to see the overlap warning. Pick Callum (needs a look) or someone with no roadmap |
 | `/coach/plans?tab=meals` | Change the oats to 100g, publish v4, then open `/client/food`. Add a label food with kcal 39 instead of 390 to see it refused |
+| `/coach/onboarding` | Jamie's invite link, welcome video and note, and how far each client has got. Try a non-https link, then a Loom link. **Steps for everyone**: switch one off, add your own |
+| `/join/k7m2q9w4xh3p` | The invite Jamie gets. Accept it, then try the link again (it's used) |
+| `/client/start` | Start here, one step at a time: Rhys's video and note, name, install, the tour, a practice set, check-in day. Then Today loses its Start here card |
+| `/client?tour=1` | The tour on its own |
+| `/login` | Sign in with Face ID or fingerprint, or an email link (demo) |
+| `/client/workout/complete` | Scroll to **What today showed**: beat last time, on course for Rhys's target, up since you started |
 | `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on The Standard. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
 | any screen | Theme button (sun/moon) cycles System → Light → Dark |
 

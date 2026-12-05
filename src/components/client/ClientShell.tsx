@@ -20,7 +20,7 @@ export function ClientShell({ active, children, hideTabs = false }: { active: (t
       {!hideTabs && (
         <nav className="tabbar" aria-label="Main">
           {tabs.map((t) => (
-            <Link key={t.id} href={t.href} className="tab" aria-current={t.id === active ? "page" : undefined}>
+            <Link key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} aria-current={t.id === active ? "page" : undefined}>
               <t.icon />
               {t.label}
             </Link>

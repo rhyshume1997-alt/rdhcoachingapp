@@ -1,6 +1,6 @@
 /**
  * Builds a small, valid one-page PDF from plain text, so the demo files actually open.
- * Prototype only: Rhys's real files are his own PDFs, uploaded.
+ * Prototype only: Rhys's real files are Rhys's own PDFs, uploaded.
  */
 export function makeDemoPdf(title: string, lines: string[]): Uint8Array {
   const esc = (s: string) => s.replace(/[^\x20-\x7e]/g, "").replace(/([\\()])/g, "\\$1");

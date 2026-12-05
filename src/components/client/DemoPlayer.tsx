@@ -9,10 +9,10 @@ import { I } from "./icons";
  * privacy-enhanced player. Nothing third party loads until the client taps play. Any other
  * link opens in a new tab.
  */
-export function DemoPlayer({ url, label, name }: { url?: string; label?: string; name: string }) {
+export function DemoPlayer({ url, label, name, empty }: { url?: string; label?: string; name: string; empty?: string }) {
   const [play, setPlay] = useState(false);
   const d = url ? parseDemoUrl(url) : null;
-  if (!d) return <div className="demo-empty">Rhys hasn&apos;t added a demo for this one yet. The cues below cover it.</div>;
+  if (!d) return <div className="demo-empty">{empty ?? "Rhys hasn't added a demo for this one yet. The cues below cover it."}</div>;
   if (d.kind === "link")
     return (
       <a className="demo-link" href={d.url} target="_blank" rel="noopener noreferrer">
@@ -29,7 +29,7 @@ export function DemoPlayer({ url, label, name }: { url?: string; label?: string;
   ) : (
     <button className="demo-frame demo-poster" onClick={() => setPlay(true)} aria-label={`Play ${name} demo`}>
       <span className="demo-play"><I.play size={22} /></span>
-      <span className="t-xs">Loads from {d.kind === "youtube" ? "YouTube" : "Vimeo"} when you tap</span>
+      <span className="t-xs">Loads from {d.kind === "youtube" ? "YouTube" : d.kind === "loom" ? "Loom" : "Vimeo"} when you tap</span>
     </button>
   );
 }
