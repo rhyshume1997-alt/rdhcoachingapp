@@ -436,6 +436,92 @@ create table achievement (
   unique (client_id, kind, key)
 );
 
+-- ───────────────────────── from Rhys: announcements, files, wins, goals ─────────────────────────
+-- Who gets an announcement or a file: everyone on the coach's books, or the tiers/clients listed in
+-- the *_audience table. Clients never see the audience rows (they'd show who else got it).
+create type audience_kind as enum ('all', 'listed');
+
+create table coach_file (                              -- PDFs Rhys uploads
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  title           text not null check (length(title) between 1 and 80),
+  note            text check (note is null or length(note) <= 140),
+  object_key      text not null unique,                -- private R2 bucket, random key; served by short-lived signed URL
+  file_name       text not null,
+  content_type    text not null default 'application/pdf' check (content_type = 'application/pdf'),  -- checked by magic bytes on upload
+  bytes           int not null check (bytes > 0 and bytes <= 20971520),
+  sha256          text not null,
+  audience        audience_kind not null,
+  created_at      timestamptz not null default now(),
+  deleted_at      timestamptz                          -- removed files stop resolving at once; the object goes on the retention job
+);
+create table coach_file_audience (
+  file_id         uuid not null references coach_file(id) on delete cascade,
+  tier_id         uuid references coaching_tier(id) on delete cascade,
+  client_id       uuid references client(id) on delete cascade,
+  check (num_nonnulls(tier_id, client_id) = 1),
+  unique nulls not distinct (file_id, tier_id, client_id)
+);
+
+create table announcement (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  title           text not null check (length(title) between 1 and 80),
+  body            text not null check (length(body) between 1 and 2000),
+  file_id         uuid references coach_file(id),      -- whoever gets the announcement can open the file
+  audience        audience_kind not null,
+  pinned          boolean not null default false,      -- top of Today until read
+  sent_at         timestamptz not null default now(),
+  deleted_at      timestamptz                          -- "Take down"
+);
+create index on announcement (coach_id, sent_at desc);
+create table announcement_audience (
+  announcement_id uuid not null references announcement(id) on delete cascade,
+  tier_id         uuid references coaching_tier(id) on delete cascade,
+  client_id       uuid references client(id) on delete cascade,
+  check (num_nonnulls(tier_id, client_id) = 1),
+  unique nulls not distinct (announcement_id, tier_id, client_id)
+);
+
+create table coach_win (                               -- a personal message from Rhys about something the client did
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  client_id       uuid not null references client(id),
+  kind            text not null check (kind in ('pr', 'consistency', 'milestone', 'strength')),  -- never volume, extra sessions or bodyweight
+  body            text not null check (length(body) between 1 and 500),
+  suggestion_key  text,                                -- the suggestion it came from, if any
+  sent_at         timestamptz not null default now()
+);
+create index on coach_win (client_id, sent_at desc);
+create table win_suggestion_handled (                  -- sent or skipped, so it doesn't come back
+  coach_id        uuid not null references coach(user_id),
+  key             text not null,
+  outcome         text not null check (outcome in ('sent', 'skipped')),
+  at              timestamptz not null default now(),
+  primary key (coach_id, key)
+);
+
+create table from_rhys_read (                          -- what the client has opened; drives the Today card and the dot
+  client_id       uuid not null references client(id) on delete cascade,
+  item_kind       text not null check (item_kind in ('announcement', 'win')),
+  item_id         uuid not null,
+  read_at         timestamptz not null default now(),
+  primary key (client_id, item_kind, item_id)
+);
+
+create table client_goal (                             -- targets Rhys sets, e.g. "Incline Smith 85kg for 6"
+  id              uuid primary key,
+  client_id       uuid not null references client(id),
+  label           text not null check (length(label) between 1 and 80),
+  exercise_id     uuid references exercise(id),
+  target_kg       numeric(6,2) check (target_kg is null or target_kg > 0),
+  reps            int check (reps is null or reps between 1 and 30),
+  note            text,
+  set_at          timestamptz not null default now(),
+  hit_at          timestamptz,
+  archived_at     timestamptz
+);
+
 -- ───────────────────────── audit ─────────────────────────
 create table audit_log (
   id              bigint generated always as identity primary key,
@@ -488,6 +574,68 @@ alter table habit_plan_version force row level security;
 create policy hpv_coach on habit_plan_version using (owns_tier(tier_id)) with check (owns_tier(tier_id));
 create policy hpv_client_read on habit_plan_version for select using (status <> 'draft' and on_tier(tier_id));
 
+-- From Rhys. A client reads an announcement or file only if it reaches them (everyone, their tier,
+-- or them by name), and only from their own coach. Audience rows are coach-only.
+create or replace function my_client() returns client language sql stable
+  security definer set search_path = public as $$
+  select c.* from client c where app_role() = 'client' and c.user_id = app_user_id()
+$$;
+create or replace function announcement_reaches_me(aid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select exists (
+    select 1 from announcement a, my_client() c
+    where a.id = aid and a.deleted_at is null and a.coach_id = c.coach_id
+      and (a.audience = 'all' or exists (select 1 from announcement_audience x
+           where x.announcement_id = a.id and (x.tier_id = c.tier_id or x.client_id = c.id)))
+  )
+$$;
+create or replace function file_reaches_me(fid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select exists (
+    select 1 from coach_file f, my_client() c
+    where f.id = fid and f.deleted_at is null and f.coach_id = c.coach_id
+      and (f.audience = 'all'
+           or exists (select 1 from coach_file_audience x where x.file_id = f.id and (x.tier_id = c.tier_id or x.client_id = c.id))
+           or exists (select 1 from announcement a where a.file_id = f.id and announcement_reaches_me(a.id)))
+  )
+$$;
+create or replace function is_my_coach_row(cid uuid) returns boolean language sql stable as
+  $$ select app_role() = 'coach' and cid = app_user_id() $$;
+alter table announcement enable row level security;           alter table announcement force row level security;
+create policy ann_coach on announcement using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy ann_client_read on announcement for select using (announcement_reaches_me(id));
+alter table announcement_audience enable row level security;  alter table announcement_audience force row level security;
+create policy ann_aud_coach on announcement_audience
+  using (exists (select 1 from announcement a where a.id = announcement_id and is_my_coach_row(a.coach_id)))
+  with check (exists (select 1 from announcement a where a.id = announcement_id and is_my_coach_row(a.coach_id))
+              and (tier_id is null or owns_tier(tier_id)) and (client_id is null or can_access_client(client_id)));
+alter table coach_file enable row level security;             alter table coach_file force row level security;
+create policy file_coach on coach_file using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy file_client_read on coach_file for select using (file_reaches_me(id));
+alter table coach_file_audience enable row level security;    alter table coach_file_audience force row level security;
+create policy file_aud_coach on coach_file_audience
+  using (exists (select 1 from coach_file f where f.id = file_id and is_my_coach_row(f.coach_id)))
+  with check (exists (select 1 from coach_file f where f.id = file_id and is_my_coach_row(f.coach_id))
+              and (tier_id is null or owns_tier(tier_id)) and (client_id is null or can_access_client(client_id)));
+alter table coach_win enable row level security;              alter table coach_win force row level security;
+create policy win_coach on coach_win using (is_my_coach_row(coach_id) and can_access_client(client_id))
+  with check (is_my_coach_row(coach_id) and can_access_client(client_id));
+create policy win_client_read on coach_win for select using (app_role() = 'client' and can_access_client(client_id));
+alter table win_suggestion_handled enable row level security; alter table win_suggestion_handled force row level security;
+create policy wsh_coach on win_suggestion_handled using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+alter table from_rhys_read enable row level security;         alter table from_rhys_read force row level security;
+create policy frr_client on from_rhys_read using (app_role() = 'client' and can_access_client(client_id))
+  with check (app_role() = 'client' and can_access_client(client_id));
+create policy frr_coach_read on from_rhys_read for select using (app_role() = 'coach' and can_access_client(client_id));
+alter table client_goal enable row level security;            alter table client_goal force row level security;
+create policy goal_coach on client_goal using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy goal_client_read on client_goal for select using (app_role() = 'client' and can_access_client(client_id));
+
+-- From Rhys policies verified 2026-12-05 on PGlite: Level 1 and Level 2 clients each read only what reaches
+-- them (everyone, their tier, or them by name) from their own coach; taken-down announcements vanish; a file
+-- attached to an announcement opens for whoever got it; clients see no audience rows, can't send announcements
+-- or wins, and can only mark their own reads; another coach can't target Rhys's tiers or clients.
 -- Tier policies verified 2026-12-05 on PGlite: a client reads only non-draft versions for their own tier, sees no
 -- coaching_tier rows and can't write templates; a coach can't write another coach's tier; one draft and one live per tier.
 -- Verified 2026-12-05 on embedded Postgres 17 (PGlite): client A reads only own rows, coach reads both,

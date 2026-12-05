@@ -32,6 +32,7 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Tiers | `coaching_tier`, `client.tier_id` | Rhys's levels (e.g. Level 1/2/3). A client is on one tier, which decides their check-in and habits |
 | Body / habits | `body_metric`, `habit_plan_version`, `habit_log` | Habits are set per tier and versioned; a log row is per client per day per habit key |
 | Check-ins | `checkin_template_version`, `checkin`, `media` | Templates are per tier and versioned (one draft and one live per tier); a check-in keeps the version it was started on, so old answers stay readable; images (`progress_photo` with `pose`, `checkin_image` with `caption`) are re-encoded on the phone, so no EXIF/GPS reaches the server |
+| From Rhys | `announcement`, `announcement_audience`, `coach_file`, `coach_file_audience`, `coach_win`, `win_suggestion_handled`, `from_rhys_read`, `client_goal` | Audience is `all` or `listed` (tier or client rows). Clients read only what reaches them and never see audience rows. Files are PDF only (content type and ≤20MB checked in the table; magic bytes checked on upload), private R2 keys, soft-deleted. `coach_win.kind` can't be volume or bodyweight |
 | Roadmap | `roadmap_phase` | Phase strip on client home |
 | Messaging | `message` | Thread per client; `ai_drafted` flag for transparency |
 | Automation | `automation_rule`, `automation_run` | `run_key` makes each rule idempotent per period |

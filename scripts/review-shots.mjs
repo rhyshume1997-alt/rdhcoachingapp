@@ -79,6 +79,14 @@ await p.locator(".ci-slots").scrollIntoViewIfNeeded(); await p.evaluate(() => sc
 await shot(p, "17-checkin-photos");
 await p.getByRole("button", { name: /Send to Rhys/ }).click(); await p.waitForTimeout(1400);
 await shot(p, "18-checkin-sent");
+
+// from Rhys and progress
+await p.evaluate(() => { localStorage.removeItem("rdh:demo:from-rhys:v1"); localStorage.removeItem("rdh:demo:read:v1"); });
+await p.goto(`${base}/client/coach?open=a_xmas`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "29-client-from-rhys");
+await p.goto(`${base}/client/progress`, { waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await shot(p, "30-client-progress");
+if (!only || only.test("31")) await p.screenshot({ path: `${out}/31-client-progress-full-${theme}.png`, fullPage: true });
 await mctx.close();
 
 // coach
@@ -110,5 +118,8 @@ await shot(c, "25-coach-setup-habits");
 await c.goto(`${base}/coach/library`, { waitUntil: "networkidle" });
 await c.evaluate(() => localStorage.removeItem("rdh:demo:swap-rules:v1")); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(600);
 await shot(c, "28-coach-exercise-swaps");
+await c.goto(`${base}/coach/updates`, { waitUntil: "networkidle" });
+await c.evaluate(() => localStorage.removeItem("rdh:demo:from-rhys:v1")); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(600);
+await shot(c, "32-coach-announcements");
 await dctx.close(); await b.close();
 console.log(errs.length ? "CONSOLE ERRORS:\n" + errs.join("\n") : "no console errors");

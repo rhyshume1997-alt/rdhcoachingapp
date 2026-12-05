@@ -9,8 +9,8 @@ const tabs = [
   { id: "today", label: "Today", href: "/client", icon: I.today },
   { id: "train", label: "Train", href: "/client/workout", icon: I.train },
   { id: "food", label: "Food", href: "/client", icon: I.food },
-  { id: "progress", label: "Progress", href: "/client", icon: I.progress },
-  { id: "coach", label: "Coach", href: "/client", icon: I.chat },
+  { id: "progress", label: "Progress", href: "/client/progress", icon: I.progress },
+  { id: "coach", label: "Coach", href: "/client/coach", icon: I.chat },
 ] as const;
 
 export function ClientShell({ active, children, hideTabs = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean }) {

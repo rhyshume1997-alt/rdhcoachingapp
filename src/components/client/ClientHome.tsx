@@ -16,6 +16,9 @@ import { DEMO_OWNER } from "@/prototype/demo";
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
 import { habitsForDay, planForClient, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
 import { openOfflineDB, type OfflineCheckin } from "@/lib/offline/db";
+import { forClient, todayCard } from "@/domain/coaching/broadcasts";
+import { useFromRhys, useReadIds } from "@/prototype/from-rhys-store";
+import "./from-rhys.css";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
@@ -55,10 +58,7 @@ export function ClientHome({ state }: { state: HomeState }) {
         <Wordmark height={20} />
         <div className="right">
           <ThemeToggle compact />
-          <Pressable className="icon-btn" aria-label="Messages from Rhys, 1 unread" size="small">
-            <I.chat />
-            <span className="dot" />
-          </Pressable>
+          <FromRhysButton />
           <div className="avatar" aria-label="Jamie Reid">JR</div>
         </div>
       </header>
@@ -74,6 +74,7 @@ export function ClientHome({ state }: { state: HomeState }) {
         </div>
       </section>
 
+      <AnnouncementCard />
       {state === "training" && <TrainingHero />}
       {state === "done" && <DoneHero />}
       {state === "rest" && <RestHero />}
@@ -149,7 +150,7 @@ export function ClientHome({ state }: { state: HomeState }) {
 
       <div className="sec-gap" />
       <section className="section" aria-label="Progress">
-        <span className="label" style={{ display: "block", marginBottom: 12 }}>Progress</span>
+        <div className="sec-head"><span className="label">Progress</span><Link href="/client/progress">Since you started</Link></div>
         <div className="milestone">
           <div className="top">
             <span className="d-s">100 sessions with RDH</span>
@@ -167,6 +168,45 @@ export function ClientHome({ state }: { state: HomeState }) {
       </section>
       <div style={{ height: 32 }} />
     </ClientShell>
+  );
+}
+
+/** What Rhys has sent that this client hasn't opened yet. */
+function useUnread() {
+  const [data, , hydrated] = useFromRhys();
+  const [setup] = useCoachSetup();
+  const [readIds] = useReadIds();
+  const read = new Set(readIds);
+  const mine = forClient(data, DEMO_CLIENT_ID, setup.clientTier[DEMO_CLIENT_ID]);
+  const unread = [...mine.announcements, ...mine.wins].filter((x) => !read.has(x.id)).length;
+  return { hydrated, unread, card: todayCard(mine.announcements, read) };
+}
+
+function FromRhysButton() {
+  const { hydrated, unread } = useUnread();
+  const n = hydrated ? unread : 0;
+  return (
+    <Link href="/client/coach" className="icon-btn" aria-label={n ? `From Rhys, ${n} new` : "From Rhys"}>
+      <I.chat />
+      {n > 0 && <span className="dot" />}
+    </Link>
+  );
+}
+
+/** The newest unread announcement (pinned first). Gone once it's been read. */
+function AnnouncementCard() {
+  const { hydrated, card } = useUnread();
+  if (!hydrated || !card) return null;
+  return (
+    <Link href={`/client/coach?open=${card.id}`} className="ann-card" aria-label={`New from Rhys: ${card.title}`}>
+      <span className="bar" />
+      <span>
+        <span className="label accent" style={{ display: "block" }}>From Rhys{card.pinned ? " · pinned" : ""}</span>
+        <span className="at" style={{ display: "block" }}>{card.title}</span>
+        <span className="ab">{card.body.split("\n")[0]}</span>
+      </span>
+      <span className="go">Read</span>
+    </Link>
   );
 }
 

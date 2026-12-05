@@ -158,7 +158,42 @@ Question types are number, 1–10 scale, pick one, and written. A number can be 
 
 **Logic:** `src/domain/training/swaps.ts` (9 tests). Library and Rhys's starting picks: `src/prototype/library.ts` (synthetic, cues in our own words, no copied media). Prototype keeps Rhys's picks in localStorage, like the question builder.
 
+## 8. From Rhys: announcements, PDFs, wins and progress
+
+The point of this section is that clients keep feeling Rhys in the app between check-ins, and can see how far they've come. It's all things Rhys sends or sets. The app only suggests; nothing goes out on its own.
+
+**Announcements (`/coach/updates`).** Rhys writes a title and a message and picks who gets it: everyone, one or more tiers, or chosen clients. The send button says how many people it reaches ("Send to 5 clients"). A PDF can go with it, and it can be pinned. A pinned or unread announcement sits at the top of the client's Today screen until they open it. After that it lives on the **Coach** tab (`/client/coach`). Rhys can unpin or take down anything already sent. Problems are in plain English ("Nobody's in that audience. Pick a tier or some clients.").
+
+**PDFs.** Rhys uploads a PDF and names it, adds an optional note and picks who can open it. The app checks the first bytes say `%PDF-`, so the file name doesn't decide. It also caps the size at 20MB. A file sent with an announcement opens for whoever got the announcement. Clients open files in the phone's own PDF viewer from a blob, never as a page inside the app, so nothing in a file can run in the app. Removing a file stops it opening straight away and unlinks it from any announcement. In Phase 1 files live in the private R2 bucket and are served through short-lived signed URLs after an RLS check.
+
+**Wins worth a message.** The coach screen suggests short messages from each client's own logs:
+- a new PR
+- a sessions milestone (25, 50, 100, 150…)
+- weeks on plan in a row (4, 8, 12, 26, 52)
+- a main lift that's up at least 10% since they started
+
+Each one is pre-written in Rhys's voice and quotes the real sets ("from 105kg × 8 to 140kg × 8"), the same numbers the client sees on Progress. Rhys edits it, then sends or skips. Either way it doesn't come back. Wins land on the client's Coach tab, and the newest one shows at the top of Progress.
+
+**Progress (`/client/progress`).**
+- **Since you started:** sessions, weeks with Rhys, and how many main lifts are up.
+- **Then and now:** for each main lift, the client's best set in their first two weeks against their best in the last four, shown as real sets with a percentage. Reps count (Epley, ≤12 reps), so 8 reps at the same weight beats 6.
+- **What Rhys is aiming you at:** goals Rhys sets per client ("Incline Smith 85kg for 6"), with a bar and "5kg to go".
+- **The next sessions milestone:** "Rest days never count against you."
+- **A timeline:** started, phases finished, milestones, big PRs.
+
+**What it deliberately doesn't do (from the brief):**
+- No wins or milestones for training more than planned, extra volume or a lower bodyweight.
+- Bodyweight and photos aren't on Progress.
+- Milestones are fixed and known in advance. There are no random rewards, streak counters that reset or loot-box style surprises.
+- Rest days are never a gap.
+
+The "addictive" part is meant to come from Rhys noticing things and the client seeing real numbers go up. It doesn't come from the app nagging.
+
+**Logic:** `src/domain/coaching/broadcasts.ts` (audiences, who sees what, PDF checks, win suggestions) and `src/domain/engagement/progress.ts` (then and now, goals, milestones). There are 12 tests in `broadcasts-progress.test.ts`. The prototype keeps it in localStorage, and PDFs in IndexedDB (`rdh-demo-files`). Starter announcements, PDFs, goals and timeline are synthetic placeholders in `src/prototype/from-rhys.ts`.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
 - Video check-ins. The `checkin_video` kind exists in the schema; upload size and cost are decided first.
+- Setting goals from the coach side. The table (`client_goal`) and the client view are built; in the prototype the goals are fixed. They'll go on the client panel in Phase 1.
+- Read receipts for Rhys ("seen by 9 of 12") and push notifications for announcements. See D-20.

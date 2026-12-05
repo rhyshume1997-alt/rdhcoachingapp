@@ -1,0 +1,58 @@
+/* From Rhys (client) */
+.fr-head{padding-bottom:24px}
+.fr-empty{margin:0;padding:14px 0;border-top:1px solid var(--line);font-size:14.5px;color:var(--muted)}
+.fr-anns{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.fr-ann{border-bottom:1px solid var(--line-2)}
+.fr-ann-head{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;width:100%;min-height:64px;text-align:left;padding:8px 0}
+.fr-ann-t{display:grid}
+.fr-ann-t .rt{font-size:15.5px;font-weight:600}
+.fr-ann-t .rs{font-size:13px;color:var(--muted-2);margin-top:2px}
+.fr-dot{width:8px;height:8px;border-radius:50%}
+.fr-dot[data-on]{background:var(--accent)}
+.fr-chev{color:var(--dim);transition:transform .18s var(--ease)}
+.fr-ann.open .fr-chev{transform:rotate(90deg)}
+.fr-ann-body{overflow:hidden}
+.fr-paper{background:var(--paper);color:var(--paper-ink);border-radius:var(--r-sm);padding:16px 18px;margin:0 0 12px}
+.fr-paper p{margin:0 0 10px;font-size:15.5px;line-height:1.55;font-weight:500}
+.fr-sign{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--paper-accent);margin-top:4px}
+.fr-ann-body .fr-file{border-top:0;margin-bottom:12px}
+.fr-wins{display:grid;gap:10px}
+.fr-files{border-top:1px solid var(--line)}
+.fr-file{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;min-height:64px;border-bottom:1px solid var(--line-2);padding:8px 0}
+.fr-file .rt{display:block;font-size:15px;font-weight:600}
+.fr-file .rs{display:block;font-size:12.5px;color:var(--muted-2);margin-top:2px}
+.fr-pdf{display:grid;place-items:center;width:38px;height:46px;border:1px solid var(--line-3);border-radius:var(--r-xs);font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.fr-open.btn{min-height:40px;padding:0 14px;font-size:14px}
+
+/* Today: announcement card */
+.ann-card{display:grid;grid-template-columns:3px 1fr auto;gap:12px;align-items:center;margin:0 20px 18px;padding:12px 12px 12px 0;border:1px solid var(--line);border-radius:var(--r-sm);text-decoration:none;background:var(--raise)}
+.ann-card .bar{align-self:stretch;background:var(--accent);border-radius:0 2px 2px 0}
+.ann-card .at{font-size:15px;font-weight:700;margin-top:3px;color:var(--ink)}
+.ann-card .ab{font-size:13px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.ann-card .go{font-size:13px;font-weight:700;color:var(--accent-ink)}
+
+/* Progress */
+.pg-facts{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pg-facts>div{padding:12px 0 12px 12px;border-left:1px solid var(--line-2)}
+.pg-facts>div:first-child{padding-left:0;border-left:0}
+.pg-facts .v{font-family:var(--display);font-size:40px;line-height:.95}
+.pg-facts .k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);margin-top:4px}
+.pg-lifts{border-top:1px solid var(--line)}
+.pg-lift{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.pg-lift .rt{font-size:15px;font-weight:600}
+.pg-lift .rs{font-size:13px;color:var(--muted-2);margin-top:2px}
+.pg-lift .rs b{color:var(--ink);font-weight:700}
+.pg-up{font-family:var(--display);font-size:28px;line-height:1;color:var(--accent-ink)}
+.pg-flat{font-size:13px;color:var(--dim)}
+.pg-how{font-size:12.5px;color:var(--dim);margin:10px 0 0}
+.pg-goal{padding:14px 0 16px;border-bottom:1px solid var(--line-2)}
+.pg-goal:first-child{border-top:1px solid var(--line)}
+.pg-goal .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.pg-goal .gs{font-size:13px;color:var(--muted);margin-top:8px}
+.pg-tl{list-style:none;margin:0;padding:0;border-left:1px solid var(--line-3);margin-left:5px}
+.pg-tl li{position:relative;padding:0 0 18px 20px}
+.pg-tl li::before{content:"";position:absolute;left:-5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line-3)}
+.pg-tl li[data-kind="pr"]::before,.pg-tl li[data-kind="start"]::before{background:var(--accent);border-color:var(--accent)}
+.pg-tl .td{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.pg-tl .tt{font-size:15px;font-weight:600;margin-top:2px}
+.pg-tl .tx{font-size:13px;color:var(--muted-2)}

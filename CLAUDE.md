@@ -19,6 +19,7 @@
 - Never claim iOS PWA haptics beyond the iOS 18+ switch tick.
 - Do not modify other repos or production systems.
 - Swaps: targets and PRs always come from the exercise actually done (`performedExerciseId` on a set), never the original. Same-muscle only. Never log a made-up load.
+- From Rhys: audiences are decided on the server and in RLS; clients never see who else got something. Files are PDFs only, checked by magic bytes, ≤20MB, opened from a blob in the phone's viewer. Wins are suggested, never sent automatically, and never for extra volume, extra sessions or bodyweight. Progress quotes real sets.
 - Check-in questions and daily habits are Rhys's, set per tier in `/coach/setup`. Clients only ever get the published version for their tier. Don't hard-code questions or habits in client screens.
 
 ## Design rules
@@ -30,10 +31,11 @@
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, exercise swaps in `training/swaps.ts`)
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`)
 - `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
 - `src/components/{client,coach,motion,feedback,brand,theme}`
 - `src/prototype/library.ts`: synthetic exercise library and Rhys's starting swap picks.
+- `src/prototype/from-rhys.ts`: placeholder announcements, PDFs (built by `demo-pdf.ts`), goals and timeline. `from-rhys-store.ts` keeps them in localStorage and PDFs in IndexedDB.
 - `src/prototype/coach-setup.ts`: starter tiers, questions and habits (placeholders). `setup-store.ts` keeps them in localStorage for the prototype only.
 - `db/schema.sql`: draft schema (not applied)
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.

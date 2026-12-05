@@ -10,6 +10,9 @@ const screens = [
   { n: "05", href: "/coach", t: "Coach · Workspace", d: "Attention queue, ⌘K palette, J/K navigation, 30-second macro edits" },
   { n: "06", href: "/coach/setup", t: "Coach · Questions & habits", d: "Your check-in questions and daily habits for each tier. Publish, and that tier gets them" },
   { n: "07", href: "/coach/library", t: "Coach · Exercise swaps", d: "What a client gets offered when the kit's taken. Your picks first, then the same muscles" },
+  { n: "08", href: "/coach/updates", t: "Coach · Announcements & files", d: "Send to everyone, a tier or a few clients. Upload PDFs. Wins worth a message, picked from their logs" },
+  { n: "09", href: "/client/coach", t: "Client · From Rhys", d: "Announcements, files and the wins Rhys has sent" },
+  { n: "10", href: "/client/progress", t: "Client · Progress", d: "Since you started: lifts then and now, Rhys's targets, milestones, timeline" },
 ];
 
 export default function Index() {

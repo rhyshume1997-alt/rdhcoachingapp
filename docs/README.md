@@ -34,6 +34,7 @@ The **Today** tab shows:
 - Rhys's note
 - the check-in due date (opens the weekly check-in: questions, progress photos and other images, saved as a draft on the phone)
 - recent wins
+- the newest unread announcement from Rhys, pinned ones first, until it's read
 
 The **Train** tab:
 - Log offline-safe workouts:
@@ -51,8 +52,8 @@ The **Train** tab:
 
 The other tabs:
 - **Food:** day-type macro targets, daily totals, weekly average. Meal plans if prescribed.
-- **Progress:** weight trend (7-day average), lifts, photos (private), roadmap.
-- **Messages:** a thread with Rhys.
+- **Progress:** since you started (lifts then and now, Rhys's targets, the next milestone, a timeline). Weight trend and photos stay private and off this page.
+- **Coach:** announcements, PDFs and wins from Rhys. A messages thread comes later.
 
 ### Coach (desktop)
 - A triage table that answers "who needs me today and why". It shows adherence, weight trend and the check-in queue.
@@ -100,6 +101,9 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/coach` (1440px+) | J/K to move, ⌘K to search, carbs ± to see the kcal diff |
 | `/client/workout`, kit taken | Tap **Swap** on an exercise. Incline DB Press comes with its own last-time numbers; Machine Row has none, so it asks for a weight. Swap after logging a set and the logged ones stay put |
 | `/coach/library` | Rhys's swap picks per exercise (Barbell Back Squat → Hack, Pendulum, Leg Press). Reorder, remove, switch off suggestions, and the client's swap list changes |
+| `/coach/updates` | Send an announcement to Level 2 (5 clients), pin it, attach a PDF. Upload a PDF (try a non-PDF too). Edit a suggested win and send it. Then open `/client` as Jamie |
+| `/client/coach` | Announcements (tap to read, the dot clears), wins from Rhys, files (opens the PDF) |
+| `/client/progress` | Then and now for main lifts, Rhys's targets, next milestone, timeline |
 | `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on Level 2. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
 | any screen | Theme button (sun/moon) cycles System → Light → Dark |
 
