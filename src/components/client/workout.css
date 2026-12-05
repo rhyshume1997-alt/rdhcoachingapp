@@ -80,8 +80,8 @@
 .key.go{background:var(--accent);color:var(--on-accent);font-family:var(--text);font-size:16px;font-weight:800;grid-row:span 2;height:auto}
 
 /* toast */
-.toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
-.toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:40px;padding:0 10px;border-radius:var(--r-sm);color:var(--bg)}
+.toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);line-height:1.35;padding-top:8px;padding-bottom:8px}
+.toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:40px;padding:0 10px;border-radius:var(--r-sm);color:var(--bg);white-space:nowrap;flex:none}
 
 /* info sheet */
 .info{padding:6px 10px 6px}
@@ -94,8 +94,8 @@
 .ex-cues{margin:10px 20px 0 60px;padding:0;list-style:none;display:grid;gap:3px}
 .ex-cues li{font-size:13px;line-height:1.4;color:var(--muted);padding-left:14px;position:relative}
 .ex-cues li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:1.5px;background:var(--accent-ink)}
-.ex-tools{display:flex;gap:6px;margin:12px 20px 0 60px;flex-wrap:wrap}
-.ex-tools button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12.5px;font-weight:700;color:var(--muted);background:var(--raise)}
+.ex-tools{display:flex;gap:5px;margin:12px 16px 0 60px;flex-wrap:wrap}
+.ex-tools button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12.5px;font-weight:700;color:var(--muted);background:var(--raise)}
 .ex-tools button:hover{color:var(--ink);border-color:var(--line-3)}
 .ex-mynote{display:block;width:calc(100% - 80px);margin:10px 20px 0 60px;text-align:left;font-size:13.5px;line-height:1.45;padding:9px 12px;border-radius:var(--r-sm);background:var(--raise);border:1px dashed var(--line-3);color:var(--ink)}
 .ex-mynote b{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);margin-right:6px}
@@ -158,3 +158,14 @@
 .tf-changes .st{min-width:auto;white-space:nowrap}
 .tf-cs{font-weight:800;color:var(--calm);white-space:nowrap}
 .tf-go{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;display:flex;gap:8px;padding:12px 16px calc(12px + var(--safe-b));background:var(--bg-2);border-top:1px solid var(--line);z-index:40}
+
+/* swaps */
+.ex-swapped{color:var(--accent-ink);font-weight:700}
+.swap-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:58px;padding:9px 0;border-top:1px solid var(--line-2);text-align:left}
+.swap-opt:last-of-type{border-bottom:1px solid var(--line-2)}
+.so-main{display:grid;gap:2px;min-width:0}
+.so-name{font-weight:700;font-size:15px}
+.so-sub{font-size:12.5px;color:var(--muted)}
+.so-side{display:grid;justify-items:end;gap:3px;flex-shrink:0}
+.so-tag{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--accent-ink)}
+.so-last{font-size:12px;color:var(--dim)}

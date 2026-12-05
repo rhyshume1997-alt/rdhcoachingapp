@@ -81,7 +81,11 @@ create table exercise (
   name            text not null,
   aliases         text[] not null default '{}',
   equipment       text,
-  primary_muscles text[] not null default '{}',
+  primary_muscles text[] not null default '{}',     -- used to match swaps (quads, glutes, upper_chest...)
+  secondary_muscles text[] not null default '{}',
+  movement        text,                              -- squat, hinge, incline_press, row... swaps match on this
+  kit             text,                              -- the thing that can be "taken": squat_rack, hack_squat, smith, dumbbells
+  allowed_techniques text[] not null default '{}' check (allowed_techniques <@ array['rest_pause', 'cluster']),
   loading         loading_convention not null,
   default_increment_kg numeric(5,2) not null default 2.5,
   cues            text[] not null default '{}',     -- short how-to lines shown under the exercise
@@ -95,11 +99,23 @@ create table exercise (
   archived_at     timestamptz,
   unique (coach_id, name)
 );
-create table exercise_swap (                         -- coach-approved alternatives
-  exercise_id     uuid references exercise(id),
-  alternative_id  uuid references exercise(id),
-  reason          text,
-  primary key (exercise_id, alternative_id)
+-- Rhys's swap picks: what a client is offered first when the kit's taken, in order.
+create table exercise_swap (
+  coach_id        uuid not null references coach(user_id),
+  exercise_id     uuid not null references exercise(id),
+  alternative_id  uuid not null references exercise(id),
+  position        int not null,
+  primary key (coach_id, exercise_id, alternative_id),
+  unique (coach_id, exercise_id, position),
+  check (alternative_id <> exercise_id)
+);
+-- whether the app may also suggest other exercises with the same movement and main muscles
+-- (never on the same kit). No row = yes.
+create table exercise_swap_setting (
+  coach_id        uuid not null references coach(user_id),
+  exercise_id     uuid not null references exercise(id),
+  suggest_matches boolean not null default true,
+  primary key (coach_id, exercise_id)
 );
 
 -- ───────────────────────── programmes (prescribed, versioned) ─────────────────────────
@@ -214,7 +230,8 @@ create table logged_set (
   rir             numeric(3,1),
   rpe             numeric(3,1),
   completed_at    timestamptz,                       -- null = shown but not done
-  substituted_from uuid references exercise(id),
+  substituted_from uuid references exercise(id),      -- client swapped (kit taken): exercise_id is what they did,
+                                                     -- this is the programme's. Records and history use exercise_id.
   updated_at      timestamptz not null default now()
 );
 create index on logged_set (client_id, exercise_id, completed_at desc);

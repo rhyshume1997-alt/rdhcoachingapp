@@ -9,6 +9,7 @@ const screens = [
   { n: "04", href: "/client/check-in", t: "Client · Weekly check-in", d: "Questions, progress photos and images, draft saved on the phone" },
   { n: "05", href: "/coach", t: "Coach · Workspace", d: "Attention queue, ⌘K palette, J/K navigation, 30-second macro edits" },
   { n: "06", href: "/coach/setup", t: "Coach · Questions & habits", d: "Your check-in questions and daily habits for each tier. Publish, and that tier gets them" },
+  { n: "07", href: "/coach/library", t: "Coach · Exercise swaps", d: "What a client gets offered when the kit's taken. Your picks first, then the same muscles" },
 ];
 
 export default function Index() {

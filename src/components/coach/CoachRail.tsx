@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type Page = "today" | "setup";
+type Page = "today" | "setup" | "library";
 
 // Built pages are links. The rest are shown so the shape of the workspace is clear,
 // but they're marked as not built yet rather than pretending to work.
@@ -17,7 +17,7 @@ const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: 
   { label: "Programmes" },
   { label: "Nutrition" },
   { label: "Meal plans" },
-  { label: "Library" },
+  { label: "Exercise swaps", href: "/coach/library", page: "library" },
 ];
 
 export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {

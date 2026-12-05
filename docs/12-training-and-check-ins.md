@@ -46,7 +46,7 @@ Added after the Phase 0 review. Each feature is in the prototype with synthetic 
 
 ## 2. Demos and cues
 
-- **Cues:** 2–4 short lines show under every exercise name in the workout, so the client doesn't need to tap anything. The info sheet repeats them as a numbered list with the approved swaps.
+- **Cues:** 2–4 short lines show under every exercise name in the workout, so the client doesn't need to tap anything. The info sheet repeats them as a numbered list, with a button to swap if the kit's taken.
 - **Demo** (`DemoPlayer`, `src/domain/content/demo.ts`):
   - It accepts YouTube, Vimeo, a direct video file, or any https link (such as a guide on rdhcoaching.com).
   - YouTube uses `youtube-nocookie.com` and is **loaded only when the client taps play**. Nothing from Google loads before then.
@@ -134,6 +134,29 @@ Question types are number, 1–10 scale, pick one, and written. A number can be 
 **Logic:** `src/domain/coaching/plans.ts` (15 tests). Schema: `coaching_tier`, `checkin_template_version`, `habit_plan_version`, `client.tier_id`, with RLS so a client can only read non-draft versions for their own tier (checked on PGlite).
 
 **Prototype only:** the setup is kept in the browser's localStorage (`src/prototype/setup-store.ts`) so the coach and client screens can talk to each other without a server. "Reset demo" puts the starter tiers back. In Phase 1 this is the API and the tables above.
+
+## 7. Swaps when the kit's taken
+
+**Where:** **Swap** under every exercise in the workout (and "Kit taken? Swap it" in the info sheet). Rhys sets the picks at `/coach/library`.
+
+**What the client gets:**
+- Rhys's picks first, in Rhys's order. For a barbell back squat that's hack squat, pendulum squat, then leg press.
+- Then, unless Rhys has switched it off for that exercise, anything else in the library with the same movement and at least one of the same main muscles. Belt squat, Smith squat and goblet squat come up for a squat. Nothing that trains something else ever shows.
+- Suggestions on the same kit are left out, because that's the thing that's taken. Rhys's own picks always show (a gym can have two cable stacks).
+- Each option says when they last did it ("Last time 32kg × 9") or "Not done it before".
+
+**What happens on a swap:**
+- Sets, reps, RIR and rest stay as written. Cues, demo, notes and the calculator switch to the new exercise.
+- Targets come from the last time they did that exercise, never from the original. Smith press at 80kg means nothing on dumbbells.
+- Never done it? The weight shows as **?**, the aim line says "First time" and the button says **Add weight**. It won't log a made-up 0kg.
+- Only the sets still to do change. If they've already logged sets, those stay as the original ("Your 1 logged set stays as Incline Smith Press").
+- PRs and volume count against the exercise actually done, from that exercise's own history.
+- It's saved on the phone and queued (`session.swap`), so it works offline and Rhys sees it on the log. They can swap back until the sets are done.
+- On a short-on-time day where the sets left use rest-pause or clusters, only exercises Rhys allows that technique on are offered, and the sheet says why.
+
+**Coach side (`/coach/library`):** exercises grouped by movement. For each one Rhys picks the swaps, puts them in order, and decides whether the app suggests others. The "add a pick" list only offers exercises that hit the same main muscles, same movement first. The right-hand panel shows exactly what a client will see. Changes are live straight away (no publish step: a swap list is low risk and it's annoying to forget to publish one).
+
+**Logic:** `src/domain/training/swaps.ts` (9 tests). Library and Rhys's starting picks: `src/prototype/library.ts` (synthetic, cues in our own words, no copied media). Prototype keeps Rhys's picks in localStorage, like the question builder.
 
 ## What is deliberately not here yet
 

@@ -1,0 +1,24 @@
+/* Coach: exercise library / swaps */
+.cw.cl{grid-template-columns:224px 280px minmax(0,1fr) 380px}
+.cl-list{border-right:1px solid var(--line);padding:22px 14px;height:100vh;position:sticky;top:0;overflow:auto}
+.cs .cl-search{width:100%;margin-bottom:12px}
+.cl-group{margin-bottom:14px}
+.cl-group .label{margin:0 0 4px 8px}
+.cl-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 8px;border-radius:var(--r-sm);font-size:14px;font-weight:600;color:var(--muted)}
+.cl-item:hover{color:var(--ink);background:var(--raise)}
+.cl-item[aria-current="true"]{color:var(--ink);background:var(--raise);box-shadow:inset 2px 0 0 var(--accent)}
+.cl-n{font-size:11.5px;color:var(--dim);font-weight:600;white-space:nowrap}
+.cl-intro{max-width:620px;color:var(--muted);font-size:14.5px;line-height:1.5;margin:18px 0 6px}
+.cl-sec{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.cl-sec h2{margin:0 0 8px}
+.cl-picks{list-style:none;margin:0;padding:0}
+.cl-pick{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line-2);padding:0 6px}
+.cl-num{font-family:var(--display);font-size:22px;color:var(--accent-ink);width:20px}
+.cl-pname{flex:1;display:grid;gap:2px;font-weight:700;font-size:15px}
+.cl-psub{font-size:12.5px;color:var(--muted);font-weight:500}
+.cl-add{display:flex;align-items:center;gap:10px;margin-top:14px}
+.cs .cl-add select{min-width:320px}
+.cl-toggle{display:flex;gap:12px;align-items:flex-start;max-width:620px;font-size:14.5px;cursor:pointer}
+.cs .cl-toggle input{min-height:0;width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.cl-phone{padding:18px}
+.cl-prow{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line-2)}

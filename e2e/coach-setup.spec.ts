@@ -58,3 +58,19 @@ test("habit changes publish the same way", async ({ page }) => {
   await page.goto("/client");
   await expect(page.getByRole("region", { name: "Daily habits" })).toContainText("Walk after dinner");
 });
+
+test("Rhys's swap picks are what the client gets", async ({ page }) => {
+  await page.goto("/coach/library");
+  await page.getByRole("button", { name: /^Incline Smith Press/ }).click();
+  await page.getByRole("button", { name: "Remove Incline DB Press" }).click();
+  await page.getByRole("checkbox", { name: /Also suggest/ }).uncheck();
+  await expect(page.getByRole("complementary", { name: "Client preview" })).not.toContainText("Incline DB Press");
+
+  await clearLocal(page, "/client/workout");
+  await page.getByRole("button", { name: /Start workout/ }).click();
+  await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
+  const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
+  await expect(sheet.getByRole("button", { name: /Incline Machine Press/ })).toBeVisible();
+  await expect(sheet).not.toContainText("Incline DB Press");
+  await expect(sheet).not.toContainText("Also hits the same muscles");
+});

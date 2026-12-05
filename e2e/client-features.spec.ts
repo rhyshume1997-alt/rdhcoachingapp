@@ -23,7 +23,7 @@ test("methods Rhys hasn't allowed can't be switched on, and too little time is f
 
 test("calculator fills the next set and the client can still overwrite it", async ({ page }) => {
   await freshWorkout(page);
-  await page.getByRole("button", { name: "Calculator" }).first().click();
+  await page.getByRole("button", { name: "Calc", exact: true }).first().click();
   const sheet = page.getByRole("dialog", { name: /load calculator/ });
   await sheet.getByLabel("Load in kg").fill("80");
   await sheet.getByLabel("Reps", { exact: true }).fill("8");
@@ -97,4 +97,56 @@ test("check-in images are re-encoded (no EXIF survives)", async ({ page }) => {
   expect(info.type).toBe("image/jpeg");
   expect(Math.max(info.w, info.h)).toBeLessThanOrEqual(1600);
   expect(info.hasExif).toBe(false);
+});
+
+test("kit taken: swap uses the other exercise's own numbers, survives a reload and is queued for Rhys", async ({ page }) => {
+  await freshWorkout(page);
+  await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
+  const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
+  await expect(sheet.getByText("Rhys's picks")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /Incline DB Press/ })).toContainText("Last time 32kg × 9");
+  await sheet.getByRole("button", { name: /Incline DB Press/ }).click();
+
+  const first = page.locator(".ex").first();
+  await expect(first.locator(".ex-name")).toHaveText("Incline DB Press");
+  await expect(first).toContainText("Swapped from Incline Smith Press");
+  await expect(first.locator(".ex-aim")).toContainText("34kg × 6"); // from its own history, not the Smith's 80kg
+  await expect(page.locator(".dock-next")).toContainText("Incline DB Press");
+  expect(await outboxKinds(page)).toContain("session.swap");
+
+  await page.reload();
+  await expect(page.locator(".ex").first().locator(".ex-name")).toHaveText("Incline DB Press");
+
+  // swap back
+  await page.getByRole("button", { name: "Swap Incline DB Press" }).click();
+  await page.getByRole("dialog", { name: "Swap Incline DB Press" }).getByRole("button", { name: /Incline Smith Press/ }).click();
+  await expect(page.locator(".ex").first().locator(".ex-name")).toHaveText("Incline Smith Press");
+});
+
+test("a swap to something never done asks for a weight instead of logging 0kg", async ({ page }) => {
+  await freshWorkout(page);
+  await page.getByRole("button", { name: "Swap Chest Supported T-Bar Row" }).click();
+  await page.getByRole("dialog", { name: "Swap Chest Supported T-Bar Row" }).getByRole("button", { name: /Machine Row/ }).click();
+  const row = page.locator(".ex").nth(2);
+  await expect(row.locator(".ex-aim")).toContainText("First time");
+  await expect(row.getByRole("button", { name: "Load, not set yet" }).first()).toBeVisible();
+});
+
+test("swapping mid-exercise keeps the logged sets as they were", async ({ page }) => {
+  await freshWorkout(page);
+  await page.locator(".log-btn").click(); // W1 on the Smith
+  await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
+  const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
+  await expect(sheet).toContainText("Your 1 logged set stays as Incline Smith Press.");
+  await sheet.getByRole("button", { name: /Incline Machine Press/ }).click();
+  await expect(page.locator(".ex").first().locator(".ex-name")).toHaveText("Incline Machine Press");
+  const sets = await page.evaluate(async () => {
+    const name = (await indexedDB.databases()).find((d) => d.name?.startsWith("rdh-offline"))!.name!;
+    const db: IDBDatabase = await new Promise((res) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); });
+    const all: { sets: { exerciseId: string; completedAt: string | null; performedExerciseId?: string }[] }[] = await new Promise((res) => { const q = db.transaction("sessions").objectStore("sessions").getAll(); q.onsuccess = () => res(q.result); });
+    db.close();
+    return all[0]!.sets.filter((s) => s.exerciseId === "ex_incline_smith").map((s) => [!!s.completedAt, s.performedExerciseId ?? null]);
+  });
+  expect(sets[0]).toEqual([true, null]);
+  expect(sets.slice(1).every(([done, perf]) => !done && perf === "ex_incline_machine")).toBe(true);
 });

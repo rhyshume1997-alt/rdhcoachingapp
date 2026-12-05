@@ -4,7 +4,9 @@
  */
 import type { ExerciseRef, LoggedSet, SetPrescription } from "@/domain/training/types";
 import type { DayTypeTarget } from "@/domain/nutrition/macros";
-import { estimateSeconds, FIT_ORDER, type FitExercise, type FitMethod, type MovementPattern } from "@/domain/training/time-fit";
+import { estimateSeconds, FIT_ORDER, type FitExercise, type FitMethod } from "@/domain/training/time-fit";
+import type { LibraryExercise } from "@/domain/training/swaps";
+import { ALT_HISTORY, lib } from "./library";
 
 export const TODAY = "2026-12-05"; // Saturday
 
@@ -21,13 +23,8 @@ export const client = {
 export const coach = { firstName: "Rhys", initials: "RH" };
 
 export interface ExercisePlan {
-  ref: ExerciseRef & {
-    equipment: string; incrementKg: number; cues: string[]; alternatives: string[]; muscles: string;
-    /** time fit metadata, set by the coach in the exercise library */
-    pattern: MovementPattern; compound: boolean; techniques?: ("rest_pause" | "cluster")[];
-    /** coach supplied demo: own upload or a pasted link (YouTube, Vimeo, any https page) */
-    demo?: { url: string; label: string };
-  };
+  /** from Rhys's exercise library (src/prototype/library.ts): cues, kit, muscles, time fit metadata, demo link */
+  ref: LibraryExercise;
   supersetGroup?: string;
   sets: SetPrescription[];
   /** last time's sets, same order as `sets` */
@@ -46,72 +43,40 @@ export const workout = {
   estMinutes: 55,
   exercises: [
     {
-      ref: {
-        id: "ex_incline_smith", name: "Incline Smith Press", loading: "bilateral_total", equipment: "Smith machine", incrementKg: 2.5, pattern: "push", compound: true, techniques: ["cluster"],
-        demo: { url: "https://www.rdhcoaching.com/4-form-fix-checklist.html", label: "Form fix checklist" },
-        muscles: "Upper chest · front delts · triceps",
-        cues: ["Bench at 30°, bar to upper chest", "Shoulder blades pinned, 2 seconds down", "Stop 1 rep shy on the top set"],
-        alternatives: ["Incline DB Press", "Incline Machine Press"],
-      },
+      ref: lib("ex_incline_smith"),
       sets: [P("warmup", 8, 8, undefined, 60), P("warmup", 4, 4, undefined, 90), P("top", 6, 8, 1, 180), P("backoff", 8, 10, 2, 150, -0.1), P("backoff", 8, 10, 2, 150, -0.1)],
       last: [{ loadKg: 40, reps: 8 }, { loadKg: 60, reps: 4 }, { loadKg: 80, reps: 7, rir: 1 }, { loadKg: 72.5, reps: 9, rir: 2 }, { loadKg: 72.5, reps: 8, rir: 2 }],
       lastDate: "2026-11-28",
       note: "If 80 moves well for 8, that's the job done. Don't chase 82.5 yet.",
     },
     {
-      ref: {
-        id: "ex_seated_db_press", name: "Seated DB Shoulder Press", loading: "per_hand_pair", equipment: "Dumbbells", incrementKg: 2, pattern: "push", compound: true,
-        demo: { url: "https://www.rdhcoaching.com/4-form-fix-checklist.html", label: "Form fix checklist" },
-        muscles: "Front & side delts · triceps",
-        cues: ["Bench one notch off upright", "Elbows slightly forward of the bar path", "Control the bottom, no bounce"],
-        alternatives: ["Machine Shoulder Press", "Smith Seated Press"],
-      },
+      ref: lib("ex_seated_db_press"),
       sets: [P("straight", 8, 10, 1, 120), P("straight", 8, 10, 1, 120), P("straight", 8, 10, 1, 120)],
       last: [{ loadKg: 30, reps: 10, rir: 1 }, { loadKg: 30, reps: 9, rir: 1 }, { loadKg: 30, reps: 8, rir: 1 }],
       lastDate: "2026-11-28",
     },
     {
-      ref: {
-        id: "ex_ct_row", name: "Chest Supported T-Bar Row", loading: "plate_loaded_per_side", equipment: "Plate loaded", incrementKg: 2.5, pattern: "pull", compound: true, techniques: ["rest_pause"],
-        muscles: "Upper back · lats",
-        cues: ["Chest stays on the pad", "Drive elbows back, pause 1s", "Full stretch at the bottom"],
-        alternatives: ["Chest Supported DB Row", "Seated Cable Row"],
-      },
+      ref: lib("ex_ct_row"),
       sets: [P("straight", 8, 10, 1, 120), P("straight", 8, 10, 1, 120), P("straight", 8, 10, 1, 120)],
       last: [{ loadKg: 40, reps: 10, rir: 1 }, { loadKg: 40, reps: 9, rir: 1 }, { loadKg: 40, reps: 9, rir: 1 }],
       lastDate: "2026-11-28",
     },
     {
-      ref: {
-        id: "ex_cable_lateral", name: "Cable Lateral Raise", loading: "unilateral_per_side", equipment: "Cable", incrementKg: 1.25, pattern: "delts", compound: false, techniques: ["rest_pause"],
-        muscles: "Side delts",
-        cues: ["Cable behind you, lead with the elbow", "Stop at shoulder height"],
-        alternatives: ["DB Lateral Raise", "Machine Lateral Raise"],
-      },
+      ref: lib("ex_cable_lateral"),
       supersetGroup: "A",
       sets: [P("straight", 12, 15, 1, 0), P("straight", 12, 15, 1, 0), P("straight", 12, 15, 1, 0)],
       last: [{ loadKg: 7.5, reps: 14 }, { loadKg: 7.5, reps: 13 }, { loadKg: 7.5, reps: 12 }],
       lastDate: "2026-11-28",
     },
     {
-      ref: {
-        id: "ex_rope_pushdown", name: "Rope Pushdown", loading: "bilateral_total", equipment: "Cable", incrementKg: 2.5, pattern: "arms", compound: false, techniques: ["rest_pause"],
-        muscles: "Triceps",
-        cues: ["Elbows pinned to your sides", "Split the rope at the bottom"],
-        alternatives: ["Straight Bar Pushdown", "Overhead Cable Extension"],
-      },
+      ref: lib("ex_rope_pushdown"),
       supersetGroup: "A",
       sets: [P("straight", 10, 12, 1, 90), P("straight", 10, 12, 1, 90), P("straight", 10, 12, 1, 90)],
       last: [{ loadKg: 32.5, reps: 12 }, { loadKg: 32.5, reps: 11 }, { loadKg: 32.5, reps: 10 }],
       lastDate: "2026-11-28",
     },
     {
-      ref: {
-        id: "ex_pullup", name: "Pull-up", loading: "bodyweight", bodyweightFraction: 1, equipment: "Bodyweight", incrementKg: 2.5, pattern: "pull", compound: true,
-        muscles: "Lats · biceps",
-        cues: ["Dead hang start", "Chest to the bar, not chin over"],
-        alternatives: ["Assisted Pull-up", "Lat Pulldown"],
-      },
+      ref: lib("ex_pullup"),
       sets: [P("amrap", 6, 12, 1, 120), P("amrap", 6, 12, 1, 120)],
       last: [{ loadKg: 0, reps: 9 }, { loadKg: 0, reps: 8 }],
       lastDate: "2026-11-28",
@@ -131,7 +96,6 @@ export function fitBase(): FitExercise[] {
 }
 export const plannedMinutes = Math.round(estimateSeconds(fitBase()) / 60);
 
-export const exerciseIndex: Record<string, ExerciseRef> = Object.fromEntries(workout.exercises.map((e) => [e.ref.id, e.ref]));
 
 /** Older history for PR baselines (synthetic). */
 export const history: LoggedSet[] = workout.exercises.flatMap((e, ei) =>
@@ -145,6 +109,14 @@ export const history: LoggedSet[] = workout.exercises.flatMap((e, ei) =>
     completedAt: `${e.lastDate}T10:00:00Z`,
   })),
 );
+
+/** History on the alternatives too, so a swapped exercise has its own records and targets. */
+export const historyWithSwaps: LoggedSet[] = [
+  ...history,
+  ...Object.entries(ALT_HISTORY).flatMap(([id, h]) =>
+    h.sets.map((l, i) => ({ id: `ha_${id}_${i}`, exerciseId: id, setIndex: i, type: "straight" as const, loadKg: l.loadKg, reps: l.reps, completedAt: `${h.date}T10:00:00Z` })),
+  ),
+];
 
 export const lastSessionVolumeKg = 8120; // synthetic, for the "vs last time" comparison
 

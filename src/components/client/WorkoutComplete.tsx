@@ -15,7 +15,8 @@ import { openOfflineDB } from "@/lib/offline/db";
 import { sessionVolume } from "@/domain/training/volume";
 import { applyToBests, bestsFromHistory, detectRecords, headlineRecord, fmtKg, type PersonalRecord } from "@/domain/training/records";
 import { comparisonSentence, pickComparison } from "@/domain/training/comparisons";
-import type { LoggedSet } from "@/domain/training/types";
+import { performedId, type LoggedSet } from "@/domain/training/types";
+import { LIBRARY } from "@/prototype/library";
 import * as F from "@/prototype/fixtures";
 import { DEMO_OWNER, demoFinishedSets } from "@/prototype/demo";
 
@@ -45,14 +46,18 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     if (!data) return null;
     const done = data.sets.filter((s) => s.completedAt);
     const working = done.filter((s) => s.type !== "warmup");
-    const vol = sessionVolume(done, F.exerciseIndex, { bodyweightKg: F.client.bodyweightKg });
+    // swapped sets count as the exercise actually done (its own loading, history and records)
+    const asDone = done.map((s) => ({ ...s, exerciseId: performedId(s) }));
+    const vol = sessionVolume(asDone, LIBRARY, { bodyweightKg: F.client.bodyweightKg });
     const prs: { rec: PersonalRecord; name: string }[] = [];
-    for (const e of F.workout.exercises) {
-      let bests = bestsFromHistory(F.history, e.ref);
-      for (const s of done.filter((x) => x.exerciseId === e.ref.id)) {
-        const r = headlineRecord(detectRecords(s, e.ref, bests));
-        if (r) prs.push({ rec: r, name: e.ref.name });
-        bests = applyToBests(bests, s, e.ref);
+    for (const id of new Set(asDone.map((s) => s.exerciseId))) {
+      const ref = LIBRARY[id];
+      if (!ref) continue;
+      let bests = bestsFromHistory(F.historyWithSwaps, ref);
+      for (const s of asDone.filter((x) => x.exerciseId === id)) {
+        const r = headlineRecord(detectRecords(s, ref, bests));
+        if (r) prs.push({ rec: r, name: ref.name });
+        bests = applyToBests(bests, s, ref);
       }
     }
     // keep the best record per exercise
@@ -86,7 +91,8 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     prs: stats.prs.map((p) => ({ exercise: p.name, detail: prDetail(p.rec) })), firstName: F.client.firstName,
     lines: F.workout.exercises.map((e) => {
       const best = data.sets.filter((s) => s.exerciseId === e.ref.id && s.completedAt && s.type !== "warmup").sort((a, b) => (b.loadKg ?? 0) - (a.loadKg ?? 0))[0];
-      return { name: e.ref.name, best: best ? (e.ref.loading === "bodyweight" ? `BW × ${best.reps}` : `${fmtKg(best.loadKg ?? 0)} × ${best.reps}`) : "—" };
+      const ref = (best && LIBRARY[performedId(best)]) || e.ref;
+      return { name: ref.name, best: best ? (ref.loading === "bodyweight" ? `BW × ${best.reps}` : `${fmtKg(best.loadKg ?? 0)} × ${best.reps}`) : "—" };
     }),
   };
 

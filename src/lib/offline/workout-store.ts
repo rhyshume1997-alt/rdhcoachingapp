@@ -109,6 +109,27 @@ export function replanSession(db: RdhOfflineDB, sessionId: string, plan: Session
   });
 }
 
+/**
+ * Swap the exercise in a slot for the sets still to do (the kit's taken). Logged sets keep the
+ * exercise they were done on. Values typed for the old exercise are cleared, because 80kg on a
+ * Smith machine means nothing on dumbbells. `toId` null swaps back to the programme exercise.
+ */
+export function swapExercise(db: RdhOfflineDB, sessionId: string, slotId: string, toId: string | null) {
+  return mutate(db, sessionId, "session.swap", { slotId, toId }, (s) => {
+    const open = s.sets.filter((x) => x.exerciseId === slotId && !x.completedAt);
+    if (open.length === 0) throw new Error("Every set on this one is logged, so there's nothing left to swap");
+    const performed = toId && toId !== slotId ? toId : undefined;
+    return {
+      ...s,
+      sets: s.sets.map((x) => {
+        if (x.exerciseId !== slotId || x.completedAt) return x;
+        const { performedExerciseId: _old, ...rest } = x;
+        return { ...rest, loadKg: null, reps: null, ...(performed ? { performedExerciseId: performed } : {}) };
+      }),
+    };
+  });
+}
+
 export function setSessionNotes(db: RdhOfflineDB, sessionId: string, notes: string) {
   return mutate(db, sessionId, "session.notes", { notes }, (s) => ({ ...s, notes }));
 }

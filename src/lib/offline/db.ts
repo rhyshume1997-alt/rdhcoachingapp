@@ -78,6 +78,7 @@ export interface OfflineMedia {
 export type OutboxKind =
   | "session.start"
   | "session.replan"
+  | "session.swap"
   | "set.upsert"
   | "set.delete"
   | "session.notes"

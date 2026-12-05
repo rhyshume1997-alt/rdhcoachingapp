@@ -69,7 +69,16 @@ export interface LoggedSet {
   rpe?: number | null;
   completedAt: string | null;
   prescription?: SetPrescription;
+  /**
+   * Set when the client swapped the exercise (kit taken): the library exercise actually done.
+   * `exerciseId` stays the programme slot, so the session keeps its shape. Records and history
+   * use the performed exercise.
+   */
+  performedExerciseId?: string;
 }
+
+/** The exercise a set was actually done on. */
+export const performedId = (s: Pick<LoggedSet, "exerciseId" | "performedExerciseId">) => s.performedExerciseId ?? s.exerciseId;
 
 export interface VolumeContext {
   /** Most recent bodyweight in kg. Needed for bodyweight and assisted movements. */

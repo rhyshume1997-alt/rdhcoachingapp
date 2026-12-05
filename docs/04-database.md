@@ -23,7 +23,7 @@ Draft DDL: [`db/schema.sql`](../db/schema.sql). It is not applied anywhere. Post
 | Area | Tables | Notes |
 |---|---|---|
 | Identity | `app_user`, `coach`, `client`, `consent` (+ Better Auth tables) | `client` exists before the user accepts the invite |
-| Exercise library | `exercise`, `exercise_swap` | `loading` convention drives volume maths; `source` records licence; `cues`, `demo_url` (https only), `movement_pattern` and `is_compound` feed the workout screen and time fit |
+| Exercise library | `exercise`, `exercise_swap`, `exercise_swap_setting` | `loading` convention drives volume maths; `source` records licence; `cues`, `demo_url` (https only), `movement_pattern` and `is_compound` feed the workout screen and time fit. `movement`, `primary_muscles` and `kit` drive swaps; `exercise_swap` holds Rhys's picks in order. A swapped set is logged against the exercise done, with `substituted_from` set to the programme's |
 | Prescription | `programme` → `programme_version` → `workout_template` → `workout_exercise` → `set_prescription` | One published version per programme (partial unique index). `workout_exercise.allowed_techniques` limits rest-pause/cluster; `set_prescription.technique` holds their shape |
 | Calendar | `scheduled_day` | Training / rest / deload / off |
 | Observation | `workout_session`, `logged_set`, `processed_op`, `client_exercise_note` | Session per workout; sets snapshot prescription; `adapted_plan` keeps the short-on-time version trained; technique sets (`restpause`, `cluster`) count for volume, never records |
