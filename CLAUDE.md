@@ -27,6 +27,14 @@
 - Reminders: Rhys sets them (`/coach/automations`). At most 2 scheduled a day, never in quiet hours, nothing for paused clients, never on rest days, no streak threats, no health data in the words. Clients can't switch off check-in day. Every send has a dedupe key. The prototype sends nothing and must say so.
 - Meal plans: foods come only from `src/data/cofid-foods.json` (made by `scripts/cofid-extract.py`, never hand-edited) or label foods Rhys enters that pass `labelFoodProblems`. Client swaps stay in the same food group with grams worked out on the main macro.
 - Check-in questions and daily habits are Rhys's, set per tier in `/coach/setup`. Clients only ever get the published version for their tier. Don't hard-code questions or habits in client screens.
+- Bookings: clients only ever get busy ranges for other people's bookings, never names. Booking goes through `book_session()` (grid, hours, greyed-out times, notice, tier, weekly limit); overlaps are refused by Postgres. Greying out never cancels an existing booking.
+- Cardio counts toward Rhys's target only up to the target. No praise or bigger bars for extra; well over plan is flagged to Rhys only. No calorie-burn numbers.
+- Goals: lift goals are mapped from the client's own sets at 0.25–1% a week. Clients propose, Rhys agrees. No weight or body-fat goals (`goalProblems`, and a check in Postgres). How-often goals are capped at planned sessions.
+- Library and demos: Rhys's own content and links only, https, by tier; clients never see audience rows or drafts.
+- Payments: money and card/bank details only in Stripe (payment links on `buy.stripe.com`, the customer portal). Ending coaching is one step in the app (`giveNotice`, `give_notice()`), ends at period end, tells Rhys and can be withdrawn. Never make clients contact Rhys to end it (D-33). The prototype charges nothing and must say so.
+- Bring a friend: referrers see counts only; reward after the friend's first payment plus 14 days; no self-referrals, same card or returning clients.
+- WhatsApp is a wa.me link only. No WhatsApp Business API, and nothing health-related goes through WhatsApp.
+- Toasts (`useToast()`) confirm things the person did. They never block input.
 
 ## Design rules
 - Warm neutrals with a soft blue accent, in light (default) and dark themes. Never black and gold. Use tokens only (`--bg`, `--raise`, `--ink`, `--muted`, `--accent` for fills, `--accent-ink` for text/strokes, `--on-accent`, `--warm`, `--paper`). Blue means action or earned only. Paper for reading. Fonts are Bebas Neue and Supreme. See `docs/03-design-system.md`.
@@ -37,13 +45,15 @@
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts`, meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`, reminders and Rhys's morning list in `coaching/automations.ts`)
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts`, meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`, reminders and Rhys's morning list in `coaching/automations.ts`, bookings in `coaching/booking.ts`, cardio and goals in `engagement/{cardio,goals}.ts`, the library in `content/library.ts`, plans, payments, referrals and WhatsApp links in `business/billing.ts`)
 - `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
 - `src/components/{client,coach,motion,feedback,brand,theme}`
 - `src/prototype/library.ts`: synthetic exercise library and Rhys's starting swap picks.
 - `src/domain/coaching/roadmap.ts` (phases, aims, on-track status) and `src/domain/nutrition/{meal-plans,foods}.ts` (totals, targets, swaps, label checks). `src/prototype/plans.ts` has demo roadmaps, weekly data and Jamie's meal plan; `plans-store.ts` keeps edits in localStorage.
 - `src/prototype/from-rhys.ts`: placeholder announcements, PDFs (built by `demo-pdf.ts`), goals and timeline. `from-rhys-store.ts` keeps them in localStorage and PDFs in IndexedDB.
 - `src/prototype/coach-setup.ts`: starter tiers, questions and habits (placeholders). `setup-store.ts` keeps them in localStorage for the prototype only.
+- `src/prototype/{booking,extras,content,business,activity}-store.ts`: demo bookings, cardio and goals, library and demo links, plans/payments/referrals, and the client's done-it list, all in localStorage.
+- `docs/13-other-apps.md`: what was taken from other coaching apps and what was left out.
 - `db/schema.sql`: draft schema (not applied)
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 

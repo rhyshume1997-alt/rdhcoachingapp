@@ -55,6 +55,15 @@ The legacy app was moved to `legacy/` unchanged and is excluded from the build.
 - Notifications and emails never contain health data in their text. Rhys's reminder wording is checked for weights, kcal and macros, and placeholders come from a fixed list, so none can slip in.
 - Push subscription keys are readable only by the device's owner and the sender job. Rhys can't see them.
 
+### Payments, bookings and messaging
+- Card and bank details only ever go to Stripe (Checkout, payment links and the customer portal). The app stores Stripe ids, the brand and the last four digits, never full numbers.
+- Stripe's secret key and webhook signing secret live on the server only. Payment and invoice rows are written only by the verified webhook; clients can read their own and can't edit them.
+- The `client_reference_id` on a payment link is the client's opaque id, nothing else: Stripe says it mustn't hold anything sensitive.
+- Ending coaching goes through `give_notice()`, which changes only the caller's own subscription.
+- Other clients' bookings are never sent to a client, only busy time ranges. Rhys's notes on greyed-out times stay with Rhys.
+- WhatsApp is a link that opens the client's own WhatsApp. No messages pass through the app and nothing is sent to Meta by the app. Clients are told to keep weights, photos and check-in answers in the app. The WhatsApp Business Platform isn't used (Meta holds the keys there, data goes to the US, and health data is special category).
+- Referral rows aren't readable by clients; referrers see counts only, so nobody learns who signed up.
+
 ### Data protection (UK GDPR)
 | Requirement | How it is met |
 |---|---|

@@ -9,10 +9,14 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ProgressBar } from "@/components/motion/primitives";
 import { forClient } from "@/domain/coaching/broadcasts";
 import { goalProgress, nextSessionMilestone, strengthSinceStart, weeksBetween } from "@/domain/engagement/progress";
+import { liftAnalogy, mapLiftGoal } from "@/domain/engagement/goals";
+import { GoalChart } from "./GoalChart";
+import "./extras.css";
 import { fmtKg } from "@/domain/training/records";
 import * as F from "@/prototype/fixtures";
 import { GOALS, LIFT_HISTORY, TIMELINE } from "@/prototype/from-rhys";
 import { useFromRhys } from "@/prototype/from-rhys-store";
+import { WEEKS } from "@/prototype/plans";
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
 
 const fmtMonth = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -29,6 +33,12 @@ export function ProgressPage() {
   const lifts = Object.values(LIFT_HISTORY).map((h) => strengthSinceStart(h, F.TODAY)).filter((x) => x != null);
   const upCount = lifts.filter((l) => l.changeKg > 0).length;
   const next = nextSessionMilestone(F.client.sessionsCompleted);
+  const block = WEEKS[DEMO_CLIENT_ID] ?? [];
+  // capped at planned, so extra sessions never count for more
+  const blockDone = block.reduce((a, w) => a + Math.min(w.sessionsDone, w.sessionsPlanned), 0);
+  const blockPlanned = block.reduce((a, w) => a + w.sessionsPlanned, 0);
+  const biggest = [...lifts].sort((a, b) => b.changeKg - a.changeKg)[0];
+  const analogy = biggest ? liftAnalogy(biggest.changeKg) : null;
   const lastWin = hydrated ? forClient(data, DEMO_CLIENT_ID, setup.clientTier[DEMO_CLIENT_ID]).wins[0] : undefined;
 
   return (
@@ -52,6 +62,16 @@ export function ProgressPage() {
           <div><div className="v num accent">{upCount}/{lifts.length}</div><div className="k">main lifts up</div></div>
         </div>
       </section>
+
+      {blockPlanned > 0 && (
+        <section className="section" aria-label="This block" style={{ paddingTop: 0 }}>
+          <div className="xx-week">
+            <div className="top"><span className="label">This block so far</span><span className="t-xs muted num">{blockDone} of {blockPlanned} planned sessions</span></div>
+            <ProgressBar value={blockDone} max={blockPlanned} label="Planned sessions done this block" />
+            <div className="t-s">{blockDone / blockPlanned >= 0.9 ? "That's what turning up looks like. It's most of the work." : blockDone / blockPlanned >= 0.7 ? "Most weeks, every session. That's what moves the numbers." : "Every planned session you get in counts. Rest days never count against you."}</div>
+          </div>
+        </section>
+      )}
 
       {lastWin && (
         <>
@@ -83,6 +103,7 @@ export function ProgressPage() {
             </div>
           ))}
         </div>
+        {analogy && biggest && <p className="t-s" style={{ margin: "12px 0 0" }}><b>{biggest.name}:</b> {analogy}</p>}
         <p className="pg-how">Your best set from your first two weeks against your best from the last four. Reps count, so 8 reps at the same weight beats 6.</p>
       </section>
 
@@ -90,22 +111,28 @@ export function ProgressPage() {
       <section className="section" aria-label="Rhys's targets">
         <div className="sec-head"><span className="label">What Rhys is aiming you at</span></div>
         <div>
-          {GOALS.map((g) => {
-            const p = goalProgress(g, g.exerciseId ? LIFT_HISTORY[g.exerciseId] : undefined);
+          {GOALS.map((g, i) => {
+            const h = g.exerciseId ? LIFT_HISTORY[g.exerciseId] : undefined;
+            const m = h && g.targetKg && g.reps ? mapLiftGoal(h.points, g.targetKg, g.reps, F.TODAY) : null;
+            if (!m || !h) return null;
+            const pct = Math.round(m.journey * 100);
+            const p = goalProgress(g, h);
             return (
               <div key={g.id} className="pg-goal">
                 <div className="top">
                   <span className="d-s">{g.label}</span>
-                  <span className="t-xs muted num">{Math.round(p.pct * 100)}%</span>
+                  <span className="t-xs muted num">{m.hit ? "Done" : `${pct}% there`}</span>
                 </div>
-                <ProgressBar value={p.pct} max={1} label={g.label} />
+                <ProgressBar value={m.journey} max={1} label={`${g.label}: ${pct}% of the way from where you started`} />
+                {i === 0 && <GoalChart points={h.points} targetKg={g.targetKg!} reps={g.reps!} map={m} today={F.TODAY} label={g.label} />}
                 <div className="gs num">
-                  {p.hit ? "Done. Rhys will set the next one." : p.best ? `Best so far ${set(p.best)}${p.toGoKg ? ` · ${fmtKg(p.toGoKg)} to go` : " · reps to go"}` : "No sets logged yet"}
-                  {g.note && !p.hit ? ` · ${g.note.toLowerCase()}` : ""}
+                  {m.hit ? "Done. Rhys will set the next one." : `${p.best ? `Best so far ${set(p.best)}${p.toGoKg ? ` · ${fmtKg(p.toGoKg)} to go` : " · reps to go"} · ` : ""}At your rate, about ${fmtMonth(m.realisticBy)}`}
+                  {g.note && !m.hit ? ` · ${g.note.toLowerCase()}` : ""}
                 </div>
               </div>
             );
           })}
+          <Link href="/client/goals" className="btn btn-line" style={{ width: "100%", marginTop: 14, textDecoration: "none" }}>Your goals and the route to each</Link>
         </div>
       </section>
 

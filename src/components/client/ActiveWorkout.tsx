@@ -1,5 +1,6 @@
 "use client";
 
+import { useContent } from "@/prototype/content-store";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -164,6 +165,7 @@ type Field = "load" | "reps";
 export function ActiveWorkout() {
   const router = useRouter();
   const { emit, celebrate } = useFeedback();
+  const [content] = useContent();
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(OWNER)), []);
   const [session, setSession] = useState<OfflineSession | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -867,7 +869,7 @@ export function ActiveWorkout() {
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
-            <DemoPlayer url={cur.demo?.url} label={cur.demo?.label} name={cur.name} />
+            <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} />
             <div className="label">Cues</div>
             <ol>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ol>
             {slotSets.some((x) => !x.completedAt) && (

@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { MORE } from "./MorePage";
+import "./extras.css";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import "./from-rhys.css";
@@ -44,6 +48,14 @@ export function FromRhysPage({ open: initialOpen }: { open?: string }) {
       <section className="section fr-head">
         <div className="label accent">Your coach</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>From Rhys</h1>
+      </section>
+      <section className="section" aria-label="With Rhys" style={{ paddingBottom: 18 }}>
+        <div className="mo-grid">
+          {MORE.filter((m) => m.group === "coaching").map((m) => (
+            <Link key={m.href} href={m.href} className="mo-tile"><b>{m.title}</b><span>{m.sub}</span></Link>
+          ))}
+        </div>
+        <Link href="/client/more" className="xx-link" style={{ display: "inline-flex", alignItems: "center", marginTop: 6 }}>Everything else</Link>
       </section>
 
       {!hydrated ? <div style={{ minHeight: 400 }} /> : (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type Page = "today" | "setup" | "library" | "updates" | "plans" | "onboarding" | "automations";
+type Page = "today" | "setup" | "library" | "updates" | "plans" | "onboarding" | "automations" | "bookings" | "goals" | "content" | "business" | "integrations";
 
 // Built pages are links. The rest are shown so the shape of the workspace is clear,
 // but they're marked as not built yet rather than pretending to work.
@@ -13,6 +13,8 @@ const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: 
   { label: "Clients", count: "38" },
   { label: "Onboarding", href: "/coach/onboarding", page: "onboarding" },
   { label: "Check-ins", count: "7", hot: true },
+  { label: "Bookings", href: "/coach/bookings", page: "bookings" },
+  { label: "Goals & cardio", href: "/coach/goals", page: "goals" },
   { label: "Questions & habits", href: "/coach/setup", page: "setup" },
   { label: "Messages", count: "5", hot: true },
   { label: "Announcements & files", href: "/coach/updates", page: "updates" },
@@ -20,6 +22,9 @@ const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: 
   { label: "Programmes" },
   { label: "Roadmaps & meal plans", href: "/coach/plans", page: "plans" },
   { label: "Exercise swaps", href: "/coach/library", page: "library" },
+  { label: "Library & demos", href: "/coach/content", page: "content" },
+  { label: "Payments & referrals", href: "/coach/business", page: "business" },
+  { label: "Connections", href: "/coach/integrations", page: "integrations" },
 ];
 
 export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {

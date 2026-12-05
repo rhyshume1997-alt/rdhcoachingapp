@@ -162,5 +162,36 @@ await c.getByRole("button", { name: "Edit Check-in day" }).click(); await c.wait
 await shot(c, "45-coach-automations");
 await c.goto(`${base}/coach/automations?tab=you`, { waitUntil: "networkidle" }); await c.waitForTimeout(700);
 await shot(c, "46-coach-automations-you");
+await c.goto(`${base}/coach/bookings`, { waitUntil: "networkidle" });
+await c.evaluate(() => { for (const k of ["booking", "extras", "content", "business"]) localStorage.removeItem(`rdh:demo:${k}:v1`); }); await c.reload({ waitUntil: "networkidle" }); await c.waitForTimeout(700);
+await shot(c, "55-coach-bookings");
+for (const [u, n] of [["goals", "56-coach-goals-cardio"], ["content", "57-coach-library"], ["business", "58-coach-payments"], ["integrations", "59-coach-connections"]]) {
+  await c.goto(`${base}/coach/${u}`, { waitUntil: "networkidle" }); await c.waitForTimeout(700); await shot(c, n);
+}
+
+// booking, cardio, goals, library, payments, bring a friend (client)
+const m2 = await themed({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const q = await m2.newPage(); watch(q);
+await q.goto(`${base}/client/book`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await q.getByRole("button", { name: /, Free$/ }).first().click(); await q.waitForTimeout(400);
+await shot(q, "47-client-book");
+await q.goto(`${base}/client/cardio`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await shot(q, "48-client-cardio");
+await q.goto(`${base}/client/goals`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await q.getByRole("article", { name: "Hack squat 150kg for 8" }).scrollIntoViewIfNeeded(); await q.waitForTimeout(300);
+await shot(q, "49-client-goals");
+await q.goto(`${base}/client/progress`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await q.getByRole("region", { name: "Rhys's targets" }).scrollIntoViewIfNeeded(); await q.waitForTimeout(300);
+await shot(q, "50-client-progress-chart");
+await q.goto(`${base}/client/library`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await q.getByRole("button", { name: /Eating out without wrecking the week/ }).click(); await q.waitForTimeout(300);
+await shot(q, "51-client-library");
+await q.goto(`${base}/client/billing`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await shot(q, "52-client-payments");
+await q.goto(`${base}/client/refer`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await shot(q, "53-client-bring-a-friend");
+await q.goto(`${base}/client/more`, { waitUntil: "networkidle" }); await q.waitForTimeout(800);
+await shot(q, "54-client-more");
+await m2.close();
 await dctx.close(); await b.close();
 console.log(errs.length ? "CONSOLE ERRORS:\n" + errs.join("\n") : "no console errors");

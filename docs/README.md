@@ -16,6 +16,7 @@ Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no d
 | 09 | [Kahunas migration](09-kahunas-migration.md) | Migration strategy |
 | 10 | [Datasets and platform facts](10-datasets-and-platform-facts.md) | Licences, food data rules |
 | 11 | [Testing](11-testing.md) | QA strategy |
+| 13 | [Other coaching apps](13-other-apps.md) | What was taken from Everfit, HubFit, Trainerize, TrueCoach and 1Fit, and what was left out |
 | 12 | [Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps, meal plans](12-training-and-check-ins.md) | Features added after the Phase 0 review |
 | — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |
 
@@ -117,6 +118,20 @@ Settings (feedback: haptics/sound/motion, notifications, privacy, sign out)
 | `/login` | Sign in with Face ID or fingerprint, or an email link (demo) |
 | `/client/workout/complete` | Scroll to **What today showed**: beat last time, on course for Rhys's target, up since you started |
 | `/coach/setup` | Pick a tier, edit a question or habit, publish. Then open `/client/check-in` and `/client`: Jamie is on The Standard. Move Jamie to another tier and the habits change. **Reset demo** puts it back |
+| `/client/more` | Tap Jamie's initials on Today. Everything else lives here |
+| `/client/book` | Pick PT session, then Tue 8: taken slots say "Taken", never who. Book 07:00, then cancel it |
+| `/client/cardio` | Log a 30-minute walk. The bar stops at 100% however much is logged |
+| `/client/goals` | Jamie's goals with the route to each. Propose one; try "Lose 5kg" and see it refused |
+| `/client/progress` | "This block so far", the bag-of-cement comparison, % there and the goal chart |
+| `/client/exercises`, `/client/library` | Search an exercise and open its demo. The library only shows what's aimed at The Standard |
+| `/client/billing` | Plan and payments. **Change card or bank details** (demo), then **End my coaching** and **Keep my coaching** |
+| `/client/refer` | Jamie's code and link, and counts only |
+| `/client/message` | Message Rhys on WhatsApp (opens wa.me) and what goes where |
+| `/coach/bookings` | Grey out a slot or a day, change hours and session types, see the week |
+| `/coach/goals` | Agree Sophie's proposed goal, set cardio targets, see who's well over |
+| `/coach/content` | Add a library item for one tier; paste a demo link (try http://) |
+| `/coach/business` | Takings, fees, notices, prices and Stripe payment links per tier, bring-a-friend settings, WhatsApp |
+| `/coach/integrations` | What plugs in, and when |
 | any screen | Theme button (sun/moon) cycles System → Light → Dark |
 
 Screenshots of every screen in both themes are in [`docs/screens/`](screens/) (`*-light.png`, `*-dark.png`).

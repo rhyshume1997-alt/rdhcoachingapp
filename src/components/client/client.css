@@ -8,7 +8,7 @@
 .app-top .right{display:flex;align-items:center;gap:6px}
 .icon-btn{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-sm);color:var(--ink)}
 .icon-btn .dot{position:absolute;top:10px;right:10px;width:8px;height:8px;background:var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
-.avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--raise-2);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.avatar{text-decoration:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--raise-2);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
 
 .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:430px;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
 .tab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 0 10px;min-height:60px;color:var(--dim);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;position:relative;text-decoration:none}

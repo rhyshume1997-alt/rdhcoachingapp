@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
+import { ToastProvider } from "@/components/feedback/Toast";
 import { THEME_COLORS, themeBootScript } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body>
-        <FeedbackProvider>{children}</FeedbackProvider>
+        <FeedbackProvider><ToastProvider>{children}</ToastProvider></FeedbackProvider>
       </body>
     </html>
   );

@@ -1,0 +1,5 @@
+.toast-wrap{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top,0px));z-index:80;display:grid;justify-items:center;pointer-events:none;padding:0 12px}
+.toast{pointer-events:auto;display:flex;gap:12px;align-items:flex-start;text-align:left;max-width:420px;width:100%;padding:12px 14px;border-radius:var(--r);background:var(--ink);color:var(--bg);box-shadow:var(--shadow)}
+.toast-tick{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-size:12px;font-weight:900}
+.toast-t{display:block;font-weight:800;font-size:14.5px}
+.toast-b{display:block;font-size:13px;opacity:.82;margin-top:1px}

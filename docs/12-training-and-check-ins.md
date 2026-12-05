@@ -325,11 +325,79 @@ Rhys can switch each one off and change the days.
 
 **In the prototype nothing is sent.** The phone's permission is real and is saved, and the screen says nothing is sent yet. The client's list shows what the rules would have sent this week.
 
+## 14. Booking, cardio, goals, the library, payments and bring a friend
+
+Ideas taken from Everfit, HubFit, Trainerize, TrueCoach and 1Fit, and what was left out on purpose, are in [doc 13](13-other-apps.md).
+
+### Booking sessions (`/client/book`, `/coach/bookings`)
+Logic: `src/domain/coaching/booking.ts` (10 tests).
+- Rhys sets weekly hours and the session types. Each type has a length, how much notice it needs, a cancel window, how many a client can have a week, and which tiers can book it. The demo has a 60-minute PT session and a 20-minute video call.
+- Clients pick a day and see every slot as free, yours, taken, not available (greyed out) or too soon. A taken slot never says who has it. In Phase 1 the server only hands clients busy times (`busy_times()`), never other people's bookings.
+- Rhys can grey out one slot or a whole day, with a note only Rhys sees. Greying out never cancels a booking that's already there; Rhys sees the clash and sorts it with the client.
+- Rhys is in one place at a time, so a booking of any type takes every slot it overlaps.
+- Clients can cancel up to the cancel window. Inside it, it's a message to Rhys.
+- Two people can't book the same time. In Phase 1 Postgres refuses the second one (an exclusion constraint), so it holds even if two phones tap at once.
+
+### Cardio outside the plan (`/client/cardio`)
+Logic: `src/domain/engagement/cardio.ts`.
+- Walk, run, bike, row, swim, class, sport or other, with minutes and how hard it felt ("Easy, could chat" to "Very hard").
+- It counts toward Rhys's weekly cardio target, if there is one, up to the target. Going over earns nothing extra: the bar stops at 100% and the words stay the same.
+- Way over the target (1.5× and at least an hour more) is flagged to Rhys on `/coach/goals`, never to the client.
+- 5 to 300 minutes, no future dates, and at most a week back.
+
+### Goals and the route to each (`/client/goals`, `/coach/goals`)
+Logic: `src/domain/engagement/goals.ts` (13 tests with cardio).
+- Kinds: a lift, how often they train, an event ("feel good on holiday"), or something else.
+- Clients can propose a goal. It goes to Rhys, who agrees it (with a note) or changes it. Rhys's own goals show as set by Rhys.
+- **Lift goals are mapped from their own sets.** The app takes their best sets over the last 26 weeks (12 reps or fewer, at least 3 of them), works out how fast they're actually moving, and keeps that between 0.25% and 1% a week. With too little data it uses 0.5%. From that comes "% there", "at your rate, about March", a milestone every 4 weeks and a chart of real sets with the target and the projection. A date sooner than that rate allows is called a stretch, plainly.
+- How-often goals are capped at the planned sessions. "Train 6 days" when 4 are planned isn't accepted.
+- Event goals show the roadmap phases between now and the date.
+- **Weight goals aren't goals here.** Any goal that mentions kg, stone, weight, body fat, losing or dropping is refused (in the app and in Postgres), and the client is told weight stays between them and Rhys in the check-in. Bodyweight sits on the roadmap, where Rhys decides who sees it.
+
+### Progress, with real numbers
+`/client/progress` now opens with "This block so far" (sessions done out of planned, never above planned), a plain comparison for the biggest lift ("You've added more than a bag of cement to the bar since you started"), and "% there" for each of Rhys's targets with the chart on the first. Every number comes from logged sets.
+
+### Exercises and the library (`/client/exercises`, `/client/library`, `/coach/content`)
+Logic: `src/domain/content/library.ts`.
+- **Exercises:** search or pick a body part, then open one for the demo (on tap), the cues and their own best set.
+- **Demos:** Rhys pastes one link per exercise (`/coach/content?tab=demos`). It shows in the workout and in Exercises. Your own YouTube, Vimeo, Loom or video file; https only.
+- **Library:** short reads, videos and links in six groups (Start here, Training, Food, Mindset, Recipes, Life stuff). Each item goes to every tier or to the tiers Rhys ticks. Clients only see what's aimed at their tier and never what others get. Drafts stay hidden. The six starter items are placeholders.
+- PDFs stay in Announcements & files.
+
+### Plan & payments (`/client/billing`, `/coach/business`)
+Logic: `src/domain/business/billing.ts` (9 tests).
+- Clients see their plan, the next payment, the card or Direct Debit it comes from, and past payments.
+- **Change card or bank details** opens Stripe's own secure page (the customer portal, or Stripe Checkout for a new Direct Debit if the portal can't; see D-34). Card and bank details go to Stripe, never to the app or to Rhys. In the prototype it says nothing's connected and opens nothing.
+- **Ending coaching:** one step in the app, with an optional reason. It ends at the end of the month already paid for, Rhys is told straight away, and the client can change their mind until then. Cancel is switched off in Stripe's portal, so every ending comes through the app where Rhys sees it. Making clients message Rhys to end it isn't built; see D-33 for why.
+- Rhys's page has monthly takings, Stripe fees, failed payments, notices, every client's plan, a price and a Stripe payment link per tier (the app adds the client's id so the payment lands on the right person), and what Rhys keeps after fees on card and on Direct Debit.
+- Prices are placeholders: change them on the page.
+
+### Bring a friend (`/client/refer`)
+- Each client gets a code and a link. The friend gets 25% off their first month and the client gets 25% off one month. Rhys can change both or switch it off.
+- The client's reward is only due once the friend has paid and their 14-day cooling-off has passed.
+- Clients see counts ("2 joined, 1 reward on its way"), never names.
+- Self-referrals, the same card, and people who were clients before are blocked.
+
+### WhatsApp (`/client/message`)
+A "Message Rhys on WhatsApp" button that opens a chat with Rhys's number and "Hi Rhys, it's Jamie." typed in. It's a plain wa.me link: free, nothing to connect, no messages pass through the app. The page also says what goes where: check-ins and photos in the app, quick questions on WhatsApp. Rhys sets the number and can hide the button.
+
+### Connections (`/coach/integrations`)
+An honest list of what can plug in and when: Stripe, video links, WhatsApp, calendars, Calendly, Mailchimp, Zapier, Apple Health and Health Connect, Garmin/Fitbit/Whoop, and WhatsApp Business messages (not advised). No connect buttons until something real sits behind them.
+
+### Buttons and confirmations
+- Filled buttons have a darker bottom edge (`--accent-edge`) that flips when pressed. Outline buttons have a hairline edge that does the same. They look and feel like buttons.
+- After something's done (booked, logged, sent, notice given) a short note slides up from the bottom and goes after a few seconds. It never blocks the screen. Tapping it dismisses it.
+- Things clients did also show on their bell list.
+
+### In the prototype
+Nothing is charged, booked for real or sent. Stripe, the calendar and WhatsApp aren't connected. All of it is kept in this browser (`booking-store`, `extras-store`, `content-store`, `business-store`), and every coach page has **Reset demo**.
+
 ## What is deliberately not here yet
 
 - Coach-side review of check-ins (photo compare, previous answers side by side). Planned for phase 4 of the implementation plan.
 - Video check-ins. The `checkin_video` kind exists in the schema; upload size and cost are decided first.
-- Setting goals from the coach side. The table (`client_goal`) and the client view are built; in the prototype the goals are fixed. They'll go on the client panel in Phase 1.
+- Rhys writing a lift goal from scratch on the client panel. Clients can propose goals and Rhys agrees them on `/coach/goals`; the target numbers on Progress still come from the fixtures.
+- Real payments, the Stripe portal and webhooks, calendar sync, and uploading demo clips from a phone (Phase 1).
 - Recipes built from sourced foods, a shopping list from the plan, and clients searching foods to log. See D-9 and D-23.
 - Roadmap status feeding the coach queue ("3 clients need a look"). The logic is there; the queue is Phase 1.
 - Emailing invites from the app, and real accounts. Both need Phase 1 (Better Auth, Resend). Until then Rhys copies the link into a message.

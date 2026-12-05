@@ -8,6 +8,7 @@
 --   * Every client-owned table carries client_id for RLS and indexing.
 
 create extension if not exists citext;
+create extension if not exists btree_gist;     -- one booking at a time per coach (exclusion constraint)
 
 -- ───────────────────────── identity & access ─────────────────────────
 create type user_role as enum ('coach', 'client', 'admin');
@@ -553,17 +554,27 @@ create table from_rhys_read (                          -- what the client has op
   primary key (client_id, item_kind, item_id)
 );
 
-create table client_goal (                             -- targets Rhys sets, e.g. "Incline Smith 85kg for 6"
+create table client_goal (                             -- Rhys's targets, and goals clients propose for Rhys to agree
   id              uuid primary key,
   client_id       uuid not null references client(id),
+  kind            text not null default 'lift' check (kind in ('lift', 'consistency', 'event', 'other')),
+  set_by          text not null default 'coach' check (set_by in ('coach', 'client')),
+  status          text not null default 'agreed' check (status in ('proposed', 'agreed')),
   label           text not null check (length(label) between 1 and 80),
+  why             text check (length(why) <= 160),
   exercise_id     uuid references exercise(id),
   target_kg       numeric(6,2) check (target_kg is null or target_kg > 0),
   reps            int check (reps is null or reps between 1 and 30),
+  per_week        int check (per_week between 1 and 7),
+  by_date         date,
   note            text,
+  rhys_note       text check (length(rhys_note) <= 200),
   set_at          timestamptz not null default now(),
   hit_at          timestamptz,
-  archived_at     timestamptz
+  archived_at     timestamptz,
+  -- weight goals live on Rhys's roadmap only, never in a goal (the app checks this too)
+  check (kind = 'lift' or label !~* '(\d\s*(kg|lbs?|st)\y|\y(stone|weigh|weight|body ?fat|lose|lost|drop)\y)'),
+  check (set_by = 'coach' or kind <> 'lift' or (target_kg is not null and reps is not null))
 );
 
 -- ───────────────────────── audit ─────────────────────────
@@ -898,3 +909,323 @@ $$;
 --       policy for insert/update/delete: with check (app_role() = 'coach' and can_access_client(client_id))
 --   * clients only see programme/nutrition versions with status = 'published' or 'superseded'
 --   * audit_log: insert only for app_rw, select only for coach on own clients; no update/delete grants
+
+-- ═════════════════ Bookings, cardio, goals, content, payments, referrals (draft, 2026-12-05) ═════════════════
+-- These tables use the policies below, not the generic client_id policy.
+
+-- Bookings. Rhys sets types, hours and greyed-out blocks. Clients never read blocks (the note is Rhys's)
+-- or other clients' bookings: busy_times() gives them time ranges only. Clients book and cancel only
+-- through book_session() and cancel_booking(), which apply Rhys's rules. One booking at a time per coach.
+create table session_type (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  name            text not null check (length(name) between 1 and 40),
+  minutes         int not null check (minutes between 10 and 180),
+  location        text not null default '' check (length(location) <= 80),
+  notice_hours    int not null default 12 check (notice_hours between 0 and 168),
+  cancel_hours    int not null default 24 check (cancel_hours between 0 and 168),
+  per_week        int not null default 2 check (per_week between 1 and 14),
+  enabled         boolean not null default true
+);
+create table session_type_tier (                        -- no rows means every tier can book it
+  session_type_id uuid not null references session_type(id) on delete cascade,
+  tier_id         uuid not null references coaching_tier(id),
+  primary key (session_type_id, tier_id)
+);
+create table coach_hours (                              -- weekday 1 = Monday, local time Europe/London
+  coach_id        uuid not null references coach(user_id),
+  weekday         int not null check (weekday between 1 and 7),
+  opens           time not null,
+  closes          time not null check (closes > opens),
+  primary key (coach_id, weekday, opens)
+);
+create table coach_block (                              -- greyed out; no times means the whole day
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  day             date not null,
+  from_time       time,
+  to_time         time,
+  note            text check (length(note) <= 80),
+  check ((from_time is null) = (to_time is null)),
+  check (to_time is null or to_time > from_time)
+);
+create table booking (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  client_id       uuid not null references client(id),
+  session_type_id uuid not null references session_type(id),
+  starts_at       timestamptz not null,
+  ends_at         timestamptz not null check (ends_at > starts_at),
+  status          text not null default 'booked' check (status in ('booked', 'cancelled')),
+  cancelled_by    text check (cancelled_by in ('client', 'coach')),
+  created_at      timestamptz not null default now(),
+  exclude using gist (coach_id with =, tstzrange(starts_at, ends_at) with &&) where (status = 'booked')
+);
+create index booking_coach_time on booking (coach_id, starts_at);
+
+-- Extra cardio a client does outside the plan. Rhys's weekly number is in cardio_target.
+create table cardio_entry (
+  id              uuid primary key,
+  client_id       uuid not null references client(id),
+  day             date not null,
+  kind            text not null check (kind in ('walk', 'run', 'bike', 'row', 'swim', 'class', 'sport', 'other')),
+  minutes         int not null check (minutes between 5 and 300),
+  distance_km     numeric(5,2) check (distance_km is null or (distance_km > 0 and distance_km <= 200)),
+  effort          text not null check (effort in ('easy', 'steady', 'hard')),
+  note            text check (length(note) <= 120),
+  created_at      timestamptz not null default now()
+);
+create table cardio_target (
+  client_id       uuid primary key references client(id),
+  minutes_per_week int not null check (minutes_per_week between 0 and 1000),
+  set_at          timestamptz not null default now()
+);
+
+-- Rhys's library. No audience rows means every tier. Links are https only; videos play in the platform's player.
+create table content_item (
+  id              uuid primary key,
+  coach_id        uuid not null references coach(user_id),
+  title           text not null check (length(title) between 1 and 80),
+  kind            text not null check (kind in ('video', 'read', 'link')),
+  category        text not null check (category in ('Start here', 'Training', 'Food', 'Mindset', 'Recipes', 'Life stuff')),
+  url             text check (url is null or url like 'https://%'),
+  body            text check (length(body) <= 5000),
+  summary         text check (length(summary) <= 120),
+  minutes         int check (minutes between 1 and 120),
+  published       boolean not null default false,
+  added_at        timestamptz not null default now(),
+  check ((kind = 'read') = (body is not null)),
+  check (kind = 'read' or url is not null)
+);
+create table content_audience (
+  content_id      uuid not null references content_item(id) on delete cascade,
+  tier_id         uuid not null references coaching_tier(id),
+  primary key (content_id, tier_id)
+);
+create table exercise_demo (                            -- Rhys's own demo link per exercise
+  coach_id        uuid not null references coach(user_id),
+  exercise_id     uuid not null references exercise(id),
+  url             text not null check (url like 'https://%'),
+  primary key (coach_id, exercise_id)
+);
+
+-- Payments. Stripe holds the money and the card and bank details; these rows mirror ids and statuses
+-- from Stripe webhooks and are written only by the webhook role, never by app_rw.
+create table billing_customer (
+  client_id       uuid primary key references client(id),
+  stripe_customer_id text not null unique check (stripe_customer_id like 'cus_%')
+);
+create table subscription_mirror (
+  client_id       uuid primary key references client(id),
+  stripe_subscription_id text not null unique check (stripe_subscription_id like 'sub_%'),
+  tier_id         uuid references coaching_tier(id),
+  amount_pence    int not null check (amount_pence >= 0),
+  status          text not null check (status in ('active', 'past_due', 'ending', 'paused', 'ended')),
+  current_period_end date not null,
+  method_kind     text check (method_kind in ('card', 'bacs')),
+  method_last4    text check (method_last4 ~ '^\d{4}$'),
+  ends_on         date,
+  notice_given_at timestamptz,
+  end_reason      text check (length(end_reason) <= 60),
+  updated_at      timestamptz not null default now()
+);
+create table invoice_mirror (
+  id              text primary key check (id like 'in_%'),
+  client_id       uuid not null references client(id),
+  issued_on       date not null,
+  amount_pence    int not null check (amount_pence >= 0),
+  status          text not null check (status in ('paid', 'failed', 'refunded'))
+);
+create table payment_link (                             -- Stripe Payment Links per tier; the app adds client_reference_id
+  coach_id        uuid not null references coach(user_id),
+  tier_id         uuid not null references coaching_tier(id),
+  url             text not null check (url like 'https://buy.stripe.com/%'),
+  primary key (coach_id, tier_id)
+);
+create table coach_contact (                            -- WhatsApp click-to-chat; a UK mobile, digits only
+  coach_id        uuid primary key references coach(user_id),
+  whatsapp        text check (whatsapp ~ '^447\d{9}$'),
+  whatsapp_on     boolean not null default false
+);
+
+-- Bring a friend. The friend's Stripe promotion code gives their discount; the referrer's comes off
+-- once the friend's first payment has cleared and 14 days have passed. Referrers see counts, never who.
+create table referral_offer (
+  coach_id        uuid primary key references coach(user_id),
+  enabled         boolean not null default false,
+  friend_percent_off   int not null default 25 check (friend_percent_off between 0 and 50),
+  referrer_percent_off int not null default 25 check (referrer_percent_off between 0 and 100)
+);
+create table referral_code (
+  client_id       uuid primary key references client(id),
+  code            text not null unique check (code ~ '^[A-Z]{1,8}[0-9]{3}$'),
+  stripe_promotion_code_id text unique check (stripe_promotion_code_id like 'promo_%')
+);
+create table referral (
+  id              uuid primary key,
+  referrer_client_id uuid not null references client(id),
+  friend_client_id   uuid not null unique references client(id),   -- one referral per friend, ever
+  status          text not null check (status in ('joined', 'paid', 'rewarded', 'blocked')),
+  blocked_reason  text check (blocked_reason in ('self', 'same_card', 'returning_client')),
+  joined_at       timestamptz not null default now(),
+  paid_at         timestamptz,
+  rewarded_at     timestamptz,
+  check (referrer_client_id <> friend_client_id)
+);
+
+-- Policies
+alter table session_type enable row level security;      alter table session_type force row level security;
+create policy st_coach on session_type using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy st_client_read on session_type for select using (enabled and coach_id = (select coach_id from my_client()));
+alter table session_type_tier enable row level security; alter table session_type_tier force row level security;
+create policy stt_coach on session_type_tier
+  using (exists (select 1 from session_type t where t.id = session_type_id and is_my_coach_row(t.coach_id)))
+  with check (exists (select 1 from session_type t where t.id = session_type_id and is_my_coach_row(t.coach_id)) and owns_tier(tier_id));
+alter table coach_hours enable row level security;       alter table coach_hours force row level security;
+create policy ch_coach on coach_hours using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy ch_client_read on coach_hours for select using (coach_id = (select coach_id from my_client()));
+alter table coach_block enable row level security;       alter table coach_block force row level security;
+create policy cb_coach on coach_block using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+alter table booking enable row level security;           alter table booking force row level security;
+create policy bk_coach on booking using (is_my_coach_row(coach_id) and can_access_client(client_id))
+  with check (is_my_coach_row(coach_id) and can_access_client(client_id));
+create policy bk_client_read on booking for select using (app_role() = 'client' and can_access_client(client_id));
+-- no client insert/update policy: book_session() and cancel_booking() below
+
+-- Busy time for the caller's coach, as ranges only: no names, no ids, no notes.
+create or replace function busy_times(from_ts timestamptz, to_ts timestamptz) returns setof tstzrange language sql stable
+  security definer set search_path = public as $$
+  select tstzrange(b.starts_at, b.ends_at) from booking b, my_client() c
+   where b.coach_id = c.coach_id and b.status = 'booked' and b.starts_at < to_ts and b.ends_at > from_ts
+  union all
+  select tstzrange((k.day + coalesce(k.from_time, '00:00')) at time zone 'Europe/London',
+                   case when k.to_time is null then (k.day + 1)::timestamp at time zone 'Europe/London'
+                        else (k.day + k.to_time) at time zone 'Europe/London' end)
+    from coach_block k, my_client() c
+   where k.coach_id = c.coach_id and k.day between (from_ts at time zone 'Europe/London')::date and (to_ts at time zone 'Europe/London')::date
+$$;
+
+create or replace function book_session(type_id uuid, start_at timestamptz, new_id uuid) returns text language plpgsql volatile
+  security definer set search_path = public as $$
+declare
+  c client; t session_type; local_start timestamp; end_at timestamptz; wk_start date;
+begin
+  select * into c from my_client();
+  if c.id is null then return 'not_a_client'; end if;
+  select * into t from session_type where id = type_id and coach_id = c.coach_id and enabled;
+  if t.id is null then return 'no_such_type'; end if;
+  if exists (select 1 from session_type_tier x where x.session_type_id = t.id)
+     and not exists (select 1 from session_type_tier x where x.session_type_id = t.id and x.tier_id = c.tier_id) then return 'not_on_plan'; end if;
+  if start_at < now() + make_interval(hours => t.notice_hours) then return 'too_soon'; end if;
+  local_start := start_at at time zone 'Europe/London';
+  end_at := start_at + make_interval(mins => t.minutes);
+  if not exists (select 1 from coach_hours h where h.coach_id = c.coach_id and h.weekday = extract(isodow from local_start)
+                 and local_start::time >= h.opens and (local_start + make_interval(mins => t.minutes))::time <= h.closes
+                 and mod(extract(epoch from (local_start::time - h.opens))::int / 60, t.minutes) = 0) then return 'not_a_slot'; end if;
+  if exists (select 1 from busy_times(start_at, end_at) r where r && tstzrange(start_at, end_at)) then return 'taken'; end if;
+  wk_start := local_start::date - (extract(isodow from local_start)::int - 1);
+  if (select count(*) from booking b where b.client_id = c.id and b.session_type_id = t.id and b.status = 'booked'
+        and (b.starts_at at time zone 'Europe/London')::date between wk_start and wk_start + 6) >= t.per_week then return 'week_full'; end if;
+  insert into booking (id, coach_id, client_id, session_type_id, starts_at, ends_at) values (new_id, c.coach_id, c.id, t.id, start_at, end_at);
+  return 'booked';
+exception when exclusion_violation then return 'taken';
+end $$;
+
+create or replace function cancel_booking(bid uuid) returns text language plpgsql volatile
+  security definer set search_path = public as $$
+declare b booking; t session_type;
+begin
+  select bk.* into b from booking bk, my_client() c where bk.id = bid and bk.client_id = c.id and bk.status = 'booked';
+  if b.id is null then return 'not_found'; end if;
+  select * into t from session_type where id = b.session_type_id;
+  if b.starts_at < now() + make_interval(hours => t.cancel_hours) then return 'message_rhys'; end if;
+  update booking set status = 'cancelled', cancelled_by = 'client' where id = b.id;
+  return 'cancelled';
+end $$;
+
+alter table cardio_entry enable row level security;      alter table cardio_entry force row level security;
+create policy ce_client on cardio_entry using (app_role() = 'client' and can_access_client(client_id))
+  with check (app_role() = 'client' and can_access_client(client_id) and day between current_date - 7 and current_date);
+create policy ce_coach_read on cardio_entry for select using (app_role() = 'coach' and can_access_client(client_id));
+alter table cardio_target enable row level security;     alter table cardio_target force row level security;
+create policy ct_coach on cardio_target using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy ct_client_read on cardio_target for select using (can_access_client(client_id));
+
+alter table client_goal enable row level security;       alter table client_goal force row level security;
+create policy cg_coach on client_goal using (app_role() = 'coach' and can_access_client(client_id))
+  with check (app_role() = 'coach' and can_access_client(client_id));
+create policy cg_client_read on client_goal for select using (app_role() = 'client' and can_access_client(client_id));
+create policy cg_client_propose on client_goal for insert
+  with check (app_role() = 'client' and can_access_client(client_id) and set_by = 'client' and status = 'proposed' and rhys_note is null);
+create policy cg_client_withdraw on client_goal for delete
+  using (app_role() = 'client' and can_access_client(client_id) and set_by = 'client' and status = 'proposed');
+
+create or replace function content_reaches_me(cid uuid) returns boolean language sql stable
+  security definer set search_path = public as $$
+  select exists (
+    select 1 from content_item i, my_client() c
+    where i.id = cid and i.published and i.coach_id = c.coach_id
+      and (not exists (select 1 from content_audience a where a.content_id = i.id)
+           or exists (select 1 from content_audience a where a.content_id = i.id and a.tier_id = c.tier_id))
+  )
+$$;
+alter table content_item enable row level security;      alter table content_item force row level security;
+create policy ci_coach on content_item using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy ci_client_read on content_item for select using (content_reaches_me(id));
+alter table content_audience enable row level security;  alter table content_audience force row level security;
+create policy ca_coach on content_audience
+  using (exists (select 1 from content_item i where i.id = content_id and is_my_coach_row(i.coach_id)))
+  with check (exists (select 1 from content_item i where i.id = content_id and is_my_coach_row(i.coach_id)) and owns_tier(tier_id));
+alter table exercise_demo enable row level security;     alter table exercise_demo force row level security;
+create policy ed_coach on exercise_demo using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy ed_client_read on exercise_demo for select using (coach_id = (select coach_id from my_client()));
+
+-- Payments: read-only to app_rw. Clients read their own; Rhys reads every client's. Ending is give_notice().
+alter table billing_customer enable row level security;  alter table billing_customer force row level security;
+create policy bc_read on billing_customer for select using (can_access_client(client_id));
+alter table subscription_mirror enable row level security; alter table subscription_mirror force row level security;
+create policy sm_read on subscription_mirror for select using (can_access_client(client_id));
+alter table invoice_mirror enable row level security;    alter table invoice_mirror force row level security;
+create policy im_read on invoice_mirror for select using (can_access_client(client_id));
+alter table payment_link enable row level security;      alter table payment_link force row level security;
+create policy pl_coach on payment_link using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id) and owns_tier(tier_id));
+alter table coach_contact enable row level security;     alter table coach_contact force row level security;
+create policy cc_coach on coach_contact using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy cc_client_read on coach_contact for select using (coach_id = (select coach_id from my_client()));
+
+-- One step: ends at the end of the paid period. The webhook job then sets cancel_at_period_end in Stripe
+-- and emails the confirmation; Rhys gets a notification.
+create or replace function give_notice(reason text) returns date language sql volatile
+  security definer set search_path = public as $$
+  update subscription_mirror s set status = 'ending', ends_on = s.current_period_end, notice_given_at = now(),
+         end_reason = left(reason, 60), updated_at = now()
+   from my_client() c where s.client_id = c.id and s.status in ('active', 'past_due', 'paused')
+  returning s.ends_on
+$$;
+create or replace function withdraw_notice() returns boolean language sql volatile
+  security definer set search_path = public as $$
+  with u as (update subscription_mirror s set status = 'active', ends_on = null, notice_given_at = null, end_reason = null, updated_at = now()
+              from my_client() c where s.client_id = c.id and s.status = 'ending' and s.ends_on >= current_date returning 1)
+  select exists (select 1 from u)
+$$;
+
+alter table referral_offer enable row level security;    alter table referral_offer force row level security;
+create policy ro_coach on referral_offer using (is_my_coach_row(coach_id)) with check (is_my_coach_row(coach_id));
+create policy ro_client_read on referral_offer for select using (coach_id = (select coach_id from my_client()));
+alter table referral_code enable row level security;     alter table referral_code force row level security;
+create policy rc_read on referral_code for select using (can_access_client(client_id));
+alter table referral enable row level security;          alter table referral force row level security;
+create policy rf_coach_read on referral for select using (app_role() = 'coach' and can_access_client(referrer_client_id));
+-- no client policy on referral: a referrer gets counts only
+create or replace function my_referral_counts(out joined int, out paid int, out rewarded int) language sql stable
+  security definer set search_path = public as $$
+  select count(*)::int, count(*) filter (where r.status in ('paid', 'rewarded'))::int, count(*) filter (where r.status = 'rewarded')::int
+    from referral r, my_client() c where r.referrer_client_id = c.id and r.status <> 'blocked'
+$$;
+-- Bookings, cardio, goals, content, payments and referral policies verified 2026-12-05 on PGlite (55 checks):
+-- clients book and cancel only through the functions (notice, hours, slot grid, blocks, weekly limit, tier, cancel
+-- window all enforced), see busy time as bare ranges, never another client's booking or Rhys's block notes; no double
+-- booking even for Rhys; cardio only for themselves and up to 7 days back, never a target; goals proposed, never
+-- self-approved, no weight goals; content by tier with audience rows hidden; payment rows read-only except the one-step
+-- notice and its withdrawal; Stripe-only payment links; referrers see counts, never names; no self or repeat referrals.

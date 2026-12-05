@@ -15,6 +15,7 @@ import { useFromRhys } from "@/prototype/from-rhys-store";
 import { useOnboarding } from "@/prototype/onboarding-store";
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
 import { createDemoStore } from "@/prototype/demo-store";
+import { useActivity } from "@/prototype/activity-store";
 
 const LABEL: Record<ClientAutomationId, string> = {
   checkin_eve: "The night before check-in",
@@ -74,6 +75,11 @@ const VIA = { push: "Notification", email: "Email", inbox: "In the app" } as con
 
 export function Reminders() {
   const { sent, ready, autos, prefs } = useSent();
+  const [acts] = useActivity();
+  const items = [
+    ...sent.map((r) => ({ key: r.key, title: r.title, body: r.body, sentAt: r.sentAt, via: VIA[r.channel] })),
+    ...acts.map((a) => ({ key: a.id, title: a.title, body: a.body, sentAt: a.at, via: "Confirmation" })),
+  ].sort((a, b) => b.sentAt.localeCompare(a.sentAt));
   const [, setPrefs] = useReminderPrefs();
   const [, setSeen] = seenStore.useStore();
   const { emit } = useFeedback();
@@ -105,15 +111,15 @@ export function Reminders() {
       <div className="sec-gap" />
       <section className="section" aria-label="Sent to you">
         <div className="sec-head"><span className="label">Sent to you</span><span className="t-xs dim">Last 3 days</span></div>
-        {!ready ? <div style={{ minHeight: 120 }} /> : sent.length === 0 ? (
+        {!ready ? <div style={{ minHeight: 120 }} /> : items.length === 0 ? (
           <p className="fr-empty">Nothing yet. They&apos;ll show here when something&apos;s due.</p>
         ) : (
           <ul className="rm-list">
-            {sent.map((r) => (
+            {items.map((r) => (
               <li key={r.key}>
                 <div className="rm-t">{r.title}</div>
                 <div className="rm-b">{r.body}</div>
-                <div className="t-xs dim">{when(r.sentAt)} · {VIA[r.channel]}</div>
+                <div className="t-xs dim">{when(r.sentAt)} · {r.via}</div>
               </li>
             ))}
           </ul>

@@ -93,6 +93,13 @@ Every text pair meets WCAG AA (4.5:1) in both themes.
 - Blue is used only for the target or the latest value.
 - Missing days show as hollow markers, never interpolated silently.
 - The 7-day average is shown only when 4 of 7 days have data.
+- Goal charts plot real logged sets (converted to the goal's reps), a dashed line for the target and a dotted line for the projection. The projection never runs faster than 1% a week. Each chart has a text label for screen readers.
+- Percentages are capped at 100%. Doing more than planned never makes a bar longer.
+- Comparisons use everyday things ("about a bag of cement") and round down, never up.
+
+### Buttons and confirmations
+- Buttons should look pressable. `btn-accent` has a darker bottom edge (`--accent-edge`) that moves to the top when pressed; `btn-line` does the same with a hairline. No shadows beyond that, no gradients.
+- After something's done, a toast (`useToast()`) slides up with a short title and one line, and goes after a few seconds. It never blocks input and tapping dismisses it. Use it for things the person did (booked, logged, sent), not for marketing.
 
 ## Motion system (implemented in `src/lib/motion/tokens.ts`)
 
@@ -162,6 +169,8 @@ Write it the way Rhys talks to clients in email: plain, short, British, a bit dr
 
 ## Component inventory (prototype)
 - **Buttons:** `btn-accent`, `btn-line`, `btn-ghost`, sizes `lg` and `block`
+- **Feedback:** `ToastProvider` / `useToast()` (done-it confirmations)
+- **Charts:** `GoalChart` (real sets, target, projection)
 - **Chips:** accent, solid, attention, calm
 - **Theme:** `ThemeToggle` (compact icon button or System/Light/Dark segmented control)
 - **Primitives:** `Pressable`, `AnimatedNumber`, `ProgressBar`, `DrawnCheck`, `Ring`

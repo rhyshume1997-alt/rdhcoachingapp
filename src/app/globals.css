@@ -27,6 +27,7 @@
   /* soft blue: --accent for fills, --accent-ink for text/strokes on the page */
   --accent:#6A93D5;
   --accent-hi:#7DA2DC;
+  --accent-edge:#4E77BA;   /* the pressable bottom edge of a filled button */
   --accent-ink:#3A62A6;
   --accent-wash:rgba(106,147,213,.14);
   --accent-wash-2:rgba(106,147,213,.24);
@@ -81,6 +82,7 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
   --accent:#8FB1E6;
   --accent-hi:#A3C0EC;
+  --accent-edge:#5F86C4;
   --accent-ink:#A6C3EF;
   --accent-wash:rgba(143,177,230,.13);
   --accent-wash-2:rgba(143,177,230,.22);
@@ -135,10 +137,14 @@ input,textarea{caret-color:var(--accent-ink)}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:var(--r-sm);font-weight:700;font-size:15.5px;letter-spacing:.005em;user-select:none;-webkit-user-select:none;touch-action:manipulation;will-change:transform;white-space:nowrap}
-.btn-accent{background:var(--accent);color:var(--on-accent)}
+/* Buttons look like buttons: a solid 2px bottom edge in a deeper shade (no gradients, no glow).
+   Pressing takes the edge away and Pressable settles the button, so it feels pushed in. */
+.btn-accent{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
 .btn-accent:hover{background:var(--accent-hi)}
-.btn-line{border:1px solid var(--line-3);color:var(--ink)}
+.btn-accent:active{box-shadow:inset 0 2px 0 var(--accent-edge)}
+.btn-line{border:1px solid var(--line-3);color:var(--ink);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2)}
 .btn-line:hover{border-color:var(--ink)}
+.btn-line:active{box-shadow:inset 0 2px 0 var(--line-2);background:var(--raise-2)}
 .btn-ghost{color:var(--muted)}
 .btn-ghost:hover{color:var(--ink)}
 .btn-lg{min-height:var(--tap-lg);font-size:17px;padding:0 24px}

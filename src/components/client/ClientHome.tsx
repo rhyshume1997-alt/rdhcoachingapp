@@ -73,7 +73,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
           <ThemeToggle compact />
           <BellButton />
           <FromRhysButton />
-          <div className="avatar" aria-label="Jamie Reid">JR</div>
+          <Link href="/client/more" className="avatar" aria-label="Jamie Reid: more">JR</Link>
         </div>
       </header>
 
