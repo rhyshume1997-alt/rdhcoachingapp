@@ -1,4 +1,4 @@
-import { CheckIn } from "@/components/client/CheckIn";
+import { CheckIn } from "@/components/client/CheckInDemo";
 
 export const metadata = { title: "Check-in" };
 

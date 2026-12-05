@@ -11,11 +11,7 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/offline/db";
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
-import { DEMO_OWNER } from "@/prototype/demo";
-import * as F from "@/prototype/fixtures";
-import { DEMO_WEEK } from "@/prototype/coach-setup";
-import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
-import { DAY_LONG, planForClient, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
+import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
 import { QuestionField } from "@/components/checkin/QuestionField";
 
 const MAX_EDGE = 1600;
@@ -39,27 +35,22 @@ async function prepareImage(file: File): Promise<{ blob: Blob; width: number; he
   return { blob, width: w, height: h };
 }
 
-export function CheckIn() {
-  const [setup, , hydrated] = useCoachSetup();
-  const plan = hydrated ? planForClient(setup, DEMO_CLIENT_ID) : null;
-  if (!hydrated) return <ClientShell active="today" hideTabs><div /></ClientShell>;
-  if (!plan?.checkin) {
-    return (
-      <ClientShell active="today" hideTabs>
-        <div className="ci ci-done">
-          <h1 className="d-l" style={{ margin: "0 0 10px" }}>No check-in yet</h1>
-          <p className="t-s muted">Rhys hasn&apos;t set your check-in yet. It&apos;ll show up here when it&apos;s ready.</p>
-          <Link href="/client" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none", marginTop: 18 }}>Back to today</Link>
-        </div>
-      </ClientShell>
-    );
-  }
-  return <CheckInForm published={plan.checkin.body} version={plan.checkin.version} tierId={plan.tier.id} />;
+export interface CheckInFormProps {
+  published: CheckinTemplate;
+  version: number;
+  /** the published version's id (live) or a demo key */
+  formId: string;
+  ownerKey: string;
+  dueOn: string;
+  /** numbers the app already knows (weekly averages), to prefill "prefillFrom" questions */
+  prefill: Partial<Record<string, number | null>>;
+  todayHref: string;
+  demo?: boolean;
 }
 
-function CheckInForm({ published, version, tierId }: { published: CheckinTemplate; version: number; tierId: string }) {
+export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false }: CheckInFormProps) {
   const { emit } = useFeedback();
-  const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(DEMO_OWNER)), []);
+  const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(ownerKey)), [ownerKey]);
   const [c, setC] = useState<OfflineCheckin | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
@@ -76,8 +67,8 @@ function CheckInForm({ published, version, tierId }: { published: CheckinTemplat
     let alive = true;
     (async () => {
       const prefill: Record<string, CheckinAnswer> = {};
-      for (const q of published.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) prefill[q.id] = DEMO_WEEK[q.prefillFrom];
-      const draft = await getOrCreateDraft(db, { formId: `checkin:${tierId}`, formVersion: version, form: published, dueOn: F.checkIn.dueDate, prefill });
+      for (const q of published.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom && known[q.prefillFrom] != null) prefill[q.id] = known[q.prefillFrom]!;
+      const draft = await getOrCreateDraft(db, { formId, formVersion: version, form: published, dueOn, prefill });
       const map: Record<string, string> = {};
       for (const m of draft.media) {
         const rec = await db.media.get(m.id);
@@ -86,7 +77,7 @@ function CheckInForm({ published, version, tierId }: { published: CheckinTemplat
       if (alive) { latest.current = draft; setC(draft); setUrls(map); }
     })();
     return () => { alive = false; };
-  }, [db, published, version, tierId]);
+  }, [db, published, version, formId, dueOn, known]);
 
   // a started check-in keeps the questions it opened with, even if Rhys publishes new ones
   const form = (c?.form as CheckinTemplate | undefined) ?? published;
@@ -199,7 +190,7 @@ function CheckInForm({ published, version, tierId }: { published: CheckinTemplat
     location.reload();
   };
 
-  const proto = (
+  const proto = !demo ? null : (
     <>
       <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout", label: "Workout →" }, { href: "/coach", label: "Coach workspace →" }]} />
       <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>Reset demo check-in</button>
@@ -220,14 +211,14 @@ function CheckInForm({ published, version, tierId }: { published: CheckinTemplat
           </motion.div>
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
-          <p className="t-s muted" style={{ margin: 0 }}>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</p>
+          <p className="t-s muted" style={{ margin: 0 }}>{demo ? <>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</> : <>Rhys will go through it and reply. You&apos;ll see the reply on Today.</>}</p>
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>
             <div><b className="num">{photos}</b><span>{photos === 1 ? "progress photo" : "progress photos"}</span></div>
             <div><b className="num">{extras}</b><span>{extras === 1 ? "other image" : "other images"}</span></div>
           </div>
           <p className="t-xs dim">Saved on your phone. If you&apos;re offline it&apos;ll send when you&apos;re back.</p>
-          <Link href="/client" className="btn btn-accent btn-lg btn-block" style={{ textDecoration: "none", marginTop: 18 }}>Back to today</Link>
+          <Link href={todayHref} className="btn btn-accent btn-lg btn-block" style={{ textDecoration: "none", marginTop: 18 }}>Back to today</Link>
         </div>
       </ClientShell>
     );
@@ -238,7 +229,7 @@ function CheckInForm({ published, version, tierId }: { published: CheckinTemplat
       {proto}
       <div className="ci">
         <header className="ci-top">
-          <Link href="/client" className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href={todayHref} className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>

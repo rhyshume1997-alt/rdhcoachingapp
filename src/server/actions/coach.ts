@@ -1,0 +1,88 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { CoachSetup } from "@/domain/coaching/plans";
+import type { ProgrammeBody } from "@/domain/coaching/programme";
+import { endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
+import { appUrl, isLive } from "../env";
+import {
+  createClient, discardProgrammeDraft, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
+  type ClientStatus, type ExerciseInput, type Targets,
+} from "../live/coach";
+
+const rhys = async () => {
+  if (!isLive()) throw new Error("live mode only");
+  const s = await requireCoach();
+  return { userId: s.userId, role: "coach" as const };
+};
+const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").slice(0, max);
+
+export async function createClientAction(_: { error?: string }, f: FormData): Promise<{ error?: string }> {
+  const r = await createClient(await rhys(), { name: str(f, "name", 60), email: str(f, "email"), tierId: str(f, "tierId", 40) || null });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/rhys");
+  redirect(`/rhys/clients/${r.id}`);
+}
+
+export async function updateClientAction(id: string, patch: { name?: string; email?: string; tierId?: string; status?: ClientStatus }) {
+  const who = await rhys();
+  const r = await updateClient(who, id, patch);
+  if (r.ok && patch.status === "archived") await endClientSessions(who, id);
+  revalidatePath(`/rhys/clients/${id}`);
+  revalidatePath("/rhys");
+  return r;
+}
+
+export async function inviteAction(id: string): Promise<{ link?: string; error?: string }> {
+  const r = await makeInvite(await rhys(), id);
+  revalidatePath(`/rhys/clients/${id}`);
+  return r.ok ? { link: `${appUrl()}/invite/${r.token}` } : { error: r.error };
+}
+
+export async function codeAction(id: string): Promise<{ code?: string; error?: string }> {
+  const r = await makeCodeForClient(await rhys(), id);
+  return r.ok ? { code: r.code } : { error: r.error };
+}
+
+export async function signOutClientAction(id: string): Promise<{ ok: boolean }> {
+  await endClientSessions(await rhys(), id);
+  return { ok: true };
+}
+
+export async function saveProgrammeAction(id: string, body: ProgrammeBody, publish: boolean, note: string) {
+  const r = await saveProgramme(await rhys(), id, body, publish, note);
+  revalidatePath(`/rhys/clients/${id}`);
+  return r;
+}
+
+export async function discardDraftAction(id: string) {
+  await discardProgrammeDraft(await rhys(), id);
+  revalidatePath(`/rhys/clients/${id}/programme`);
+}
+
+export async function saveTargetsAction(id: string, t: Targets, note: string) {
+  const r = await saveTargets(await rhys(), id, t, note);
+  revalidatePath(`/rhys/clients/${id}`);
+  return r;
+}
+
+export async function replyAction(checkinId: string, text: string, clientId: string) {
+  const r = await replyToCheckin(await rhys(), checkinId, text);
+  revalidatePath(`/rhys/clients/${clientId}`);
+  revalidatePath("/rhys/check-ins");
+  revalidatePath("/rhys");
+  return r;
+}
+
+export async function saveSetupAction(next: CoachSetup) {
+  const r = await saveSetup(await rhys(), next);
+  revalidatePath("/rhys/setup");
+  return r;
+}
+
+export async function saveExerciseAction(e: ExerciseInput) {
+  const r = await saveExercise(await rhys(), e);
+  revalidatePath("/rhys/exercises");
+  return r;
+}

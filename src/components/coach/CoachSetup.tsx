@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import "./coach.css";
 import "@/components/client/checkin.css";
 import "./setup.css";
@@ -17,33 +17,94 @@ import {
   PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, working,
   type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
 } from "@/domain/coaching/plans";
-import { DEMO_WEEK } from "@/prototype/coach-setup";
-import { resetSetup, useCoachSetup } from "@/prototype/setup-store";
-import * as F from "@/prototype/fixtures";
+/** Sample numbers for the preview of prefilled questions (the real ones come from each client's week). */
+const PREVIEW_WEEK = { weight_avg: 82.1, steps_avg: 8740 } as const;
 
 const KIND_LABEL: Record<QuestionKind, string> = { number: "Number", scale: "1 to 10", choice: "Pick one", text: "Written" };
 const KINDS: QuestionKind[] = ["number", "scale", "choice", "text"];
-const nameOf = (id: string) => F.coachClients.find((c) => c.id === id)?.name ?? id;
+const NamesCtx = createContext<(id: string) => string>((id) => id);
+
+/** Demo mode: the setup lives in this browser (the prototype's store), passed in by the demo page. */
+export interface DemoSetupProps {
+  store: readonly [Setup, (next: Setup | ((s: Setup) => Setup)) => void, boolean];
+  nameOf: (id: string) => string;
+  reset: () => void;
+}
+const NO_STORE = [{ tiers: [], plans: {}, clientTier: {} } as Setup, () => {}, false] as const;
+
+/** Live mode: the setup comes from Postgres and every change is saved there (a moment after you stop typing). */
+export interface LiveSetupProps {
+  initial: Setup;
+  names: Record<string, string>;
+  save: (s: Setup) => Promise<{ ok: true; idMap: Record<string, string> } | { ok: false; error: string }>;
+  rail: ReactNode;
+}
+
+function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) => void, remap: (m: Record<string, string>) => void) {
+  const [state, setState] = useState<Setup>(() => live?.initial ?? ({ tiers: [], plans: {}, clientTier: {} } as Setup));
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef(state);
+  const saving = useRef(false);
+  const flush = useCallback(async () => {
+    if (!live || saving.current) return;
+    saving.current = true;
+    const sent = latest.current;
+    try {
+      const r = await live.save(sent);
+      if (!r.ok) { onSaved(r.error); return; }
+      const changed = Object.entries(r.idMap).filter(([a, b]) => a !== b);
+      if (changed.length) {
+        const m = Object.fromEntries(changed);
+        const fix = (id: string) => m[id] ?? id;
+        setState((s) => {
+          const next = { ...s, tiers: s.tiers.map((t) => ({ ...t, id: fix(t.id) })), plans: Object.fromEntries(Object.entries(s.plans).map(([k, v]) => [fix(k), v])), clientTier: Object.fromEntries(Object.entries(s.clientTier).map(([k, v]) => [k, fix(v)])) };
+          latest.current = next;
+          return next;
+        });
+        remap(m);
+      }
+    } finally {
+      saving.current = false;
+    }
+  }, [live, onSaved, remap]);
+  const update = useCallback((next: Setup | ((s: Setup) => Setup)) => {
+    setState((s) => {
+      const v = typeof next === "function" ? (next as (s: Setup) => Setup)(s) : next;
+      latest.current = v;
+      return v;
+    });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), 700);
+  }, [flush]);
+  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void flush(); } }, [flush]);
+  return [state, update, true] as const;
+}
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 type Tab = "checkin" | "habits";
 
-export function CoachSetup() {
+export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; demo?: DemoSetupProps }) {
+  const live = liveMode;
   const { emit } = useFeedback();
-  const [setup, update, hydrated] = useCoachSetup();
-  const [tierId, setTierId] = useState(setup.tiers[0]?.id ?? "");
+  const [toast, setToast] = useState<string | null>(null);
+  const flash = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); }, []);
+  const demoStore = demo?.store ?? NO_STORE;
+  const [tierId, setTierId] = useState(live?.initial.tiers[0]?.id ?? demoStore[0].tiers[0]?.id ?? "");
+  const remap = useCallback((m: Record<string, string>) => setTierId((t) => m[t] ?? t), []);
+  const liveStore = useLiveSetup(live, flash, remap);
+  const [setup, update, hydrated] = live ? liveStore : demoStore;
+  const nameOf = live ? (id: string) => live.names[id] ?? "Client" : (demo?.nameOf ?? ((id: string) => id));
+  const Rail = live ? live.rail : <CoachRail current="setup" />;
   const [tab, setTab] = useState<Tab>("checkin");
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   const tier = setup.tiers.find((t) => t.id === tierId) ?? setup.tiers[0];
-  if (!hydrated || !tier) return <div className="cw cs"><CoachRail current="setup" /><main className="main" /></div>;
+  if (!hydrated || !tier) return <div className="cw cs">{Rail}<main className="main" /></div>;
   const plan = setup.plans[tier.id]!;
   const clients = clientsInTier(setup, tier.id);
 
-  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
   const ck = working(plan.checkin, EMPTY_CHECKIN);
   const hb = working(plan.habits, [] as HabitDef[]);
@@ -51,7 +112,7 @@ export function CoachSetup() {
   const editHb = (fn: (h: HabitDef[]) => HabitDef[]) => update((s) => setHabitsDraft(s, tier.id, fn(structuredClone(working(s.plans[tier.id]!.habits, [] as HabitDef[])))));
 
   const isDraft = tab === "checkin" ? !!plan.checkin.draft : !!plan.habits.draft;
-  const live = tab === "checkin" ? plan.checkin.published : plan.habits.published;
+  const livePub = tab === "checkin" ? plan.checkin.published : plan.habits.published;
   const problems = tab === "checkin" ? checkinProblems(ck) : habitProblems(hb);
   const diff: Diff = tab === "checkin" ? diffCheckin(plan.checkin.published?.body ?? null, ck) : diffHabits(plan.habits.published?.body ?? null, hb);
 
@@ -74,8 +135,9 @@ export function CoachSetup() {
   };
 
   return (
+    <NamesCtx.Provider value={nameOf}>
     <div className="cw cs">
-      <CoachRail current="setup" />
+      {Rail}
 
       <main className="main">
         <div className="mh">
@@ -84,7 +146,7 @@ export function CoachSetup() {
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Questions &amp; habits</h1>
             <div className="sub">What each tier gets asked every week and ticks off every day. Nothing changes for a client until you publish.</div>
           </div>
-          <button className="btn btn-ghost t-xs" onClick={() => { resetSetup(); flash("Demo setup reset"); }}>Reset demo</button>
+          {!live && <button className="btn btn-ghost t-xs" onClick={() => { demo?.reset(); flash("Demo setup reset"); }}>Reset demo</button>}
         </div>
 
         <Tiers setup={setup} current={tier.id} onPick={(id) => { setTierId(id); setOpenQ(null); emit("selection"); }} adding={adding} setAdding={setAdding}
@@ -116,12 +178,12 @@ export function CoachSetup() {
         <div className={`cs-status ${isDraft ? "draft" : ""}`} aria-live="polite">
           {isDraft ? (
             <>
-              <span><b>Not published.</b> {live ? `Clients still get v${live.version} from ${fmtDate(live.publishedAt)}.` : "Nobody on this tier gets anything until you publish."}</span>
+              <span><b>Not published.</b> {livePub ? `Clients still get v${livePub.version} from ${fmtDate(livePub.publishedAt)}.` : "Nobody on this tier gets anything until you publish."}</span>
               <button className="btn btn-ghost" onClick={discard}>Throw away changes</button>
               <Pressable className="btn btn-accent" feedback="selection" onClick={() => setConfirm(true)}>Publish to {clients.length} client{clients.length === 1 ? "" : "s"}</Pressable>
             </>
-          ) : live ? (
-            <span>Live for {clients.length} client{clients.length === 1 ? "" : "s"} · v{live.version}, published {fmtDate(live.publishedAt)}. Edit anything below and it saves as a draft.</span>
+          ) : livePub ? (
+            <span>Live for {clients.length} client{clients.length === 1 ? "" : "s"} · v{livePub.version}, published {fmtDate(livePub.publishedAt)}. Edit anything below and it saves as a draft.</span>
           ) : (
             <span>Nothing written yet.</span>
           )}
@@ -148,7 +210,7 @@ export function CoachSetup() {
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
             <motion.div className="cs-modal" role="dialog" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
               <div className="label accent">{tier.name} · {tab === "checkin" ? "weekly check-in" : "daily habits"}</div>
-              <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(live?.version ?? 0) + 1}?</h2>
+              <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(livePub?.version ?? 0) + 1}?</h2>
               {problems.length > 0 ? (
                 <>
                   <p className="t-s" style={{ color: "var(--attention)", margin: "0 0 8px" }}>Sort these first:</p>
@@ -179,6 +241,7 @@ export function CoachSetup() {
         )}
       </AnimatePresence>
     </div>
+    </NamesCtx.Provider>
   );
 }
 
@@ -220,6 +283,7 @@ function Tiers({ setup, current, onPick, adding, setAdding, onAdd }: {
 }
 
 function ClientList({ ids, setup, tierId, onMove }: { ids: string[]; setup: Setup; tierId: string; onMove: (cid: string, to: string) => void }) {
+  const nameOf = useContext(NamesCtx);
   if (ids.length === 0) return <p className="t-xs dim" style={{ margin: "8px 0 0" }}>No clients on this tier yet. Move someone here from another tier.</p>;
   return (
     <div className="cs-clients">
@@ -443,7 +507,7 @@ function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: Habit
 function CheckinPreview({ t }: { t: CheckinTemplate }) {
   const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>(() => {
     const a: Record<string, CheckinAnswer> = {};
-    for (const q of t.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) a[q.id] = DEMO_WEEK[q.prefillFrom];
+    for (const q of t.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) a[q.id] = PREVIEW_WEEK[q.prefillFrom];
     return a;
   });
   return (

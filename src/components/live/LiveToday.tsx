@@ -1,0 +1,160 @@
+"use client";
+
+import Link from "next/link";
+import { useOptimistic, useTransition } from "react";
+import { ClientShell } from "@/components/client/ClientShell";
+import { DrawnCheck, Pressable } from "@/components/motion/primitives";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { I } from "@/components/client/icons";
+import type { Today } from "@/server/live/client";
+import { setHabitAction } from "@/server/actions/client";
+
+const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
+const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+export function LiveToday({ t }: { t: Today }) {
+  const { emit } = useFeedback();
+  const [, start] = useTransition();
+  const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
+  const toggle = (id: string, was: boolean) => {
+    emit(was ? "confirm" : "habitComplete");
+    start(async () => {
+      setOptimistic({ id, done: !was });
+      await setHabitAction(id, !was, null);
+    });
+  };
+  const done = habits.filter((h) => h.done).length;
+  const w = t.active ?? t.next;
+  return (
+    <ClientShell active="today" live>
+      <header className="app-top">
+        <Wordmark height={22} />
+        <div className="right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <ThemeToggle compact />
+          <Link href="/app/account" className="avatar" aria-label="Your account" style={{ textDecoration: "none" }}>{t.name.slice(0, 1).toUpperCase()}</Link>
+        </div>
+      </header>
+
+      {t.status === "paused" && <div className="section"><p className="lv-empty">Your coaching&apos;s paused. Everything you&apos;ve logged is still here.</p></div>}
+
+      <section className="hero" aria-label="Today's session">
+        <div className="label accent">{longDate(t.today)}</div>
+        {t.doneToday && !t.active ? (
+          <>
+            <h1 className="d-xxl hero-title">Done today</h1>
+            <div className="hero-sub">{t.doneToday.title} is logged. Rhys can see it.</div>
+          </>
+        ) : w ? (
+          <>
+            <h1 className="d-xxl hero-title">{w.title}</h1>
+            {"subtitle" in w && w.subtitle && <div className="hero-sub">{w.subtitle}</div>}
+            <div className="hero-foot" style={{ marginTop: 16 }}>
+              <Link className="btn btn-accent btn-lg btn-block" href={`/app/workout/${t.active?.templateId ?? t.next!.id}`} style={{ textDecoration: "none" }}>
+                {t.active ? "Carry on" : "Start workout"} <I.arrow />
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="d-xxl hero-title">No programme yet</h1>
+            <div className="hero-sub">Rhys is putting it together. It&apos;ll show up here when it&apos;s ready.</div>
+          </>
+        )}
+      </section>
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="This week">
+        <div className="sec-head"><span className="label">This week</span><span className="t-xs dim num">{t.sessionsThisWeek} {t.sessionsThisWeek === 1 ? "session" : "sessions"}</span></div>
+        <div className="week">
+          {t.week.map((d, i) => (
+            <div key={d.date} className={`day ${d.trained ? "done" : ""}`}>
+              <span className="dl">{DAYS[i]}</span>
+              <span className="mk num" aria-label={`${d.date}${d.trained ? ", trained" : ""}`}>{d.trained ? <DrawnCheck done size={16} stroke={3} /> : Number(d.date.slice(8))}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {habits.length > 0 && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Daily habits">
+            <div className="sec-head"><span className="label">Daily habits</span><span className="t-xs muted num">{done}/{habits.length}</span></div>
+            <div className="habits">
+              {habits.map(({ def, done: on }) => (
+                <Pressable key={def.id} className={`habit ${on ? "on" : ""}`} onClick={() => toggle(def.id, on)} aria-pressed={on} feedback={null} size="large">
+                  <span className="box"><DrawnCheck done={on} size={18} stroke={3} /></span>
+                  <span>
+                    <span className="ht" style={{ display: "block" }}>{def.label}</span>
+                    {(def.detail || def.target) && <span className="hd" style={{ display: "block" }}>{def.detail ?? `Target ${def.target!.toLocaleString("en-GB")}${def.unit ? ` ${def.unit}` : ""}`}</span>}
+                  </span>
+                  <span className="t-xs dim">{on ? "Tap to undo" : ""}</span>
+                </Pressable>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {t.checkin.state !== "none" && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Check-in">
+            <Link href="/app/check-in" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+              <span>
+                <span className="rt" style={{ display: "block" }}>Weekly check-in</span>
+                <span className="rs" style={{ display: "block" }}>
+                  {t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."}
+                </span>
+              </span>
+              <I.chevron />
+            </Link>
+          </section>
+        </>
+      )}
+
+      {t.reply && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Rhys's reply">
+            <div className="paper-note">
+              <div className="pr" />
+              <div>
+                <div className="pl">Rhys · your check-in</div>
+                <p style={{ whiteSpace: "pre-wrap" }}>{t.reply.text}</p>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      {t.targets && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Food targets">
+            <div className="sec-head"><span className="label">Food targets</span><Link href="/app/food">Log today</Link></div>
+            {(["training", "rest"] as const).map((k) => {
+              const d = t.targets![k];
+              if (!d.daysPerWeek) return null;
+              return (
+                <div key={k} style={{ marginBottom: 10 }}>
+                  <div className="t-xs dim" style={{ marginBottom: 6 }}>{k === "training" ? "Training days" : "Rest days"}</div>
+                  <div className="facts">
+                    <div><div className="v num">{kcal(d).toLocaleString("en-GB")}</div><div className="k">kcal</div></div>
+                    <div><div className="v num">{d.proteinG}<small>g</small></div><div className="k">Protein</div></div>
+                    <div><div className="v num">{d.carbsG}<small>g</small></div><div className="k">Carbs</div></div>
+                    <div><div className="v num">{d.fatG}<small>g</small></div><div className="k">Fat</div></div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+      <div className="sec-gap" />
+    </ClientShell>
+  );
+}

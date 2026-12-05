@@ -9,6 +9,8 @@ const securityHeaders = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // a self-contained server (server.js) for the Docker image on the homelab
+  output: "standalone",
   poweredByHeader: false,
   devIndicators: false,
   async headers() {

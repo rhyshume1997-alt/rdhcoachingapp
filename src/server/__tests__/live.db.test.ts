@@ -1,0 +1,370 @@
+/**
+ * The live server layer against a real Postgres: sign-in, invites, codes, programmes, sync,
+ * check-ins, photos, and above all that one client can never reach another's data.
+ *
+ * Needs TEST_DATABASE_URL pointing at a Postgres server where the user can create databases,
+ * e.g. TEST_DATABASE_URL=postgresql://postgres@localhost:5433/postgres npm test
+ * Skipped without it.
+ */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import pg from "pg";
+
+const ADMIN = process.env.TEST_DATABASE_URL;
+const DB = "rdh_live_test";
+
+/* a fake browser: one cookie jar per "phone" */
+type Jar = Map<string, string>;
+let jar: Jar = new Map();
+let ip = "203.0.113.1";
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (k: string) => (jar.has(k) ? { name: k, value: jar.get(k)! } : undefined),
+    set: (k: string, v: string) => void jar.set(k, v),
+    delete: (k: string) => void jar.delete(k),
+  }),
+  headers: async () => new Headers({ "cf-connecting-ip": ip, "user-agent": "vitest" }),
+}));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect ${to}`); } }));
+
+const phone = (j: Jar = new Map()) => { jar = j; return j; };
+
+describe.skipIf(!ADMIN)("live server against Postgres", () => {
+  let auth: typeof import("../auth");
+  let coach: typeof import("../live/coach");
+  let client: typeof import("../live/client");
+  let media: typeof import("../live/media");
+  let crypto: typeof import("../crypto");
+  let seed: typeof import("../seed");
+  let db: typeof import("../db");
+
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: ADMIN });
+    await admin.connect();
+    await admin.query(`drop database if exists ${DB} with (force)`);
+    await admin.query(`create database ${DB}`);
+    await admin.end();
+    const url = new URL(ADMIN!);
+    url.pathname = `/${DB}`;
+    process.env.DATABASE_URL = url.toString();
+    process.env.SETUP_TOKEN = "test-setup-token-0123456789";
+    process.env.RDH_MODE = "live";
+    process.env.APP_URL = "http://localhost:3000";
+    process.env.MEDIA_DIR = mkdtempSync(path.join(tmpdir(), "rdh-media-"));
+    // @ts-expect-error plain .mjs script
+    const { migrate } = await import("../../../scripts/migrate.mjs");
+    await migrate(process.env.DATABASE_URL);
+    auth = await import("../auth");
+    coach = await import("../live/coach");
+    client = await import("../live/client");
+    media = await import("../live/media");
+    crypto = await import("../crypto");
+    seed = await import("../seed");
+    db = await import("../db");
+  }, 60_000);
+
+  afterAll(async () => {
+    await db?.pool().end();
+  });
+
+  /* shared state built up through the tests, in order */
+  const rhysJar: Jar = new Map();
+  let rhys: { userId: string; role: "coach" };
+  let secret: Buffer;
+  const ids: { a?: string; b?: string; templateA?: string; templateB?: string } = {};
+  const jars: { a: Jar; b: Jar } = { a: new Map(), b: new Map() };
+  const who = async (j: Jar) => { phone(j); const s = await auth.getSession(); if (!s) throw new Error("not signed in"); return { userId: s.userId, role: s.role, clientId: s.clientId! }; };
+
+  it("refuses setup without the token, then sets Rhys up with an authenticator code", async () => {
+    phone(rhysJar);
+    expect(await auth.needsSetup()).toBe(true);
+    const bad = await auth.setupStart({ token: "wrong-token-wrong-token", name: "Rhys", email: "rhys@example.test", password: "a-long-test-password" });
+    expect(bad.ok).toBe(false);
+    const short = await auth.setupStart({ token: process.env.SETUP_TOKEN!, name: "Rhys", email: "rhys@example.test", password: "short" });
+    expect(short.ok).toBe(false);
+    const r = await auth.setupStart({ token: process.env.SETUP_TOKEN!, name: "Rhys", email: "rhys@example.test", password: "a-long-test-password" });
+    if (!r.ok) throw new Error(r.error);
+    secret = r.secret;
+    expect((await auth.setupFinish(process.env.SETUP_TOKEN!, "000000", seed.seedCoach)).ok).toBe(false);
+    const code = crypto.totpAt(secret, crypto.stepOf(Date.now()));
+    const done = await auth.setupFinish(process.env.SETUP_TOKEN!, code, seed.seedCoach);
+    expect(done).toEqual({ ok: true });
+    expect(await auth.needsSetup()).toBe(false);
+    const s = await auth.getSession();
+    expect(s?.role).toBe("coach");
+    rhys = { userId: s!.userId, role: "coach" };
+    // a second setup is refused
+    expect((await auth.setupStart({ token: process.env.SETUP_TOKEN!, name: "X", email: "x@example.test", password: "a-long-test-password" })).ok).toBe(false);
+    const lib = await coach.listExercises(rhys);
+    expect(lib.length).toBeGreaterThan(20);
+  });
+
+  it("signs Rhys in only with password and a fresh code, and won't take the same code twice", async () => {
+    phone(new Map());
+    // the step used at setup can't be replayed
+    const used = crypto.totpAt(secret, crypto.stepOf(Date.now()));
+    expect((await auth.coachSignIn("rhys@example.test", "a-long-test-password", used)).ok).toBe(false);
+    expect((await auth.coachSignIn("rhys@example.test", "wrong-password-here", crypto.totpAt(secret, crypto.stepOf(Date.now()) + 1))).ok).toBe(false);
+    const next = crypto.totpAt(secret, crypto.stepOf(Date.now()) + 1);
+    expect((await auth.coachSignIn("rhys@example.test", "a-long-test-password", next)).ok).toBe(true);
+    expect((await auth.coachSignIn("rhys@example.test", "a-long-test-password", next)).ok).toBe(false);
+  });
+
+  it("rate-limits Rhys's sign-in", async () => {
+    ip = "198.51.100.7";
+    phone(new Map());
+    for (let i = 0; i < 8; i++) await auth.coachSignIn("nobody@example.test", "x".repeat(12), "123456");
+    const r = await auth.coachSignIn("nobody@example.test", "x".repeat(12), "123456");
+    expect(r.ok === false && r.error).toMatch(/Too many/);
+    ip = "203.0.113.1";
+  }, 30_000);
+
+  it("adds two clients and lets each join once from their invite link", async () => {
+    const { setup } = await coach.loadSetup(rhys);
+    const tier = setup.tiers[0]!.id;
+    const a = await coach.createClient(rhys, { name: "Alex", email: "alex@example.test", tierId: tier });
+    const b = await coach.createClient(rhys, { name: "Bo", email: "bo@example.test", tierId: tier });
+    if (!a.ok || !b.ok) throw new Error("create failed");
+    ids.a = a.id; ids.b = b.id;
+    expect((await coach.createClient(rhys, { name: "Dup", email: "ALEX@example.test", tierId: tier })).ok).toBe(false);
+
+    const invA = await auth.makeInvite(rhys, a.id);
+    const invB = await auth.makeInvite(rhys, b.id);
+    if (!invA.ok || !invB.ok) throw new Error("invite failed");
+    // a newer link replaces the older one
+    const invA2 = await auth.makeInvite(rhys, a.id);
+    if (!invA2.ok) throw new Error("invite failed");
+    expect(await auth.peekInvite(invA.token)).toBeNull();
+    expect(await auth.peekInvite(invA2.token)).toEqual({ name: "Alex" });
+    expect(await auth.peekInvite("not-a-token")).toBeNull();
+
+    phone(jars.a);
+    expect((await auth.acceptInvite(invA2.token)).ok).toBe(true);
+    phone(new Map());
+    expect((await auth.acceptInvite(invA2.token)).ok).toBe(false);
+    phone(jars.b);
+    expect((await auth.acceptInvite(invB.token)).ok).toBe(true);
+    const wa = await who(jars.a);
+    expect(wa.role).toBe("client");
+    expect(wa.clientId).toBe(a.id);
+    // the token is stored only as a hash
+    const raw = await db.asLogin((c) => db.one<{ n: number }>(c, "select count(*)::int n from client_invite where token_hash = $1", [Buffer.from(invB.token, "base64url")]));
+    expect(raw?.n).toBe(0);
+  });
+
+  it("gives out sign-in codes that work once", async () => {
+    const r = await auth.makeCodeForClient(rhys, ids.a!);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+    const newPhone = phone(new Map());
+    expect((await auth.redeemCode(r.code.toLowerCase().replace("-", " "))).ok).toBe(true);
+    expect(newPhone.size).toBe(1);
+    phone(new Map());
+    expect((await auth.redeemCode(r.code)).ok).toBe(false);
+    // a client can make a short-lived code for their installed app
+    phone(jars.a);
+    const d = await auth.makeDeviceCode();
+    if (!d.ok) throw new Error(d.error);
+    phone(new Map());
+    expect((await auth.redeemCode(d.code)).ok).toBe(true);
+  });
+
+  it("publishes a programme that only its client can see", async () => {
+    const lib = await coach.listExercises(rhys);
+    const [e1, e2] = lib.filter((e) => e.loading === "bilateral_total");
+    const { workingSet } = await import("@/domain/coaching/programme");
+    const body = (title: string) => ({
+      name: "Block 1", timeFit: { allowed: ["superset", "fewer_sets"] as const, minMinutes: 30 },
+      workouts: [{ title, exercises: [
+        { exerciseId: e1!.id, sets: [{ type: "warmup" as const, repsMin: 8, repsMax: 8 }, { type: "top" as const, repsMin: 5, repsMax: 6, rir: 1 }, { type: "backoff" as const, repsMin: 8, repsMax: 10, loadDropFromTop: -0.1 }] },
+        { exerciseId: e2!.id, sets: [workingSet(), workingSet()] },
+      ] }],
+    });
+    // drafts don't reach the client
+    const draft = await coach.saveProgramme(rhys, ids.a!, { ...body("Upper"), timeFit: { allowed: ["superset"], minMinutes: 30 } }, false);
+    expect(draft.ok).toBe(true);
+    const wa = await who(jars.a);
+    expect((await client.getToday(wa)).workouts).toHaveLength(0);
+    const pa = await coach.saveProgramme(rhys, ids.a!, { ...body("Upper"), timeFit: { allowed: ["superset"], minMinutes: 30 } }, true, "first block");
+    const pb = await coach.saveProgramme(rhys, ids.b!, { ...body("Lower"), timeFit: { allowed: ["fewer_sets"], minMinutes: 30 } }, true);
+    expect(pa).toEqual({ ok: true, version: 1 });
+    expect(pb.ok).toBe(true);
+    const back = await coach.loadProgramme(rhys, ids.a!);
+    expect(back.published?.body.workouts[0]!.exercises[0]!.sets[2]!.loadDropFromTop).toBe(-0.1);
+    expect(back.draft).toBeNull();
+
+    const ta = await client.getToday(wa);
+    expect(ta.workouts.map((w) => w.title)).toEqual(["Upper"]);
+    ids.templateA = ta.next!.id;
+    const wb = await who(jars.b);
+    ids.templateB = (await client.getToday(wb)).next!.id;
+    // Bo can't open Alex's workout, and can't see Alex's programme
+    expect(await client.getWorkoutData(wb, ids.templateA)).toBeNull();
+    expect((await coach.loadProgramme(wb, ids.a!)).published).toBeNull();
+    const wd = await client.getWorkoutData(wa, ids.templateA);
+    expect(wd?.workout.exercises).toHaveLength(2);
+    expect(wd?.workout.exercises[0]!.sets.map((s) => s.type)).toEqual(["warmup", "top", "backoff"]);
+  });
+
+  it("refuses a programme with an exercise that isn't in the library", async () => {
+    const r = await coach.saveProgramme(rhys, ids.a!, { name: "X", timeFit: { allowed: [], minMinutes: 30 }, workouts: [{ title: "A", exercises: [{ exerciseId: crypto.uuid(), sets: [{ type: "straight", repsMin: 8, repsMax: 10 }] }] }] }, true);
+    expect(r.ok).toBe(false);
+  });
+
+  const op = (kind: string, sessionId: string, payload: unknown = {}) => ({ opId: crypto.uuid(), kind, sessionId, payload });
+
+  it("syncs a workout from the phone, once, and keeps the newest copy", async () => {
+    const wa = await who(jars.a);
+    const wd = (await client.getWorkoutData(wa, ids.templateA!))!;
+    const ex = wd.workout.exercises[0]!.ref.id;
+    const alt = wd.workout.exercises[1]!.ref.id;
+    const sid = crypto.uuid();
+    const now = new Date().toISOString();
+    const session = (rev: number, sets: number, status: "active" | "finished" = "active") => ({
+      id: sid, workoutId: ids.templateA!, prescriptionVersion: 2, title: "Upper", status, startedAt: now, finishedAt: status === "finished" ? now : null, notes: "", rev,
+      sets: Array.from({ length: sets }, (_, i) => ({ id: `${ex}#${i}`, exerciseId: ex, setIndex: i, type: i === 0 ? "warmup" as const : "straight" as const, loadKg: 60 + i * 10, reps: 8, rir: 2, completedAt: now })),
+    });
+    const o1 = op("session.start", sid);
+    expect(await client.applyOp(wa, o1, session(1, 0))).toBe("applied");
+    expect(await client.applyOp(wa, o1, session(1, 0))).toBe("duplicate");
+    expect(await client.applyOp(wa, op("set.upsert", sid), session(3, 3))).toBe("applied");
+    // an older snapshot arriving late changes nothing
+    expect(await client.applyOp(wa, op("set.upsert", sid), session(2, 1))).toBe("applied");
+    let rows = await coach.listSessions(rhys, ids.a!);
+    expect(rows[0]!.sets).toHaveLength(3);
+    // a swap: the set records the exercise actually done, and where it came from
+    const swapped = session(4, 3, "finished");
+    swapped.sets[2] = { ...swapped.sets[2]!, performedExerciseId: alt } as never;
+    expect(await client.applyOp(wa, op("session.finish", sid), swapped)).toBe("applied");
+    rows = await coach.listSessions(rhys, ids.a!);
+    expect(rows[0]!.status).toBe("finished");
+    const set3 = await db.asUser(rhys, (c) => db.one<{ exercise_id: string; substituted_from: string; type: string }>(c, "select exercise_id, substituted_from, type::text type from logged_set where session_id = $1 and device_key = $2", [sid, `${ex}#2`]));
+    expect(set3).toEqual({ exercise_id: alt, substituted_from: ex, type: "working" });
+    // Bo can't write into Alex's session, or log sets against Alex
+    const wb = await who(jars.b);
+    await expect(client.applyOp(wb, op("set.upsert", sid), { ...session(9, 1), workoutId: ids.templateB! })).rejects.toThrow();
+    await expect(client.applyOp(wb, op("set.upsert", sid), session(9, 1))).rejects.toThrow();
+    expect((await coach.listSessions(rhys, ids.a!))[0]!.sets).toHaveLength(3);
+    // and can't see it
+    expect(await client.recentSessions(wb)).toHaveLength(0);
+    expect(await client.recentSessions(wa)).toHaveLength(1);
+    // next time, "last time" comes from what was logged
+    const again = (await client.getWorkoutData(wa, ids.templateA!))!;
+    expect(again.workout.exercises[0]!.last.length).toBeGreaterThan(0);
+    expect(again.history.length).toBe(3);
+  });
+
+  it("refuses bad sync data", async () => {
+    const wa = await who(jars.a);
+    const sid = crypto.uuid();
+    const base = { id: sid, workoutId: ids.templateA!, prescriptionVersion: 2, title: "Upper", status: "active" as const, startedAt: new Date().toISOString(), finishedAt: null, notes: "", rev: 1, sets: [] };
+    await expect(client.applyOp(wa, { opId: "nope", kind: "session.start", sessionId: sid, payload: {} }, base)).rejects.toThrow(/op id/);
+    await expect(client.applyOp(wa, op("session.start", sid), { ...base, startedAt: "2001-01-01T00:00:00Z" })).rejects.toThrow(/date/);
+    await expect(client.applyOp(wa, op("set.upsert", sid), { ...base, sets: [{ id: "x", exerciseId: crypto.uuid(), setIndex: 0, type: "straight", loadKg: 10, reps: 5, completedAt: null }] })).rejects.toThrow(/exercise/);
+    const ex = (await client.getWorkoutData(wa, ids.templateA!))!.workout.exercises[0]!.ref.id;
+    await expect(client.applyOp(wa, op("set.upsert", sid), { ...base, sets: [{ id: "x", exerciseId: ex, setIndex: 0, type: "straight", loadKg: 99999, reps: 5, completedAt: null }] })).rejects.toThrow(/range/);
+    await expect(client.applyOp(wa, op("bogus.kind", sid), base)).rejects.toThrow(/unknown op/);
+  });
+
+  it("takes habits and food only for the client themselves", async () => {
+    const wa = await who(jars.a);
+    const t = await client.getToday(wa);
+    const h = t.plan.habits?.body[0];
+    if (h) {
+      expect((await client.setHabit(wa, h.id, true, null)).ok).toBe(true);
+      expect((await client.getToday(wa)).habits.find((x) => x.def.id === h.id)?.done ?? true).toBe(true);
+    }
+    expect((await client.setHabit(wa, "not-a-habit", true, null)).ok).toBe(false);
+    expect((await client.logFood(wa, { proteinG: 150, carbsG: 200, fatG: 60 })).ok).toBe(true);
+    expect((await client.logFood(wa, { proteinG: -1, carbsG: 200, fatG: 60 })).ok).toBe(false);
+    const wb = await who(jars.b);
+    expect(await client.foodWeek(wb)).toHaveLength(0);
+    expect(await client.foodWeek(wa)).toHaveLength(1);
+  });
+
+  it("stores check-in photos privately and links them to the check-in", async () => {
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const mid = crypto.uuid();
+    await expect(media.saveMedia(wa, { id: mid, slot: "front", bytes: new Uint8Array([0x3c, 0x73, 0x76, 0x67]) })).rejects.toThrow();
+    expect(await media.saveMedia(wa, { id: mid, slot: "front", bytes: jpeg })).toEqual({ id: mid, duplicate: false });
+    expect(await media.saveMedia(wa, { id: mid, slot: "front", bytes: jpeg })).toEqual({ id: mid, duplicate: true });
+    // Bo can't claim the same id, or read it
+    await expect(media.saveMedia(wb, { id: mid, slot: "front", bytes: jpeg })).rejects.toThrow();
+    expect(await media.readMedia(wb, mid)).toBeNull();
+    expect((await media.readMedia(wa, mid))?.contentType).toBe("image/jpeg");
+
+    const ctx = await client.getCheckinContext(wa);
+    if (!ctx) throw new Error("no check-in on this tier");
+    const cid = crypto.uuid();
+    const submit = op(`checkin.submit`, `checkin:${cid}`, { id: cid, formId: ctx.plan.versionId, formVersion: ctx.plan.version, dueOn: ctx.dueOn, answers: { mood: 4, notes: "Good week" }, media: [{ id: mid, slot: "front" }] });
+    expect(await client.applyOp(wa, submit, undefined)).toBe("applied");
+    expect(await client.applyOp(wa, submit, undefined)).toBe("duplicate");
+    // a second check-in for the same week (another phone) is refused
+    const cid2 = crypto.uuid();
+    await expect(client.applyOp(wa, op("checkin.submit", `checkin:${cid2}`, { id: cid2, formId: ctx.plan.versionId, dueOn: ctx.dueOn, answers: {}, media: [] }), undefined)).rejects.toThrow(/already/);
+    // Bo can't use Alex's photo in his own check-in (the link silently does nothing)
+    const ctxB = (await client.getCheckinContext(wb))!;
+    const cb = crypto.uuid();
+    await client.applyOp(wb, op("checkin.submit", `checkin:${cb}`, { id: cb, formId: ctxB.plan.versionId, dueOn: ctxB.dueOn, answers: {}, media: [{ id: mid, slot: "front" }] }), undefined);
+    const owner = await db.asUser(rhys, (c) => db.one<{ checkin_id: string }>(c, "select checkin_id from media where id = $1", [mid]));
+    expect(owner?.checkin_id).toBe(cid);
+
+    // Rhys sees it with the photo, and viewing the photo is audited
+    const list = await coach.listCheckins(rhys, { clientId: ids.a! });
+    expect(list).toHaveLength(1);
+    expect(JSON.stringify(list[0])).toContain(mid);
+    expect((await media.readMedia(rhys, mid))?.contentType).toBe("image/jpeg");
+    const audited = await db.asLogin((c) => db.one<{ n: number }>(c, "select count(*)::int n from audit_log where action = 'photo.view' and target = $1", [mid]));
+    expect(audited?.n).toBe(1);
+
+    // Rhys replies; Alex sees it; Alex can't edit the reply or the answers afterwards
+    expect((await coach.replyToCheckin(rhys, cid, "Good work. Keep steps up.")).ok).toBe(true);
+    expect((await client.getToday(wa)).reply?.text).toBe("Good work. Keep steps up.");
+    await expect(db.asUser(wa, (c) => c.query("update checkin set coach_reply = 'mine' where id = $1", [cid]))).rejects.toThrow();
+    await expect(db.asUser(wa, (c) => c.query("update checkin set answers = '{}' where id = $1", [cid]))).rejects.toThrow();
+    // Bo can't reply to anything
+    await expect(db.asUser(wb, (c) => c.query("update checkin set coach_reply = 'x' where id = $1", [cid]))).resolves.toMatchObject({ rowCount: 0 });
+  });
+
+  it("keeps every table shut to the wrong person at the SQL level", async () => {
+    const wb = await who(jars.b);
+    const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
+      select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'schema_migration'`));
+    for (const { t } of tables) {
+      // Bo sees nothing of Alex's in any table with a client_id
+      const hasClient = await db.asLogin((c) => db.one(c, "select 1 from information_schema.columns where table_name = $1 and column_name = 'client_id'", [t]));
+      if (!hasClient) continue;
+      const n = await db.asUser(wb, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t} where client_id = $1`, [ids.a]).catch(() => ({ n: 0 })));
+      expect({ t, n: n?.n }).toEqual({ t, n: 0 });
+    }
+    // RLS is forced on every table
+    const open = await db.asLogin((c) => db.all<{ t: string }>(c, `
+      select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity) and c.relname <> 'schema_migration'`));
+    expect(open).toEqual([]);
+    // the app role can't touch auth tables at all
+    for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration"]) {
+      await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);
+    }
+    // a client can't promote themselves or move to another tier
+    await expect(db.asUser(wb, (c) => c.query("update app_user set role = 'coach' where id = $1", [wb.userId]))).resolves.toBeDefined();
+    const role = await db.asLogin((c) => db.one<{ role: string }>(c, "select role::text role from app_user where id = $1", [wb.userId]));
+    expect(role?.role).toBe("client");
+    const r = await db.asUser(wb, (c) => c.query("update client set tier_id = null where id = $1", [wb.clientId]).then((x) => x.rowCount).catch(() => 0));
+    expect(r).toBe(0);
+  });
+
+  it("signs a paused or archived client out, and lets the coach end sessions", async () => {
+    await auth.endClientSessions(rhys, ids.b!);
+    phone(jars.b);
+    expect(await auth.getSession()).toBeNull();
+    expect((await coach.updateClient(rhys, ids.a!, { status: "archived" })).ok).toBe(true);
+    phone(jars.a);
+    expect(await auth.getSession()).toBeNull();
+  });
+});

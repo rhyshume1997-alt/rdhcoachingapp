@@ -22,16 +22,8 @@ export const client = {
 
 export const coach = { firstName: "Rhys", initials: "RH" };
 
-export interface ExercisePlan {
-  /** from Rhys's exercise library (src/prototype/library.ts): cues, kit, muscles, time fit metadata, demo link */
-  ref: LibraryExercise;
-  supersetGroup?: string;
-  sets: SetPrescription[];
-  /** last time's sets, same order as `sets` */
-  last: { loadKg: number; reps: number; rir?: number }[];
-  lastDate: string;
-  note?: string;
-}
+export type { ExercisePlan } from "@/domain/training/session-plan";
+import type { ExercisePlan } from "@/domain/training/session-plan";
 
 const P = (type: SetPrescription["type"], repsMin: number, repsMax: number, rir?: number, restSeconds = 120, loadDropFromTop?: number): SetPrescription => ({ type, repsMin, repsMax, rir, restSeconds, loadDropFromTop });
 

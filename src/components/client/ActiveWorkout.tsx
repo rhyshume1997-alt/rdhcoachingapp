@@ -1,6 +1,5 @@
 "use client";
 
-import { useContent } from "@/prototype/content-store";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,11 +15,10 @@ import { applyToBests, bestsFromHistory, detectRecords, headlineRecord, fmtKg } 
 import { suggestNext } from "@/domain/training/progression";
 import { performedId, type LoggedSet } from "@/domain/training/types";
 import { alignHistory, musclesLabel, ruleFor, swapOptions, techniquesInUse, type LibraryExercise, type PrevSet } from "@/domain/training/swaps";
-import { ALT_HISTORY, LIBRARY } from "@/prototype/library";
-import { useSwapRules } from "@/prototype/swap-store";
-import * as F from "@/prototype/fixtures";
+import type { ExercisePlan } from "@/domain/training/session-plan";
+import type { SwapRule } from "@/domain/training/swaps";
+import type { FitExercise, FitMethod } from "@/domain/training/time-fit";
 
-import { DEMO_OWNER as OWNER } from "@/prototype/demo";
 import { TimeFitPanel, ChangeList, type TimeChoice } from "./TimeFit";
 import { DemoPlayer } from "./DemoPlayer";
 import { parseDemoUrl } from "@/domain/content/demo";
@@ -28,26 +26,50 @@ import { bestBasis, e1rmWithRir, loadForReps, loadTable } from "@/domain/trainin
 import type { SessionPlan } from "@/lib/offline/db";
 import { findActiveSession, replanSession, saveExerciseNote, setSessionNotes, swapExercise } from "@/lib/offline/workout-store";
 
-type BasePlan = F.ExercisePlan;
+type BasePlan = ExercisePlan;
+
+/**
+ * Everything the workout screen needs, from the demo fixtures or from the server. The screen
+ * itself never reaches for data on its own, so the same screen runs both.
+ */
+export interface WorkoutSource {
+  ownerKey: string;
+  workout: { id: string; version: number; title: string; subtitle: string; exercises: ExercisePlan[] };
+  library: Record<string, LibraryExercise>;
+  /** latest session per exercise, for swaps */
+  altHistory: Record<string, { date: string; sets: PrevSet[] }>;
+  /** older completed sets, for records */
+  history: LoggedSet[];
+  swapRules: Record<string, SwapRule>;
+  timeFit: { allowed: FitMethod[]; minMinutes: number };
+  fitBase: FitExercise[];
+  plannedMinutes: number;
+  /** Rhys's own demo links, by exercise */
+  demos: Record<string, string>;
+  /** saved notes from the server (live), so a new phone shows them */
+  notes?: Record<string, string>;
+  paths: { today: string; complete: (sessionId: string) => string; checkIn: string };
+  demo: boolean;
+}
 /** A plan as trained today: the prescription, possibly adapted to the time available. */
 type Plan = BasePlan & { src: number[] };
-interface Ctx { plans: Plan[]; planById: Record<string, Plan>; order: string[] }
+interface Ctx { d: WorkoutSource; plans: Plan[]; planById: Record<string, Plan>; order: string[] }
 
-const BASE: BasePlan[] = F.workout.exercises as unknown as BasePlan[];
 const setId = (exId: string, i: number) => `${exId}#${i}`;
 const parseSetId = (id: string) => {
   const [ex, i] = id.split("#");
   return { exId: ex!, i: Number(i) };
 };
 
-function buildCtx(plan?: SessionPlan): Ctx {
+function buildCtx(d: WorkoutSource, plan?: SessionPlan): Ctx {
+  const BASE = d.workout.exercises;
   const plans: Plan[] = plan
     ? plan.exercises.map((e) => {
         const b = BASE.find((x) => x.ref.id === e.id)!;
         return { ...b, supersetGroup: e.supersetGroup, sets: e.sets.map(({ src: _src, ...rest }) => rest), src: e.sets.map((x) => x.src) };
       })
     : BASE.map((b) => ({ ...b, src: b.sets.map((_, i) => i) }));
-  return { plans, planById: Object.fromEntries(plans.map((p) => [p.ref.id, p])), order: logOrder(plans) };
+  return { d, plans, planById: Object.fromEntries(plans.map((p) => [p.ref.id, p])), order: logOrder(plans) };
 }
 
 function planFromChoice(c: TimeChoice): SessionPlan | undefined {
@@ -84,24 +106,24 @@ function logOrder(plans: Plan[]): string[] {
 type Why = "add_load" | "add_rep" | "repeat" | "calc" | "derived" | "warmup" | "first" | "none";
 
 /** The exercise a set is done on: the programme's, or the one swapped in. */
-const refOf = (s: Pick<LoggedSet, "exerciseId" | "performedExerciseId">, p: BasePlan): LibraryExercise =>
-  (s.performedExerciseId && LIBRARY[s.performedExerciseId]) || p.ref;
+const refOf = (d: WorkoutSource, s: Pick<LoggedSet, "exerciseId" | "performedExerciseId">, p: BasePlan): LibraryExercise =>
+  (s.performedExerciseId && d.library[s.performedExerciseId]) || p.ref;
 
 /** What the slot is set to now: the exercise on its next open set (or its last set). */
-const currentRef = (p: BasePlan, slotSets: LoggedSet[]) => refOf(slotSets.find((x) => !x.completedAt) ?? slotSets.at(-1) ?? { exerciseId: p.ref.id }, p);
+const currentRef = (d: WorkoutSource, p: BasePlan, slotSets: LoggedSet[]) => refOf(d, slotSets.find((x) => !x.completedAt) ?? slotSets.at(-1) ?? { exerciseId: p.ref.id }, p);
 
 /** Last time on this exercise, lined up with this set. A swapped exercise uses its own history. */
-function lastOf(p: Plan, s: LoggedSet): PrevSet | undefined {
+function lastOf(d: WorkoutSource, p: Plan, s: LoggedSet): PrevSet | undefined {
   const id = performedId(s);
   if (id === p.ref.id) return p.last[p.src[s.setIndex] ?? s.setIndex];
-  const h = ALT_HISTORY[id];
+  const h = d.altHistory[id];
   return h ? alignHistory(p.sets, h.sets)[s.setIndex] : undefined;
 }
 
 /** The best recent working set for an exercise (synthetic history), used by the calculator. */
-function basisFor(p: BasePlan, exId: string = p.ref.id) {
+function basisFor(d: WorkoutSource, p: BasePlan, exId: string = p.ref.id) {
   if (exId !== p.ref.id) {
-    const h = ALT_HISTORY[exId];
+    const h = d.altHistory[exId];
     return h ? bestBasis(h.sets.map((l) => ({ loadKg: l.loadKg, reps: l.reps, rir: l.rir ?? null, date: h.date }))) : null;
   }
   return bestBasis(p.last.map((l, i) => ({ loadKg: l.loadKg, reps: l.reps, rir: l.rir ?? p.sets[i]?.rir ?? null, date: p.lastDate })).filter((_, i) => p.sets[i]?.type !== "warmup"));
@@ -114,9 +136,9 @@ function basisFor(p: BasePlan, exId: string = p.ref.id) {
  */
 function suggestion(s: LoggedSet, all: LoggedSet[], ctx: Ctx): { loadKg: number; reps: number; why: Why } {
   const p = ctx.planById[s.exerciseId]!;
-  const ref = refOf(s, p);
+  const ref = refOf(ctx.d, s, p);
   const presc = p.sets[s.setIndex]!;
-  const last = lastOf(p, s);
+  const last = lastOf(ctx.d, p, s);
   if (presc.type === "warmup" && last) return { loadKg: last.loadKg, reps: last.reps, why: "warmup" };
   if (presc.type === "warmup") {
     // no history for this warm-up (usually a swap): a share of the first working set's target
@@ -131,7 +153,7 @@ function suggestion(s: LoggedSet, all: LoggedSet[], ctx: Ctx): { loadKg: number;
   let load = prog?.loadKg ?? last?.loadKg ?? 0;
   let why: Why = prog ? prog.reason === "no_history" ? "none" : prog.reason : "none";
   if (!last || load <= 0) {
-    const b = basisFor(p, ref.id);
+    const b = basisFor(ctx.d, p, ref.id);
     if (b) { load = loadForReps(b.e1rm, presc.repsMin, presc.rir ?? 1, ref.incrementKg); reps = presc.repsMin; why = "calc"; }
     else if (!last) { load = 0; reps = presc.repsMin; why = "first"; }
   }
@@ -154,7 +176,7 @@ const valuesOf = (s: LoggedSet, all: LoggedSet[], ctx: Ctx) => {
   return {
     loadKg: s.loadKg ?? sg.loadKg, reps: s.reps ?? sg.reps, enteredLoad, enteredReps: s.reps != null, suggested: sg,
     /** never done this one and nothing typed yet: ask for a weight rather than log 0kg */
-    needsLoad: !enteredLoad && sg.why === "first" && sg.loadKg === 0 && (s.performedExerciseId ? LIBRARY[s.performedExerciseId]?.loading : undefined) !== "bodyweight",
+    needsLoad: !enteredLoad && sg.why === "first" && sg.loadKg === 0 && (s.performedExerciseId ? ctx.d.library[s.performedExerciseId]?.loading : undefined) !== "bodyweight",
   };
 };
 const fmtLoad = (kg: number, bw: boolean) => (bw ? (kg > 0 ? `+${kg}` : "BW") : Number.isInteger(kg) ? `${kg}` : kg.toFixed(1).replace(/\.0$/, ""));
@@ -162,11 +184,13 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60)
 
 type Field = "load" | "reps";
 
-export function ActiveWorkout() {
+export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
+  const OWNER = d.ownerKey;
+  const swapRules = d.swapRules;
+  const content = { demos: d.demos };
   const router = useRouter();
   const { emit, celebrate } = useFeedback();
-  const [content] = useContent();
-  const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(OWNER)), []);
+  const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(OWNER)), [OWNER]);
   const [session, setSession] = useState<OfflineSession | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [kp, setKp] = useState<{ setId: string; field: Field; buf: string } | null>(null);
@@ -175,7 +199,6 @@ export function ActiveWorkout() {
   const [prSets, setPrSets] = useState<Record<string, string>>({});
   const [info, setInfo] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<string | null>(null);
-  const [swapRules] = useSwapRules();
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [online, setOnline] = useState(true);
   const [setup, setSetup] = useState<null | "new" | "replan">(null);
@@ -238,7 +261,7 @@ export function ActiveWorkout() {
   }, []);
 
   const sets = session?.sets ?? [];
-  const ctx = useMemo(() => buildCtx(session?.plan), [session?.plan]);
+  const ctx = useMemo(() => buildCtx(d, session?.plan), [d, session?.plan]);
   const { plans, planById, order: ORDER } = ctx;
   const byId = useMemo(() => Object.fromEntries(sets.map((s) => [s.id, s])), [sets]);
   const nextId = ORDER.find((id) => byId[id] && !byId[id]!.completedAt) ?? null;
@@ -276,11 +299,11 @@ export function ActiveWorkout() {
     }
     // personal records against history plus earlier sets today
     const p = planById[s.exerciseId]!;
-    const ref = refOf(s, p);
+    const ref = refOf(d, s, p);
     if (s.type !== "warmup") {
       // records belong to the exercise actually done, so a swap starts from its own history
       const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
-      let bests = bestsFromHistory(F.historyWithSwaps, ref);
+      let bests = bestsFromHistory(d.history, ref);
       for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
       const rec = headlineRecord(detectRecords(asDone(done), ref, bests));
       if (rec) {
@@ -306,7 +329,7 @@ export function ActiveWorkout() {
   const startWith = async (c: TimeChoice) => {
     if (!db) return;
     const plan = planFromChoice(c);
-    const fresh = initialSets(buildCtx(plan).plans);
+    const fresh = initialSets(buildCtx(d, plan).plans);
     if (setup === "replan" && session) {
       try {
         const saved = await replanSession(db, session.id, plan, fresh);
@@ -316,7 +339,7 @@ export function ActiveWorkout() {
         showToast(e instanceof Error ? e.message : "Couldn't change the plan");
       }
     } else {
-      const r = await resumeOrStartSession(db, { ownerKey: OWNER, workoutId: F.workout.id, prescriptionVersion: F.workout.version, title: F.workout.title, sets: fresh, plan });
+      const r = await resumeOrStartSession(db, { ownerKey: OWNER, workoutId: d.workout.id, prescriptionVersion: d.workout.version, title: d.workout.title, sets: fresh, plan });
       setSession(r.session);
     }
     setSetup(null);
@@ -346,7 +369,7 @@ export function ActiveWorkout() {
     setKp(null);
     setSwapFor(null);
     const p = planById[slotId]!;
-    showToast(toId ? `Swapped to ${LIBRARY[toId]?.name}. Rhys will see it.` : `Back to ${p.ref.name}`);
+    showToast(toId ? `Swapped to ${d.library[toId]?.name}. Rhys will see it.` : `Back to ${p.ref.name}`);
   };
 
   const saveSessionNote = async () => {
@@ -409,7 +432,7 @@ export function ActiveWorkout() {
     }
     emit("success");
     await finishSession(db, session.id);
-    router.push(`/client/workout/complete?s=${session.id}`);
+    router.push(d.paths.complete(session.id));
   };
 
   const reset = async () => {
@@ -418,14 +441,14 @@ export function ActiveWorkout() {
     location.reload();
   };
 
-  const fitBase = useMemo(() => F.fitBase(), []);
+  const fitBase = d.fitBase;
   const nextSet = nextId ? byId[nextId] : null;
   const nextPlan = nextSet ? planById[nextSet.exerciseId] : null;
   const nextVals = nextSet ? valuesOf(nextSet, sets, ctx) : null;
 
   const proto = (
     <>
-      <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout/complete", label: "Completion (demo data) →" }, { href: "/client/check-in", label: "Check-in →" }, { href: "/coach", label: "Coach workspace →" }]} />
+      {d.demo && <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout/complete", label: "Completion (demo data) →" }, { href: "/client/check-in", label: "Check-in →" }, { href: "/coach", label: "Coach workspace →" }]} />}
       <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
         Reset demo workout
       </button>
@@ -438,13 +461,13 @@ export function ActiveWorkout() {
         {proto}
         <TimeFitPanel
           base={fitBase}
-          allowed={F.timeFit.allowed}
-          minMinutes={F.timeFit.minMinutes}
-          title={F.workout.title}
-          subtitle={F.workout.subtitle}
+          allowed={d.timeFit.allowed}
+          minMinutes={d.timeFit.minMinutes}
+          title={d.workout.title}
+          subtitle={d.workout.subtitle}
           initial={setup === "replan" && session?.plan ? { minutes: session.plan.minutes, methods: session.plan.methods } : undefined}
           onStart={startWith}
-          onCancel={setup === "replan" ? () => setSetup(null) : () => router.push("/client")}
+          onCancel={setup === "replan" ? () => setSetup(null) : () => router.push(d.paths.today)}
           startLabel={setup === "replan" ? "Use this version" : "Start workout"}
         />
       </ClientShell>
@@ -460,11 +483,11 @@ export function ActiveWorkout() {
       <div className="wk">
         <header className="wk-top">
           <div className="wk-top-row">
-            <Pressable className="icon-btn" aria-label="Back to today (your session keeps running)" onClick={() => router.push("/client")} size="small">
+            <Pressable className="icon-btn" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
               <I.close />
             </Pressable>
             <div className="wk-title">
-              <div className="d-s">{F.workout.title} · {F.workout.subtitle}</div>
+              <div className="d-s">{d.workout.title}{d.workout.subtitle ? ` · ${d.workout.subtitle}` : ""}</div>
               <div className="clock num">
                 <span aria-label="Elapsed time">{mmss(elapsed)}</span>
                 {session.plan ? (
@@ -532,10 +555,10 @@ export function ActiveWorkout() {
           <div className="dock-next">
             <div style={{ minWidth: 0 }}>
               <div className="nx-l">Next · {labelFor(nextSet)} {nextSet.type === "warmup" ? "warm-up" : ""}</div>
-              <div className="nx-t">{refOf(nextSet, nextPlan).name}</div>
+              <div className="nx-t">{refOf(d, nextSet, nextPlan).name}</div>
               <div className="nx-v num">
-                {nextVals.needsLoad ? "?" : fmtLoad(nextVals.loadKg, refOf(nextSet, nextPlan).loading === "bodyweight")}
-                {refOf(nextSet, nextPlan).loading === "bodyweight" ? "" : <span style={{ fontSize: 18 }}>kg</span>} × {nextVals.reps}
+                {nextVals.needsLoad ? "?" : fmtLoad(nextVals.loadKg, refOf(d, nextSet, nextPlan).loading === "bodyweight")}
+                {refOf(d, nextSet, nextPlan).loading === "bodyweight" ? "" : <span style={{ fontSize: 18 }}>kg</span>} × {nextVals.reps}
               </div>
             </div>
             {nextVals.needsLoad ? (
@@ -596,7 +619,7 @@ export function ActiveWorkout() {
 
   function renderExercise(p: Plan, num: string, inSuperset: boolean) {
     const exSets = sets.filter((s) => s.exerciseId === p.ref.id);
-    const cur = currentRef(p, exSets);
+    const cur = currentRef(d, p, exSets);
     const swapped = cur.id !== p.ref.id;
     const bw = cur.loading === "bodyweight";
     const canSwap = exSets.some((s) => !s.completedAt);
@@ -628,8 +651,8 @@ export function ActiveWorkout() {
           <div className="set-h" role="row"><span>Set</span><span>Last time</span><span>{bw ? "+kg" : "kg"}</span><span>Reps</span><span>RIR</span><span /></div>
           {exSets.map((s) => {
             const v = valuesOf(s, sets, ctx);
-            const last = lastOf(p, s);
-            const sbw = refOf(s, p).loading === "bodyweight";
+            const last = lastOf(d, p, s);
+            const sbw = refOf(d, s, p).loading === "bodyweight";
             const isNext = s.id === nextId;
             const done = !!s.completedAt;
             return (
@@ -661,7 +684,7 @@ export function ActiveWorkout() {
     if (!kp) return null;
     const s = byId[kp.setId]!;
     const p = planById[s.exerciseId]!;
-    const ref = refOf(s, p);
+    const ref = refOf(d, s, p);
     const v = valuesOf(s, sets, ctx);
     const bw = ref.loading === "bodyweight";
     const shown = (f: Field) => (kp.field === f && kp.buf !== "" ? kp.buf : f === "load" ? fmtLoad(v.loadKg, bw) : String(v.reps));
@@ -768,11 +791,11 @@ export function ActiveWorkout() {
     const s = exSets.find((x) => x.type !== "warmup" && !x.completedAt) ?? exSets.find((x) => x.type !== "warmup");
     if (!s) return null;
     const v = valuesOf(s, sets, ctx);
-    const ref = refOf(s, p);
+    const ref = refOf(d, s, p);
     const bw = ref.loading === "bodyweight";
-    const last = lastOf(p, s);
+    const last = lastOf(d, p, s);
     const presc = p.sets[s.setIndex]!;
-    const b = basisFor(p, ref.id);
+    const b = basisFor(d, p, ref.id);
     if (v.needsLoad) {
       return (
         <div className="ex-aim">
@@ -803,8 +826,8 @@ export function ActiveWorkout() {
 
   function renderCalc(exId: string) {
     const p = planById[exId]!;
-    const cur = currentRef(p, sets.filter((x) => x.exerciseId === exId));
-    const b = basisFor(p, cur.id);
+    const cur = currentRef(d, p, sets.filter((x) => x.exerciseId === exId));
+    const b = basisFor(d, p, cur.id);
     const target = ORDER.map((id) => byId[id]!).find((x) => x && x.exerciseId === exId && !x.completedAt && x.type !== "warmup");
     const presc = target ? p.sets[target.setIndex]! : p.sets.find((x) => x.type !== "warmup")!;
     const rir = presc.rir ?? 1;
@@ -826,7 +849,7 @@ export function ActiveWorkout() {
 
   function renderNote() {
     if (!noteFor) return null;
-    const name = LIBRARY[noteFor.exId]?.name ?? noteFor.exId;
+    const name = d.library[noteFor.exId]?.name ?? noteFor.exId;
     return sheet("note", `Note for ${name}`, () => setNoteFor(null), (
       <>
         <div className="label accent">Your note · {name}</div>
@@ -845,7 +868,7 @@ export function ActiveWorkout() {
       <>
         <div className="label accent">Today&apos;s version</div>
         <h3 className="d-m" style={{ margin: "4px 0 2px" }}>{plan.minutes} minutes</h3>
-        <div className="t-s muted">About {Math.round(plan.estimateSec / 60)} min instead of ~{F.plannedMinutes}. Rhys will see this version on your log.</div>
+        <div className="t-s muted">About {Math.round(plan.estimateSec / 60)} min instead of ~{d.plannedMinutes}. Rhys will see this version on your log.</div>
         {plan.changes.length ? <ChangeList changes={plan.changes} /> : <p className="t-s muted">Nothing needed changing.</p>}
         {locked ? (
           <p className="t-xs dim" style={{ marginTop: 10 }}>Locked once you&apos;ve logged a set, so your log matches what you actually did.</p>
@@ -859,7 +882,7 @@ export function ActiveWorkout() {
   function renderInfo(exId: string) {
     const p = planById[exId]!;
     const slotSets = sets.filter((x) => x.exerciseId === exId);
-    const cur = currentRef(p, slotSets);
+    const cur = currentRef(d, p, slotSets);
     return (
       <>
         <motion.div className="scrim" key="iscrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfo(null)} />
@@ -888,15 +911,15 @@ export function ActiveWorkout() {
     const slotSets = sets.filter((x) => x.exerciseId === slotId);
     const open = slotSets.filter((x) => !x.completedAt);
     const logged = slotSets.length - open.length;
-    const cur = currentRef(p, slotSets);
+    const cur = currentRef(d, p, slotSets);
     const needs = techniquesInUse(open.map((x) => x.prescription));
-    const options = swapOptions(p.ref, LIBRARY, ruleFor(swapRules, p.ref.id), { needs }).filter((o) => o.ex.id !== cur.id);
+    const options = swapOptions(p.ref, d.library, ruleFor(swapRules, p.ref.id), { needs }).filter((o) => o.ex.id !== cur.id);
     const picks = options.filter((o) => o.source === "rhys");
     const matches = options.filter((o) => o.source === "match");
     const lastLine = (id: string) => {
-      const h = id === p.ref.id ? { sets: p.last.filter((_, i) => p.sets[i]?.type !== "warmup") } : ALT_HISTORY[id];
+      const h = id === p.ref.id ? { sets: p.last.filter((_, i) => p.sets[i]?.type !== "warmup") } : d.altHistory[id];
       const top = h?.sets[0];
-      const e = LIBRARY[id]!;
+      const e = d.library[id]!;
       return top ? `Last time ${e.loading === "bodyweight" ? "BW" : fmtKg(top.loadKg)} × ${top.reps}` : "Not done it before";
     };
     const row = (e: LibraryExercise, tag?: string) => (
@@ -917,7 +940,7 @@ export function ActiveWorkout() {
         <h3 className="d-m" style={{ margin: "4px 0 4px" }}>Kit taken?</h3>
         <p className="t-xs muted" style={{ margin: "0 0 12px" }}>
           Do one of these instead. Sets, reps and rest don&apos;t change, and the weights come from the last time you did it.
-          {logged > 0 && <> Your {logged} logged set{logged === 1 ? "" : "s"} stay{logged === 1 ? "s" : ""} as {refOf(slotSets.find((x) => x.completedAt)!, p).name}.</>}
+          {logged > 0 && <> Your {logged} logged set{logged === 1 ? "" : "s"} stay{logged === 1 ? "s" : ""} as {refOf(d, slotSets.find((x) => x.completedAt)!, p).name}.</>}
         </p>
         {cur.id !== p.ref.id && (
           <>

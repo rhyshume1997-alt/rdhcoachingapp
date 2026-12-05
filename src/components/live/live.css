@@ -1,0 +1,13 @@
+/* live app only: small additions on top of the client styles */
+.live-sync{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--safe-b, 0px));z-index:60;max-width:min(92vw,420px);font-size:13px;font-weight:600;color:var(--ink);background:var(--raise);border:1px solid var(--line-3);border-radius:var(--r-sm);padding:8px 12px;box-shadow:var(--shadow)}
+.lv-list{border-top:1px solid var(--line)}
+.lv-empty{padding:18px 0;color:var(--muted);font-size:15px;line-height:1.5}
+.lv-form{display:grid;gap:12px}
+.lv-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lv-tab{width:100%;border-collapse:collapse;font-size:14px}
+.lv-tab th{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
+.lv-tab td{padding:10px 0;border-bottom:1px solid var(--line-2);font-variant-numeric:tabular-nums}
+.lv-tab td.r,.lv-tab th.r{text-align:right}
+.lv-code{font-family:var(--font-display, 'Bebas Neue'),sans-serif;font-size:44px;letter-spacing:.08em;color:var(--ink);user-select:all}
+.lv-ok{font-size:14px;color:var(--accent-ink);font-weight:600}
+.lv-err{font-size:14px;color:var(--attention)}

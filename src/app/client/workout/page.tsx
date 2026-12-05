@@ -1,7 +1,7 @@
-import { ActiveWorkout } from "@/components/client/ActiveWorkout";
+import { DemoWorkout } from "@/components/client/DemoWorkout";
 
 export const metadata = { title: "Workout" };
 
 export default function Page() {
-  return <ActiveWorkout />;
+  return <DemoWorkout />;
 }

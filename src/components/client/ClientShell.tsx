@@ -13,13 +13,22 @@ const tabs = [
   { id: "coach", label: "Coach", href: "/client/coach", icon: I.chat },
 ] as const;
 
-export function ClientShell({ active, children, hideTabs = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean }) {
+/** The live app's tabs: only what's real so far. */
+const liveTabs = [
+  { id: "today", label: "Today", href: "/app", icon: I.today },
+  { id: "train", label: "Train", href: "/app/train", icon: I.train },
+  { id: "food", label: "Food", href: "/app/food", icon: I.food },
+  { id: "progress", label: "Progress", href: "/app/progress", icon: I.progress },
+  { id: "coach", label: "Check-in", href: "/app/check-in", icon: I.note },
+] as const;
+
+export function ClientShell({ active, children, hideTabs = false, live = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean; live?: boolean }) {
   return (
     <div className="app" style={hideTabs ? { paddingBottom: 0 } : undefined}>
       {children}
       {!hideTabs && (
         <nav className="tabbar" aria-label="Main">
-          {tabs.map((t) => (
+          {(live ? liveTabs : tabs).map((t) => (
             <Link key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} aria-current={t.id === active ? "page" : undefined}>
               <t.icon />
               {t.label}

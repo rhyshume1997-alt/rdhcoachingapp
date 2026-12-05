@@ -1,0 +1,377 @@
+import "server-only";
+import { all, asUser, one, type Tx, type Who } from "../db";
+import { isUuid, uuidFrom } from "../crypto";
+import { londonDate } from "../env";
+import { listExercises, loadTargets, readVersion, type LiveExercise, type Targets } from "./coach";
+import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import { habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { fromDbSetType, toDbSetType } from "@/domain/coaching/programme";
+import type { ExercisePlan } from "@/domain/training/session-plan";
+import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
+import type { PrevSet, SwapRule } from "@/domain/training/swaps";
+import type { FitMethod } from "@/domain/training/time-fit";
+
+/**
+ * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
+ * it to their own rows and to what Rhys has published for them.
+ */
+
+export type ClientWho = Who & { clientId: string };
+
+/* ------------------------------ dates ------------------------------ */
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const mondayOf = (iso: string) => addDays(iso, 1 - weekdayOf(iso));
+
+/* ------------------------------ plan for my tier ------------------------------ */
+
+export interface MyPlan {
+  checkin: { versionId: string; version: number; body: CheckinTemplate } | null;
+  habits: { versionId: string; version: number; body: HabitDef[] } | null;
+}
+async function myPlan(c: Tx): Promise<MyPlan> {
+  const ci = await one<{ id: string; version: number; body: CheckinTemplate }>(c, "select v.id, v.version, v.body from checkin_template_version v where v.status = 'published' and on_tier(v.tier_id)");
+  const hb = await one<{ id: string; version: number; body: HabitDef[] }>(c, "select v.id, v.version, v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
+  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: hb ? { versionId: hb.id, version: hb.version, body: hb.body } : null };
+}
+
+/* ------------------------------ today ------------------------------ */
+
+export type CheckinState = "upcoming" | "due" | "late" | "sent" | "none";
+export interface WorkoutSummary { id: string; title: string; subtitle: string | null; exercises: number; position: number }
+export interface Today {
+  name: string; today: string; status: string;
+  plan: MyPlan;
+  habits: { def: HabitDef; done: boolean; value: number | null }[];
+  workouts: WorkoutSummary[];
+  next: WorkoutSummary | null;
+  doneToday: { id: string; title: string } | null;
+  active: { id: string; title: string; templateId: string } | null;
+  week: { date: string; trained: boolean }[];
+  sessionsThisWeek: number;
+  checkin: { state: CheckinState; dueOn: string | null; minutes: number };
+  reply: { dueOn: string; text: string; at: string } | null;
+  targets: Targets | null;
+  foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null;
+}
+
+export async function getToday(who: ClientWho): Promise<Today> {
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
+    const plan = await myPlan(c);
+    const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
+    const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
+      const l = logs.find((x) => x.habit_key === def.id);
+      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null };
+    }) : [];
+    const workouts = await myWorkouts(c);
+    const last = await one<{ position: number | null; title: string }>(c, `
+      select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
+       where s.status = 'finished' order by s.started_at desc limit 1`);
+    const next = workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+    const doneToday = await one<{ id: string; title: string }>(c, "select id, title_snapshot title from workout_session where status = 'finished' and (started_at at time zone 'Europe/London')::date = $1 order by started_at desc limit 1", [today]);
+    const active = await one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
+    const monday = mondayOf(today);
+    const trainedDays = new Set((await all<{ d: string }>(c, "select distinct to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session where status = 'finished' and started_at >= ($1::date - 1)", [monday])).map((r) => r.d));
+    const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(monday, i); return { date: d, trained: trainedDays.has(d) }; });
+    let checkin: Today["checkin"] = { state: "none", dueOn: null, minutes: 0 };
+    if (plan.checkin) {
+      const dueOn = addDays(monday, plan.checkin.body.dueDay - 1);
+      const sent = await one(c, "select 1 from checkin where status = 'submitted' and due_on = $1", [dueOn]);
+      const qs = plan.checkin.body.sections.reduce((n, s) => n + s.questions.length, 0);
+      checkin = { state: sent ? "sent" : today < dueOn ? "upcoming" : today === dueOn ? "due" : "late", dueOn, minutes: Math.max(3, Math.round(qs * 0.4 + plan.checkin.body.photos.slots.length * 0.5)) };
+    }
+    const reply = await one<{ dueOn: string; text: string; at: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at from checkin where coach_reply is not null order by reviewed_at desc limit 1");
+    const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
+    const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1", [today]);
+    return {
+      name: me.name, today, status: me.status, plan, habits, workouts, next, doneToday, active, week,
+      sessionsThisWeek: week.filter((d) => d.trained).length, checkin, reply, targets,
+      foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g } : null,
+    };
+  });
+}
+
+async function myWorkouts(c: Tx): Promise<WorkoutSummary[]> {
+  return all<WorkoutSummary>(c, `
+    select t.id, t.title, t.subtitle, t.position, (select count(*)::int from workout_exercise e where e.workout_template_id = t.id) exercises
+      from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published'
+      join programme p on p.id = v.programme_id and p.active
+     order by t.position`);
+}
+
+/* ------------------------------ habits and food ------------------------------ */
+
+export async function setHabit(who: ClientWho, habitKey: string, done: boolean, value: number | null): Promise<{ ok: boolean; error?: string }> {
+  if (typeof habitKey !== "string" || habitKey.length > 60) return { ok: false, error: "Unknown habit." };
+  if (value != null && !(Number.isFinite(value) && value >= 0 && value <= 100_000)) return { ok: false, error: "That number's out of range." };
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    const plan = await myPlan(c);
+    if (!plan.habits?.body.some((h) => h.id === habitKey)) return { ok: false, error: "That habit isn't on your plan any more." };
+    await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
+      on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
+      [who.clientId, today, habitKey, plan.habits.versionId, done, value]);
+    return { ok: true };
+  });
+}
+
+export async function logFood(who: ClientWho, v: { proteinG: number | null; carbsG: number | null; fatG: number | null }): Promise<{ ok: boolean; error?: string }> {
+  for (const n of [v.proteinG, v.carbsG, v.fatG]) if (n != null && !(Number.isInteger(n) && n >= 0 && n <= 2000)) return { ok: false, error: "Use whole grams, 0 to 2000." };
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    await c.query(`insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5)
+      on conflict (client_id, day) do update set protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, updated_at = now()`, [who.clientId, today, v.proteinG, v.carbsG, v.fatG]);
+    return { ok: true };
+  });
+}
+
+export async function foodWeek(who: ClientWho) {
+  const today = londonDate();
+  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\" from nutrition_log where day > $1::date - 7 order by day", [today]));
+}
+
+/* ------------------------------ the workout screen ------------------------------ */
+
+export interface WorkoutData {
+  workout: { id: string; version: number; title: string; subtitle: string; estMinutes: number; exercises: ExercisePlan[] };
+  library: Record<string, LiveExercise>;
+  history: LoggedSet[];
+  altHistory: Record<string, { date: string; sets: PrevSet[] }>;
+  swapRules: Record<string, SwapRule>;
+  timeFit: { allowed: FitMethod[]; minMinutes: number };
+  notes: Record<string, string>;
+}
+
+export async function getWorkoutData(who: ClientWho, templateId: string): Promise<WorkoutData | null> {
+  if (!isUuid(templateId)) return null;
+  return asUser(who, async (c) => {
+    const t = await one<{ id: string; title: string; subtitle: string | null; version: number; programme_version_id: string }>(c, `
+      select t.id, t.title, t.subtitle, v.version, v.id programme_version_id from workout_template t join programme_version v on v.id = t.programme_version_id
+       where t.id = $1 and v.status in ('published', 'superseded')`, [templateId]);
+    if (!t) return null;
+    const lib = await listExercises(who, c);
+    const library = Object.fromEntries(lib.map((e) => [e.id, e]));
+    // the version this workout belongs to: a session started before Rhys published a change carries on as it was
+    const p = (await one<{ name: string; time_fit: WorkoutData["timeFit"] }>(c, "select p.name, p.time_fit from programme p join programme_version v on v.programme_id = p.id where v.id = $1", [t.programme_version_id]))!;
+    const body = await readVersion(c, t.programme_version_id, p.name, p.time_fit);
+    const pos = (await one<{ position: number }>(c, "select position from workout_template where id = $1", [templateId]))!.position;
+    const w = body.workouts[pos];
+    if (!w) return null;
+
+    // completed sets on any exercise this client has done, newest first (for last time, records and swaps)
+    const rows = await all<{ exercise_id: string; session_id: string; started: string; type: string; load_kg: string | null; reps: number | null; rir: string | null; completed_at: string; position: number }>(c, `
+      select l.exercise_id, l.session_id, to_char(s.started_at, 'YYYY-MM-DD') started, l.type::text type, l.load_kg::text, l.reps, l.rir::text,
+             to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
+        from logged_set l join workout_session s on s.id = l.session_id
+       where l.completed_at is not null and l.load_kg is not null and l.reps is not null
+       order by s.started_at desc, l.position limit 5000`);
+    const history: LoggedSet[] = rows.map((r, i) => ({ id: `h${i}`, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type), loadKg: Number(r.load_kg), reps: r.reps, rir: r.rir != null ? Number(r.rir) : null, completedAt: r.completed_at }));
+    const lastSession = new Map<string, { date: string; sets: PrevSet[]; all: PrevSet[] }>();
+    for (const r of rows) {
+      const cur = lastSession.get(r.exercise_id);
+      if (cur && cur.date !== r.started) continue;
+      const set = { loadKg: Number(r.load_kg), reps: r.reps!, ...(r.rir != null ? { rir: Number(r.rir) } : {}) };
+      if (!cur) lastSession.set(r.exercise_id, { date: r.started, sets: r.type === "warmup" ? [] : [set], all: [set] });
+      else { cur.all.push(set); if (r.type !== "warmup") cur.sets.push(set); }
+    }
+    // only the most recent session per exercise (rows are newest first; later sessions on the same date are kept together)
+    const exercises: ExercisePlan[] = w.exercises.filter((e, i, all) => library[e.exerciseId] && all.findIndex((x) => x.exerciseId === e.exerciseId) === i).map((e) => {
+      const last = lastSession.get(e.exerciseId);
+      return {
+        ref: library[e.exerciseId]!,
+        ...(e.supersetGroup ? { supersetGroup: e.supersetGroup } : {}),
+        sets: e.sets as SetPrescription[],
+        last: last ? e.sets.map((_, i) => last.all[i]).filter((x): x is PrevSet => !!x) : [],
+        lastDate: last?.date ?? "",
+        ...(e.note ? { note: e.note } : {}),
+      };
+    });
+    const altHistory = Object.fromEntries([...lastSession.entries()].map(([id, v]) => [id, { date: v.date, sets: v.sets }]));
+    const swaps = await all<{ exercise_id: string; alternative_id: string }>(c, "select exercise_id, alternative_id from exercise_swap order by exercise_id, position");
+    const settings = await all<{ exercise_id: string; suggest_matches: boolean }>(c, "select exercise_id, suggest_matches from exercise_swap_setting");
+    const swapRules: Record<string, SwapRule> = {};
+    for (const s of swaps) (swapRules[s.exercise_id] ??= { picks: [], matches: true }).picks.push(s.alternative_id);
+    for (const s of settings) (swapRules[s.exercise_id] ??= { picks: [], matches: true }).matches = s.suggest_matches;
+    const notes = Object.fromEntries((await all<{ exercise_id: string; body: string }>(c, "select exercise_id, body from client_exercise_note")).map((r) => [r.exercise_id, r.body]));
+    return {
+      workout: { id: t.id, version: t.version, title: t.title, subtitle: t.subtitle ?? "", estMinutes: 0, exercises },
+      library, history, altHistory, swapRules, timeFit: body.timeFit, notes,
+    };
+  });
+}
+
+/* ------------------------------ sync from the phone ------------------------------ */
+
+export interface SyncSession {
+  id: string; workoutId: string; prescriptionVersion: number; title: string; status: "active" | "finished" | "discarded";
+  startedAt: string; finishedAt: string | null; sets: LoggedSet[]; notes: string; plan?: unknown; rev: number;
+}
+export type SyncOp = { opId: string; kind: string; sessionId: string; payload: unknown };
+export class SyncRefused extends Error {}
+
+const num = (v: unknown, lo: number, hi: number): number | null => {
+  if (v == null) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < lo || n > hi) throw new SyncRefused("value out of range");
+  return n;
+};
+const iso = (v: unknown): string | null => {
+  if (v == null) return null;
+  if (typeof v !== "string" || Number.isNaN(Date.parse(v))) throw new SyncRefused("bad date");
+  const t = Date.parse(v);
+  if (t > Date.now() + 36 * 3600_000 || t < Date.now() - 400 * 86_400_000) throw new SyncRefused("date out of range");
+  return new Date(t).toISOString();
+};
+const SET_TYPES: SetType[] = ["warmup", "top", "backoff", "straight", "drop", "restpause", "cluster", "amrap"];
+
+/** Applies one op from the phone's outbox. Safe to repeat: an op id is processed once. */
+export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession): Promise<"applied" | "duplicate"> {
+  if (!isUuid(op.opId)) throw new SyncRefused("bad op id");
+  return asUser(who, async (c) => {
+    const seen = await c.query("insert into processed_op (op_id, client_id, kind) values ($1,$2,$3) on conflict do nothing", [op.opId, who.clientId, String(op.kind).slice(0, 30)]);
+    if (seen.rowCount === 0) {
+      // already processed, unless it belongs to someone else (RLS hides it and the insert still conflicts)
+      return "duplicate";
+    }
+    if (op.kind.startsWith("session.") || op.kind.startsWith("set.")) {
+      if (!session) throw new SyncRefused("session snapshot missing");
+      await saveSession(c, who, session);
+    } else if (op.kind === "note.upsert") {
+      const p = op.payload as { exerciseId?: unknown; text?: unknown };
+      if (!isUuid(p.exerciseId) || typeof p.text !== "string" || p.text.length > 500) throw new SyncRefused("bad note");
+      if (!(await one(c, "select 1 from exercise where id = $1", [p.exerciseId]))) throw new SyncRefused("unknown exercise");
+      if (p.text.trim()) await c.query("insert into client_exercise_note (client_id, exercise_id, body) values ($1,$2,$3) on conflict (client_id, exercise_id) do update set body = excluded.body, updated_at = now()", [who.clientId, p.exerciseId, p.text.trim()]);
+      else await c.query("delete from client_exercise_note where client_id = $1 and exercise_id = $2", [who.clientId, p.exerciseId]);
+    } else if (op.kind === "checkin.submit") {
+      await saveCheckin(c, who, op.payload);
+    } else {
+      throw new SyncRefused(`unknown op ${String(op.kind).slice(0, 30)}`);
+    }
+    return "applied";
+  });
+}
+
+async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
+  if (!isUuid(s.id) || !isUuid(s.workoutId)) throw new SyncRefused("bad session");
+  if (!Array.isArray(s.sets) || s.sets.length > 200) throw new SyncRefused("too many sets");
+  const t = await one<{ programme_version_id: string }>(c, "select programme_version_id from workout_template where id = $1", [s.workoutId]);
+  if (!t) throw new SyncRefused("unknown workout");
+  const exIds = [...new Set(s.sets.flatMap((x) => [x.exerciseId, x.performedExerciseId].filter(Boolean) as string[]))];
+  if (exIds.some((x) => !isUuid(x))) throw new SyncRefused("bad exercise");
+  const known = (await all<{ id: string }>(c, "select id from exercise where id = any($1::uuid[])", [exIds])).length;
+  if (known !== exIds.length) throw new SyncRefused("unknown exercise");
+  const status = s.status === "finished" ? "finished" : s.status === "discarded" ? "abandoned" : "active";
+  const rev = Math.trunc(num(s.rev, 0, 1e7) ?? 0);
+  const res = await c.query(`
+    insert into workout_session (id, client_id, workout_template_id, programme_version_id, title_snapshot, status, started_at, finished_at, client_notes, adapted_plan, device_rev)
+    values ($1,$2,$3,$4,$5,$6::session_status,$7,$8,$9,$10,$11)
+    on conflict (id) do update set status = excluded.status, finished_at = excluded.finished_at, client_notes = excluded.client_notes,
+      adapted_plan = excluded.adapted_plan, device_rev = excluded.device_rev
+      where workout_session.device_rev <= excluded.device_rev and workout_session.client_id = excluded.client_id`,
+    [s.id, who.clientId, s.workoutId, t.programme_version_id, String(s.title ?? "").slice(0, 80) || "Workout", status, iso(s.startedAt), iso(s.finishedAt),
+      String(s.notes ?? "").slice(0, 2000) || null, s.plan ? JSON.stringify(s.plan).slice(0, 50_000) : null, rev]);
+  if (res.rowCount === 0) {
+    const mine = await one(c, "select 1 from workout_session where id = $1", [s.id]);
+    if (!mine) throw new SyncRefused("not your session");
+    return; // an older snapshot than the one we have: nothing to do
+  }
+  const keys: string[] = [];
+  for (const [i, x] of s.sets.entries()) {
+    if (typeof x.id !== "string" || x.id.length > 80 || !SET_TYPES.includes(x.type)) throw new SyncRefused("bad set");
+    keys.push(x.id);
+    const performed = x.performedExerciseId && x.performedExerciseId !== x.exerciseId ? x.performedExerciseId : null;
+    await c.query(`
+      insert into logged_set (id, session_id, client_id, exercise_id, prescription_snapshot, position, type, load_kg, reps, rir, rpe, completed_at, substituted_from, device_key, updated_at)
+      values ($1,$2,$3,$4,$5,$6,$7::set_type,$8,$9,$10,$11,$12,$13,$14, now())
+      on conflict (id) do update set exercise_id = excluded.exercise_id, load_kg = excluded.load_kg, reps = excluded.reps, rir = excluded.rir, rpe = excluded.rpe,
+        completed_at = excluded.completed_at, substituted_from = excluded.substituted_from, type = excluded.type, position = excluded.position, updated_at = now()`,
+      [uuidFrom(`${s.id}:${x.id}`), s.id, who.clientId, performed ?? x.exerciseId, x.prescription ? JSON.stringify(x.prescription).slice(0, 2000) : null, i, toDbSetType(x.type),
+        num(x.loadKg, -500, 1000), x.reps == null ? null : Math.trunc(num(x.reps, 0, 500)!), num(x.rir, 0, 10), num(x.rpe, 0, 10), iso(x.completedAt), performed ? x.exerciseId : null, x.id]);
+  }
+  await c.query("delete from logged_set where session_id = $1 and not (device_key = any($2::text[]))", [s.id, keys]);
+}
+
+async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
+  const p = payload as { id?: unknown; formId?: unknown; dueOn?: unknown; answers?: unknown; media?: unknown };
+  if (!isUuid(p.id) || !isUuid(p.formId) || typeof p.dueOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueOn)) throw new SyncRefused("bad check-in");
+  const answers = p.answers && typeof p.answers === "object" ? (p.answers as Record<string, unknown>) : {};
+  const entries = Object.entries(answers);
+  if (entries.length > 80) throw new SyncRefused("too many answers");
+  for (const [k, v] of entries) {
+    if (k.length > 60) throw new SyncRefused("bad answer key");
+    if (!(v == null || typeof v === "number" || (typeof v === "string" && v.length <= 4000))) throw new SyncRefused("bad answer");
+  }
+  const media = Array.isArray(p.media) ? (p.media as { id?: unknown; slot?: unknown; caption?: unknown }[]) : [];
+  if (media.length > 12 || media.some((m) => !isUuid(m.id))) throw new SyncRefused("bad photos");
+  const tpl = await one(c, "select 1 from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
+  if (!tpl) throw new SyncRefused("that check-in isn't on your plan");
+  const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status) values ($1,$2,$3,$4,now(),$5,'submitted') on conflict do nothing`,
+    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(answers)]);
+  if (ins.rowCount === 0) {
+    const same = await one(c, "select 1 from checkin where id = $1", [p.id]);
+    if (!same) throw new SyncRefused("You've already sent a check-in for this week from another phone.");
+  }
+  for (const m of media) {
+    await c.query("update media set checkin_id = $2, pose = coalesce($3, pose), caption = $4 where id = $1 and owner_client_id = $5",
+      [m.id, p.id, typeof m.slot === "string" ? m.slot.slice(0, 20) : null, typeof m.caption === "string" && m.caption.trim() ? m.caption.trim().slice(0, 140) : null, who.clientId]);
+  }
+}
+
+/* ------------------------------ check-in ------------------------------ */
+
+export async function getCheckinContext(who: ClientWho) {
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    const plan = await myPlan(c);
+    if (!plan.checkin) return null;
+    const dueOn = addDays(mondayOf(today), plan.checkin.body.dueDay - 1);
+    const sent = await one<{ id: string }>(c, "select id from checkin where status = 'submitted' and due_on = $1", [dueOn]);
+    // numbers the app already knows, so they only have to check them
+    const w = await one<{ avg: string | null }>(c, "select round(avg(weight_kg), 1)::text avg from body_metric where day > $1::date - 7 and weight_kg is not null", [today]);
+    const st = await one<{ avg: string | null }>(c, "select round(avg(steps))::text avg from body_metric where day > $1::date - 7 and steps is not null", [today]);
+    return { plan: plan.checkin, dueOn, sent: !!sent, prefill: { weight_avg: w?.avg ? Number(w.avg) : null, steps_avg: st?.avg ? Number(st.avg) : null } };
+  });
+}
+
+export async function myCheckins(who: ClientWho) {
+  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null }>(c,
+    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\" from checkin where status = 'submitted' order by due_on desc limit 12"));
+}
+
+/* ------------------------------ progress ------------------------------ */
+
+export async function myProgress(who: ClientWho) {
+  return asUser(who, async (c) => {
+    const started = await one<{ started_on: string | null; sessions: number }>(c, "select to_char(started_on, 'YYYY-MM-DD') started_on, (select count(*)::int from workout_session where status = 'finished') sessions from client where id = $1", [who.clientId]);
+    // best set (by estimated 1RM, reps <= 12) in the first two weeks vs the last four, per exercise done in both
+    const lifts = await all<{ name: string; first_load: string; first_reps: number; first_date: string; now_load: string; now_reps: number }>(c, `
+      with s as (
+        select l.exercise_id, l.load_kg, l.reps, s.started_at, l.load_kg * (1 + l.reps / 30.0) e1rm
+          from logged_set l join workout_session s on s.id = l.session_id
+         where l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0 and l.type not in ('warmup', 'restpause', 'cluster')
+      ), firsts as (select exercise_id, min(started_at) t0 from s group by exercise_id),
+      early as (select distinct on (s.exercise_id) s.exercise_id, s.load_kg, s.reps, s.started_at from s join firsts f using (exercise_id)
+                 where s.started_at < f.t0 + interval '14 days' order by s.exercise_id, s.e1rm desc),
+      late as (select distinct on (exercise_id) exercise_id, load_kg, reps from s where started_at > now() - interval '28 days' order by exercise_id, e1rm desc)
+      select e.name, early.load_kg::text first_load, early.reps first_reps, to_char(early.started_at, 'YYYY-MM-DD') first_date, late.load_kg::text now_load, late.reps now_reps
+        from early join late using (exercise_id) join exercise e on e.id = early.exercise_id
+       where early.started_at < now() - interval '21 days'
+       order by (late.load_kg * (1 + late.reps / 30.0)) / nullif(early.load_kg * (1 + early.reps / 30.0), 0) desc nulls last limit 8`);
+    return {
+      startedOn: started?.started_on ?? null,
+      sessions: started?.sessions ?? 0,
+      lifts: lifts.map((l) => ({ name: l.name, first: { loadKg: Number(l.first_load), reps: l.first_reps, date: l.first_date }, now: { loadKg: Number(l.now_load), reps: l.now_reps } })),
+    };
+  });
+}
+
+export const workoutsFor = (who: ClientWho) => asUser(who, myWorkouts);
+export async function recentSessions(who: ClientWho, limit = 10) {
+  return asUser(who, (c) => all<{ id: string; title: string; date: string; status: string; sets: number }>(c, `
+    select s.id, s.title_snapshot title, to_char(s.started_at at time zone 'Europe/London', 'YYYY-MM-DD') date, s.status::text status,
+           (select count(*)::int from logged_set l where l.session_id = s.id and l.completed_at is not null) sets
+      from workout_session s order by s.started_at desc limit $1`, [limit]));
+}
