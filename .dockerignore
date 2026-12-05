@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+test-results
+playwright-report
+coverage
+legacy
+docs
+e2e
+.env
+.env.*
+deploy/homelab/.env
+deploy/homelab/data
+deploy/homelab/backups

@@ -13,3 +13,7 @@ next-env.d.ts
 .DS_Store
 # Supreme is licensed under the ITF Free Font License; not redistributed in this public repo.
 public/fonts/supreme-*.woff2
+# homelab runtime data (never commit)
+deploy/homelab/.env
+deploy/homelab/data/
+deploy/homelab/backups/

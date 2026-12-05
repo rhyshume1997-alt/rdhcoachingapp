@@ -4,7 +4,7 @@
 
 ## Read first
 - `docs/README.md` lists every Phase 0 document. Decisions are in `docs/01-architecture.md`, and open questions are in `docs/08-open-decisions.md`.
-- **Status:** Phase 0 prototype. **Do not provision paid infrastructure, deploy to production, or import real client data without Rhys's explicit approval.**
+- **Status:** Phase 1 live mode is built and Rhys approved running it with real clients on the homelab (D-38). Everything else is still the Phase 0 demo. **Do not provision paid infrastructure, touch the homelab, or import real client data without Rhys's explicit approval.**
 
 ## Hard rules (from the brief)
 - Use synthetic data only (`src/prototype/fixtures.ts`). Never commit real client information.
@@ -36,6 +36,14 @@
 - WhatsApp is a wa.me link only. No WhatsApp Business API, and nothing health-related goes through WhatsApp.
 - Toasts (`useToast()`) confirm things the person did. They never block input.
 
+## Live mode (`RDH_MODE=live`)
+- One build, two modes. Demo routes (`/client`, `/coach`, `/login`, `/join`) redirect away in live mode; live routes (`/app`, `/rhys`, `/signin`, `/setup`, `/invite`, `/api`) 404 in demo mode (`src/proxy.ts`).
+- Live routes and everything they import must never import `src/prototype` (enforced by `src/server/__tests__/live-imports.test.ts`). Shared screens take their data as props (`WorkoutSource`, `CheckInFormProps`, `CoachSetup({live|demo})`).
+- Every query goes through `asUser` (role `app_rw`, RLS forced) unless it's auth plumbing (`asLogin`). Never widen `asLogin` to app data.
+- The phone sends each outbox op with the full session snapshot; the server upserts by `device_rev` and dedupes by op id. 422 means refused for good, 401/5xx are retried.
+- Photos: magic-byte checked, stored with random names under `MEDIA_DIR` (0600), served `private, no-store` with a sandbox CSP; Rhys viewing one writes `audit_log`.
+- Deploy: `Dockerfile` plus `deploy/homelab/` (compose, init roles, encrypted backups, tunnel, runbook). Load test: `scripts/stress-live.mjs` (refuses non-test databases).
+
 ## Design rules
 - Warm neutrals with a soft blue accent, in light (default) and dark themes. Never black and gold. Use tokens only (`--bg`, `--raise`, `--ink`, `--muted`, `--accent` for fills, `--accent-ink` for text/strokes, `--on-accent`, `--warm`, `--paper`). Blue means action or earned only. Paper for reading. Fonts are Bebas Neue and Supreme. See `docs/03-design-system.md`.
 - Every screen must work in both themes; `THEME=dark node scripts/review-shots.mjs` checks it.
@@ -54,10 +62,12 @@
 - `src/prototype/coach-setup.ts`: starter tiers, questions and habits (placeholders). `setup-store.ts` keeps them in localStorage for the prototype only.
 - `src/prototype/{booking,extras,content,business,activity}-store.ts`: demo bookings, cardio and goals, library and demo links, plans/payments/referrals, and the client's done-it list, all in localStorage.
 - `docs/13-other-apps.md`: what was taken from other coaching apps and what was left out.
-- `db/schema.sql`: draft schema (not applied)
+- `db/schema.sql` + `db/migrations/*.sql`: applied in order by `scripts/migrate.mjs` (checksummed; never edit an applied file).
+- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 
 ## Commands
 - `npm test` runs Vitest. `npm run e2e` runs Playwright (projects `mobile`, `desktop`; set `BASE=` to reuse a running server).
 - `npx tsc --noEmit` type-checks.
+- DB tests: `TEST_DATABASE_URL=postgresql://postgres@localhost:5433/postgres npx vitest run src/server` (makes its own database). Live e2e: `SETUP_TOKEN=... LIVE_BASE=http://localhost:3200 npx playwright test --project live` against an empty database (`scripts/live-local.sh`).
 - Supreme fonts are ITF licensed and gitignored. Run `scripts/sync-brand-fonts.sh` with the website repo checked out alongside this one.

@@ -1,6 +1,6 @@
 # RDH Coaching platform · Phase 0 discovery
 
-Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no deployment, no real client data.
+Prepared 5 Dec 2026. **Status: Phase 1 live mode built** (D-38, D-39). The live app (`RDH_MODE=live`) runs on Rhys's homelab with real accounts and Postgres; the rest stays a demo with synthetic data. No paid infrastructure.
 
 | # | Document | Brief deliverable |
 |---|---|---|
@@ -18,6 +18,7 @@ Prepared 5 Dec 2026. **Status: awaiting approval.** No paid infrastructure, no d
 | 11 | [Testing](11-testing.md) | QA strategy |
 | 13 | [Other coaching apps](13-other-apps.md) | What was taken from Everfit, HubFit, Trainerize, TrueCoach and 1Fit, and what was left out |
 | 12 | [Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps, meal plans](12-training-and-check-ins.md) | Features added after the Phase 0 review |
+| — | [Homelab runbook](../deploy/homelab/README.md) | Running the live app at home: Docker, tunnel, backups, restore, updates |
 | — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |
 
 ## Product requirements (summary)

@@ -225,6 +225,8 @@ const iso = (v: unknown): string | null => {
   if (t > Date.now() + 36 * 3600_000 || t < Date.now() - 400 * 86_400_000) throw new SyncRefused("date out of range");
   return new Date(t).toISOString();
 };
+/** JSON that fits, or nothing: cutting a JSON string short makes it unreadable. */
+const capJson = (v: unknown, max: number): string | null => { const j = JSON.stringify(v); return j.length <= max ? j : null; };
 const SET_TYPES: SetType[] = ["warmup", "top", "backoff", "straight", "drop", "restpause", "cluster", "amrap"];
 
 /** Applies one op from the phone's outbox. Safe to repeat: an op id is processed once. */
@@ -272,24 +274,33 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
       adapted_plan = excluded.adapted_plan, device_rev = excluded.device_rev
       where workout_session.device_rev <= excluded.device_rev and workout_session.client_id = excluded.client_id`,
     [s.id, who.clientId, s.workoutId, t.programme_version_id, String(s.title ?? "").slice(0, 80) || "Workout", status, iso(s.startedAt), iso(s.finishedAt),
-      String(s.notes ?? "").slice(0, 2000) || null, s.plan ? JSON.stringify(s.plan).slice(0, 50_000) : null, rev]);
+      String(s.notes ?? "").slice(0, 2000) || null, s.plan ? capJson(s.plan, 50_000) : null, rev]);
   if (res.rowCount === 0) {
     const mine = await one(c, "select 1 from workout_session where id = $1", [s.id]);
     if (!mine) throw new SyncRefused("not your session");
     return; // an older snapshot than the one we have: nothing to do
   }
-  const keys: string[] = [];
+  // every set in one statement: a snapshot can hold dozens, and a round trip each was the slow part
+  const rows = new Map<string, Record<string, unknown>>();
   for (const [i, x] of s.sets.entries()) {
     if (typeof x.id !== "string" || x.id.length > 80 || !SET_TYPES.includes(x.type)) throw new SyncRefused("bad set");
-    keys.push(x.id);
     const performed = x.performedExerciseId && x.performedExerciseId !== x.exerciseId ? x.performedExerciseId : null;
+    rows.set(x.id, {
+      id: uuidFrom(`${s.id}:${x.id}`), exercise_id: performed ?? x.exerciseId, prescription_snapshot: x.prescription ? capJson(x.prescription, 2000) : null,
+      position: i, type: toDbSetType(x.type), load_kg: num(x.loadKg, -500, 1000), reps: x.reps == null ? null : Math.trunc(num(x.reps, 0, 500)!),
+      rir: num(x.rir, 0, 10), rpe: num(x.rpe, 0, 10), completed_at: iso(x.completedAt), substituted_from: performed ? x.exerciseId : null, device_key: x.id,
+    });
+  }
+  const keys = [...rows.keys()];
+  if (rows.size) {
     await c.query(`
       insert into logged_set (id, session_id, client_id, exercise_id, prescription_snapshot, position, type, load_kg, reps, rir, rpe, completed_at, substituted_from, device_key, updated_at)
-      values ($1,$2,$3,$4,$5,$6,$7::set_type,$8,$9,$10,$11,$12,$13,$14, now())
+      select r.id, $2, $3, r.exercise_id, r.prescription_snapshot::jsonb, r.position, r.type::set_type, r.load_kg, r.reps, r.rir, r.rpe, r.completed_at, r.substituted_from, r.device_key, now()
+        from jsonb_to_recordset($1::jsonb) as r(id uuid, exercise_id uuid, prescription_snapshot text, position int, type text, load_kg numeric, reps int, rir numeric, rpe numeric,
+                                               completed_at timestamptz, substituted_from uuid, device_key text)
       on conflict (id) do update set exercise_id = excluded.exercise_id, load_kg = excluded.load_kg, reps = excluded.reps, rir = excluded.rir, rpe = excluded.rpe,
         completed_at = excluded.completed_at, substituted_from = excluded.substituted_from, type = excluded.type, position = excluded.position, updated_at = now()`,
-      [uuidFrom(`${s.id}:${x.id}`), s.id, who.clientId, performed ?? x.exerciseId, x.prescription ? JSON.stringify(x.prescription).slice(0, 2000) : null, i, toDbSetType(x.type),
-        num(x.loadKg, -500, 1000), x.reps == null ? null : Math.trunc(num(x.reps, 0, 500)!), num(x.rir, 0, 10), num(x.rpe, 0, 10), iso(x.completedAt), performed ? x.exerciseId : null, x.id]);
+      [JSON.stringify([...rows.values()]), s.id, who.clientId]);
   }
   await c.query("delete from logged_set where session_id = $1 and not (device_key = any($2::text[]))", [s.id, keys]);
 }

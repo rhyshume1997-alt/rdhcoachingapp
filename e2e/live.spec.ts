@@ -119,14 +119,43 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
     await rhys.reload();
     return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
   }, { timeout: 20_000 }).toBe(3);
+
+  // no signal in the gym: sets keep saving on the phone and go up when it's back
+  await phone.context().setOffline(true);
+  for (let guard = 0; guard < 20 && (await phone.locator(".set.done").count()) < 5; guard++) {
+    if (await ask.isVisible()) {
+      for (const k of ["2", "0"]) await phone.locator(".key").filter({ hasText: new RegExp(`^${k}$`) }).dispatchEvent("pointerdown");
+      await phone.locator(".key.go").dispatchEvent("pointerdown");
+      await expect(phone.locator(".key.go")).toHaveText("Done");
+      await phone.locator(".key.go").dispatchEvent("pointerdown");
+      await expect(ask).toBeHidden();
+    } else {
+      await log.click();
+    }
+    await phone.waitForTimeout(400);
+  }
+  await expect(phone.locator(".set.done")).toHaveCount(5);
+  await expect(phone.getByText(/No signal\. \d+ changes? saved on this phone/)).toBeVisible({ timeout: 10_000 });
+  await rhys.reload();
+  await expect(rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr")).toHaveCount(3);
+  await phone.context().setOffline(false);
+  await expect.poll(async () => {
+    await rhys.reload();
+    return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
+  }, { timeout: 30_000 }).toBe(5);
+  await expect(phone.getByText(/No signal/)).toBeHidden();
 });
 
 test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => {
   test.skip(!phone);
   await phone.goto("/app/check-in");
+  // the form appears once the draft has loaded from the phone
+  await expect(phone.getByRole("radiogroup").first()).toBeVisible();
   for (const g of await phone.getByRole("radiogroup").all()) {
     const r = g.getByRole("radio");
-    await ((await r.count()) === 10 ? r.nth(6) : r.first()).click();
+    const pick = (await r.count()) === 10 ? r.nth(6) : r.first();
+    await pick.click();
+    await expect(pick).toBeChecked();
   }
   for (const inp of await phone.locator(".ci input:not([type=file]), .ci textarea").all()) {
     if (!(await inp.inputValue())) await inp.fill((await inp.getAttribute("inputmode")) === "decimal" || (await inp.getAttribute("inputmode")) === "numeric" ? "80" : "Good week");

@@ -26,7 +26,7 @@ function resolve(from: string, spec: string): string | null {
 describe("live routes", () => {
   it("never import the demo prototype", () => {
     const seen = new Map<string, string>();
-    const stack = entries.map((e) => [e, "(entry)"] as const);
+    const stack: [string, string][] = entries.map((e) => [e, "(entry)"]);
     const bad: string[] = [];
     while (stack.length) {
       const [file, from] = stack.pop()!;
