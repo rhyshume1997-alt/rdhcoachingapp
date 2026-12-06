@@ -1,0 +1,19 @@
+# Just a database, for trying the live app on your own computer (npm run dev:live).
+# Synthetic data only: never put real clients in here.
+name: rdh-local
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: local-only-postgres
+      APP_DB_PASSWORD: local-only-app
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../homelab/initdb:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  pgdata: {}

@@ -17,3 +17,7 @@ public/fonts/supreme-*.woff2
 deploy/homelab/.env
 deploy/homelab/data/
 deploy/homelab/backups/
+
+# local live mode (npm run dev:live)
+.next-live/
+.local-media/

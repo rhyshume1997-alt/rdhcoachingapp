@@ -9,6 +9,10 @@ const securityHeaders = [
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // npm run dev:live builds into its own folder so it can run next to the demo
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+  // dev only: lets a phone on the same Wi-Fi load the dev server at APP_URL (e.g. 192.168.1.20)
+  allowedDevOrigins: process.env.APP_URL ? [new URL(process.env.APP_URL).hostname] : [],
   // a self-contained server (server.js) for the Docker image on the homelab
   output: "standalone",
   poweredByHeader: false,
