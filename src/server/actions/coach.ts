@@ -13,6 +13,8 @@ import {
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
+import { saveContent, setContentLive } from "../live/library";
+import type { ContentItem } from "@/domain/content/library";
 import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
 
 const rhys = async () => {
@@ -168,5 +170,19 @@ export async function setGoalAction(clientId: string, goal: GoalInput & { note?:
 export async function setCardioTargetAction(clientId: string, minutes: number) {
   const r = await setCardioTarget(await rhys(), String(clientId), Number(minutes));
   revalidatePath("/rhys/goals");
+  return r;
+}
+
+export async function saveContentAction(item: Partial<ContentItem>, publish: boolean) {
+  const r = await saveContent(await rhys(), item ?? {}, !!publish);
+  revalidatePath("/rhys/library");
+  revalidatePath("/app/library");
+  return r;
+}
+
+export async function setContentLiveAction(id: string, on: boolean) {
+  const r = await setContentLive(await rhys(), String(id), !!on);
+  revalidatePath("/rhys/library");
+  revalidatePath("/app/library");
   return r;
 }

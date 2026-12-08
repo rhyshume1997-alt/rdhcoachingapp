@@ -597,6 +597,46 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(JSON.stringify(await gl.myGoals(wb))).not.toContain(ids.a!);
   });
 
+  it("shows each client only the library items aimed at their tier, never drafts or who else gets what", async () => {
+    const lib = await import("../live/library");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const { setup } = await coach.loadSetup(rhys);
+    const aTier = setup.clientTier[ids.a!]!;
+    const other = setup.tiers.find((t) => t.id !== aTier)!;
+    const read = { kind: "read" as const, category: "Food" as const, body: "Pick a protein first, then build the rest of the plate round it. A rough guess beats nothing." };
+
+    // refused: http links, a video that isn't one, a thin read, a made-up tier
+    expect((await lib.saveContent(rhys, { title: "Bad link", kind: "link", category: "Training", url: "http://example.com" }, true)).ok).toBe(false);
+    expect((await lib.saveContent(rhys, { title: "Not a video", kind: "video", category: "Training", url: "https://example.com/page" }, true)).ok).toBe(false);
+    expect((await lib.saveContent(rhys, { title: "Thin", kind: "read", category: "Food", body: "Eat." }, true)).ok).toBe(false);
+    expect((await lib.saveContent(rhys, { title: "Odd tier", ...read, tierIds: ["00000000-0000-4000-8000-000000000000"] }, true)).ok).toBe(false);
+
+    const everyone = await lib.saveContent(rhys, { id: "new_1", title: "Eating out", ...read, tierIds: [] }, true);
+    const theirs = await lib.saveContent(rhys, { id: "new_2", title: "For the other tier", ...read, tierIds: [other.id] }, true);
+    const draft = await lib.saveContent(rhys, { id: "new_3", title: "Not ready", ...read, tierIds: [] }, false);
+    const link = await lib.saveContent(rhys, { title: "Form fix checklist", kind: "link", category: "Training", url: "https://example.com/form", tierIds: [aTier] }, true);
+    for (const r of [everyone, theirs, draft, link]) expect(r.ok).toBe(true);
+
+    const titles = async (w: typeof wa) => (await lib.myLibrary(w)).map((i) => i.title).sort();
+    expect(await titles(wa)).toEqual(["Eating out", "Form fix checklist"]);
+    // Bo's tier decides Bo's list; neither of them sees the draft
+    const boTier = setup.clientTier[ids.b!];
+    expect(await titles(wb)).toEqual(["Eating out", ...(boTier === other.id ? ["For the other tier"] : []), ...(boTier === aTier ? ["Form fix checklist"] : [])].sort());
+    expect((await lib.myLibrary(wa)).every((i) => i.tierIds.length === 0)).toBe(true);
+    expect((await db.asUser(wa, (c) => db.one<{ n: number }>(c, "select count(*)::int n from content_audience")))?.n).toBe(0);
+    await expect(db.asUser(wa, (c) => c.query("update content_item set published = true"))).resolves.toMatchObject({ rowCount: 0 });
+    await expect(db.asUser(wa, (c) => c.query("insert into content_item (id, coach_id, title, kind, category, url) values (gen_random_uuid(), $1, 'Mine', 'link', 'Training', 'https://example.com')", [rhys.userId]))).rejects.toThrow();
+
+    // taking it down hides it; editing keeps the id and swaps the audience
+    if (!everyone.ok || !link.ok) throw new Error("save failed");
+    expect((await lib.setContentLive(rhys, everyone.id!, false)).ok).toBe(true);
+    expect(await titles(wa)).toEqual(["Form fix checklist"]);
+    expect((await lib.saveContent(rhys, { id: link.id, title: "Form fix checklist", kind: "link", category: "Training", url: "https://example.com/form", tierIds: [other.id] }, true))).toEqual({ ok: true, id: link.id });
+    expect(await titles(wa)).toEqual([]);
+    expect((await lib.coachLibrary(rhys)).items.find((i) => i.id === link.id)?.tierIds).toEqual([other.id]);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

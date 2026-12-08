@@ -155,6 +155,13 @@ export function LiveToday({ t, news, booking }: { t: Today; news?: { id: string;
           </span>
           <I.chevron />
         </Link>
+        <Link href="/app/library" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <span>
+            <span className="rt" style={{ display: "block" }}>Library</span>
+            <span className="rs" style={{ display: "block" }}>Rhys&apos;s guides and videos</span>
+          </span>
+          <I.chevron />
+        </Link>
       </section>
 
       {t.reply && (

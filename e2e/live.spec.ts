@@ -328,6 +328,26 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(yours).toContainText("Good one. Let's go.");
 });
 
+test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", async () => {
+  test.skip(!phone);
+  await rhys.goto("/rhys/library");
+  for (const [title, live] of [["Eating out without wrecking the week", true], ["Peak week notes", false]] as const) {
+    await rhys.getByRole("button", { name: "Add something" }).click();
+    await rhys.getByLabel("Title", { exact: true }).fill(title);
+    await rhys.getByLabel("Text (blank line between paragraphs)").fill("Pick a protein first, then build round it.\n\nOne meal doesn't undo a week.");
+    await rhys.getByRole("button", { name: live ? "Put it live" : "Save draft" }).click();
+    await expect(rhys.getByRole("status").filter({ hasText: live ? "Live in the library." : "Saved as a draft." })).toBeVisible();
+  }
+  await expect(rhys.getByText("2 items")).toBeVisible();
+
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /^Library/ }).click();
+  await expect(phone.getByRole("heading", { name: "From Rhys's shelf" })).toBeVisible();
+  await phone.getByRole("button", { name: /Eating out without wrecking the week/ }).click();
+  await expect(phone.getByText("One meal doesn't undo a week.")).toBeVisible();
+  await expect(phone.getByText("Peak week notes")).toHaveCount(0);
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

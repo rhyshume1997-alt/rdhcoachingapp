@@ -41,7 +41,7 @@
 - Live routes and everything they import must never import `src/prototype` (enforced by `src/server/__tests__/live-imports.test.ts`). Shared screens take their data as props (`WorkoutSource`, `CheckInFormProps`, `CoachSetup({live|demo})`).
 - Every query goes through `asUser` (role `app_rw`, RLS forced) unless it's auth plumbing (`asLogin`). Never widen `asLogin` to app data.
 - The phone sends each outbox op with the full session snapshot; the server upserts by `device_rev` and dedupes by op id. 422 means refused for good, 401/5xx are retried.
-- From Rhys PDFs: stored under `MEDIA_DIR/pdf`, served by `/api/files/[id]` only if RLS lets the person see the row; uploads go through `/api/rhys/files`. `FromRhysView`, `RoadmapView`, `RoadmapEditorView`, `BookView`, `CoachBookingsView`, `CardioView`, `GoalsView` and `CoachGoalsView` are shared by demo and live.
+- From Rhys PDFs: stored under `MEDIA_DIR/pdf`, served by `/api/files/[id]` only if RLS lets the person see the row; uploads go through `/api/rhys/files`. `FromRhysView`, `RoadmapView`, `RoadmapEditorView`, `BookView`, `CoachBookingsView`, `CardioView`, `GoalsView`, `CoachGoalsView`, `LibraryView` and `CoachLibraryView` are shared by demo and live.
 - Photos: magic-byte checked, stored with random names under `MEDIA_DIR` (0600), served `private, no-store` with a sandbox CSP; Rhys viewing one writes `audit_log`.
 - Deploy: `Dockerfile` plus `deploy/homelab/` (compose, init roles, encrypted backups, tunnel, runbook). Load test: `scripts/stress-live.mjs` (refuses non-test databases).
 
@@ -64,7 +64,7 @@
 - `src/prototype/{booking,extras,content,business,activity}-store.ts`: demo bookings, cardio and goals, library and demo links, plans/payments/referrals, and the client's done-it list, all in localStorage.
 - `docs/13-other-apps.md`: what was taken from other coaching apps and what was left out.
 - `db/schema.sql` + `db/migrations/*.sql`: applied in order by `scripts/migrate.mjs` (checksummed; never edit an applied file).
-- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins, `roadmap.ts` for phases and live status, `booking.ts` for the diary and booking through Postgres, `goals.ts` for extra cardio and goals), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
+- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins, `roadmap.ts` for phases and live status, `booking.ts` for the diary and booking through Postgres, `goals.ts` for extra cardio and goals, `library.ts` for Rhys's library by tier), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 
 ## Commands

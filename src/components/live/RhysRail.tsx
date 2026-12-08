@@ -12,6 +12,7 @@ const ITEMS = [
   { label: "Bookings", href: "/rhys/bookings" },
   { label: "Goals & cardio", href: "/rhys/goals" },
   { label: "Updates", href: "/rhys/updates" },
+  { label: "Library", href: "/rhys/library" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
 ];
