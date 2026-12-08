@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ClientShell } from "@/components/client/ClientShell";
 import { requireClient } from "@/server/auth";
 import { myProgress } from "@/server/live/client";
@@ -28,6 +29,12 @@ export default async function Page() {
           </table>
         )}
         <p className="t-xs dim">Best set each time, from your logs. Warm-ups and technique sets aren&apos;t counted.</p>
+      </section>
+      <div className="sec-gap" />
+      <section className="section">
+        <Link href="/app/roadmap" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <div><div className="rt">Your roadmap</div><div className="rs">The phases Rhys has planned, and whether this one&apos;s on track</div></div><span aria-hidden>›</span>
+        </Link>
       </section>
     </ClientShell>
   );

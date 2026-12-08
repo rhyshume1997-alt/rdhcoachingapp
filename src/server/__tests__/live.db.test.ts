@@ -402,6 +402,65 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await expect(db.asUser(wa, (c) => c.query("insert into coach_win (id, coach_id, client_id, kind, body) values (gen_random_uuid(), $1, $2, 'pr', 'self-praise')", [rhys.userId, ids.a]))).rejects.toThrow();
   });
 
+  it("saves a roadmap, judges it from logs, and hides the weight aim when Rhys says so", async () => {
+    const rm = await import("../live/roadmap");
+    const { londonDate } = await import("../env");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const day = (n: number) => new Date(Date.parse(`${londonDate()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const lift = (await coach.listExercises(rhys)).find((e) => !e.archived)!;
+    const phase = (over: object = {}) => ({
+      title: "Cut", kind: "fat_loss", startsOn: day(-21), weeks: 12, goal: "Down a bit",
+      aims: [{ kind: "sessions" }, { kind: "nutrition", daysPerWeek: 5 }, { kind: "weight", minPctPerWeek: -1, maxPctPerWeek: -0.5 }, { kind: "checkins" }, { kind: "lift", exerciseId: lift.id, targetKg: 100, reps: 5 }],
+      ...over,
+    });
+
+    // refused: overlapping phases, a backwards weight range, a lift that isn't in the library, a client of nobody's
+    expect((await rm.saveRoadmap(rhys, ids.a!, { showWeight: true, phases: [phase(), phase({ title: "Overlap", startsOn: day(0) })] })).ok).toBe(false);
+    expect((await rm.saveRoadmap(rhys, ids.a!, { showWeight: true, phases: [phase({ aims: [{ kind: "weight", minPctPerWeek: 0.5, maxPctPerWeek: -0.5 }] })] })).ok).toBe(false);
+    expect((await rm.saveRoadmap(rhys, ids.a!, { showWeight: true, phases: [phase({ aims: [{ kind: "lift", exerciseId: "00000000-0000-4000-8000-000000000000", targetKg: 100, reps: 5 }] })] })).ok).toBe(false);
+    expect((await rm.saveRoadmap(rhys, "00000000-0000-4000-8000-000000000000", { showWeight: true, phases: [phase()] })).ok).toBe(false);
+
+    const saved = await rm.saveRoadmap(rhys, ids.a!, { showWeight: false, phases: [phase(), phase({ title: "Maintenance", kind: "maintenance", startsOn: day(-21 + 84), weeks: 4, aims: [] })] });
+    expect(saved).toEqual({ ok: true });
+
+    // a food log in the first finished week that's on target counts
+    const t = await coach.loadTargets(rhys, ids.a!);
+    if (t) {
+      const trained = (await db.asLogin((c) => db.one(c, "select 1 from workout_session where client_id = $1 and status = 'finished' and (started_at at time zone 'Europe/London')::date = $2", [ids.a, day(-20)])));
+      const tg = trained ? t.targets.training : t.targets.rest;
+      await db.asUser(wa, (c) => c.query("insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5) on conflict (client_id, day) do nothing", [ids.a, day(-20), tg.proteinG, tg.carbsG, tg.fatG]));
+    }
+
+    // Rhys sees every aim, weight included, and a judged status after three finished weeks
+    const forRhys = await rm.clientRoadmap(rhys, ids.a!);
+    expect(forRhys?.current?.title).toBe("Cut");
+    expect(forRhys?.week).toBe(4);
+    expect(forRhys?.results.map((r) => r.aim.kind)).toEqual(["sessions", "nutrition", "weight", "checkins", "lift"]);
+    expect(forRhys?.results.find((r) => r.aim.kind === "sessions")?.status).not.toBe("early");
+    if (t) expect(forRhys?.results.find((r) => r.aim.kind === "nutrition")?.headline).toMatch(/days a week on your numbers/);
+    expect(forRhys?.roadmap?.showWeight).toBe(false);
+
+    // Alex doesn't get the weight aim at all: RLS drops the row
+    const mine = await rm.myRoadmap(wa);
+    expect(mine.roadmap?.phases).toHaveLength(2);
+    expect(mine.results.map((r) => r.aim.kind)).not.toContain("weight");
+    expect(mine.roadmap?.phases[0]!.aims.map((a) => a.kind)).not.toContain("weight");
+    const raw = await db.asUser(wa, (c) => db.one<{ n: number }>(c, "select count(*)::int n from roadmap_aim where kind = 'weight'"));
+    expect(raw?.n).toBe(0);
+    expect(mine.results.find((r) => r.aim.kind === "lift")?.label).toBe(lift.name);
+
+    // Bo has none, and neither client can write one
+    expect((await rm.myRoadmap(wb)).roadmap).toBeNull();
+    await expect(db.asUser(wb, (c) => c.query("insert into roadmap_phase (id, client_id, title, kind, starts_on, weeks) values (gen_random_uuid(), $1, 'Mine', 'growth', current_date, 4)", [ids.b]))).rejects.toThrow();
+    const del = await db.asUser(wa, (c) => c.query("delete from roadmap_phase where client_id = $1", [ids.a]).then((r) => r.rowCount).catch(() => 0));
+    expect(del).toBe(0);
+
+    // showing it again brings the weight aim back for Alex
+    expect((await rm.saveRoadmap(rhys, ids.a!, { ...forRhys!.roadmap!, showWeight: true })).ok).toBe(true);
+    expect((await rm.myRoadmap(wa)).results.map((r) => r.aim.kind)).toContain("weight");
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

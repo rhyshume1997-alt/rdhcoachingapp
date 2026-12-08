@@ -37,7 +37,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <p className="lv-msg" style={{ marginTop: 0 }}>{prog.published.body.name} · v{prog.published.version}, published {prog.published.publishedAt} · {prog.published.body.workouts.map((w) => w.title).join(", ")}</p>
           ) : <p className="lv-msg" style={{ marginTop: 0 }}>Nothing published yet.</p>}
           {prog.draft && <p className="lv-msg">There&apos;s an unpublished draft.</p>}
-          <Link className="btn btn-accent" href={`/rhys/clients/${c.id}/programme`}>{prog.published || prog.draft ? "Edit programme" : "Write programme"}</Link>
+          <div className="lv-acts">
+            <Link className="btn btn-accent" href={`/rhys/clients/${c.id}/programme`}>{prog.published || prog.draft ? "Edit programme" : "Write programme"}</Link>
+            <Link className="btn btn-line" href={`/rhys/clients/${c.id}/roadmap`}>Roadmap</Link>
+          </div>
         </div>
       </section>
 

@@ -41,7 +41,7 @@
 - Live routes and everything they import must never import `src/prototype` (enforced by `src/server/__tests__/live-imports.test.ts`). Shared screens take their data as props (`WorkoutSource`, `CheckInFormProps`, `CoachSetup({live|demo})`).
 - Every query goes through `asUser` (role `app_rw`, RLS forced) unless it's auth plumbing (`asLogin`). Never widen `asLogin` to app data.
 - The phone sends each outbox op with the full session snapshot; the server upserts by `device_rev` and dedupes by op id. 422 means refused for good, 401/5xx are retried.
-- From Rhys PDFs: stored under `MEDIA_DIR/pdf`, served by `/api/files/[id]` only if RLS lets the person see the row; uploads go through `/api/rhys/files`. `FromRhysView` is shared by demo and live.
+- From Rhys PDFs: stored under `MEDIA_DIR/pdf`, served by `/api/files/[id]` only if RLS lets the person see the row; uploads go through `/api/rhys/files`. `FromRhysView`, `RoadmapView` and `RoadmapEditorView` are shared by demo and live.
 - Photos: magic-byte checked, stored with random names under `MEDIA_DIR` (0600), served `private, no-store` with a sandbox CSP; Rhys viewing one writes `audit_log`.
 - Deploy: `Dockerfile` plus `deploy/homelab/` (compose, init roles, encrypted backups, tunnel, runbook). Load test: `scripts/stress-live.mjs` (refuses non-test databases).
 
@@ -54,7 +54,7 @@
 - Haptics and sound go only through `useFeedback().emit(kind)`, called synchronously inside the gesture.
 
 ## Code map
-- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts`, meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`, reminders and Rhys's morning list in `coaching/automations.ts`, bookings in `coaching/booking.ts`, cardio and goals in `engagement/{cardio,goals}.ts`, the library in `content/library.ts`, plans, payments, referrals and WhatsApp links in `business/billing.ts`)
+- `src/domain/`: pure, tested logic (volume, PRs, progression, macros, consistency, comparisons, time fit, load calculator, demo links, tiers and check-in/habit plans in `coaching/plans.ts`, roadmaps in `coaching/roadmap.ts` (finished weeks built from logs in `coaching/roadmap-weeks.ts`), meal plans in `nutrition/meal-plans.ts`, exercise swaps in `training/swaps.ts`, announcements/files/wins in `coaching/broadcasts.ts`, progress in `engagement/progress.ts`, session highlights in `engagement/highlights.ts`, onboarding and invites in `coaching/onboarding.ts`, reminders and Rhys's morning list in `coaching/automations.ts`, bookings in `coaching/booking.ts`, cardio and goals in `engagement/{cardio,goals}.ts`, the library in `content/library.ts`, plans, payments, referrals and WhatsApp links in `business/billing.ts`)
 - `src/lib/offline/`: Dexie outbox and sync, workout store, check-in store. `src/lib/feedback/`: haptics. `src/lib/motion/`: tokens. `src/lib/theme.ts`: theme boot and switching.
 - `src/components/{client,coach,motion,feedback,brand,theme}`
 - `src/prototype/library.ts`: synthetic exercise library and Rhys's starting swap picks.
@@ -64,7 +64,7 @@
 - `src/prototype/{booking,extras,content,business,activity}-store.ts`: demo bookings, cardio and goals, library and demo links, plans/payments/referrals, and the client's done-it list, all in localStorage.
 - `docs/13-other-apps.md`: what was taken from other coaching apps and what was left out.
 - `db/schema.sql` + `db/migrations/*.sql`: applied in order by `scripts/migrate.mjs` (checksummed; never edit an applied file).
-- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
+- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins, `roadmap.ts` for phases and live status), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 
 ## Commands

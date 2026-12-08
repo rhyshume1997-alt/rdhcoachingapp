@@ -225,6 +225,29 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
   await expect(rhys.getByText(/Read by 1 of 1/)).toBeVisible();
 });
 
+test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid", async () => {
+  test.skip(!phone);
+  await rhys.goto("/rhys");
+  await rhys.getByRole("link", { name: /Sam/ }).first().click();
+  await rhys.getByRole("link", { name: "Roadmap" }).click();
+  await rhys.getByRole("button", { name: "Start a roadmap" }).click();
+  await rhys.getByLabel("Phase name").fill("Build block");
+  await rhys.getByLabel("What this phase is for").fill("Chest and back up, slowly");
+  await rhys.getByLabel(/Show Sam the weight trend aim/).uncheck();
+  await rhys.getByRole("button", { name: "Save roadmap" }).click();
+  await expect(rhys.getByText("Saved. Sam sees it now.")).toBeVisible();
+  // Rhys still sees the weight aim
+  await expect(rhys.getByText(/Weight trend \(hidden from client\)/)).toBeVisible();
+
+  await phone.goto("/app/progress");
+  await phone.getByRole("link", { name: /Your roadmap/ }).click();
+  await expect(phone.getByRole("heading", { name: "Build block" })).toBeVisible();
+  await expect(phone.getByText("Chest and back up, slowly").first()).toBeVisible();
+  await expect(phone.getByText(/Week 1 of 12/)).toBeVisible();
+  await expect(phone.getByText("Too early to tell").first()).toBeVisible();
+  await expect(phone.getByText("Weight trend")).toHaveCount(0);
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

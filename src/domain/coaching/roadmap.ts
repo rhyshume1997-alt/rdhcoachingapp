@@ -140,7 +140,7 @@ export function assessAim(aim: Aim, weeks: WeekData[], ctx: { phase: Phase; toda
     case "checkins": {
       const label = "Check-ins";
       const due = weeks.slice(-4).filter((w) => w.checkinIn !== null);
-      if (!due.length) return res(label, "early", "None due yet", "Your first one is on Sunday.");
+      if (!due.length) return res(label, "early", "None due yet", "It shows here once your first one's due.");
       const missed = due.filter((w) => !w.checkinIn).length;
       const headline = `${due.length - missed} of ${due.length} in, last ${due.length} weeks`;
       if (missed === 0) return res(label, "on", headline, "All in. That's how Rhys can actually help.");

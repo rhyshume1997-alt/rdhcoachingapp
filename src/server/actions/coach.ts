@@ -11,6 +11,7 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
+import { saveRoadmap } from "../live/roadmap";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -111,5 +112,11 @@ export async function removeFileAction(id: string) {
 export async function sendWinAction(clientId: string, kind: string, text: string) {
   const r = await sendWin(await rhys(), clientId, kind, text);
   if (r.ok) revalidatePath(`/rhys/clients/${clientId}`);
+  return r;
+}
+
+export async function saveRoadmapAction(clientId: string, roadmap: unknown) {
+  const r = await saveRoadmap(await rhys(), clientId, roadmap);
+  if (r.ok) revalidatePath(`/rhys/clients/${clientId}/roadmap`);
   return r;
 }
