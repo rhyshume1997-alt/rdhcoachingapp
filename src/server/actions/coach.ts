@@ -10,6 +10,7 @@ import {
   createClient, discardProgrammeDraft, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
+import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -84,5 +85,31 @@ export async function saveSetupAction(next: CoachSetup) {
 export async function saveExerciseAction(e: ExerciseInput) {
   const r = await saveExercise(await rhys(), e);
   revalidatePath("/rhys/exercises");
+  return r;
+}
+
+/* ------------------------------ From Rhys ------------------------------ */
+
+export async function sendAnnouncementAction(input: { title: string; body: string; audience: unknown; pinned: boolean; fileId?: string | null }) {
+  const r = await sendAnnouncement(await rhys(), input);
+  if (r.ok) revalidatePath("/rhys/updates");
+  return r;
+}
+
+export async function takeDownAnnouncementAction(id: string) {
+  const r = await takeDownAnnouncement(await rhys(), id);
+  revalidatePath("/rhys/updates");
+  return r;
+}
+
+export async function removeFileAction(id: string) {
+  const r = await removeFile(await rhys(), id);
+  revalidatePath("/rhys/updates");
+  return r;
+}
+
+export async function sendWinAction(clientId: string, kind: string, text: string) {
+  const r = await sendWin(await rhys(), clientId, kind, text);
+  if (r.ok) revalidatePath(`/rhys/clients/${clientId}`);
   return r;
 }

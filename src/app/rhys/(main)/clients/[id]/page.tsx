@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckinView } from "@/components/live/CheckinView";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
+import { WinBox } from "@/components/live/LiveUpdates";
+import { winsFor } from "@/server/live/from-rhys";
 import { requireCoach } from "@/server/auth";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
 
@@ -13,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions] = await Promise.all([loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15)]);
+  const [{ setup }, prog, targets, checkins, sessions, wins] = await Promise.all([loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id)]);
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   return (
     <>
@@ -46,6 +48,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <TargetsForm id={c.id} initial={targets?.targets ?? null} />
         </div>
       </section>
+
+      <section className="lv-sec"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
 
       <section className="lv-sec">
         <h2 className="d-s">Check-ins</h2>

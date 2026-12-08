@@ -181,11 +181,14 @@ will text you if it goes down.
 Live with real data: your sign-in (password + authenticator), client invites and sign-in codes,
 clients, programmes with versions, targets, workouts logged offline and synced, swaps, check-ins
 with photos (stripped on the phone), your replies, habits, food totals, progress, your check-in
-and habit setup, and the exercise library.
+and habit setup, the exercise library, and From Rhys (announcements, PDFs and wins, under
+Updates and on each client's page).
 
 Still demo-only (they live at `/client` and `/coach` in demo mode, not in the live app): bookings,
-cardio, goals, roadmaps, meal plans, announcements and PDFs, the content library, reminders,
+cardio, goals, roadmaps, meal plans, the content library, reminders,
 payments and referrals. Each needs its own server side before real clients use it.
+
+PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
 Not built: sending email (you send invite links yourself), passkeys, push notifications.
 

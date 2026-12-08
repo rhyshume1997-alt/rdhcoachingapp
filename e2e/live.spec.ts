@@ -180,6 +180,51 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(phone.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
 });
 
+test("Rhys sends an announcement with a PDF and a win; Sam reads them", async () => {
+  test.skip(!phone);
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+  await rhys.goto("/rhys/updates");
+  // a file that only goes out with its announcement
+  await rhys.getByLabel("PDF").setInputFiles({ name: "deload.pdf", mimeType: "application/pdf", buffer: pdf });
+  await rhys.getByLabel("Name clients see").fill("Deload notes");
+  await rhys.getByRole("button", { name: "Upload" }).click();
+  await expect(rhys.getByRole("option", { name: /Deload notes/ })).toBeAttached();
+  await rhys.getByLabel("Title").fill("Deload week");
+  await rhys.getByLabel("Message").fill("Easy week. Same exercises, two sets each.");
+  await rhys.getByLabel(/Pin to the top/).check();
+  await rhys.getByLabel("Attach a file").selectOption({ label: "Deload notes" });
+  await rhys.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(rhys.getByText(/Sent\. It's on their From Rhys page/)).toBeVisible();
+
+  await rhys.goto("/rhys");
+  await rhys.getByRole("link", { name: /Sam/ }).first().click();
+  await rhys.getByLabel("Message").fill("Squat PR. Proper work, Sam.");
+  await rhys.getByRole("button", { name: "Send win" }).click();
+  await expect(rhys.getByText("Squat PR. Proper work, Sam.")).toBeVisible();
+
+  await phone.goto("/app");
+  await expect(phone.getByText("From Rhys · pinned")).toBeVisible();
+  await phone.getByText("Deload week").first().click();
+  await expect(phone).toHaveURL(/\/app\/from-rhys/);
+  await expect(phone.getByText("Easy week. Same exercises, two sets each.")).toBeVisible();
+  await expect(phone.getByText("Squat PR. Proper work, Sam.")).toBeVisible();
+  // the PDF comes from the server as a PDF and opens in a new tab
+  const [popup, res] = await Promise.all([
+    phone.waitForEvent("popup"),
+    phone.waitForResponse((r) => r.url().includes("/api/files/")),
+    phone.getByRole("button", { name: "Open Deload notes" }).first().click(),
+  ]);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("application/pdf");
+  expect(res.headers()["cache-control"]).toMatch(/no-store/);
+  await popup.close();
+  // once read, the pinned card leaves Today
+  await expect.poll(async () => { await phone.goto("/app"); return phone.getByText("From Rhys · pinned").count(); }, { timeout: 15_000 }).toBe(0);
+  // Rhys sees it was read
+  await rhys.goto("/rhys/updates");
+  await expect(rhys.getByText(/Read by 1 of 1/)).toBeVisible();
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

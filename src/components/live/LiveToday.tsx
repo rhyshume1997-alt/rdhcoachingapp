@@ -15,7 +15,7 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t }: { t: Today }) {
+export function LiveToday({ t, news }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null }) {
   const { emit } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -64,6 +64,21 @@ export function LiveToday({ t }: { t: Today }) {
           </>
         )}
       </section>
+
+      {news && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="New from Rhys">
+            <Link href={`/app/from-rhys?open=${news.id}`} className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+              <span>
+                <span className="label accent" style={{ display: "block" }}>{news.pinned ? "From Rhys · pinned" : "New from Rhys"}</span>
+                <span className="rt" style={{ display: "block", marginTop: 4 }}>{news.title}</span>
+              </span>
+              <I.chevron />
+            </Link>
+          </section>
+        </>
+      )}
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
@@ -115,6 +130,17 @@ export function LiveToday({ t }: { t: Today }) {
           </section>
         </>
       )}
+
+      <div className="sec-gap" />
+      <section className="section" aria-label="From Rhys">
+        <Link href="/app/from-rhys" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <span>
+            <span className="rt" style={{ display: "block" }}>From Rhys</span>
+            <span className="rs" style={{ display: "block" }}>Announcements, files and anything Rhys has noticed</span>
+          </span>
+          <I.chevron />
+        </Link>
+      </section>
 
       {t.reply && (
         <>

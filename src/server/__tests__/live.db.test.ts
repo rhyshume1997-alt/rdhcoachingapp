@@ -330,6 +330,78 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await expect(db.asUser(wb, (c) => c.query("update checkin set coach_reply = 'x' where id = $1", [cid]))).resolves.toMatchObject({ rowCount: 0 });
   });
 
+  it("sends announcements, PDFs and wins only to the people they're for", async () => {
+    const fr = await import("../live/from-rhys");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const pdf = new TextEncoder().encode("%PDF-1.4\n% synthetic test file\n%%EOF\n");
+
+    // everyone
+    const all = await fr.sendAnnouncement(rhys, { title: "Gym closed Monday", body: "Bank holiday.", audience: { kind: "all" }, pinned: false });
+    if (!all.ok) throw new Error(all.error);
+    // only Alex, with a PDF that goes wherever the announcement goes
+    expect((await fr.saveFile(rhys, { title: "Fake", note: "", fileName: "x.pdf", audience: "announcement", bytes: new TextEncoder().encode("<html>nope</html>") })).ok).toBe(false);
+    const att = await fr.saveFile(rhys, { title: "Deload notes", note: "", fileName: "deload.pdf", audience: "announcement", bytes: pdf });
+    if (!att.ok) throw new Error(att.error);
+    const mine = await fr.sendAnnouncement(rhys, { title: "Your deload", body: "Read this first.", audience: { kind: "clients", clientIds: [ids.a!] }, pinned: true, fileId: att.id });
+    if (!mine.ok) throw new Error(mine.error);
+    expect((await fr.sendAnnouncement(rhys, { title: "x", body: "y", audience: { kind: "clients", clientIds: [] }, pinned: false })).ok).toBe(false);
+    // a file for Bo alone
+    const boFile = await fr.saveFile(rhys, { title: "Bo's plan", note: "", fileName: "bo.pdf", audience: { kind: "clients", clientIds: [ids.b!] }, bytes: pdf });
+    if (!boFile.ok) throw new Error(boFile.error);
+
+    const a = await fr.fromRhys(wa);
+    const b = await fr.fromRhys(wb);
+    expect(a.announcements.map((x) => x.id).sort()).toEqual([all.id, mine.id].sort());
+    expect(b.announcements.map((x) => x.id)).toEqual([all.id]);
+    expect(a.files.map((f) => f.id)).toEqual([att.id]);
+    expect(b.files.map((f) => f.id)).toEqual([boFile.id]);
+    expect((await fr.todayAnnouncement(wa))?.id).toBe(mine.id);
+
+    // clients never see who else got something
+    for (const t of ["announcement_audience", "coach_file_audience"]) {
+      const n = await db.asUser(wa, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t}`));
+      expect({ t, n: n?.n }).toEqual({ t, n: 0 });
+    }
+    // and can't write any of it
+    await expect(db.asUser(wb, (c) => c.query("insert into announcement_audience (announcement_id, client_id) values ($1, $2)", [mine.id, ids.b]))).rejects.toThrow();
+    const sneaky = await db.asUser(wb, (c) => c.query("update announcement set title = 'hacked' where id = $1", [all.id]).then((r) => r.rowCount).catch(() => 0));
+    expect(sneaky).toBe(0);
+
+    // PDFs open only for the right person, and the bytes come back intact
+    expect((await fr.readPdf(wa, att.id))?.bytes.equals(Buffer.from(pdf))).toBe(true);
+    expect(await fr.readPdf(wb, att.id)).toBeNull();
+    expect(await fr.readPdf(wa, boFile.id)).toBeNull();
+    expect((await fr.readPdf(wb, boFile.id))?.fileName).toBe("bo.pdf");
+    expect((await fr.readPdf(rhys, boFile.id))).not.toBeNull();
+
+    // read receipts count for Rhys, and a client can't mark someone else's
+    await fr.markRead(wa, "announcement", [mine.id, all.id]);
+    await fr.markRead(wa, "announcement", [mine.id]);
+    expect(await fr.todayAnnouncement(wa)).toBeNull();
+    const sent = await fr.loadUpdates(rhys);
+    expect(sent.announcements.find((x) => x.id === mine.id)).toMatchObject({ reached: 1, read: 1 });
+    expect(sent.announcements.find((x) => x.id === all.id)?.read).toBe(1);
+    expect(sent.files.find((f) => f.id === att.id)?.inAnnouncementOnly).toBe(true);
+    await expect(db.asUser(wb, (c) => c.query("insert into from_rhys_read (client_id, item_kind, item_id) values ($1, 'announcement', $2)", [ids.a, all.id]))).rejects.toThrow();
+
+    // taking it down hides it, and removing the file stops it opening
+    expect((await fr.takeDownAnnouncement(rhys, all.id)).ok).toBe(true);
+    expect((await fr.fromRhys(wb)).announcements).toEqual([]);
+    expect((await fr.takeDownAnnouncement(wa, mine.id)).ok).toBe(false);
+    expect((await fr.removeFile(rhys, boFile.id)).ok).toBe(true);
+    expect(await fr.readPdf(wb, boFile.id)).toBeNull();
+
+    // wins: only to that client, only allowed kinds
+    expect((await fr.sendWin(rhys, ids.a!, "volume", "Most sets ever")).ok).toBe(false);
+    expect((await fr.sendWin(rhys, ids.a!, "pr", "")).ok).toBe(false);
+    expect((await fr.sendWin(rhys, ids.a!, "pr", "Squat 100kg for 5. Lovely.")).ok).toBe(true);
+    expect((await fr.fromRhys(wa)).wins.map((w) => w.text)).toEqual(["Squat 100kg for 5. Lovely."]);
+    expect((await fr.fromRhys(wb)).wins).toEqual([]);
+    expect(await fr.winsFor(rhys, ids.a!)).toHaveLength(1);
+    await expect(db.asUser(wa, (c) => c.query("insert into coach_win (id, coach_id, client_id, kind, body) values (gen_random_uuid(), $1, $2, 'pr', 'self-praise')", [rhys.userId, ids.a]))).rejects.toThrow();
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
