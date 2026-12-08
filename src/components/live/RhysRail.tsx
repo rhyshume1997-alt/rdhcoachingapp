@@ -10,6 +10,7 @@ const ITEMS = [
   { label: "Clients", href: "/rhys" },
   { label: "Check-ins", href: "/rhys/check-ins" },
   { label: "Bookings", href: "/rhys/bookings" },
+  { label: "Goals & cardio", href: "/rhys/goals" },
   { label: "Updates", href: "/rhys/updates" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },

@@ -6,6 +6,7 @@ import { isLive } from "../env";
 import { logFood, setHabit } from "../live/client";
 import { markRead } from "../live/from-rhys";
 import { bookSession, cancelMyBooking } from "../live/booking";
+import { logCardio, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
 
 const me = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -43,5 +44,29 @@ export async function cancelMyBookingAction(id: string) {
   const r = await cancelMyBooking(await me(), String(id));
   revalidatePath("/app/book");
   revalidatePath("/app");
+  return r;
+}
+
+export async function logCardioAction(entry: CardioInput) {
+  const r = await logCardio(await me(), entry ?? {});
+  revalidatePath("/app/cardio");
+  return r;
+}
+
+export async function removeCardioAction(id: string) {
+  const r = await removeCardio(await me(), String(id));
+  revalidatePath("/app/cardio");
+  return r;
+}
+
+export async function proposeGoalAction(goal: GoalInput) {
+  const r = await proposeGoal(await me(), goal ?? {});
+  revalidatePath("/app/goals");
+  return r;
+}
+
+export async function withdrawGoalAction(id: string) {
+  const r = await withdrawGoal(await me(), String(id));
+  revalidatePath("/app/goals");
   return r;
 }

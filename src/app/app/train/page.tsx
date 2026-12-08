@@ -26,6 +26,12 @@ export default async function Page() {
         </div>
       </section>
       <div className="sec-gap" />
+      <section className="section" aria-label="Extras">
+        <Link href="/app/cardio" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <div><div className="rt">Log cardio</div><div className="rs">A walk, a run, a class. Anything outside your plan</div></div><span aria-hidden>›</span>
+        </Link>
+      </section>
+      <div className="sec-gap" />
       <section className="section" aria-label="Recent sessions">
         <div className="sec-head"><span className="label">Recent</span></div>
         <div className="lv-list">

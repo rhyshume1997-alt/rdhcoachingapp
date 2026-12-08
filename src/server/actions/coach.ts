@@ -13,6 +13,7 @@ import {
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
+import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -143,5 +144,29 @@ export async function toggleBlockAction(date: string, from: string | null, to: s
 export async function cancelBookingAction(id: string) {
   const r = await coachCancelBooking(await rhys(), String(id));
   revalidatePath("/rhys/bookings");
+  return r;
+}
+
+export async function agreeGoalAction(id: string, note: string) {
+  const r = await agreeGoal(await rhys(), String(id), String(note ?? "").slice(0, 400));
+  revalidatePath("/rhys/goals");
+  return r;
+}
+
+export async function archiveGoalAction(id: string) {
+  const r = await archiveGoal(await rhys(), String(id));
+  revalidatePath("/rhys/goals");
+  return r;
+}
+
+export async function setGoalAction(clientId: string, goal: GoalInput & { note?: string | null }) {
+  const r = await setGoal(await rhys(), String(clientId), goal ?? {});
+  revalidatePath("/rhys/goals");
+  return r;
+}
+
+export async function setCardioTargetAction(clientId: string, minutes: number) {
+  const r = await setCardioTarget(await rhys(), String(clientId), Number(minutes));
+  revalidatePath("/rhys/goals");
   return r;
 }

@@ -522,6 +522,81 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await bk.loadDiary(rhys, d3)).setup.bookings).toEqual([]);
   });
 
+  it("keeps cardio to Rhys's number and goals to what Rhys agrees", async () => {
+    const gl = await import("../live/goals");
+    const { londonDate } = await import("../env");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const today = londonDate();
+    const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+    // cardio: in the last week only, sane numbers only, and Bo never sees Alex's
+    expect((await gl.logCardio(wa, { date: today, kind: "walk", minutes: 40, effort: "easy", note: "Round the park" })).ok).toBe(true);
+    expect((await gl.logCardio(wa, { date: day(1), kind: "walk", minutes: 40, effort: "easy" })).ok).toBe(false);
+    expect((await gl.logCardio(wa, { date: day(-9), kind: "walk", minutes: 40, effort: "easy" })).ok).toBe(false);
+    expect((await gl.logCardio(wa, { date: today, kind: "walk", minutes: 2, effort: "easy" })).ok).toBe(false);
+    expect((await gl.logCardio(wa, { date: today, kind: "skydive", minutes: 30, effort: "easy" })).ok).toBe(false);
+    await expect(db.asUser(wa, (c) => c.query("insert into cardio_entry (id, client_id, day, kind, minutes, effort) values (gen_random_uuid(), $1, current_date - 30, 'run', 30, 'easy')", [ids.a]))).rejects.toThrow();
+    await expect(db.asUser(wb, (c) => c.query("insert into cardio_entry (id, client_id, day, kind, minutes, effort) values (gen_random_uuid(), $1, current_date, 'run', 30, 'easy')", [ids.a]))).rejects.toThrow();
+    const a = await gl.myCardio(wa);
+    expect(a.entries.map((e) => e.minutes)).toEqual([40]);
+    expect((await gl.myCardio(wb)).entries).toEqual([]);
+    expect((await gl.removeCardio(wb, a.entries[0]!.id)).ok).toBe(false);
+
+    // only Rhys sets the number; clients can't
+    expect(a.target).toBe(0);
+    expect((await gl.setCardioTarget(rhys, ids.a!, 60)).ok).toBe(true);
+    expect((await gl.setCardioTarget(rhys, ids.a!, 5000)).ok).toBe(false);
+    expect((await gl.myCardio(wa)).target).toBe(60);
+    await expect(db.asUser(wa, (c) => c.query("update cardio_target set minutes_per_week = 0 where client_id = $1", [ids.a]))).resolves.toMatchObject({ rowCount: 0 });
+    const board = await gl.goalBoard(rhys);
+    expect(board.cardio.find((r) => r.clientId === ids.a)).toMatchObject({ target: 60, entries: [expect.objectContaining({ minutes: 40 })] });
+
+    // goals: no weight goals, here or in Postgres; turning-up goals stop at what's planned
+    expect(await gl.proposeGoal(wa, { kind: "other", title: "Lose 5kg by summer" })).toMatchObject({ ok: false, error: expect.stringMatching(/roadmap/) });
+    await expect(db.asUser(wa, (c) => c.query("insert into client_goal (id, client_id, kind, set_by, status, label) values (gen_random_uuid(), $1, 'other', 'client', 'proposed', 'Drop a stone')", [ids.a]))).rejects.toThrow();
+    expect((await gl.proposeGoal(wa, { kind: "consistency", title: "Every planned session", perWeek: 7 })).ok).toBe(true);
+    const planned = (await gl.myGoals(wa)).plannedPerWeek;
+    expect((await gl.myGoals(wa)).mine).toEqual([expect.objectContaining({ kind: "consistency", status: "proposed", perWeek: Math.min(7, Math.max(1, planned)) })]);
+
+    // a client can't agree their own goal, write a note as Rhys, or set one as Rhys
+    const mine = (await gl.myGoals(wa)).mine[0]!;
+    await expect(db.asUser(wa, (c) => c.query("update client_goal set status = 'agreed' where id = $1", [mine.id]))).resolves.toMatchObject({ rowCount: 0 });
+    await expect(db.asUser(wa, (c) => c.query("insert into client_goal (id, client_id, kind, set_by, status, label) values (gen_random_uuid(), $1, 'other', 'coach', 'agreed', 'Sneaky')", [ids.a]))).rejects.toThrow();
+    await expect(db.asUser(wa, (c) => c.query("insert into client_goal (id, client_id, kind, set_by, status, label, rhys_note) values (gen_random_uuid(), $1, 'other', 'client', 'proposed', 'Sneaky', 'Yes')", [ids.a]))).rejects.toThrow();
+    // Bo sees none of it, and can't take Alex's back
+    expect((await gl.myGoals(wb)).mine).toEqual([]);
+    expect((await gl.withdrawGoal(wb, mine.id)).ok).toBe(false);
+
+    // Rhys agrees it with a note; then Alex can't take it back
+    expect((await gl.goalBoard(rhys)).goals.filter((g) => g.status === "proposed").map((g) => g.id)).toEqual([mine.id]);
+    expect((await gl.agreeGoal(rhys, mine.id, "Good one")).ok).toBe(true);
+    expect((await gl.agreeGoal(rhys, mine.id, "Again")).ok).toBe(false);
+    expect((await gl.myGoals(wa)).mine[0]).toMatchObject({ status: "agreed", rhysNote: "Good one" });
+    expect((await gl.withdrawGoal(wa, mine.id)).ok).toBe(false);
+
+    // Rhys sets a lift target; it shows under "From Rhys" with the lift's name
+    const lift = (await coach.listExercises(rhys)).find((e) => !e.archived)!;
+    expect((await gl.setGoal(rhys, ids.a!, { kind: "lift", title: "", exerciseId: lift.id, targetKg: 0, reps: 5 })).ok).toBe(false);
+    expect((await gl.setGoal(rhys, ids.a!, { kind: "lift", title: "", exerciseId: lift.id, targetKg: 100, reps: 5, note: "By the end of the block" })).ok).toBe(true);
+    const g = await gl.myGoals(wa);
+    expect(g.rhys).toEqual([expect.objectContaining({ status: "rhys", targetKg: 100, reps: 5, title: `${lift.name} 100kg for 5`, rhysNote: "By the end of the block" })]);
+    expect(g.lifts[lift.id]?.name).toBe(lift.name);
+
+    // a client lift goal needs a real lift, a weight and reps
+    expect((await gl.proposeGoal(wa, { kind: "lift", title: "Big lift", exerciseId: lift.id, reps: 5 })).ok).toBe(false);
+    expect((await gl.proposeGoal(wa, { kind: "lift", title: "Big lift", exerciseId: "00000000-0000-4000-8000-000000000000", targetKg: 100, reps: 5 })).ok).toBe(false);
+    const p = await gl.proposeGoal(wa, { kind: "lift", title: "Big lift", exerciseId: lift.id, targetKg: 110, reps: 5 });
+    expect(p.ok).toBe(true);
+    const big = (await gl.myGoals(wa)).mine.find((x) => x.title === "Big lift")!;
+    expect((await gl.withdrawGoal(wa, big.id)).ok).toBe(true);
+
+    // Rhys takes the target off again; it's kept, but gone from Alex's list
+    expect((await gl.archiveGoal(rhys, g.rhys[0]!.id)).ok).toBe(true);
+    expect((await gl.myGoals(wa)).rhys).toEqual([]);
+    expect(JSON.stringify(await gl.myGoals(wb))).not.toContain(ids.a!);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

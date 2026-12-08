@@ -35,6 +35,9 @@ export default async function Page() {
         <Link href="/app/roadmap" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
           <div><div className="rt">Your roadmap</div><div className="rs">The phases Rhys has planned, and whether this one&apos;s on track</div></div><span aria-hidden>›</span>
         </Link>
+        <Link href="/app/goals" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <div><div className="rt">Your goals</div><div className="rs">Rhys&apos;s targets and your own, mapped from your sets</div></div><span aria-hidden>›</span>
+        </Link>
       </section>
     </ClientShell>
   );

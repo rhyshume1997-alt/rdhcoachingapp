@@ -4,12 +4,15 @@
 .cg-goal .h{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .cg-goal b{font-size:15.5px}
 .cg-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.cg-acts input{flex:1;min-width:220px}
+.cg .cg-acts input{flex:1;min-width:220px;width:auto}
 .cg-table{width:100%;border-collapse:collapse;font-size:14px}
 .cg-table th{text-align:left;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}
 .cg-table td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line-2);vertical-align:middle}
-.cg-table input{width:72px}
+.cg .cg-table input{width:72px}
 .cg-bar{width:120px}
 .cg-flag{font-size:12.5px;color:var(--attention);font-weight:700}
 .cg-link{font-size:12.5px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:0;min-height:28px}
 .cg-tabs a[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+.cg-set{display:grid;gap:10px;margin-top:12px}
+.cg-set label{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.cg-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
