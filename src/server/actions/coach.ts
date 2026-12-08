@@ -12,6 +12,7 @@ import {
 } from "../live/coach";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
+import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -118,5 +119,29 @@ export async function sendWinAction(clientId: string, kind: string, text: string
 export async function saveRoadmapAction(clientId: string, roadmap: unknown) {
   const r = await saveRoadmap(await rhys(), clientId, roadmap);
   if (r.ok) revalidatePath(`/rhys/clients/${clientId}/roadmap`);
+  return r;
+}
+
+export async function saveTypesAction(types: unknown) {
+  const r = await saveTypes(await rhys(), types);
+  revalidatePath("/rhys/bookings");
+  return r;
+}
+
+export async function saveHoursAction(weekday: number, hours: { from: string; to: string }[]) {
+  const r = await saveHours(await rhys(), Number(weekday), hours);
+  revalidatePath("/rhys/bookings");
+  return r;
+}
+
+export async function toggleBlockAction(date: string, from: string | null, to: string | null) {
+  const r = await toggleBlock(await rhys(), String(date), from, to);
+  revalidatePath("/rhys/bookings");
+  return r;
+}
+
+export async function cancelBookingAction(id: string) {
+  const r = await coachCancelBooking(await rhys(), String(id));
+  revalidatePath("/rhys/bookings");
   return r;
 }

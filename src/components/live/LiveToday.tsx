@@ -15,7 +15,7 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null }) {
+export function LiveToday({ t, news, booking }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null } }) {
   const { emit } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -124,6 +124,21 @@ export function LiveToday({ t, news }: { t: Today; news?: { id: string; title: s
                 <span className="rs" style={{ display: "block" }}>
                   {t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."}
                 </span>
+              </span>
+              <I.chevron />
+            </Link>
+          </section>
+        </>
+      )}
+
+      {booking && (booking.next || booking.bookable) && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Sessions with Rhys">
+            <Link href="/app/book" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+              <span>
+                <span className="rt" style={{ display: "block" }}>{booking.next ? `Next session: ${new Date(`${booking.next.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${booking.next.start}` : "Book a session with Rhys"}</span>
+                <span className="rs" style={{ display: "block" }}>{booking.next ? `${booking.next.name}. See your bookings or book another` : "Pick a day and a time that suits you"}</span>
               </span>
               <I.chevron />
             </Link>

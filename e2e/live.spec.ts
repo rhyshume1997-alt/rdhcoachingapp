@@ -248,6 +248,43 @@ test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid"
   await expect(phone.getByText("Weight trend")).toHaveCount(0);
 });
 
+test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async () => {
+  test.skip(!phone);
+  await rhys.goto("/rhys/bookings");
+  await expect(rhys.getByText(/Add a session type on the right/)).toBeVisible();
+  await rhys.getByRole("button", { name: "+ Add a session type" }).click();
+  await rhys.getByLabel("PT session: where").fill("The gym");
+  await rhys.getByRole("button", { name: "Save session types" }).click();
+  await expect(rhys.getByText("Saved. Clients see the change now.")).toBeVisible();
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+    await rhys.getByLabel(`${d} hours`).fill("06:00-22:00");
+    await rhys.getByLabel(`${d} hours`).press("Tab");
+    await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
+  }
+  await expect(rhys.getByRole("grid")).toBeVisible();
+
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /Book a session with Rhys/ }).click();
+  await expect(phone.getByRole("heading", { name: "Book with Rhys" })).toBeVisible();
+  const slot = phone.getByRole("button", { name: /, Free$/ }).first();
+  const when = (await slot.getAttribute("aria-label"))!.slice(0, 5);
+  await slot.click();
+  await phone.getByRole("button", { name: "Book it" }).click();
+  await expect(phone.getByText(/^Booked: /)).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Your bookings" }).getByText("PT session")).toBeVisible();
+  await phone.goto("/app");
+  await expect(phone.getByText(new RegExp(`Next session: .*${when}`))).toBeVisible();
+
+  // Rhys sees who; it's this week or next
+  await expect.poll(async () => {
+    for (const w of [0, 1]) {
+      await rhys.goto(`/rhys/bookings?week=${w}`);
+      if (await rhys.getByRole("gridcell", { name: /^Sam, PT session/ }).count()) return true;
+    }
+    return false;
+  }, { timeout: 15_000 }).toBe(true);
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

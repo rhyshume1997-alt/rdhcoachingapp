@@ -461,6 +461,67 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await rm.myRoadmap(wa)).results.map((r) => r.aim.kind)).toContain("weight");
   });
 
+  it("books sessions through Postgres's rules and never shows a client who else is booked", async () => {
+    const bk = await import("../live/booking");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const { setup } = await coach.loadSetup(rhys);
+    const otherTier = setup.tiers.find((t) => t.id !== setup.clientTier[ids.a!])!;
+    const day = bk.londonNow().date;
+    const d3 = new Date(Date.parse(`${day}T12:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
+
+    // nothing open yet
+    expect((await bk.myBooking(wa)).setup.types).toEqual([]);
+    expect((await bk.bookingSummary(wa)).bookable).toBe(false);
+
+    const base = { where: "The gym", noticeHours: 0, cancelHours: 24, perWeek: 1, on: true };
+    expect((await bk.saveTypes(rhys, [{ ...base, id: "new1", name: "PT session", minutes: 60, tierIds: [] }, { ...base, id: "new2", name: "Call", minutes: 20, tierIds: [otherTier.id] }])).ok).toBe(true);
+    expect((await bk.saveTypes(rhys, [{ ...base, id: "x", name: "Bad", minutes: 5, tierIds: [] }])).ok).toBe(false);
+    for (let wd = 1; wd <= 7; wd++) expect((await bk.saveHours(rhys, wd, [{ from: "06:00", to: "22:00" }])).ok).toBe(true);
+    expect((await bk.saveHours(rhys, 1, [{ from: "10:00", to: "09:00" }])).ok).toBe(false);
+
+    const mine = await bk.myBooking(wa);
+    expect(mine.setup.types.map((t) => t.name)).toEqual(["PT session"]); // the call is for another tier
+    const pt = mine.setup.types[0]!.id;
+    const call = (await bk.loadDiary(rhys, day)).setup.types.find((t) => t.name === "Call")!.id;
+    expect(await bk.bookSession(wa, call, d3, "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't part of your plan/) });
+
+    // Alex books; Bo can't have the same time, and only sees it as "not available"
+    const a1 = await bk.bookSession(wa, pt, d3, "10:00");
+    if (!a1.ok) throw new Error(a1.error);
+    expect(await bk.bookSession(wb, pt, d3, "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/taken/) });
+    expect(await bk.bookSession(wa, pt, d3, "10:30")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't one of Rhys's slots/) });
+    expect(await bk.bookSession(wa, pt, d3, "12:00")).toMatchObject({ ok: false, error: expect.stringMatching(/your lot for that week/) });
+    const bo = await bk.myBooking(wb);
+    expect(bo.setup.bookings).toEqual([]);
+    expect(bo.setup.blocks).toContainEqual(expect.objectContaining({ date: d3, from: "10:00", to: "11:00" }));
+    expect(JSON.stringify(bo)).not.toContain(ids.a!);
+    expect((await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from booking")))?.n).toBe(0);
+    await expect(db.asUser(wb, (c) => c.query("insert into booking (id, coach_id, client_id, session_type_id, starts_at, ends_at) values (gen_random_uuid(), $1, $2, $3, now() + interval '5 days', now() + interval '5 days 1 hour')", [rhys.userId, ids.b, pt]))).rejects.toThrow();
+    expect((await bk.myBooking(wa)).setup.bookings.map((b) => b.id)).toEqual([a1.id]);
+    expect((await bk.bookingSummary(wa)).next).toMatchObject({ date: d3, start: "10:00", name: "PT session" });
+
+    // greying out: Bo can't book it, Alex's booking stays put, and opening it again works
+    expect((await bk.toggleBlock(rhys, d3, "14:00", "15:00")).ok).toBe(true);
+    expect((await bk.toggleBlock(rhys, d3, "10:00", "11:00")).ok).toBe(true);
+    expect(await bk.bookSession(wb, pt, d3, "14:00")).toMatchObject({ ok: false, error: expect.stringMatching(/taken/) });
+    expect((await bk.myBooking(wa)).setup.bookings).toHaveLength(1);
+    expect((await bk.toggleBlock(rhys, d3, "14:00", "15:00")).ok).toBe(true);
+    expect((await bk.toggleBlock(rhys, d3, "10:00", "11:00")).ok).toBe(true);
+    const b1 = await bk.bookSession(wb, pt, d3, "14:00");
+    expect(b1.ok).toBe(true);
+
+    // Rhys sees names; Bo can't cancel Alex's; Alex can cancel their own, Rhys can cancel anyone's
+    const diary = await bk.loadDiary(rhys, d3);
+    expect(diary.setup.bookings.map((b) => diary.names[b.clientId]).sort()).toEqual(["Alex", "Bo"]);
+    expect((await bk.cancelMyBooking(wb, a1.id)).ok).toBe(false);
+    expect((await bk.cancelMyBooking(wa, a1.id)).ok).toBe(true);
+    expect((await bk.myBooking(wa)).setup.bookings).toEqual([]);
+    if (b1.ok) expect((await bk.coachCancelBooking(rhys, b1.id)).ok).toBe(true);
+    expect((await bk.myBooking(wb)).setup.bookings).toEqual([]);
+    expect((await bk.loadDiary(rhys, d3)).setup.bookings).toEqual([]);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
