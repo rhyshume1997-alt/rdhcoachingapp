@@ -230,6 +230,16 @@ async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<
   return "inbox";
 }
 
+/**
+ * Something Rhys should hear about straight away (a client ending or keeping their coaching, a
+ * failed payment). Written once by its key, pushed to Rhys's devices, else left for the list.
+ */
+export async function tellCoach(coach: Who, kind: string, key: string, title: string, body: string, url: string): Promise<"push" | "email" | "inbox" | null> {
+  const id = await asUser(coach, (c) => one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, 'push') id", [kind, key, title, body]));
+  if (!id?.id) return null;
+  return deliver(coach, { clientId: null, kind, title, body, channel: "push", key, email: null, url }, false);
+}
+
 const URL_FOR: Partial<Record<AutomationId, string>> = {
   checkin_eve: "/app/check-in", checkin_day: "/app/check-in", checkin_late: "/app/check-in",
   session_morning: "/app/train", habits_evening: "/app", rhys_replied: "/app/check-in", from_rhys: "/app/updates", plan_changed: "/app",

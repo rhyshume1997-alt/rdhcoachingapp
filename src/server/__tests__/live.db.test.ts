@@ -921,6 +921,142 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     ip = "203.0.113.1";
   });
 
+  it("mirrors Stripe, ends coaching in one step, and gives friend rewards only by the rules", async () => {
+    const { fakeStripe } = await import("../../../e2e/fake-stripe");
+    const bill = await import("../live/billing");
+    const st = await import("../stripe");
+    const fs = fakeStripe();
+    let stripeDown = false;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("https://api.stripe.com/") && stripeDown) return Promise.reject(new Error("down"));
+      return fs.fetch(url, init);
+    });
+    try {
+      const { setup } = await coach.loadSetup(rhys);
+      const tier = setup.clientTier[ids.a!]!;
+      const wa = { ...(await who(jars.a)), email: "alex@example.test", name: "Alex", coachId: rhys.userId };
+      const wb = { ...(await who(jars.b)), email: "bo@example.test", name: "Bo", coachId: rhys.userId };
+      // not connected, or a live key without STRIPE_LIVE=1: nothing talks to Stripe
+      delete process.env.STRIPE_SECRET_KEY;
+      expect(st.stripeConfigured()).toBe(false);
+      process.env.STRIPE_SECRET_KEY = "sk_live_abcdefgh12345678";
+      expect(st.stripeConfigured()).toBe(false);
+      expect((await bill.myPlan(wa)).canManage).toBe(false);
+      process.env.STRIPE_SECRET_KEY = "sk_test_abcdefgh12345678";
+      expect(st.stripeMode()).toBe("test");
+
+      // payment links: Stripe's own, known to Stripe, for a subscription
+      expect(await bill.savePaymentLink(rhys, tier, "https://example.com/pay")).toHaveProperty("error");
+      expect(await bill.savePaymentLink(rhys, tier, "https://buy.stripe.com/test_nope")).toHaveProperty("error");
+      fs.links.push({ id: "plink_1", url: "https://buy.stripe.com/test_abc", active: true, amount: 14900, interval: "month" });
+      fs.links.push({ id: "plink_2", url: "https://buy.stripe.com/test_once", active: true, amount: 5000, interval: null });
+      expect(await bill.savePaymentLink(rhys, tier, "https://buy.stripe.com/test_once")).toHaveProperty("error");
+      expect(await bill.savePaymentLink(rhys, tier, "https://buy.stripe.com/test_abc")).toEqual({ ok: true, amountPence: 14900 });
+      const plan0 = await bill.myPlan(wa);
+      expect(plan0.sub).toBeNull();
+      const start = new URL(plan0.startLink!);
+      expect(start.host).toBe("buy.stripe.com");
+      expect(start.searchParams.get("client_reference_id")).toBe(ids.a);
+      expect(start.searchParams.get("prefilled_email")).toBe("alex@example.test");
+
+      // Alex pays. The webhook only trusts the ids and fetches the rest; the same event twice is fine.
+      const pa = fs.checkout({ clientId: ids.a!, email: "alex@example.test", amount: 14900, fingerprint: "fp_alex_card_0001" });
+      const evt = fs.event("checkout.session.completed", { id: pa.session, client_reference_id: ids.a });
+      expect(await bill.handleStripeEvent(evt)).toBe("done");
+      expect(await bill.handleStripeEvent(evt)).toBe("seen");
+      const plan1 = await bill.myPlan(wa);
+      expect(plan1.sub).toMatchObject({ status: "active", amountPence: 14900, methodKind: "card", last4: "4242" });
+      expect(plan1.invoices.map((i) => i.status)).toEqual(["paid"]);
+      expect(plan1.startLink).toBeNull();
+      expect(await bill.myPortalUrl(wa)).toMatch(/^https:\/\/billing\.stripe\.com\//);
+      // Bo can't see it; Alex can't write it, or call the webhook's functions
+      expect((await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from subscription_mirror where client_id = $1", [ids.a])))!.n).toBe(0);
+      expect((await db.asUser(wa, (c) => c.query("update subscription_mirror set amount_pence = 1 where client_id = $1", [ids.a]))).rowCount).toBe(0);
+      expect((await db.asUser(wa, (c) => db.one<{ r: string | null }>(c, "select stripe_set_subscription($1, 'sub_x', 1, 'active', current_date, null, null, false) r", [ids.a])))!.r).toBeNull();
+      expect((await db.asUser(wa, (c) => db.one<{ ok: boolean }>(c, "select stripe_set_customer($1, 'cus_evil', null) ok", [ids.a])))!.ok).toBe(false);
+      await expect(db.asUser(wa, (c) => c.query("select * from billing_fingerprint"))).rejects.toThrow();
+
+      // bring a friend: Rhys switches it on (the friend's coupon is made in Stripe), Alex gets a code
+      expect(await bill.saveReferralOffer(rhys, { on: true, friendPercentOff: 60, referrerPercentOff: 50 })).toHaveProperty("error");
+      expect(await bill.saveReferralOffer(rhys, { on: true, friendPercentOff: 25, referrerPercentOff: 50 })).toEqual({ ok: true });
+      expect(fs.coupons.map((c: { percent_off: number }) => c.percent_off)).toEqual([25]);
+      const code = await bill.makeMyCode(wa);
+      if (!("code" in code)) throw new Error(code.error);
+      expect(code.code).toMatch(/^ALEX\d{3}$/);
+      expect(await bill.makeMyCode(wa)).toEqual(code);
+      expect(fs.promos).toHaveLength(1);
+      expect(fs.calls.find((c: { path: string }) => c.path === "/v1/promotion_codes")!.params["restrictions[first_time_transaction]"]).toBe("true");
+
+      // Bo pays with Alex's code on a different card: it counts once the first payment clears
+      const pb = fs.checkout({ clientId: ids.b!, email: "bo@example.test", amount: 14900, fingerprint: "fp_bo_card_00001", promoCode: code.code, kind: "bacs" });
+      expect(await bill.handleStripeEvent(fs.event("checkout.session.completed", { id: pb.session, client_reference_id: ids.b }))).toBe("done");
+      expect((await bill.myPlan(wb)).sub).toMatchObject({ methodKind: "bacs", last4: "6789" });
+      expect((await bill.myReferral(wa)).counts).toEqual({ joined: 1, paid: 1, rewarded: 0 });
+      expect((await db.asUser(wa, (c) => c.query("select * from referral"))).rowCount).toBe(0); // counts only, never who
+      // the same card, or the same person under another address, never counts
+      const cam = await coach.createClient(rhys, { name: "Cam", email: "cam@example.test", tierId: tier });
+      const dee = await coach.createClient(rhys, { name: "Dee", email: "dee@example.test", tierId: tier });
+      if (!cam.ok || !dee.ok) throw new Error("clients");
+      const pc = fs.checkout({ clientId: cam.id, email: "cam@example.test", amount: 14900, fingerprint: "fp_alex_card_0001", promoCode: code.code });
+      await bill.handleStripeEvent(fs.event("checkout.session.completed", { id: pc.session, client_reference_id: cam.id }));
+      const pd = fs.checkout({ clientId: dee.id, email: "Alex+spare@example.test", amount: 14900, fingerprint: "fp_dee_card_0001", promoCode: code.code });
+      await bill.handleStripeEvent(fs.event("checkout.session.completed", { id: pd.session, client_reference_id: dee.id }));
+      expect((await bill.myReferral(wa)).counts.joined).toBe(1);
+      const board = await bill.businessLive(rhys);
+      expect(board.referrals.map((r) => [r.friend, r.status, r.reason]).sort()).toEqual([["Bo", "paid", null], ["Cam", "blocked", "same_card"], ["Dee", "blocked", "self"]]);
+
+      // the reward waits 14 days from the friend's first payment, then goes on once
+      expect((await bill.runBillingTick()).rewarded).toBe(0);
+      await db.asLogin((c) => c.query("update referral set paid_at = now() - interval '15 days' where friend_client_id = $1", [ids.b]));
+      expect((await bill.runBillingTick()).rewarded).toBe(1);
+      expect((await bill.runBillingTick()).rewarded).toBe(0);
+      expect(fs.subs.get(pa.sub)!.coupon).toBeTruthy();
+      expect(fs.coupons.map((c: { percent_off: number }) => c.percent_off)).toEqual([25, 50]);
+      expect((await bill.myReferral(wa)).counts).toEqual({ joined: 1, paid: 1, rewarded: 1 });
+
+      // ending is one step: Postgres first, then Stripe, then Rhys is told
+      const end = await bill.endMyCoaching(wa, "Life's too busy");
+      if (!("endsOn" in end)) throw new Error(end.error);
+      expect(end.endsOn).toBe((await bill.myPlan(wa)).sub!.nextPaymentOn);
+      expect(fs.subs.get(pa.sub)!.cancel_at_period_end).toBe(true);
+      const told = await db.asLogin((c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where user_id = $1 and kind = 'billing' order by sent_at", [rhys.userId]));
+      expect(told.at(-1)!.title).toBe("Alex has ended their coaching");
+      expect(told.at(-1)!.body).toContain("Life's too busy");
+      expect((await bill.endMyCoaching(wa, ""))).toHaveProperty("error"); // already ending
+      expect(await bill.keepMyCoaching(wa)).toBe(true);
+      expect(fs.subs.get(pa.sub)!.cancel_at_period_end).toBe(false);
+      expect((await bill.myPlan(wa)).sub!.status).toBe("active");
+
+      // Stripe down: the notice still counts, a stale webhook doesn't undo it, and the tick catches up
+      stripeDown = true;
+      expect(await bill.endMyCoaching(wa, "")).toHaveProperty("endsOn");
+      stripeDown = false;
+      await bill.handleStripeEvent(fs.event("customer.subscription.updated", { id: pa.sub, customer: pa.customer }));
+      expect((await bill.myPlan(wa)).sub!.status).toBe("ending");
+      expect((await bill.runBillingTick()).synced).toBe(1);
+      expect(fs.subs.get(pa.sub)!.cancel_at_period_end).toBe(true);
+      expect((await bill.businessLive(rhys)).clients.find((c) => c.id === ids.a)).toMatchObject({ status: "ending", syncing: false });
+      // and the client can't do it for anyone else: give_notice only ever touches their own row
+      expect((await bill.myPlan(wb)).sub!.status).toBe("active");
+
+      // a failed renewal shows as failed, and Rhys hears once
+      const inv = fs.renew(pb.sub, "open");
+      expect(await bill.handleStripeEvent(fs.event("invoice.payment_failed", { id: inv, customer: pb.customer }))).toBe("done");
+      expect((await bill.myPlan(wb)).sub!.status).toBe("past_due");
+      expect((await bill.myPlan(wb)).invoices[0]!.status).toBe("failed");
+      const told2 = await db.asLogin((c) => db.all<{ title: string }>(c, "select title from notification where user_id = $1 and kind = 'billing' and title like 'Bo%'", [rhys.userId]));
+      expect(told2.map((t) => t.title)).toEqual(["Bo's payment didn't go through"]);
+
+      // WhatsApp is a wa.me link, UK mobiles only
+      expect(await bill.saveWhatsApp(rhys, "12345", true)).toHaveProperty("error");
+      expect(await bill.saveWhatsApp(rhys, "07700 900123", true)).toEqual({ ok: true });
+      expect((await bill.myPlan(wa)).whatsapp).toBe("https://wa.me/447700900123?text=Hi%20Rhys%2C%20it's%20Alex.");
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.STRIPE_SECRET_KEY;
+    }
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

@@ -15,6 +15,7 @@ const ITEMS = [
   { label: "Updates", href: "/rhys/updates" },
   { label: "Library", href: "/rhys/library" },
   { label: "Reminders", href: "/rhys/automations" },
+  { label: "Payments", href: "/rhys/business" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
 ];

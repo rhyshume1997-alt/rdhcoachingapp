@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { makePng } from "./helpers";
+import { fakeStripe } from "./fake-stripe";
 
 /**
  * The live app end to end, against a real server and Postgres (RDH_MODE=live). Needs an empty
@@ -409,6 +410,92 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   const ok = await request.post(`${base}/api/cron/tick`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET ?? "cron-secret-0123456789abcdef"}` } });
   expect(ok.status()).toBe(200);
   expect((await ok.json()).coaches).toBe(1);
+});
+
+test("Rhys sets payment links and a friend offer; Sam pays, gets a code, ends in one step and changes their mind", async ({ request }) => {
+  const port = Number(process.env.STRIPE_FAKE_PORT ?? 0);
+  const whsec = process.env.STRIPE_WEBHOOK_SECRET ?? "";
+  test.skip(!rhys || !phone || !port || !whsec.startsWith("whsec_"), "needs the app pointed at the fake Stripe");
+  const fake = fakeStripe();
+  const srv = await fake.serve(port);
+  const hook = (type: string, object: Record<string, unknown>, secretKey = whsec) => {
+    const body = JSON.stringify(fake.event(type, object));
+    const t = Math.floor(Date.now() / 1000);
+    const sig = createHmac("sha256", secretKey).update(`${t}.${body}`).digest("hex");
+    return request.post(`${process.env.LIVE_BASE}/api/stripe/webhook`, { data: body, headers: { "content-type": "application/json", "stripe-signature": `t=${t},v1=${sig}` } });
+  };
+  try {
+    fake.links.push({ id: "plink_e2e", url: "https://buy.stripe.com/test_e2e", active: true, amount: 14900, interval: "month" });
+    await rhys.goto("/rhys/business");
+    await expect(rhys.getByText("Stripe is in test mode")).toBeVisible();
+    const link = rhys.getByRole("table", { name: "Payment links" }).getByRole("textbox").first();
+    await link.fill("https://buy.stripe.com/test_nope");
+    await rhys.getByRole("table", { name: "Payment links" }).getByRole("button", { name: "Save" }).click();
+    await expect(rhys.getByRole("alert")).toContainText("Stripe doesn't know that link");
+    await link.fill("https://buy.stripe.com/test_e2e");
+    await rhys.getByRole("table", { name: "Payment links" }).getByRole("button", { name: "Save" }).click();
+    await expect(rhys.getByRole("status")).toContainText("link saved");
+    await expect(rhys.getByRole("table", { name: "Payment links" })).toContainText("£149");
+    await rhys.getByLabel("Offer is on").check();
+    await rhys.getByLabel("Client gets % off one month").fill("50");
+    await rhys.getByRole("button", { name: "Save offer" }).click();
+    await expect(rhys.getByRole("status")).toContainText("Offer saved and on");
+    await rhys.getByLabel("Your number").fill("07700 900123");
+    await rhys.getByLabel(/Show "message Rhys"/).check();
+    await rhys.getByRole("region", { name: "WhatsApp" }).getByRole("button", { name: "Save" }).click();
+    await expect(rhys.getByRole("status")).toContainText("WhatsApp saved");
+
+    // Sam starts on Stripe's page, with their id on the link
+    await phone.goto("/app/account");
+    await phone.getByRole("link", { name: /Plan and payments/ }).click();
+    await expect(phone.getByText("Test mode: payments here aren't real")).toBeVisible();
+    const start = new URL((await phone.getByRole("link", { name: "Start my coaching" }).getAttribute("href"))!);
+    expect(start.origin + start.pathname).toBe("https://buy.stripe.com/test_e2e");
+    const samId = start.searchParams.get("client_reference_id")!;
+    expect(start.searchParams.get("prefilled_email")).toBe("sam@example.test");
+
+    // Stripe tells the app Sam paid. A forged one is turned away.
+    const paid = fake.checkout({ clientId: samId, email: "sam@example.test", amount: 14900, fingerprint: "fp_sam_card_0001" });
+    expect((await hook("checkout.session.completed", { id: paid.session, client_reference_id: samId }, "whsec_forged_0123456789")).status()).toBe(400);
+    const ok = await hook("checkout.session.completed", { id: paid.session, client_reference_id: samId });
+    expect(ok.status()).toBe(200);
+    await phone.reload();
+    await expect(phone.getByRole("region", { name: "Your plan" })).toContainText("£149");
+    await expect(phone.getByRole("region", { name: "Your plan" })).toContainText("Card ending 4242");
+    await expect(phone.getByRole("region", { name: "Payments" })).toContainText("Paid");
+
+    // card details are changed on Stripe's page, not here
+    await phone.route("https://billing.stripe.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>Stripe portal (test)</h1>" }));
+    await phone.getByRole("button", { name: "Change card or bank details" }).click();
+    await expect(phone).toHaveURL(/^https:\/\/billing\.stripe\.com\/p\/session\/test_cus_/);
+    await phone.goBack();
+
+    // a code to share
+    await phone.getByRole("link", { name: "Bring a friend" }).click();
+    await expect(phone.getByText("25%")).toBeVisible();
+    await phone.getByRole("button", { name: "Get my code" }).click();
+    await expect(phone.getByRole("region", { name: "Your code" })).toContainText(/SAM\d{3}/);
+    expect(fake.promos).toHaveLength(1);
+
+    // ending is one step; Stripe is told, so is Rhys
+    await phone.goto("/app/plan");
+    await expect(phone.getByRole("link", { name: "message Rhys" })).toHaveAttribute("href", /^https:\/\/wa\.me\/447700900123\?text=/);
+    await phone.getByRole("button", { name: "End my coaching" }).click();
+    await phone.getByLabel("Why (optional)").selectOption("Life's too busy");
+    await phone.getByRole("button", { name: "End my coaching" }).click();
+    await expect(phone.getByText("Notice sent to Rhys")).toBeVisible();
+    await expect(phone.getByText(/Your coaching ends on/)).toBeVisible();
+    expect(fake.subs.get(paid.sub)!.cancel_at_period_end).toBe(true);
+    await rhys.reload();
+    await expect(rhys.getByText(/Notice given .* · Life's too busy/)).toBeVisible();
+
+    // and changing their mind is one tap
+    await phone.getByRole("button", { name: "Keep my coaching" }).click();
+    await expect(phone.getByText("You're staying on")).toBeVisible();
+    expect(fake.subs.get(paid.sub)!.cancel_at_period_end).toBe(false);
+  } finally {
+    srv.close();
+  }
 });
 
 test("Sam adds Face ID on one phone and signs in with it on another; once removed it stops working", async ({ browser }) => {

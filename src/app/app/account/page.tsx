@@ -14,6 +14,10 @@ export default async function Page() {
       <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Your account</h1></header>
       <section className="section">
         <p className="t-s muted" style={{ marginTop: 0 }}>{s.name} · {s.email}</p>
+        <Link href="/app/plan" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", display: "flex", justifyContent: "space-between", padding: "14px 0", color: "var(--ink)" }}>
+          <span><b>Plan and payments</b><span className="t-s muted" style={{ display: "block" }}>Your payments, card details, bringing a friend, ending</span></span><span aria-hidden>›</span>
+        </Link>
+        <div className="sec-gap" />
         <div className="sec-head"><span className="label">Face ID or fingerprint</span></div>
         <p className="t-s muted">Sign in with your face, finger or screen lock instead of a code. Set it up on each phone, and in the home-screen app too.</p>
         <PasskeyList keys={keys} />

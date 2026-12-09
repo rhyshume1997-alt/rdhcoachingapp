@@ -104,3 +104,15 @@ export function reminderEmail(title: string, body: string, link: string, idempot
     html: layout([body], link, "Open the app", foot),
   };
 }
+
+/** Confirms a notice given in the app. Dates only: nothing about training or health. */
+export function noticeEmail(endsOn: string, link: string, idempotencyKey: string, to: string): Email {
+  const lines = [`Your coaching ends on ${endsOn}, and there are no more payments after that. Rhys has been told.`, "Changed your mind? You can keep it going from the app, under Plan and payments, any time before then."];
+  const foot = "You got this because you ended your coaching in the app.";
+  return {
+    to, idempotencyKey: `notice:${idempotencyKey}`.slice(0, 256),
+    subject: "Your coaching ends on " + endsOn,
+    text: `${lines.join("\n\n")}\n\n${link}\n\n${foot}\n`,
+    html: layout(lines, link, "Open Plan and payments", foot),
+  };
+}
