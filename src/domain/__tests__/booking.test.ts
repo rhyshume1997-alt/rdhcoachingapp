@@ -32,6 +32,12 @@ describe("booking slots", () => {
     expect(s.map((x) => x.state)).toEqual(["past", "past", "too_soon", "too_soon"]);
     expect(dayLabel(s).text).toBe("Full");
   });
+  it("a slot exactly on the notice line is too soon, because Postgres checks to the second", () => {
+    // Saturday 08:00 is 12 hours after Friday 20:00; Postgres's now() is some seconds past 20:00 by then
+    const onLine = slotsForDay(S, "pt", "2026-12-12", { date: "2026-12-11", time: "20:00" }, { clientId: "c9" });
+    expect(onLine.find((x) => x.start === "08:00")!.state).toBe("too_soon");
+    expect(onLine.find((x) => x.start === "09:00")!.state).toBe("free");
+  });
   it("a 60-minute booking takes the overlapping 20-minute slots too", () => {
     const s = slotsForDay(S, "call", MON, NOW, { clientId: "c9" });
     expect(s.filter((x) => x.start >= "06:00" && x.start < "07:00").every((x) => x.state === "taken")).toBe(true);

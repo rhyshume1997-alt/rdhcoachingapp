@@ -190,8 +190,8 @@ client's page; clients find theirs under Food).
 
 Reminders are live too (Reminders in the rail; clients open theirs from the bell on Today).
 
-Still demo-only (they live at `/client` and `/coach` in demo mode, not in the live app):
-payments and referrals. Each needs its own server side before real clients use it.
+Payments and bring a friend are live too (Payments in the rail; clients find Plan and payments
+under Your account). They need Stripe keys: see Payments below. Start in test mode.
 
 PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
@@ -254,6 +254,43 @@ EMAIL_REPLY_TO=you@yourdomain.co.uk   # optional
 
 Then `docker compose up -d` to restart the app. Emails never include weights, check-ins, food or
 photos. Without the key, nothing is sent and everything else works as before.
+
+## Payments (optional, test mode first)
+
+Stripe holds the money and every card and bank detail. The app only keeps what Stripe tells it:
+amounts, dates, statuses and the last four digits.
+
+1. In Stripe (test mode first), make a product and a monthly price for each tier, then a
+   **payment link** for each. Turn on "Allow promotion codes" on each link, so friends can use a
+   client's code.
+2. Settings > Billing > Customer portal: allow updating payment methods and seeing invoices;
+   switch off cancelling and changing plans. Clients end their coaching in the app instead: one
+   step, it stops at the end of the paid month, and you're told straight away.
+3. Developers > Webhooks: add `https://<your APP_URL>/api/stripe/webhook`, sending
+   `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`,
+   `invoice.paid`, `invoice.payment_failed` and `charge.refunded`.
+4. Put the keys in `.env` and `docker compose up -d`:
+
+```
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+5. Open **Payments** in the rail and paste each tier's link. The app checks it with Stripe and
+   shows the price. A client with no plan running sees **Start my coaching**, which opens your
+   link with their id and email on it.
+
+To check it end to end in test mode, pay with Stripe's test card `4242 4242 4242 4242`; the
+client's plan page shows it within a few seconds.
+
+Going live: swap in live keys (and a live webhook secret) **and** set `STRIPE_LIVE=1`. Without
+`STRIPE_LIVE=1` a live key is ignored, so you can't take real money by mistake.
+
+Bring a friend: switch the offer on under Payments. Each client gets their own code in the app;
+the friend types it on the payment page and gets your discount off their first month. The client's
+discount comes off their next payment once the friend's first payment is 14 days old and they're
+still with you. The same person, the same card, or someone who's been a client before doesn't
+count. Clients only ever see counts. Friends still need an invite from you to join the app.
 
 ## No domain yet
 

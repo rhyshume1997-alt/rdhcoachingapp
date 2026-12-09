@@ -67,7 +67,8 @@ export function slotsForDay(s: BookingSetup, typeId: string, date: string, now: 
       if (startMs <= nowMs) state = "past";
       else if (booking) state = booking.clientId === viewer.clientId ? "yours" : "taken";
       else if (blocked) state = "blocked";
-      else if (!viewer.coach && startMs - nowMs < type.noticeHours * 3_600_000) state = "too_soon";
+      // "now" is to the minute and Postgres checks to the second, so a slot right on the line counts as too soon
+      else if (!viewer.coach && startMs - nowMs < type.noticeHours * 3_600_000 + 60_000) state = "too_soon";
       else state = "free";
       const slot: Slot = { start, end, state };
       if (booking && (viewer.coach || booking.clientId === viewer.clientId)) { slot.bookingId = booking.id; slot.clientId = booking.clientId; }

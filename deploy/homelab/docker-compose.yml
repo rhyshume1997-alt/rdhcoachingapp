@@ -43,6 +43,10 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Stripe (optional; test keys first). A live key needs STRIPE_LIVE=1 too.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_LIVE: ${STRIPE_LIVE:-}
     volumes:
       - ./data/media:/data/media
     # reachable from the tunnel container and this machine only; never published on the LAN
@@ -57,7 +61,7 @@ services:
     depends_on: [app]
     environment:
       CRON_SECRET: ${CRON_SECRET}
-    entrypoint: ["/bin/sh", "-c", "sleep 30; while true; do curl -fsS -m 110 -X POST -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/tick > /dev/null || echo 'reminder tick failed'; sleep 120; done"]
+    entrypoint: ["/bin/sh", "-c", "sleep 30; while true; do curl -fsS -m 110 -X POST -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/tick > /dev/null || echo 'tick failed'; sleep 120; done"]
     networks: [internal]
 
   backup:

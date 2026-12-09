@@ -267,6 +267,8 @@ test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async ()
   await phone.goto("/app");
   await phone.getByRole("link", { name: /Book a session with Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Book with Rhys" })).toBeVisible();
+  // two days ahead, well clear of the 12 hours' notice whatever the time now
+  await phone.getByRole("listbox", { name: "Pick a day" }).getByRole("option").nth(2).click();
   const slot = phone.getByRole("button", { name: /, Free$/ }).first();
   const when = (await slot.getAttribute("aria-label"))!.slice(0, 5);
   await slot.click();
