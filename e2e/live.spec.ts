@@ -411,6 +411,45 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   expect((await ok.json()).coaches).toBe(1);
 });
 
+test("Sam adds Face ID on one phone and signs in with it on another; once removed it stops working", async ({ browser }) => {
+  test.skip(!phone);
+  const auth = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } as const;
+  const cdp = await phone.context().newCDPSession(phone);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: auth });
+  await phone.goto("/app/account");
+  await phone.getByRole("button", { name: "Set it up on this phone" }).click();
+  await expect(phone.getByText("Done. Next time, sign in with Face ID or fingerprint.")).toBeVisible();
+  await expect(phone.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);
+  const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+  expect(credentials).toHaveLength(1);
+
+  // the same passkey on another phone (as a synced passkey would be)
+  const other = await mobile(browser);
+  const cdp2 = await other.context().newCDPSession(other);
+  await cdp2.send("WebAuthn.enable");
+  const a2 = await cdp2.send("WebAuthn.addVirtualAuthenticator", { options: auth });
+  await cdp2.send("WebAuthn.addCredential", { authenticatorId: a2.authenticatorId, credential: credentials[0]! });
+  await other.goto("/signin");
+  await other.getByRole("button", { name: "Sign in with Face ID or fingerprint" }).click();
+  await expect(other).toHaveURL(/\/app$/);
+
+  // removed on Account: it doesn't sign anyone in any more
+  phone.once("dialog", (d) => void d.accept());
+  await phone.getByRole("button", { name: /^Remove / }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Removed." })).toBeVisible();
+  const third = await mobile(browser);
+  const cdp3 = await third.context().newCDPSession(third);
+  await cdp3.send("WebAuthn.enable");
+  const a3 = await cdp3.send("WebAuthn.addVirtualAuthenticator", { options: auth });
+  await cdp3.send("WebAuthn.addCredential", { authenticatorId: a3.authenticatorId, credential: credentials[0]! });
+  await third.goto("/signin");
+  await third.getByRole("button", { name: "Sign in with Face ID or fingerprint" }).click();
+  await expect(third.locator(".auth-err")).toBeVisible();
+  await expect(third).toHaveURL(/\/signin/);
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");
@@ -419,12 +458,12 @@ test("a sign-in code puts Sam on a second phone, once; other people's photos sta
   const second = await mobile(browser);
   await second.goto("/signin");
   await second.getByLabel("Sign-in code").fill(code);
-  await second.getByRole("button", { name: "Sign in" }).click();
+  await second.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(second).toHaveURL(/\/app$/);
   const third = await mobile(browser);
   await third.goto("/signin");
   await third.getByLabel("Sign-in code").fill(code);
-  await third.getByRole("button", { name: "Sign in" }).click();
+  await third.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(third.locator(".auth-err")).toBeVisible();
   // signed out: the API and photos say nothing
   const r = await third.request.get("/api/media/00000000-0000-4000-8000-000000000000");

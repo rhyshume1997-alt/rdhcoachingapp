@@ -1,7 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
+import { passkeyRegisterOptions, passkeyRegisterVerify, passkeySignIn, passkeySignInOptions, removePasskey } from "../auth";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { acceptInvite, coachSignIn, makeDeviceCode, redeemCode, redeemEmailLink, requestEmailLink, setupFinish, setupStart, signOut } from "../auth";
 import { base32, otpauthUrl } from "../crypto";
 import { isLive } from "../env";
@@ -75,4 +78,33 @@ export async function signOutAction(): Promise<void> {
   liveOnly();
   await signOut();
   redirect("/signin");
+}
+
+export async function passkeySignInOptionsAction() {
+  liveOnly();
+  return passkeySignInOptions();
+}
+
+export async function passkeySignInAction(response: AuthenticationResponseJSON) {
+  liveOnly();
+  return passkeySignIn(response);
+}
+
+export async function passkeyAddOptionsAction() {
+  liveOnly();
+  return passkeyRegisterOptions();
+}
+
+export async function passkeyAddAction(response: RegistrationResponseJSON, label: string) {
+  liveOnly();
+  const r = await passkeyRegisterVerify(response, label);
+  revalidatePath("/app/account");
+  return r;
+}
+
+export async function passkeyRemoveAction(id: string) {
+  liveOnly();
+  const r = await removePasskey(id);
+  revalidatePath("/app/account");
+  return r;
 }

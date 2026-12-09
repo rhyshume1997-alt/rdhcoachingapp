@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import "@/components/client/client.css";
 import "@/components/client/onboarding.css";
+import { PasskeySignIn } from "./Passkeys";
 import { acceptInviteAction, codeSignInAction, emailLinkAction, emailLinkSignInAction, rhysSignInAction, setupFinishAction, setupStartAction, type FormState } from "@/server/actions/auth";
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -45,8 +46,9 @@ export function SignInLive({ rhys, canEmail = false }: { rhys: boolean; canEmail
   };
   return (
     <Frame>
-      <div><div className="label accent">Sign in</div><h1 className="d-xl">Got a code?</h1></div>
-      <p>Type the 8-character code from Rhys, or from the app on a phone you&apos;re already signed in on. Each code works once.</p>
+      <div><div className="label accent">Sign in</div><h1 className="d-xl">Welcome back.</h1></div>
+      <PasskeySignIn />
+      <p>Or type the 8-character code from Rhys, or from the app on a phone you&apos;re already signed in on. Each code works once.</p>
       <form onSubmit={keepForm(codeAction)} style={{ display: "grid", gap: 12 }}>
         <label className="st-field"><span>Sign-in code</span>
           <input name="code" value={code} onChange={(e) => setCode(fmt(e.target.value))} autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false} placeholder="ABCD-1234" style={{ letterSpacing: ".12em", fontVariantNumeric: "tabular-nums" }} required />

@@ -197,7 +197,9 @@ PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
 Bookings don't send emails or reminders yet: clients see them in the app, and so do you.
 
-Not built: passkeys.
+Passkeys: a client can set up Face ID or fingerprint under Your account, then sign in with it on
+that phone. They're tied to the host in `APP_URL`, so if you ever change the domain, clients add them
+again (a code or email link still works). Your own sign-in stays password + authenticator.
 
 ## Reminders and notifications
 

@@ -890,6 +890,37 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     }
   });
 
+  it("only lets a signed-in client start a passkey, and turns away anything that isn't real", async () => {
+    phone(new Map());
+    expect((await auth.passkeyRegisterOptions()).ok).toBe(false);
+    phone(rhysJar);
+    expect((await auth.passkeyRegisterOptions()).ok).toBe(false); // Rhys keeps the authenticator code
+    phone(jars.a);
+    const o = await auth.passkeyRegisterOptions();
+    if (!o.ok) throw new Error(o.error);
+    expect(o.options.rp.id).toBe("localhost");
+    expect(o.options.authenticatorSelection?.userVerification).toBe("required");
+    // the challenge is kept only as a hash
+    const raw = await db.asLogin((c) => db.one<{ n: number }>(c, "select count(*)::int n from webauthn_challenge where challenge_hash = $1", [Buffer.from(o.options.challenge, "base64url")]));
+    expect(raw?.n).toBe(0);
+    const fake = { id: "AAAAAAAAAAAAAAAAAAAAAA", rawId: "AAAAAAAAAAAAAAAAAAAAAA", type: "public-key", clientExtensionResults: {}, response: { clientDataJSON: Buffer.from(JSON.stringify({ type: "webauthn.create", challenge: o.options.challenge, origin: "http://localhost:3000" })).toString("base64url"), attestationObject: "AAAA" } };
+    expect((await auth.passkeyRegisterVerify(fake as never, "x")).ok).toBe(false);
+    expect(await auth.myPasskeys()).toEqual([]);
+    // signing in with a passkey nobody has fails, and counts towards the limit
+    ip = "203.0.113.77";
+    phone(new Map());
+    const so = await auth.passkeySignInOptions();
+    if (!so.ok) throw new Error(so.error);
+    expect(so.options.allowCredentials ?? []).toEqual([]); // the phone offers its own; nobody's list is shown
+    const r = await auth.passkeySignIn({ id: "nope-nope-nope-nope", rawId: "nope", type: "public-key", clientExtensionResults: {}, response: { clientDataJSON: "", authenticatorData: "", signature: "" } } as never);
+    expect(r.ok).toBe(false);
+    const fails = await db.asLogin((c) => db.one<{ n: number }>(c, "select count(*)::int n from auth_attempt where bucket like 'ip:%' and at > now() - interval '1 minute'"));
+    expect(fails!.n).toBeGreaterThan(0);
+    // the app's database role can't see passkeys at all
+    await expect(db.asUser(await who(jars.a), (c) => c.query("select * from passkey"))).rejects.toThrow();
+    ip = "203.0.113.1";
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

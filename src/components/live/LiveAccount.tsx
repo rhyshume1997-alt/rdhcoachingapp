@@ -11,7 +11,7 @@ export function DeviceCode() {
       {s.code ? (
         <>
           <div className="lv-code">{String(s.code)}</div>
-          <p className="t-s muted" style={{ margin: 0 }}>Open the app on the other phone (or the one on your home screen), tap &ldquo;Got a code?&rdquo; and type this. It works once, for 10 minutes.</p>
+          <p className="t-s muted" style={{ margin: 0 }}>Open the app on the other phone (or the one on your home screen), and type this on the sign-in page. It works once, for 10 minutes.</p>
         </>
       ) : null}
       {s.error && <p className="lv-err">{s.error}</p>}

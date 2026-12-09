@@ -2,10 +2,14 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { asLogin, asUser, one, type Tx, type Who } from "./db";
+import { all, asLogin, asUser, one, type Tx, type Who } from "./db";
 import { checkTotp, codeHash, hashPassword, newCode, newToken, newTotpSecret, passwordProblem, sha256, tokenHash, uuid, verifyPassword } from "./crypto";
 import { appUrl, secureCookies } from "./env";
 import { emailConfigured, inviteEmail, sendEmail, signInEmail } from "./email";
+import {
+  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
+  type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON,
+} from "@simplewebauthn/server";
 
 /**
  * Sign-in. Invite-only, one account per client, no client passwords.
@@ -348,6 +352,129 @@ export async function redeemEmailLink(token: string): Promise<Result> {
       returning user_id`, [sha256(raw)]) : null;
     if (!row) { await recordFail(c, b); return { ok: false, error: "This link has been used or has run out. Ask for a new one." }; }
     await startSession(c, row.user_id, "client");
+    return { ok: true };
+  });
+}
+
+/* ------------------------------ clients: passkeys ------------------------------ */
+
+/**
+ * Face ID, fingerprint or the phone's screen lock. A client adds one from Account once they're in,
+ * then signs in with it on that phone (and the home-screen app) with no code. Only the public key
+ * is stored. Each ceremony's challenge is kept as SHA-256, works once and lasts 5 minutes.
+ */
+const rp = () => { const u = new URL(appUrl()); return { id: u.hostname, origin: u.origin }; };
+const MAX_PASSKEYS = 10;
+
+async function useChallenge(c: Tx, challenge: string, purpose: "register" | "signin", userId: string | null): Promise<boolean> {
+  const r = await c.query(`delete from webauthn_challenge where challenge_hash = $1 and purpose = $2 and expires_at > now()
+    and user_id is not distinct from $3`, [sha256(Buffer.from(challenge, "base64url")), purpose, userId]);
+  return (r.rowCount ?? 0) === 1;
+}
+async function keepChallenge(c: Tx, challenge: string, purpose: "register" | "signin", userId: string | null) {
+  if (Math.random() < 0.05) await c.query("delete from webauthn_challenge where expires_at < now()");
+  await c.query("insert into webauthn_challenge (challenge_hash, purpose, user_id, expires_at) values ($1, $2, $3, now() + interval '5 minutes')",
+    [sha256(Buffer.from(challenge, "base64url")), purpose, userId]);
+}
+
+export interface PasskeyRow { id: string; label: string; createdAt: string; lastUsedAt: string | null; synced: boolean }
+
+export async function myPasskeys(): Promise<PasskeyRow[]> {
+  const s = await getSession();
+  if (!s || s.role !== "client") return [];
+  return asLogin((c) => all<PasskeyRow>(c, `select id, label, to_char(created_at, 'YYYY-MM-DD') "createdAt", to_char(last_used_at, 'YYYY-MM-DD') "lastUsedAt", backed_up synced
+    from passkey where user_id = $1 order by created_at`, [s.userId]));
+}
+
+export async function passkeyRegisterOptions(): Promise<{ ok: true; options: PublicKeyCredentialCreationOptionsJSON } | { ok: false; error: string }> {
+  const s = await getSession();
+  if (!s || s.role !== "client") return { ok: false, error: "Sign in first." };
+  return asLogin(async (c) => {
+    const have = await all<{ id: string; transports: string[] }>(c, "select id, transports from passkey where user_id = $1", [s.userId]);
+    if (have.length >= MAX_PASSKEYS) return { ok: false, error: "That's the most you can have. Remove an old one first." };
+    const options = await generateRegistrationOptions({
+      rpName: "RDH Coaching", rpID: rp().id, userName: s.email, userDisplayName: s.name,
+      userID: new Uint8Array(Buffer.from(s.userId.replace(/-/g, ""), "hex")),
+      attestationType: "none",
+      excludeCredentials: have.map((h) => ({ id: h.id, transports: h.transports })),
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      timeout: 120_000,
+    });
+    await keepChallenge(c, options.challenge, "register", s.userId);
+    return { ok: true, options };
+  });
+}
+
+export async function passkeyRegisterVerify(response: RegistrationResponseJSON, label: string): Promise<Result> {
+  const s = await getSession();
+  if (!s || s.role !== "client") return { ok: false, error: "Sign in first." };
+  return asLogin(async (c) => {
+    let v;
+    try {
+      v = await verifyRegistrationResponse({
+        response, expectedOrigin: rp().origin, expectedRPID: rp().id, requireUserVerification: true,
+        expectedChallenge: (ch) => useChallenge(c, ch, "register", s.userId),
+      });
+    } catch {
+      return { ok: false, error: "That didn't work. Try again." };
+    }
+    if (!v.verified) return { ok: false, error: "That didn't work. Try again." };
+    const cr = v.registrationInfo.credential;
+    const n = await one<{ n: number }>(c, "select count(*)::int n from passkey where user_id = $1", [s.userId]);
+    if ((n?.n ?? 0) >= MAX_PASSKEYS) return { ok: false, error: "That's the most you can have. Remove an old one first." };
+    const r = await c.query(`insert into passkey (id, user_id, public_key, counter, transports, device_type, backed_up, label)
+      values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing`,
+      [cr.id, s.userId, Buffer.from(cr.publicKey), cr.counter, cr.transports ?? [], v.registrationInfo.credentialDeviceType, v.registrationInfo.credentialBackedUp, String(label ?? "").trim().slice(0, 60)]);
+    if (!r.rowCount) return { ok: false, error: "This phone already has one." };
+    return { ok: true };
+  });
+}
+
+export async function removePasskey(id: string): Promise<Result> {
+  const s = await getSession();
+  if (!s || s.role !== "client" || typeof id !== "string") return { ok: false, error: "Sign in first." };
+  const r = await asLogin((c) => c.query("delete from passkey where id = $1 and user_id = $2", [id, s.userId]));
+  return r.rowCount ? { ok: true } : { ok: false, error: "Couldn't find that one." };
+}
+
+/** No email or name needed: the phone offers the passkeys it has for this site. */
+export async function passkeySignInOptions(): Promise<{ ok: true; options: PublicKeyCredentialRequestOptionsJSON } | { ok: false; error: string }> {
+  const ip = await clientIp();
+  return asLogin(async (c) => {
+    if (await tooMany(c, [bucket("ip", ip)], 20, 15)) return { ok: false, error: "Too many tries. Wait 15 minutes and try again." };
+    const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", timeout: 120_000 });
+    await keepChallenge(c, options.challenge, "signin", null);
+    return { ok: true, options };
+  });
+}
+
+export async function passkeySignIn(response: AuthenticationResponseJSON): Promise<Result> {
+  const ip = await clientIp();
+  const b = [bucket("ip", ip)];
+  const fail = "That passkey didn't work. Sign in with a code from Rhys instead, then add it again.";
+  return asLogin(async (c) => {
+    if (await tooMany(c, b, 20, 15)) return { ok: false, error: "Too many tries. Wait 15 minutes and try again." };
+    const id = typeof response?.id === "string" ? response.id : "";
+    const pk = id ? await one<{ id: string; user_id: string; public_key: Buffer; counter: string; transports: string[] }>(c, `
+      select p.id, p.user_id, p.public_key, p.counter::text, p.transports from passkey p
+        join app_user u on u.id = p.user_id and u.disabled_at is null and u.role = 'client'
+        join client cl on cl.user_id = u.id and cl.status <> 'archived'
+       where p.id = $1`, [id]) : null;
+    if (!pk) { await recordFail(c, b); return { ok: false, error: fail }; }
+    let v;
+    try {
+      v = await verifyAuthenticationResponse({
+        response, expectedOrigin: rp().origin, expectedRPID: rp().id, requireUserVerification: true,
+        expectedChallenge: (ch) => useChallenge(c, ch, "signin", null),
+        credential: { id: pk.id, publicKey: new Uint8Array(pk.public_key), counter: Number(pk.counter), transports: pk.transports },
+      });
+    } catch {
+      await recordFail(c, b);
+      return { ok: false, error: fail };
+    }
+    if (!v.verified) { await recordFail(c, b); return { ok: false, error: fail }; }
+    await c.query("update passkey set counter = $2, last_used_at = now(), backed_up = $3 where id = $1", [pk.id, v.authenticationInfo.newCounter, v.authenticationInfo.credentialBackedUp]);
+    await startSession(c, pk.user_id, "client");
     return { ok: true };
   });
 }
