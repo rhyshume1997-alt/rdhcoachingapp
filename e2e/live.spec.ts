@@ -411,7 +411,9 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   expect((await request.post(`${base}/api/cron/tick`, { headers: { authorization: "Bearer wrong-wrong-wrong-wrong-wrong" } })).status()).toBe(401);
   const ok = await request.post(`${base}/api/cron/tick`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET ?? "cron-secret-0123456789abcdef"}` } });
   expect(ok.status()).toBe(200);
-  expect((await ok.json()).coaches).toBe(1);
+  const tick = await ok.json();
+  expect(tick.reminders.coaches).toBe(1);
+  expect(tick.billing).toEqual({ synced: 0, rewarded: 0 });
 });
 
 test("Rhys sets payment links and a friend offer; Sam pays, gets a code, ends in one step and changes their mind", async ({ request }) => {
@@ -433,7 +435,7 @@ test("Rhys sets payment links and a friend offer; Sam pays, gets a code, ends in
     const link = rhys.getByRole("table", { name: "Payment links" }).getByRole("textbox").first();
     await link.fill("https://buy.stripe.com/test_nope");
     await rhys.getByRole("table", { name: "Payment links" }).getByRole("button", { name: "Save" }).click();
-    await expect(rhys.getByRole("alert")).toContainText("Stripe doesn't know that link");
+    await expect(rhys.getByRole("table", { name: "Payment links" }).getByRole("alert")).toContainText("Stripe doesn't know that link");
     await link.fill("https://buy.stripe.com/test_e2e");
     await rhys.getByRole("table", { name: "Payment links" }).getByRole("button", { name: "Save" }).click();
     await expect(rhys.getByRole("status")).toContainText("link saved");
