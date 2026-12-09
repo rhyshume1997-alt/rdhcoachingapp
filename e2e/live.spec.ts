@@ -348,6 +348,29 @@ test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", a
   await expect(phone.getByText("Peak week notes")).toHaveCount(0);
 });
 
+test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like", async () => {
+  test.skip(!phone);
+  await rhys.goto("/rhys");
+  await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  await rhys.getByRole("link", { name: "Meal plan" }).click();
+  await expect(rhys.getByText(/No plan for Sam yet/)).toBeVisible();
+  await rhys.getByRole("button", { name: "+ Add a meal" }).click();
+  await rhys.getByLabel("Add a food to Meal 1").selectOption({ label: "Chicken, light meat, raw" });
+  await rhys.getByLabel("Grams").fill("200");
+  await expect(rhys.getByText("Draft saved.")).toBeVisible();
+  await rhys.getByRole("button", { name: "Publish" }).click();
+  await rhys.getByRole("dialog", { name: "Publish meal plan" }).getByRole("button", { name: "Publish" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Published. Sam has the new plan." })).toBeVisible();
+
+  await phone.goto("/app/food");
+  await phone.getByRole("link", { name: /Your meal plan/ }).click();
+  await expect(phone.getByText("200g chicken, light meat, raw")).toBeVisible();
+  await phone.getByRole("button", { name: "Swap Chicken, light meat, raw" }).click();
+  await phone.getByRole("dialog").locator(".fd-opt").first().click();
+  await expect(phone.getByText(/1 swap on training days\. Rhys can see them\./)).toBeVisible();
+  await expect(phone.getByText("200g chicken, light meat, raw")).toHaveCount(0);
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

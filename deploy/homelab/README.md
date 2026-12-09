@@ -185,10 +185,11 @@ and habit setup, the exercise library, From Rhys (announcements, PDFs and wins, 
 Updates and on each client's page), roadmaps (Roadmap on each client's page; clients find
 theirs under Progress), bookings (Bookings in the rail; clients book from Today), and goals
 and cardio (Goals & cardio in the rail; clients log cardio from Train and find goals under Progress),
-and the library (Library in the rail; clients open it from Today).
+the library (Library in the rail; clients open it from Today), and meal plans (Meal plan on each
+client's page; clients find theirs under Food).
 
 Still demo-only (they live at `/client` and `/coach` in demo mode, not in the live app):
-meal plans, reminders,
+reminders,
 payments and referrals. Each needs its own server side before real clients use it.
 
 PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.

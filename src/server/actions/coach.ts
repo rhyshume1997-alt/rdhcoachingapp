@@ -14,6 +14,7 @@ import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../
 import { saveRoadmap } from "../live/roadmap";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
+import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
 import type { ContentItem } from "@/domain/content/library";
 import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
 
@@ -184,5 +185,28 @@ export async function setContentLiveAction(id: string, on: boolean) {
   const r = await setContentLive(await rhys(), String(id), !!on);
   revalidatePath("/rhys/library");
   revalidatePath("/app/library");
+  return r;
+}
+
+export async function saveMealDraftAction(clientId: string, body: unknown) {
+  return saveMealDraft(await rhys(), String(clientId), body);
+}
+
+export async function discardMealDraftAction(clientId: string) {
+  const r = await discardMealDraft(await rhys(), String(clientId));
+  revalidatePath(`/rhys/clients/${clientId}/meals`);
+  return r;
+}
+
+export async function publishMealPlanAction(clientId: string) {
+  const r = await publishMealPlan(await rhys(), String(clientId));
+  revalidatePath(`/rhys/clients/${clientId}/meals`);
+  revalidatePath("/app/meals");
+  return r;
+}
+
+export async function addLabelFoodAction(food: LabelFoodInput) {
+  const r = await addLabelFood(await rhys(), food ?? {});
+  revalidatePath("/rhys/clients");
   return r;
 }

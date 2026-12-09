@@ -637,6 +637,75 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await lib.coachLibrary(rhys)).items.find((i) => i.id === link.id)?.tierIds).toEqual([other.id]);
   });
 
+  it("builds a meal plan from sourced foods only, publishes it, and keeps swaps in the same group", async () => {
+    const mp = await import("../live/meals");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    expect((await coach.saveTargets(rhys, ids.a!, { training: { proteinG: 180, carbsG: 250, fatG: 70, daysPerWeek: 4 }, rest: { proteinG: 180, carbsG: 180, fatG: 70, daysPerWeek: 3 } })).ok).toBe(true);
+
+    // CoFID is loaded by the migration, read-only to everyone
+    const start = await mp.coachMealPlan(rhys, ids.a!);
+    expect(start!.foods.filter((f) => f.source === "CoFID 2021").length).toBe(60);
+    expect(start!.published).toBeNull();
+    await expect(db.asUser(rhys, (c) => c.query("update food set protein_g = 99 where source = 'CoFID 2021'"))).resolves.toMatchObject({ rowCount: 0 });
+    await expect(db.asUser(wa, (c) => c.query("insert into food (id, coach_id, name, food_group, per_100g_kcal, protein_g, carbs_g, fat_g, source, source_ref) values (gen_random_uuid(), $1, 'Mine', 'protein', 100, 25, 0, 0, 'label', 'x')", [rhys.userId]))).rejects.toThrow();
+
+    // label foods must add up, in the app and in Postgres
+    expect(await mp.addLabelFood(rhys, { name: "Whey", group: "protein", sourceRef: "Brand, 1kg", per100g: { protein: 80, carbs: 8, fat: 6, kcal: 900 } })).toMatchObject({ ok: false });
+    await expect(db.asUser(rhys, (c) => c.query("insert into food (id, coach_id, name, food_group, per_100g_kcal, protein_g, carbs_g, fat_g, source, source_ref) values (gen_random_uuid(), $1, 'Typo', 'protein', 900, 80, 8, 6, 'label', 'x')", [rhys.userId]))).rejects.toThrow();
+    const whey = await mp.addLabelFood(rhys, { name: "Whey, vanilla", group: "protein", sourceRef: "Brand, 1kg", per100g: { protein: 80, carbs: 8, fat: 6, kcal: 410 } });
+    expect(whey.ok).toBe(true);
+
+    const by = (name: string) => start!.foods.find((f) => f.name.startsWith(name))!;
+    const chicken = by("Chicken, light meat, raw");
+    const rice = start!.foods.find((f) => f.group === "carb")!;
+    const plan = (extra: object = {}) => ({ note: "Weigh things raw", days: [
+      { dayType: "training", meals: [{ id: "m1", title: "Lunch", items: [{ foodId: chicken.id, grams: 200 }, { foodId: rice.id, grams: 80 }] }] },
+      { dayType: "rest", meals: [{ id: "m2", title: "Lunch", items: [{ foodId: chicken.id, grams: 200 }] }] },
+    ], ...extra });
+
+    // made-up foods and silly amounts are refused; a draft never reaches the client
+    expect((await mp.saveMealDraft(rhys, ids.a!, { days: [{ dayType: "training", meals: [{ id: "x", title: "Lunch", items: [{ foodId: "00000000-0000-4000-8000-000000000000", grams: 100 }] }] }] })).ok).toBe(false);
+    expect((await mp.saveMealDraft(rhys, ids.a!, { days: [{ dayType: "training", meals: [{ id: "x", title: "Lunch", items: [{ foodId: chicken.id, grams: 5000 }] }] }] })).ok).toBe(false);
+    expect((await mp.publishMealPlan(rhys, ids.a!)).ok).toBe(false);
+    expect((await mp.saveMealDraft(rhys, ids.a!, plan())).ok).toBe(true);
+    expect((await mp.myMealPlan(wa)).plan).toBeNull();
+    expect((await db.asUser(wa, (c) => db.one<{ n: number }>(c, "select count(*)::int n from meal")))?.n).toBe(0);
+    expect(await mp.publishMealPlan(rhys, ids.a!)).toMatchObject({ ok: true, version: 1 });
+
+    const mine = await mp.myMealPlan(wa);
+    expect(mine.plan?.body.note).toBe("Weigh things raw");
+    expect(mine.plan?.body.days.find((d) => d.dayType === "training")?.meals[0]?.items).toEqual([{ foodId: chicken.id, grams: 200 }, { foodId: rice.id, grams: 80 }]);
+    expect(mine.foods.some((f) => f.name === "Whey, vanilla")).toBe(true);
+    expect((await mp.myMealPlan(wb)).plan).toBeNull();
+
+    // swaps: same group only, grams worked out on the server, refused in Postgres too
+    const lunch = mine.plan!.body.days.find((d) => d.dayType === "training")!.meals[0]!;
+    const otherProtein = mine.foods.find((f) => f.group === "protein" && f.id !== chicken.id && f.per100g.protein > 10)!;
+    expect((await mp.setMealSwap(wa, lunch.id, 0, rice.id)).ok).toBe(false);
+    expect((await mp.setMealSwap(wb, lunch.id, 0, otherProtein.id)).ok).toBe(false);
+    expect((await mp.setMealSwap(wa, lunch.id, 0, otherProtein.id)).ok).toBe(true);
+    const swapped = (await mp.myMealPlan(wa)).swaps;
+    const grams = Object.values(swapped)[0]!.grams;
+    expect(Math.abs((grams * otherProtein.per100g.protein) / 100 - (200 * chicken.per100g.protein) / 100)).toBeLessThan(otherProtein.per100g.protein / 20 + 0.5);
+    await expect(db.asUser(wa, (c) => c.query("update meal_swap set food_id = $1", [rice.id]))).rejects.toThrow();
+
+    // a new version keeps the swap where the meal hasn't changed
+    expect((await mp.saveMealDraft(rhys, ids.a!, plan({ note: "v2" }))).ok).toBe(true);
+    expect(await mp.publishMealPlan(rhys, ids.a!)).toMatchObject({ ok: true, version: 2 });
+    const v2 = await mp.myMealPlan(wa);
+    expect(v2.plan?.version).toBe(2);
+    expect(Object.values(v2.swaps)).toEqual([{ foodId: otherProtein.id, grams }]);
+    expect((await mp.setMealSwap(wa, v2.plan!.body.days[0]!.meals[0]!.id, 0, null)).ok).toBe(true);
+    expect((await mp.myMealPlan(wa)).swaps).toEqual({});
+
+    // throwing away a draft leaves the live plan alone
+    expect((await mp.saveMealDraft(rhys, ids.a!, { days: [] })).ok).toBe(true);
+    expect((await mp.discardMealDraft(rhys, ids.a!)).ok).toBe(true);
+    expect((await mp.coachMealPlan(rhys, ids.a!))!.draft).toBeNull();
+    expect((await mp.myMealPlan(wa)).plan?.version).toBe(2);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

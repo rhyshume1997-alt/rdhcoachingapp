@@ -40,6 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="lv-acts">
             <Link className="btn btn-accent" href={`/rhys/clients/${c.id}/programme`}>{prog.published || prog.draft ? "Edit programme" : "Write programme"}</Link>
             <Link className="btn btn-line" href={`/rhys/clients/${c.id}/roadmap`}>Roadmap</Link>
+            <Link className="btn btn-line" href={`/rhys/clients/${c.id}/meals`}>Meal plan</Link>
           </div>
         </div>
       </section>

@@ -3,6 +3,8 @@ import { FoodForm } from "@/components/live/LiveFood";
 import "@/components/client/onboarding.css";
 import { requireClient } from "@/server/auth";
 import { foodWeek, getToday } from "@/server/live/client";
+import { hasMealPlan } from "@/server/live/meals";
+import Link from "next/link";
 
 export const metadata = { title: "Food" };
 const kcal = (p: number, c: number, f: number) => p * 4 + c * 4 + f * 9;
@@ -10,7 +12,7 @@ const kcal = (p: number, c: number, f: number) => p * 4 + c * 4 + f * 9;
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [t, week] = await Promise.all([getToday(who), foodWeek(who)]);
+  const [t, week, plan] = await Promise.all([getToday(who), foodWeek(who), hasMealPlan(who)]);
   return (
     <ClientShell active="food" live>
       <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Food</h1></header>
@@ -28,6 +30,13 @@ export default async function Page() {
           </table>
         )}
       </section>
+      {plan && (
+        <section className="section" aria-label="Meal plan">
+          <Link href="/app/meals" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+            <div><div className="rt">Your meal plan</div><div className="rs">What Rhys has planned, with swaps that keep the numbers</div></div><span aria-hidden>›</span>
+          </Link>
+        </section>
+      )}
       <div className="sec-gap" />
       <section className="section" aria-label="Log today">
         <div className="sec-head"><span className="label">Today&apos;s totals</span></div>
