@@ -171,6 +171,78 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await auth.redeemCode(d.code)).ok).toBe(true);
   });
 
+  it("emails invites and one-time sign-in links, without saying who's on the list", async () => {
+    const sent: { headers: Record<string, string>; body: { to: string[]; subject: string; text: string; html: string } }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sent.push({ headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ id: `em_${sent.length}` }), { status: 200 });
+    });
+    try {
+      // not configured: nothing goes, and the link is sent by hand instead
+      delete process.env.RESEND_API_KEY;
+      expect((await auth.requestEmailLink("alex@example.test")).ok).toBe(false);
+      process.env.RESEND_API_KEY = "re_test_dummy";
+      process.env.EMAIL_FROM = "RDH <app@example.test>";
+
+      // the invite goes by email, and the link is still handed back for WhatsApp
+      const c = await coach.createClient(rhys, { name: "Casey Smith", email: "casey@example.test", tierId: null });
+      if (!c.ok) throw new Error(c.error);
+      const inv = await auth.emailInvite(rhys, c.id);
+      if (!inv.ok) throw new Error(inv.error);
+      expect(inv.emailed).toBe(true);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.body.to).toEqual(["casey@example.test"]);
+      expect(sent[0]!.body.text).toContain(`/invite/${inv.token}`);
+      expect(sent[0]!.body.text).toContain("Hi Casey,");
+      expect(sent[0]!.headers["Idempotency-Key"]).toMatch(/^invite:[0-9a-f]{40}$/);
+      expect(sent[0]!.headers.Authorization).toBe("Bearer re_test_dummy");
+      const e = await db.asUser(rhys, (t) => db.one<{ emailed_at: string | null }>(t, "select emailed_at from client_invite where client_id = $1 and used_at is null and revoked_at is null", [c.id]));
+      expect(e?.emailed_at).toBeTruthy();
+
+      // an address that isn't a client gets the same answer and no email
+      ip = "203.0.113.50";
+      expect((await auth.requestEmailLink("nobody@example.test")).ok).toBe(true);
+      // Casey hasn't joined yet, so no link either
+      expect((await auth.requestEmailLink("casey@example.test")).ok).toBe(true);
+      expect(sent).toHaveLength(1);
+
+      // a joined client gets a link that works once
+      expect((await auth.requestEmailLink("  ALEX@example.test ")).ok).toBe(true);
+      expect(sent).toHaveLength(2);
+      const token = /\/signin\/link\/([A-Za-z0-9_-]{43})/.exec(sent[1]!.body.text)?.[1];
+      if (!token) throw new Error("no link in the email");
+      expect(sent[1]!.body.text.replaceAll(token, "")).not.toMatch(/\bkg\b|weight|check-in|photo/i);
+      expect(await auth.peekEmailLink(token)).toBe(true);
+      expect(await auth.peekEmailLink(token)).toBe(true); // looking doesn't use it up
+      expect((await auth.redeemCode(token)).ok).toBe(false); // not a code
+      const p = phone(new Map());
+      expect((await auth.redeemEmailLink(token)).ok).toBe(true);
+      expect(p.size).toBe(1);
+      expect((await who(p)).clientId).toBe(ids.a);
+      phone(new Map());
+      expect((await auth.redeemEmailLink(token)).ok).toBe(false);
+      expect(await auth.peekEmailLink(token)).toBe(false);
+      // stored only as a hash, and it can't outlive 15 minutes
+      const n = await db.asLogin((t) => db.one<{ n: number }>(t, "select count(*)::int n from sign_in_code where code_hash = $1", [Buffer.from(token, "base64url")]));
+      expect(n?.n).toBe(0);
+      await expect(db.asLogin((t) => t.query("insert into sign_in_code (code_hash, user_id, made_by, expires_at) select $1, user_id, 'email', now() + interval '1 hour' from client where id = $2", [Buffer.alloc(32, 7), ids.a]))).rejects.toThrow();
+
+      // a newer link replaces the older one; then the address is rate limited
+      await auth.requestEmailLink("alex@example.test");
+      await auth.requestEmailLink("alex@example.test");
+      const t1 = /\/signin\/link\/([A-Za-z0-9_-]{43})/.exec(sent[2]!.body.text)![1]!;
+      expect(await auth.peekEmailLink(t1)).toBe(false);
+      const slow = await auth.requestEmailLink("alex@example.test");
+      expect(slow.ok).toBe(false);
+      expect(sent).toHaveLength(4);
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.RESEND_API_KEY;
+      delete process.env.EMAIL_FROM;
+      ip = "203.0.113.1";
+    }
+  });
+
   it("publishes a programme that only its client can see", async () => {
     const lib = await coach.listExercises(rhys);
     const [e1, e2] = lib.filter((e) => e.loading === "bilateral_total");
@@ -306,7 +378,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // a second check-in for the same week (another phone) is refused
     const cid2 = crypto.uuid();
     await expect(client.applyOp(wa, op("checkin.submit", `checkin:${cid2}`, { id: cid2, formId: ctx.plan.versionId, dueOn: ctx.dueOn, answers: {}, media: [] }), undefined)).rejects.toThrow(/already/);
-    // Bo can't use Alex's photo in his own check-in (the link silently does nothing)
+    // Bo can't use Alex's photo in their own check-in (the link silently does nothing)
     const ctxB = (await client.getCheckinContext(wb))!;
     const cb = crypto.uuid();
     await client.applyOp(wb, op("checkin.submit", `checkin:${cb}`, { id: cb, formId: ctxB.plan.versionId, dueOn: ctxB.dueOn, answers: {}, media: [{ id: mid, slot: "front" }] }), undefined);

@@ -33,6 +33,10 @@ services:
       APP_URL: ${APP_URL:?set APP_URL in .env, e.g. https://app.example.com}
       SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN in .env}
       DB_POOL_MAX: "10"
+      # Optional. Without them the app still works: invite links are copied/WhatsApped by hand.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
     volumes:
       - ./data/media:/data/media
     # reachable from the tunnel container and this machine only; never published on the LAN

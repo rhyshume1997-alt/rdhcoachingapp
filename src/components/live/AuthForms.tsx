@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import "@/components/client/client.css";
 import "@/components/client/onboarding.css";
-import { acceptInviteAction, codeSignInAction, rhysSignInAction, setupFinishAction, setupStartAction, type FormState } from "@/server/actions/auth";
+import { acceptInviteAction, codeSignInAction, emailLinkAction, emailLinkSignInAction, rhysSignInAction, setupFinishAction, setupStartAction, type FormState } from "@/server/actions/auth";
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
@@ -19,8 +19,9 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 const Err = ({ s }: { s: FormState }) => (s.error ? <p className="auth-err" role="alert">{s.error}</p> : null);
 
-export function SignInLive({ rhys }: { rhys: boolean }) {
+export function SignInLive({ rhys, canEmail = false }: { rhys: boolean; canEmail?: boolean }) {
   const [codeState, codeAction, codePending] = useActionState(codeSignInAction, {});
+  const [mailState, mailAction, mailPending] = useActionState(emailLinkAction, {});
   const [rhysState, rhysAction, rhysPending] = useActionState(rhysSignInAction, {});
   const [code, setCode] = useState("");
   if (rhys) {
@@ -53,7 +54,42 @@ export function SignInLive({ rhys }: { rhys: boolean }) {
         <Err s={codeState} />
         <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={codePending || code.replace("-", "").length !== 8}>{codePending ? "Checking…" : "Sign in"}</button>
       </form>
+      {canEmail && (
+        mailState.ok ? (
+          <p className="auth-ok" role="status">If that email&apos;s one Rhys has for you, a sign-in link is on its way. It works once, for 15 minutes. Check spam if it&apos;s not there.</p>
+        ) : (
+          <form onSubmit={keepForm(mailAction)} style={{ display: "grid", gap: 12, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+            <label className="st-field"><span>No code? Get a link by email</span><input name="email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required /></label>
+            <Err s={mailState} />
+            <button className="btn btn-line btn-lg btn-block" type="submit" disabled={mailPending}>{mailPending ? "Sending…" : "Email me a link"}</button>
+          </form>
+        )
+      )}
       <p className="auth-foot">New here? You join from the invite link Rhys sends you. Rhys? <Link href="/signin?as=rhys">Sign in here</Link></p>
+    </Frame>
+  );
+}
+
+export function EmailLinkLive({ token, good }: { token: string; good: boolean }) {
+  const [s, act, pending] = useActionState(emailLinkSignInAction, {});
+  if (!good) {
+    return (
+      <Frame>
+        <div><div className="label accent">Sign in</div><h1 className="d-xl">This link&apos;s no good.</h1></div>
+        <p>It&apos;s been used, or it&apos;s more than 15 minutes old. Ask for a new one.</p>
+        <Link className="btn btn-line btn-lg btn-block" href="/signin">Back to sign in</Link>
+      </Frame>
+    );
+  }
+  return (
+    <Frame>
+      <div><div className="label accent">Sign in</div><h1 className="d-xl">Nearly there.</h1></div>
+      <p>Tap below to sign in on this phone. The link works once.</p>
+      <form onSubmit={keepForm(act)} style={{ display: "grid", gap: 12 }}>
+        <input type="hidden" name="token" value={token} />
+        <Err s={s} />
+        <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+      </form>
     </Frame>
   );
 }

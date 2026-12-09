@@ -394,4 +394,9 @@ test("a sign-in code puts Sam on a second phone, once; other people's photos sta
   // and a client can't open Rhys's pages
   await second.goto("/rhys");
   await expect(second).not.toHaveURL(/\/rhys/);
+  // a made-up or used email link signs nobody in
+  await third.goto(`/signin/link/${"A".repeat(43)}`);
+  await expect(third.getByRole("heading", { name: "This link's no good." })).toBeVisible();
+  await third.goto("/signin/link/nonsense");
+  await expect(third.getByRole("heading", { name: "This link's no good." })).toBeVisible();
 });

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { acceptInvite, coachSignIn, makeDeviceCode, redeemCode, setupFinish, setupStart, signOut } from "../auth";
+import { acceptInvite, coachSignIn, makeDeviceCode, redeemCode, redeemEmailLink, requestEmailLink, setupFinish, setupStart, signOut } from "../auth";
 import { base32, otpauthUrl } from "../crypto";
 import { isLive } from "../env";
 import { seedCoach } from "../seed";
@@ -24,6 +24,19 @@ export async function rhysSignInAction(_: FormState, f: FormData): Promise<FormS
 export async function codeSignInAction(_: FormState, f: FormData): Promise<FormState> {
   liveOnly();
   const r = await redeemCode(str(f, "code", 20));
+  if (!r.ok) return { error: r.error };
+  redirect("/app");
+}
+
+export async function emailLinkAction(_: FormState, f: FormData): Promise<FormState> {
+  liveOnly();
+  const r = await requestEmailLink(str(f, "email"));
+  return r.ok ? { ok: true } : { error: r.error };
+}
+
+export async function emailLinkSignInAction(_: FormState, f: FormData): Promise<FormState> {
+  liveOnly();
+  const r = await redeemEmailLink(str(f, "token", 100));
   if (!r.ok) return { error: r.error };
   redirect("/app");
 }

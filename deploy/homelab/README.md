@@ -196,7 +196,29 @@ PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
 Bookings don't send emails or reminders yet: clients see them in the app, and so do you.
 
-Not built: sending email (you send invite links yourself), passkeys, push notifications.
+Not built: passkeys, push notifications.
+
+## Email (optional)
+
+With `RESEND_API_KEY` and `EMAIL_FROM` in `.env`, two things change:
+
+- A client's page gets an **Email the invite** button. The link still shows underneath, so you
+  can WhatsApp it as well.
+- The sign-in page offers **Email me a link** to clients who've already joined. The link works
+  once, for 15 minutes. Anyone can type any address and gets the same answer, so it doesn't give
+  away who you coach.
+
+To set it up: in Resend, verify the domain you'll send from (it adds a few DNS records), make an
+API key with sending access, and put both in `.env`:
+
+```
+RESEND_API_KEY=re_...
+EMAIL_FROM=Rhys at RDH Coaching <app@yourdomain.co.uk>
+EMAIL_REPLY_TO=you@yourdomain.co.uk   # optional
+```
+
+Then `docker compose up -d` to restart the app. Emails never include weights, check-ins, food or
+photos. Without the key, nothing is sent and everything else works as before.
 
 ## No domain yet
 

@@ -63,6 +63,7 @@
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .auth-demo{font-size:12.5px;line-height:1.45;color:var(--muted-2);border-left:2px solid var(--line-3);padding-left:10px}
 .auth-err{font-size:14px;color:var(--attention)}
+.auth-ok{font-size:14px;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0}
 .auth-foot{font-size:13.5px;color:var(--muted-2)}
 .auth-foot a{color:var(--accent-ink);font-weight:700}
 .st-vid{display:grid;gap:8px;margin:14px 0}

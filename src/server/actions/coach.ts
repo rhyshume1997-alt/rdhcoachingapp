@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { CoachSetup } from "@/domain/coaching/plans";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
-import { endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
+import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
 import { appUrl, isLive } from "../env";
 import {
   createClient, discardProgrammeDraft, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
@@ -41,8 +41,14 @@ export async function updateClientAction(id: string, patch: { name?: string; ema
   return r;
 }
 
-export async function inviteAction(id: string): Promise<{ link?: string; error?: string }> {
-  const r = await makeInvite(await rhys(), id);
+export async function inviteAction(id: string, byEmail = false): Promise<{ link?: string; emailed?: boolean; emailError?: string; error?: string }> {
+  const who = await rhys();
+  if (byEmail) {
+    const r = await emailInvite(who, id);
+    revalidatePath(`/rhys/clients/${id}`);
+    return r.ok ? { link: `${appUrl()}/invite/${r.token}`, emailed: r.emailed, emailError: r.emailError } : { error: r.error };
+  }
+  const r = await makeInvite(who, id);
   revalidatePath(`/rhys/clients/${id}`);
   return r.ok ? { link: `${appUrl()}/invite/${r.token}` } : { error: r.error };
 }

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { asLogin, asUser, one, type Tx, type Who } from "./db";
 import { checkTotp, codeHash, hashPassword, newCode, newToken, newTotpSecret, passwordProblem, sha256, tokenHash, uuid, verifyPassword } from "./crypto";
-import { secureCookies } from "./env";
+import { appUrl, secureCookies } from "./env";
+import { emailConfigured, inviteEmail, sendEmail, signInEmail } from "./email";
 
 /**
  * Sign-in. Invite-only, one account per client, no client passwords.
@@ -237,6 +238,20 @@ function decodeToken(t: string): Buffer | null {
   return b.length === 32 ? b : null;
 }
 
+/** Make a fresh invite and email it to the client. The link is still returned for copy/WhatsApp. */
+export async function emailInvite(coach: Who, clientId: string): Promise<{ ok: true; token: string; emailed: boolean; emailError?: string } | { ok: false; error: string }> {
+  const r = await makeInvite(coach, clientId);
+  if (!r.ok) return r;
+  if (!emailConfigured()) return { ...r, emailed: false, emailError: "Email isn't set up on the server yet, so send the link yourself." };
+  const raw = Buffer.from(r.token, "base64url");
+  const cl = await asUser(coach, (c) => one<{ email: string; name: string }>(c, "select email, preferred_name name from client where id = $1", [clientId]));
+  if (!cl) return { ...r, emailed: false, emailError: "No such client." };
+  const sent = await sendEmail(inviteEmail(cl.name, `${appUrl()}/invite/${r.token}`, `invite:${sha256(raw).toString("hex").slice(0, 40)}`, cl.email));
+  if (!sent.ok) return { ...r, emailed: false, emailError: sent.reason === "unreachable" ? "Couldn't reach the email service. Send the link yourself, or try again." : "The email didn't go. Send the link yourself." };
+  await asUser(coach, (c) => c.query("update client_invite set emailed_at = now() where token_hash = $1", [sha256(raw)]));
+  return { ...r, emailed: true };
+}
+
 /* ------------------------------ clients: sign-in codes ------------------------------ */
 
 /** Rhys makes a code for a client who's joined (new phone, lost the app). 24 hours, once. */
@@ -268,10 +283,70 @@ export async function redeemCode(code: string): Promise<Result> {
     if (await tooMany(c, b, 10, 15)) return { ok: false, error: "Too many tries. Wait 15 minutes and try again." };
     const row = await one<{ user_id: string }>(c, `
       update sign_in_code set used_at = now()
-       where code_hash = $1 and used_at is null and expires_at > now()
+       where code_hash = $1 and made_by <> 'email' and used_at is null and expires_at > now()
          and exists (select 1 from app_user u join client cl on cl.user_id = u.id where u.id = sign_in_code.user_id and u.disabled_at is null and cl.status <> 'archived')
       returning user_id`, [codeHash(code)]);
     if (!row) { await recordFail(c, b); return { ok: false, error: "That code didn't work. It may have been used or run out. Ask Rhys for a new one." }; }
+    await startSession(c, row.user_id, "client");
+    return { ok: true };
+  });
+}
+
+/* ------------------------------ clients: email sign-in links ------------------------------ */
+
+export const canEmailSignIn = () => emailConfigured();
+
+/**
+ * A client asks for a sign-in link. The answer is the same whether or not the email is on the
+ * list, so nobody can use this to find out who Rhys coaches. 3 an hour per address, 10 per IP.
+ */
+export async function requestEmailLink(email: string): Promise<Result> {
+  if (!emailConfigured()) return { ok: false, error: "Email sign-in isn't set up yet. Ask Rhys for a code." };
+  const addr = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr) || addr.length > 200) return { ok: false, error: "That doesn't look like an email address." };
+  const ip = await clientIp();
+  const ipB = bucket("mail-ip", ip), emB = bucket("mail-em", addr);
+  const made = await asLogin(async (c) => {
+    if (await tooMany(c, [ipB], 10, 60) || await tooMany(c, [emB], 3, 60)) return "slow" as const;
+    await recordFail(c, [ipB, emB]); // counts requests, not just failures
+    const u = await one<{ id: string }>(c, `
+      select u.id from app_user u join client cl on cl.user_id = u.id
+       where lower(u.email) = $1 and u.role = 'client' and u.disabled_at is null and cl.status <> 'archived'`, [addr]);
+    if (!u) return null;
+    const raw = Buffer.from(newToken(), "base64url");
+    await c.query("delete from sign_in_code where user_id = $1 and made_by = 'email' and used_at is null", [u.id]);
+    await c.query("insert into sign_in_code (code_hash, user_id, made_by, expires_at) values ($1, $2, 'email', now() + interval '15 minutes')", [sha256(raw), u.id]);
+    return raw;
+  });
+  if (made === "slow") return { ok: false, error: "That's a few links already. Check your inbox (and spam), or wait an hour." };
+  if (made) {
+    const t = made.toString("base64url");
+    const sent = await sendEmail(signInEmail(`${appUrl()}/signin/link/${t}`, `signin:${sha256(made).toString("hex").slice(0, 40)}`, addr));
+    // Same answer either way, or an outage would tell people which addresses are clients.
+    if (!sent.ok) console.error(`sign-in email not sent: ${sent.reason}${sent.detail ? ` (${sent.detail})` : ""}`);
+  }
+  return { ok: true };
+}
+
+/** Is this email link still good? Looking doesn't use it up (mail scanners open links). */
+export async function peekEmailLink(token: string): Promise<boolean> {
+  const raw = decodeToken(token);
+  if (!raw) return false;
+  return asLogin(async (c) => Boolean(await one(c, "select 1 from sign_in_code where code_hash = $1 and made_by = 'email' and used_at is null and expires_at > now()", [sha256(raw)])));
+}
+
+export async function redeemEmailLink(token: string): Promise<Result> {
+  const raw = decodeToken(token);
+  const ip = await clientIp();
+  const b = [bucket("ip", ip)];
+  return asLogin(async (c) => {
+    if (await tooMany(c, b, 10, 15)) return { ok: false, error: "Too many tries. Wait 15 minutes and try again." };
+    const row = raw ? await one<{ user_id: string }>(c, `
+      update sign_in_code set used_at = now()
+       where code_hash = $1 and made_by = 'email' and used_at is null and expires_at > now()
+         and exists (select 1 from app_user u join client cl on cl.user_id = u.id where u.id = sign_in_code.user_id and u.disabled_at is null and cl.status <> 'archived')
+      returning user_id`, [sha256(raw)]) : null;
+    if (!row) { await recordFail(c, b); return { ok: false, error: "This link has been used or has run out. Ask for a new one." }; }
     await startSession(c, row.user_id, "client");
     return { ok: true };
   });

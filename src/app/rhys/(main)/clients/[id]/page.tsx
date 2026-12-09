@@ -4,7 +4,7 @@ import { CheckinView } from "@/components/live/CheckinView";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
 import { winsFor } from "@/server/live/from-rhys";
-import { requireCoach } from "@/server/auth";
+import { canEmailSignIn, requireCoach } from "@/server/auth";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
 
 export const metadata = { title: "Client" };
@@ -27,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </div>
 
-      <section className="lv-sec"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} /></section>
+      <section className="lv-sec"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} /></section>
       <section className="lv-sec"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
 
       <section className="lv-sec">

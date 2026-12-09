@@ -64,7 +64,7 @@
 - `src/prototype/{booking,extras,content,business,activity}-store.ts`: demo bookings, cardio and goals, library and demo links, plans/payments/referrals, and the client's done-it list, all in localStorage.
 - `docs/13-other-apps.md`: what was taken from other coaching apps and what was left out.
 - `db/schema.sql` + `db/migrations/*.sql`: applied in order by `scripts/migrate.mjs` (checksummed; never edit an applied file).
-- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins, `roadmap.ts` for phases and live status, `booking.ts` for the diary and booking through Postgres, `goals.ts` for extra cardio and goals, `library.ts` for Rhys's library by tier, `meals.ts` for meal plans, label foods and swaps), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
+- `src/server/`: `db.ts` (asUser/asLogin), `auth.ts` (sessions, TOTP, invites, codes, email sign-in links), `email.ts` (Resend; invite and sign-in emails only, never health data; off without `RESEND_API_KEY`), `live/` (client and coach data, media, `from-rhys.ts` for announcements, PDFs and wins, `roadmap.ts` for phases and live status, `booking.ts` for the diary and booking through Postgres, `goals.ts` for extra cardio and goals, `library.ts` for Rhys's library by tier, `meals.ts` for meal plans, label foods and swaps), `actions/` (server actions), `http/guard.ts`. `src/components/live/`: live-only screens.
 - `legacy/`: the old Vite prototype. It contains a hard-coded PIN and a Supabase key. Do not build on it.
 
 ## Commands
