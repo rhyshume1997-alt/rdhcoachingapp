@@ -37,12 +37,28 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
+      # Reminders: the cron container below calls the app with this. Phone notifications need the
+      # VAPID keys (npx web-push generate-vapid-keys); without them reminders wait in the app's list.
+      CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET in .env (openssl rand -hex 24)}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     volumes:
       - ./data/media:/data/media
     # reachable from the tunnel container and this machine only; never published on the LAN
     ports:
       - "127.0.0.1:3000:3000"
     networks: [internal, edge]
+
+  # Sends reminders that are due. Every 2 minutes; each send is written once, so overlaps are harmless.
+  cron:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    entrypoint: ["/bin/sh", "-c", "sleep 30; while true; do curl -fsS -m 110 -X POST -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/tick > /dev/null || echo 'reminder tick failed'; sleep 120; done"]
+    networks: [internal]
 
   backup:
     build:

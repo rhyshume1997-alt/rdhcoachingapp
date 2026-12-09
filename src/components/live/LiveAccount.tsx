@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { deviceCodeAction, signOutAction, type FormState } from "@/server/actions/auth";
+import { turnOffPush } from "./push-client";
 
 export function DeviceCode() {
   const [s, act, pending] = useActionState<FormState>(async () => deviceCodeAction(), {});
@@ -19,6 +20,11 @@ export function DeviceCode() {
   );
 }
 
+/** Turns notifications off on this phone first, so nobody else's reminders land here. */
 export function SignOutButton() {
-  return <form action={signOutAction}><button className="btn btn-ghost btn-lg btn-block">Sign out on this phone</button></form>;
+  return (
+    <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}>
+      <button className="btn btn-ghost btn-lg btn-block">Sign out on this phone</button>
+    </form>
+  );
 }

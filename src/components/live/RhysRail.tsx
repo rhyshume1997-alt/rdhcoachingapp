@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { signOutAction } from "@/server/actions/auth";
+import { turnOffPush } from "./push-client";
 
 const ITEMS = [
   { label: "Clients", href: "/rhys" },
@@ -13,6 +14,7 @@ const ITEMS = [
   { label: "Goals & cardio", href: "/rhys/goals" },
   { label: "Updates", href: "/rhys/updates" },
   { label: "Library", href: "/rhys/library" },
+  { label: "Reminders", href: "/rhys/automations" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
 ];
@@ -30,7 +32,7 @@ export function RhysRail({ waiting = 0 }: { waiting?: number }) {
       ))}
       <div className="sp" />
       <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
-      <form action={signOutAction}><button className="nav-i" style={{ width: "100%" }}>Sign out</button></form>
+      <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}><button className="nav-i" style={{ width: "100%" }}>Sign out</button></form>
     </aside>
   );
 }

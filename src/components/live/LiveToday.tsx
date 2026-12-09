@@ -15,7 +15,7 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null } }) {
+export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number }) {
   const { emit } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -34,6 +34,10 @@ export function LiveToday({ t, news, booking }: { t: Today; news?: { id: string;
         <Wordmark height={22} />
         <div className="right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <ThemeToggle compact />
+          <Link href="/app/reminders" className="icon-btn" aria-label={unread ? `Reminders, ${unread} new` : "Reminders"}>
+            <I.bell />
+            {unread > 0 && <span className="dot" />}
+          </Link>
           <Link href="/app/account" className="avatar" aria-label="Your account" style={{ textDecoration: "none" }}>{t.name.slice(0, 1).toUpperCase()}</Link>
         </div>
       </header>

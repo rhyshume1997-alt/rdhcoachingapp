@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import type { CoachSetup } from "@/domain/coaching/plans";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
@@ -17,12 +18,18 @@ import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
 import type { ContentItem } from "@/domain/content/library";
 import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
+import { announcementReach, notifyEvent, saveAutomations } from "../live/reminders";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
   const s = await requireCoach();
   return { userId: s.userId, role: "coach" as const };
 };
+/** Tell the client after the response has gone, so Rhys isn't kept waiting on push services. */
+const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Promise<string[]>), id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Record<string, string> = {}) =>
+  after(async () => {
+    try { await notifyEvent(who, Array.isArray(ids) ? ids : await ids(), id, ref, vars); } catch (e) { console.error("notify failed", e instanceof Error ? e.message : e); }
+  });
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").slice(0, max);
 
 export async function createClientAction(_: { error?: string }, f: FormData): Promise<{ error?: string }> {
@@ -64,7 +71,9 @@ export async function signOutClientAction(id: string): Promise<{ ok: boolean }> 
 }
 
 export async function saveProgrammeAction(id: string, body: ProgrammeBody, publish: boolean, note: string) {
-  const r = await saveProgramme(await rhys(), id, body, publish, note);
+  const who = await rhys();
+  const r = await saveProgramme(who, id, body, publish, note);
+  if (r.ok && publish) tell(who, [id], "plan_changed", `programme:${r.version}`, { what: "programme" });
   revalidatePath(`/rhys/clients/${id}`);
   return r;
 }
@@ -81,7 +90,9 @@ export async function saveTargetsAction(id: string, t: Targets, note: string) {
 }
 
 export async function replyAction(checkinId: string, text: string, clientId: string) {
-  const r = await replyToCheckin(await rhys(), checkinId, text);
+  const who = await rhys();
+  const r = await replyToCheckin(who, checkinId, text);
+  if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");
   revalidatePath("/rhys");
@@ -103,8 +114,9 @@ export async function saveExerciseAction(e: ExerciseInput) {
 /* ------------------------------ From Rhys ------------------------------ */
 
 export async function sendAnnouncementAction(input: { title: string; body: string; audience: unknown; pinned: boolean; fileId?: string | null }) {
-  const r = await sendAnnouncement(await rhys(), input);
-  if (r.ok) revalidatePath("/rhys/updates");
+  const who = await rhys();
+  const r = await sendAnnouncement(who, input);
+  if (r.ok) { revalidatePath("/rhys/updates"); tell(who, () => announcementReach(who, r.id), "from_rhys", `announcement:${r.id}`); }
   return r;
 }
 
@@ -121,14 +133,16 @@ export async function removeFileAction(id: string) {
 }
 
 export async function sendWinAction(clientId: string, kind: string, text: string) {
-  const r = await sendWin(await rhys(), clientId, kind, text);
-  if (r.ok) revalidatePath(`/rhys/clients/${clientId}`);
+  const who = await rhys();
+  const r = await sendWin(who, clientId, kind, text);
+  if (r.ok) { revalidatePath(`/rhys/clients/${clientId}`); tell(who, [clientId], "from_rhys", `win:${Date.now()}`); }
   return r;
 }
 
 export async function saveRoadmapAction(clientId: string, roadmap: unknown) {
-  const r = await saveRoadmap(await rhys(), clientId, roadmap);
-  if (r.ok) revalidatePath(`/rhys/clients/${clientId}/roadmap`);
+  const who = await rhys();
+  const r = await saveRoadmap(who, clientId, roadmap);
+  if (r.ok) { revalidatePath(`/rhys/clients/${clientId}/roadmap`); tell(who, [clientId], "plan_changed", "roadmap", { what: "roadmap" }); }
   return r;
 }
 
@@ -205,7 +219,9 @@ export async function discardMealDraftAction(clientId: string) {
 }
 
 export async function publishMealPlanAction(clientId: string) {
-  const r = await publishMealPlan(await rhys(), String(clientId));
+  const who = await rhys();
+  const r = await publishMealPlan(who, String(clientId));
+  if (r.ok) tell(who, [String(clientId)], "plan_changed", `meals:${Date.now()}`, { what: "meal plan" });
   revalidatePath(`/rhys/clients/${clientId}/meals`);
   revalidatePath("/app/meals");
   return r;
@@ -214,5 +230,11 @@ export async function publishMealPlanAction(clientId: string) {
 export async function addLabelFoodAction(food: LabelFoodInput) {
   const r = await addLabelFood(await rhys(), food ?? {});
   revalidatePath("/rhys/clients");
+  return r;
+}
+
+export async function saveAutomationsAction(autos: unknown) {
+  const r = await saveAutomations(await rhys(), autos);
+  revalidatePath("/rhys/automations");
   return r;
 }

@@ -188,15 +188,48 @@ and cardio (Goals & cardio in the rail; clients log cardio from Train and find g
 the library (Library in the rail; clients open it from Today), and meal plans (Meal plan on each
 client's page; clients find theirs under Food).
 
+Reminders are live too (Reminders in the rail; clients open theirs from the bell on Today).
+
 Still demo-only (they live at `/client` and `/coach` in demo mode, not in the live app):
-reminders,
 payments and referrals. Each needs its own server side before real clients use it.
 
 PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
 Bookings don't send emails or reminders yet: clients see them in the app, and so do you.
 
-Not built: passkeys, push notifications.
+Not built: passkeys.
+
+## Reminders and notifications
+
+You set the reminders under **Reminders** in the rail: what goes, when, and the words. The cron
+container calls the app every 2 minutes and sends whatever's due. The rules always apply: at most
+two a day, nothing in a client's quiet hours, nothing for paused clients, training reminders only on
+the days they say they train and never more than you've planned for the week.
+
+`CRON_SECRET` must be set in `.env` (`openssl rand -hex 24`), or `docker compose up` stops and says so.
+
+For notifications on phones, make a key pair once on any machine with Node:
+
+```
+npx web-push generate-vapid-keys
+```
+
+and put them in `.env`:
+
+```
+VAPID_PUBLIC_KEY=B...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:you@yourdomain.co.uk
+```
+
+Then `docker compose up -d`. Clients turn them on from Reminders in the app. On iPhone they have to
+add the app to the home screen first (iOS 16.4 or later); the app tells them how. Keep the same keys:
+new keys mean everyone has to turn notifications on again.
+
+Without the keys, reminders still show in each client's list in the app, and go by email (if email's
+set up) for the ones where you've ticked "Email it if they haven't turned on notifications".
+Notifications go through Apple's, Google's or Mozilla's push service, encrypted so they can't read
+them, and the words never carry weights, food or check-in answers.
 
 ## Email (optional)
 

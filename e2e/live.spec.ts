@@ -371,6 +371,46 @@ test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like"
   await expect(phone.getByText("200g chicken, light meat, raw")).toHaveCount(0);
 });
 
+test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in the list", async ({ request }) => {
+  test.skip(!phone);
+  await rhys.goto("/rhys/automations");
+  await expect(rhys.getByRole("heading", { name: "Automations" })).toBeVisible();
+  await expect(rhys.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await rhys.getByRole("button", { name: "Edit Training day" }).click();
+  await rhys.getByLabel("Training day: time").fill("07:40");
+  await rhys.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Saved. The next reminders" })).toBeVisible();
+  // words with a weight in them can't be saved
+  await rhys.getByLabel("Training day: words").fill("Hit 100kg today");
+  await expect(rhys.getByText("Keep weights and food numbers out.").first()).toBeVisible();
+  await rhys.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rhys.getByRole("alert").filter({ hasText: "Keep weights" })).toBeVisible();
+  await rhys.getByRole("button", { name: "Undo changes" }).click();
+
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /^Reminders/ }).click();
+  await expect(phone.getByRole("heading", { name: "Nudges from Rhys" })).toBeVisible();
+  await expect(phone.getByText("Rhys has replied").first()).toBeVisible();
+  await expect(phone.getByText("07:40, never on rest days")).toBeVisible();
+  await phone.getByRole("button", { name: "Mon" }).click();
+  await phone.getByRole("button", { name: "Thu" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(phone.getByRole("switch", { name: "Check-in day" })).toBeDisabled();
+  await phone.reload();
+  await expect(phone.getByRole("button", { name: "Thu" })).toHaveAttribute("aria-pressed", "true");
+  // Rhys's preview shows the days Sam picked
+  await rhys.goto("/rhys/automations");
+  await expect(rhys.getByText(/Trains Mon, Thu/)).toBeVisible();
+
+  // the reminder tick only answers the cron container
+  const base = new URL(phone.url()).origin;
+  expect((await request.post(`${base}/api/cron/tick`)).status()).toBe(401);
+  expect((await request.post(`${base}/api/cron/tick`, { headers: { authorization: "Bearer wrong-wrong-wrong-wrong-wrong" } })).status()).toBe(401);
+  const ok = await request.post(`${base}/api/cron/tick`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET ?? "cron-secret-0123456789abcdef"}` } });
+  expect(ok.status()).toBe(200);
+  expect((await ok.json()).coaches).toBe(1);
+});
+
 test("a sign-in code puts Sam on a second phone, once; other people's photos stay shut", async ({ browser }) => {
   test.skip(!phone);
   await phone.goto("/app/account");

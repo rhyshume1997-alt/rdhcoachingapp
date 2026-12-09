@@ -28,6 +28,18 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "cf-connecting-ip": ip, "user-agent": "vitest" }),
 }));
 vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect ${to}`); } }));
+/* push services: record what would have gone, and let a test say a phone has gone */
+const pushed: { endpoint: string; payload: { title: string; body: string; url: string } }[] = [];
+const goneEndpoints = new Set<string>();
+vi.mock("web-push", () => ({
+  default: {
+    sendNotification: async (sub: { endpoint: string }, payload: string) => {
+      if (goneEndpoints.has(sub.endpoint)) throw Object.assign(new Error("gone"), { statusCode: 410 });
+      pushed.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) });
+      return { statusCode: 201 };
+    },
+  },
+}));
 
 const phone = (j: Jar = new Map()) => { jar = j; return j; };
 
@@ -776,6 +788,106 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await mp.discardMealDraft(rhys, ids.a!)).ok).toBe(true);
     expect((await mp.coachMealPlan(rhys, ids.a!))!.draft).toBeNull();
     expect((await mp.myMealPlan(wa)).plan?.version).toBe(2);
+  });
+
+  it("sends Rhys's reminders by the rules: once, on time, never in quiet hours or to paused clients", async () => {
+    const rem = await import("../live/reminders");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+
+    // Rhys's words are checked: no weights or pressure on a lock screen
+    const autos = await rem.coachAutomationsLive(rhys);
+    const bad = autos.map((x) => (x.id === "checkin_day" ? { ...x, body: "Log your weight: 80kg!!" } : x));
+    expect((await rem.saveAutomations(rhys, bad)).ok).toBe(false);
+    expect((await rem.saveAutomations(rhys, "nonsense")).ok).toBe(false);
+    const good = autos.map((x) => (x.id === "session_morning" ? { ...x, time: "07:45" } : x));
+    expect(await rem.saveAutomations(rhys, good)).toEqual({ ok: true });
+    expect((await rem.coachAutomationsLive(rhys)).find((x) => x.id === "session_morning")?.time).toBe("07:45");
+    // clients can read what they get, but not change it
+    expect((await rem.myReminders(A)).autos.find((x) => x.id === "session_morning")?.time).toBe("07:45");
+    await expect(db.asUser(A, (c) => c.query("update automation set title = 'x'"))).resolves.toMatchObject({ rowCount: 0 });
+
+    // a client can't switch off check-in day, whatever they send
+    expect(await rem.saveMyPrefs(A, { off: ["checkin_day", "habits_evening", "made_up"], quiet: { from: "22:00", to: "07:00" }, trainingDays: [1, 3, 5, 9] })).toEqual({ ok: true });
+    const pa = (await rem.myReminders(A)).prefs;
+    expect(pa.off).toEqual(["habits_evening"]);
+    expect(pa.trainingDays).toEqual([1, 3, 5]);
+    expect((await rem.saveMyPrefs(A, { off: [], quiet: { from: "25:00", to: "07:00" }, trainingDays: [] })).ok).toBe(false);
+
+    // only real push services, and a browser's endpoint belongs to whoever signed in last
+    expect((await rem.savePushSubscription(A, { endpoint: "https://evil.example/push/1", keys: { p256dh: "BAAA", auth: "AAAA" } })).ok).toBe(false);
+    const ep = "https://fcm.googleapis.com/fcm/send/shared-phone";
+    expect((await rem.savePushSubscription(B, { endpoint: ep, keys: { p256dh: "BBBB", auth: "bbbb" } })).ok).toBe(true);
+    expect((await rem.savePushSubscription(A, { endpoint: ep, keys: { p256dh: "AAAA", auth: "aaaa" } })).ok).toBe(true);
+    expect((await rem.myReminders(B)).devices).toBe(0);
+    expect((await rem.myReminders(A)).devices).toBe(1);
+    // Rhys can tell it's on, but can't read the keys
+    expect(await db.asUser(rhys, (c) => db.all(c, "select * from push_subscription"))).toEqual([]);
+
+    // find a check-in day a few weeks out, at 09:05 London (winter, so London is UTC)
+    const tier = (await db.asUser(rhys, (c) => db.one<{ tier_id: string }>(c, "select tier_id from client where id = $1", [ids.a])))!.tier_id;
+    const due = (await db.asUser(rhys, (c) => db.one<{ d: number }>(c, "select (body->>'dueDay')::int d from checkin_template_version where tier_id = $1 and status = 'published'", [tier])))!.d;
+    let day = "2027-01-04"; // a Monday
+    while (((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1 !== due) day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const at = (hhmm: string) => new Date(`${day}T${hhmm}:00Z`);
+
+    process.env.VAPID_PUBLIC_KEY = "BTestPublicKey"; process.env.VAPID_PRIVATE_KEY = "test-private"; process.env.VAPID_SUBJECT = "mailto:rhys@example.test";
+    try {
+      // before its time: nothing. Bo's quiet hours cover the morning, so Bo gets nothing either.
+      expect(await rem.saveMyPrefs(B, { off: [], quiet: { from: "06:00", to: "12:00" }, trainingDays: [] })).toEqual({ ok: true });
+      expect((await rem.tickCoach(rhys, at("08:59"))).sent).toBe(0);
+      pushed.length = 0;
+      const r1 = await rem.tickCoach(rhys, at("09:05"));
+      expect(r1.sent).toBe(1);
+      expect(pushed).toHaveLength(1);
+      expect(pushed[0]!.endpoint).toBe(ep);
+      expect(pushed[0]!.payload.title).toBe("Check-in day");
+      expect(pushed[0]!.payload.url).toBe("/app/check-in");
+      expect(JSON.stringify(pushed[0]!.payload)).not.toMatch(/\bkg\b|weigh \d/);
+      // a tick that runs twice sends once
+      expect((await rem.tickCoach(rhys, at("09:10"))).sent).toBe(0);
+      expect(pushed).toHaveLength(1);
+      // too late to be useful: a tick after hours of downtime doesn't send the 09:00 one
+      expect((await rem.tickCoach(rhys, at("13:00"))).sent).toBe(0);
+      const listA = (await rem.myReminders(A)).sent;
+      expect(listA.map((x) => x.title)).toContain("Check-in day");
+      expect(listA[0]!.channel).toBe("push");
+      expect((await rem.myReminders(B)).sent.map((x) => x.title)).not.toContain("Check-in day");
+      expect(await rem.unreadCount(A)).toBeGreaterThan(0);
+      await rem.markAllRead(A);
+      expect(await rem.unreadCount(A)).toBe(0);
+
+      // paused clients get nothing on a schedule
+      await coach.updateClient(rhys, ids.a!, { status: "paused" });
+      const next = new Date(at("09:05").getTime() + 7 * 86_400_000);
+      expect((await rem.tickCoach(rhys, next)).sent).toBe(0);
+      await coach.updateClient(rhys, ids.a!, { status: "active" });
+
+      // something Rhys does reaches the client straight away; a phone that's gone is forgotten
+      goneEndpoints.add(ep);
+      expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_replied", "checkin:test", {}, at("12:00"))).toBe(1);
+      expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_replied", "checkin:test", {}, at("12:00"))).toBe(0);
+      // in their quiet hours it only goes in the list
+      expect(await rem.notifyEvent(rhys, [ids.a!], "from_rhys", "win:late", {}, at("23:00"))).toBe(1);
+      expect((await rem.myReminders(A)).sent.find((x) => x.title === "New from Rhys")?.channel).toBe("inbox");
+      expect((await rem.myReminders(A)).devices).toBe(0);
+      expect((await rem.myReminders(A)).sent.map((x) => x.title)).toContain("Rhys has replied");
+      goneEndpoints.clear();
+      // a client can't make Rhys notify someone else, and can't read anyone else's list
+      expect(await db.asUser(A, (c) => db.one<{ id: string | null }>(c, "select record_notification($1, 'from_rhys', 'x:1', 't', 'b', 'inbox') id", [ids.b]))).toEqual({ id: null });
+      expect(await db.asUser(A, (c) => db.all(c, "select * from notification where client_id = $1", [ids.b]))).toEqual([]);
+      await expect(db.asUser(A, (c) => c.query("insert into notification (id, user_id, kind, dedupe_key, title, body, channel) values (gen_random_uuid(), $1, 'x', 'y', 't', 'b', 'inbox')", [A.userId]))).rejects.toThrow();
+
+      // training reminders only on the days they train, never more than planned that week
+      const board = await rem.automationBoard(rhys);
+      const fa = board.clients.find((c) => c.facts.id === ids.a)!;
+      expect(Object.keys(fa.facts.plan).every((d) => [1, 3, 5].includes(((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1))).toBe(true);
+      // the whole run, as the cron calls it
+      const all = await rem.runTick(at("09:30"));
+      expect(all.coaches).toBe(1);
+    } finally {
+      delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.VAPID_SUBJECT;
+    }
   });
 
   it("keeps every table shut to the wrong person at the SQL level", async () => {

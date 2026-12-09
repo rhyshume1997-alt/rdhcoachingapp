@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   description: "RDH Coaching client and coach app (Phase 0 prototype, synthetic data).",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "RDH", statusBarStyle: "default" },
+  icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
 };
 
 export const viewport: Viewport = {

@@ -11,7 +11,7 @@
  *  - Rest days never get a training reminder. Nothing ever asks for extra sessions or more volume.
  *  - Nothing lands in the client's quiet hours: a reminder that would is dropped, not delayed.
  *  - At most MAX_PER_DAY scheduled reminders a day per client, most important first.
- *    What Rhys sends himself (replies, announcements, plan changes) doesn't count towards that.
+ *    What Rhys sends directly (replies, announcements, plan changes) doesn't count towards that.
  *  - The text never carries health data. Placeholders are limited to the ones in PLACEHOLDERS.
  *  - A client can switch off anything except the check-in day reminder.
  *  - Every notification has a dedupe key, so a job that runs twice sends once.
@@ -332,6 +332,9 @@ export function automationProblems(a: Automation): string[] {
   if (a.days !== undefined && (a.days < 1 || a.days > 30)) out.push("Pick between 1 and 30 days.");
   return out;
 }
+
+/** What actually runs: anything with a problem is held back until Rhys fixes it. */
+export const effectiveAutomations = (autos: Automation[]) => autos.map((a) => (automationProblems(a).length ? { ...a, on: false } : a));
 
 export const clientAutomations = (autos: Automation[]) => autos.filter((a) => META[a.id].audience === "client");
 export const coachAutomations = (autos: Automation[]) => autos.filter((a) => META[a.id].audience === "coach");

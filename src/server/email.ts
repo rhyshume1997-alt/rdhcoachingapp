@@ -90,3 +90,17 @@ export function signInEmail(link: string, idempotencyKey: string, to: string): E
     html: layout(lines, link, "Sign in", foot),
   };
 }
+
+/**
+ * A reminder by email, for someone without notifications on, where Rhys allows it. The words are
+ * Rhys's automation text, already checked for health data.
+ */
+export function reminderEmail(title: string, body: string, link: string, idempotencyKey: string, to: string): Email {
+  const foot = "You can change which reminders you get in the app, under Reminders.";
+  return {
+    to, idempotencyKey: `reminder:${idempotencyKey}`.slice(0, 256),
+    subject: title,
+    text: `${body}\n\n${link}\n\n${foot}\n`,
+    html: layout([body], link, "Open the app", foot),
+  };
+}

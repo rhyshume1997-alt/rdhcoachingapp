@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const DEMO = /^\/(client|coach|login|join)(\/|$)/;
-const LIVE = /^\/(app|rhys|signin|setup|invite)(\/|$)|^\/api\/(sync|media|session)(\/|$)/;
+const LIVE = /^\/(app|rhys|signin|setup|invite)(\/|$)|^\/api\/(sync|media|session|cron|files|rhys)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   const live = process.env.RDH_MODE === "live";

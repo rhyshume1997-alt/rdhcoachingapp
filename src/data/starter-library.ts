@@ -2,7 +2,7 @@ import type { LibraryExercise, SwapRule } from "@/domain/training/swaps";
 
 /**
  * Rhys's starting exercise library: generic names, cues in our own words. No media is copied
- * from anywhere: demos are links Rhys adds himself. The live app copies this into the exercise
+ * from anywhere: demos are links Rhys adds. The live app copies this into the exercise
  * table on first run (source 'rdh'); Rhys edits it from there. The prototype uses it as is.
  */
 

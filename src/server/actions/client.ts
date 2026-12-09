@@ -7,6 +7,7 @@ import { logFood, setHabit } from "../live/client";
 import { markRead } from "../live/from-rhys";
 import { bookSession, cancelMyBooking } from "../live/booking";
 import { setMealSwap } from "../live/meals";
+import { markAllRead, saveMyPrefs } from "../live/reminders";
 import { logCardio, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
 
 const me = async () => {
@@ -76,4 +77,15 @@ export async function setMealSwapAction(mealId: string, position: number, foodId
   const r = await setMealSwap(await me(), String(mealId), Number(position), foodId == null ? null : String(foodId));
   revalidatePath("/app/meals");
   return r;
+}
+
+export async function saveReminderPrefsAction(prefs: { off: string[]; quiet: { from: string; to: string }; trainingDays: number[] }) {
+  const r = await saveMyPrefs(await me(), prefs);
+  return r;
+}
+
+export async function markRemindersReadAction() {
+  const who = await me();
+  await markAllRead(who);
+  revalidatePath("/app");
 }
