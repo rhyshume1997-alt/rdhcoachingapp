@@ -564,3 +564,44 @@ test("Rhys brings clients across from another app's spreadsheet; nobody's emaile
   await expect(rhys.getByRole("link", { name: /Mo Reyes/ })).toHaveCount(0);
   await rhys.goto(back);
 });
+
+test("Rhys makes a programme template, publishes it to Sam, and Sam's Train screen shows it", async () => {
+  test.skip(!phone);
+  const back = rhys.url();
+  await rhys.goto("/rhys/templates");
+  await rhys.getByRole("link", { name: "New template" }).click();
+  await rhys.getByLabel("Name").fill("Hybrid – 4 day");
+  await rhys.getByRole("button", { name: "Make template" }).click();
+  await expect(rhys).toHaveURL(/\/rhys\/templates\/programme\//);
+  await rhys.getByRole("button", { name: "+ Add workout" }).click();
+  await rhys.getByLabel("Workout name").fill("Full body T");
+  await rhys.getByRole("button", { name: "+ Add exercise" }).click();
+  const sel = rhys.getByLabel("Exercise", { exact: true }).first();
+  const opts = await sel.locator("option").allInnerTexts();
+  await sel.selectOption({ label: opts.find((o) => /incline barbell press/i.test(o))! });
+  // the weekly sets panel counts it as it's written: 3 working sets for upper chest, so low
+  const sets = rhys.getByRole("complementary", { name: "Sets a week per muscle" });
+  await expect(sets.locator('tr[data-muscle="upper_chest"]')).toContainText(/Upper chest\s*3\s*Low/);
+  await expect(sets.locator('tr[data-muscle="triceps"]')).toContainText(/Triceps\s*1\.5\s*Low/);
+  await rhys.getByRole("button", { name: "Save as v1" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Saved as v1" })).toBeVisible();
+
+  await rhys.getByRole("link", { name: "Apply to clients" }).click();
+  const apply = rhys.getByRole("region", { name: "Apply to clients" });
+  await apply.getByLabel("Pick Sam").check();
+  // the preview says what happens to Sam before anything's saved
+  await expect(apply.getByRole("region", { name: "What happens" })).toContainText(/Replaces Programme, v\d+/);
+  await apply.getByRole("radio", { name: /Publish to each now/ }).check();
+  await apply.getByRole("button", { name: "Publish to 1 client" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Published to 1 client" })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "Who's on it" })).toContainText(/Sam\s*On v1/);
+
+  await phone.goto("/app/train");
+  await expect(phone.getByText("Full body T")).toBeVisible();
+  // Sam's programme remembers where it came from
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  await rhys.getByRole("link", { name: "Programme", exact: true }).click();
+  await expect(rhys.getByText("From Hybrid – 4 day, v1")).toBeVisible();
+  await rhys.goto(back);
+});
