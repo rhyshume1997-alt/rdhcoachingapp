@@ -8,8 +8,11 @@ import { useToast } from "@/components/feedback/Toast";
 import { duration, ease } from "@/lib/motion/tokens";
 import { fmtDay, STATUS_LABEL, type ProofStatus } from "@/domain/engagement/proof";
 import { askAction, dismissAction, reviewLinkAction } from "@/server/actions/proof";
+import { hideTeamWinAction, liftingLabLinkAction, postTeamWinAction } from "@/server/actions/team";
 import type { AskView, ProofBoard } from "@/server/live/proof";
+import type { CoachTeamItem } from "@/server/live/team";
 import { renderProofStory, type StoryTheme } from "./proof-story";
+import { ShareToLiftingLab } from "./ShareToLiftingLab";
 import "./proof.css";
 
 /**
@@ -97,8 +100,12 @@ function Suggestions({ board }: { board: ProofBoard }) {
 
 function slug(s: string) { return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "client"; }
 
-function Usable({ a }: { a: AskView }) {
+type TeamBoard = { items: CoachTeamItem[]; byWin: Record<string, "on" | "off" | "hidden"> };
+const TEAM_STATE: Record<"on" | "off" | "hidden", string> = { on: "In Team wins", off: "They took it off Team wins", hidden: "Hidden from Team wins" };
+
+function Usable({ a, team, lab }: { a: AskView; team?: "on" | "off" | "hidden"; lab: string | null }) {
   const u = a.usable!;
+  const { pending, run } = useAct();
   const toast = useToast();
   const { emit } = useFeedback();
   const [open, setOpen] = useState(false);
@@ -159,6 +166,14 @@ function Usable({ a }: { a: AskView }) {
                 ))}
               </div>
             </div>
+            {a.kind === "win" && (
+              <div className="pf-acts" style={{ justifyContent: "flex-start" }}>
+                <ShareToLiftingLab blob={img?.blob ?? null} caption={caption} fileName={`rdh-win-${slug(u.who ?? "a-client")}.png`} className="btn btn-line" />
+                {lab && <a className="btn btn-ghost pf-btn" href={lab} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>Open Lifting Lab</a>}
+                {team ? <span className="pf-hint" style={{ margin: 0 }}>{TEAM_STATE[team]}</span>
+                  : <Btn type="button" className="btn btn-line pf-btn" disabled={pending} onClick={() => run(() => postTeamWinAction(a.id), { title: "In Team wins", body: "No name and no numbers. They can add the numbers or take it off." })}>Add to Team wins</Btn>}
+              </div>
+            )}
             <p className="pf-hint">{a.kind === "win" ? "The numbers are their real logged sets." : "Their words, as they wrote them."} If they change their mind it drops off this list, so check here before you post.</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -230,6 +245,43 @@ function Asks({ asks }: { asks: AskView[] }) {
   );
 }
 
+/** What's in Team wins: Rhys sees names (they're his clients); clients never do. He can hide anything. */
+function Team({ items }: { items: CoachTeamItem[] }) {
+  const { pending, run } = useAct();
+  return (
+    <section className="pf-sec" aria-label="Team wins">
+      <h2 className="d-s">Team wins</h2>
+      <p className="pf-hint">What clients see in their app from the last two weeks, with no names and no numbers unless they chose to show them. They put it there or said yes to you using it. Hide anything you&apos;d rather wasn&apos;t there.</p>
+      {!items.length && <p className="pf-empty">Nothing in Team wins right now.</p>}
+      {items.map((t) => (
+        <div key={t.id} className={`pf-team${t.hidden ? " hidden" : ""}`}>
+          <div>
+            <div className="t">{t.line}</div>
+            <div className="s">{t.name} · {t.postedBy === "client" ? "they added it" : "you added it"}{t.numbers ? ` · ${t.numbers}` : ""}{t.hidden ? " · hidden" : ""}</div>
+          </div>
+          <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => run(() => hideTeamWinAction(t.id, !t.hidden), { title: t.hidden ? "Showing again" : "Hidden", body: t.hidden ? undefined : "Nobody sees it in Team wins now." })}>{t.hidden ? "Show" : "Hide"}</Btn>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function LiftingLabLink({ url }: { url: string | null }) {
+  const { pending, run } = useAct();
+  const [v, setV] = useState(url ?? "");
+  return (
+    <section className="pf-sec" aria-label="Lifting Lab link">
+      <h2 className="d-s">Lifting Lab link</h2>
+      <p className="pf-hint">Optional. The group&apos;s invite link from WhatsApp (Group info, Invite via link). Clients get an Open Lifting Lab button. Sharing always picks the group in WhatsApp: a link can&apos;t post straight into it.</p>
+      <div className="pf-set">
+        <label className="lv-f">Invite link<input type="url" inputMode="url" placeholder="https://chat.whatsapp.com/…" value={v} onChange={(e) => setV(e.target.value)} maxLength={120} /></label>
+        <Btn type="button" className="btn btn-accent pf-btn" disabled={pending || v.trim() === (url ?? "")} onClick={() => run(() => liftingLabLinkAction(v), { title: v.trim() ? "Saved" : "Removed" })}>Save</Btn>
+      </div>
+      {url && <a className="btn btn-ghost pf-btn" href={url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", marginTop: 8, display: "inline-flex" }}>Open Lifting Lab</a>}
+    </section>
+  );
+}
+
 function ReviewLink({ url }: { url: string | null }) {
   const { pending, run } = useAct();
   const [v, setV] = useState(url ?? "");
@@ -246,7 +298,7 @@ function ReviewLink({ url }: { url: string | null }) {
   );
 }
 
-export function ProofPage({ board }: { board: ProofBoard }) {
+export function ProofPage({ board, team }: { board: ProofBoard; team: TeamBoard }) {
   const usable = board.asks.filter((a) => a.usable);
   return (
     <div className="pf">
@@ -261,11 +313,13 @@ export function ProofPage({ board }: { board: ProofBoard }) {
       <section className="pf-sec" aria-label="Ready to use">
         <h2 className="d-s">Ready to use</h2>
         <p className="pf-hint">Only what they&apos;ve said yes to. If someone takes it back, it goes from here straight away.</p>
-        {usable.length ? usable.map((a) => <Usable key={a.id} a={a} />) : <p className="pf-empty">Nothing yet. Ask, and when someone says yes it shows up here.</p>}
+        {usable.length ? usable.map((a) => <Usable key={a.id} a={a} team={team.byWin[`${a.clientId}|${a.sourceKey}`]} lab={board.liftingLabUrl} />) : <p className="pf-empty">Nothing yet. Ask, and when someone says yes it shows up here.</p>}
       </section>
       <Bank board={board} />
+      <Team items={team.items} />
       <Asks asks={board.asks} />
       <ReviewLink url={board.reviewUrl} />
+      <LiftingLabLink url={board.liftingLabUrl} />
     </div>
   );
 }

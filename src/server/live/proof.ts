@@ -37,6 +37,7 @@ export interface AskView {
 export interface ProofBoard {
   today: string;
   reviewUrl: string | null;
+  liftingLabUrl: string | null;
   clients: { id: string; name: string; joined: boolean }[];
   suggestions: AskSuggestion[];
   wins: (ProofWin & { name: string; joined: boolean; ask: { id: string; status: ProofStatus } | null })[];
@@ -106,6 +107,13 @@ function toView(r: AskRow): AskView {
   };
 }
 
+/** One person's wins, read through RLS as whoever's asking (a client only ever gets their own). */
+export async function winsFor(c: Tx, clientId: string, today: string): Promise<{ name: string; wins: ProofWin[] } | null> {
+  const { clients } = await readLogs(c, today);
+  const me = clients.find((x) => x.clientId === clientId);
+  return me ? { name: me.name, wins: me.wins } : null;
+}
+
 /* ------------------------------ Rhys ------------------------------ */
 
 export async function proofBoard(coach: Who): Promise<ProofBoard> {
@@ -114,7 +122,8 @@ export async function proofBoard(coach: Who): Promise<ProofBoard> {
     const { clients } = await readLogs(c, today);
     const asks = (await all<AskRow>(c, `${ASK_SQL} where cl.status <> 'archived' order by a.asked_at desc limit 500`)).map(toView);
     const dismissed = new Set((await all<{ key: string }>(c, "select key from proof_dismissed")).map((r) => r.key));
-    const reviewUrl = (await one<{ review_url: string | null }>(c, "select review_url from proof_setting where coach_id = $1", [coach.userId]))?.review_url ?? null;
+    const set = await one<{ review_url: string | null; lifting_lab_url: string | null }>(c, "select review_url, lifting_lab_url from proof_setting where coach_id = $1", [coach.userId]);
+    const reviewUrl = set?.review_url ?? null;
     const suggestions = askSuggestions(clients, {
       today, dismissed, reviewLink: Boolean(reviewUrl),
       asks: asks.map((a) => ({ clientId: a.clientId, kind: a.kind, askedAt: a.askedAt, open: a.status === "asked" })),
@@ -122,7 +131,7 @@ export async function proofBoard(coach: Who): Promise<ProofBoard> {
     const winAsk = new Map(asks.filter((a) => a.kind === "win").map((a) => [`${a.clientId}|${a.sourceKey}`, { id: a.id, status: a.status }]));
     const wins = clients.flatMap((cl) => cl.wins.map((w) => ({ ...w, name: cl.name, joined: cl.joined, ask: winAsk.get(`${cl.clientId}|${w.key}`) ?? null })))
       .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
-    return { today, reviewUrl, clients: clients.map((x) => ({ id: x.clientId, name: x.name, joined: x.joined })), suggestions, wins, asks };
+    return { today, reviewUrl, liftingLabUrl: set?.lifting_lab_url ?? null, clients: clients.map((x) => ({ id: x.clientId, name: x.name, joined: x.joined })), suggestions, wins, asks };
   });
 }
 

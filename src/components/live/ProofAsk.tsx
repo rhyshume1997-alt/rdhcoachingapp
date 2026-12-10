@@ -229,6 +229,14 @@ export function ProofAsks({ asks }: { asks: MyAsk[] }) {
       <section className="section" aria-label="What you've answered">
         <div className="sec-head"><span className="label">What you&apos;ve answered</span></div>
         {answered.length ? answered.map((a) => <Answered key={a.id} a={a} />) : <p className="lv-empty">Nothing yet. When Rhys asks, it shows up here.</p>}
+        <p className="pf-hint">Saying no to a win here takes it off Team wins too.</p>
+        <Link href="/app/team" className="row" style={{ textDecoration: "none" }}>
+          <span>
+            <span className="rt" style={{ display: "block" }}>Team wins</span>
+            <span className="rs" style={{ display: "block" }}>What you&apos;ve added, and whether the numbers show</span>
+          </span>
+          <I.chevron />
+        </Link>
       </section>
       <div className="sec-gap" />
       <section className="section">

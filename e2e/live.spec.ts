@@ -568,10 +568,10 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   const bank = rhys.getByRole("region", { name: "Proof bank" });
   await expect(bank.getByText(/Heaviest yet\. Was 30kg\./)).toBeVisible();
   await rhys.getByLabel("Link", { exact: true }).fill("http://g.page/r/abc/review");
-  await rhys.getByRole("button", { name: "Save" }).click();
+  await rhys.getByRole("region", { name: "Google review link" }).getByRole("button", { name: "Save" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "https" })).toBeVisible();
   await rhys.getByLabel("Link", { exact: true }).fill("https://g.page/r/abc/review");
-  await rhys.getByRole("button", { name: "Save" }).click();
+  await rhys.getByRole("region", { name: "Google review link" }).getByRole("button", { name: "Save" }).click();
   await expect(rhys.getByText("Ask Sam for a Google review?")).toBeVisible();
   const ask = rhys.locator(".pf-row").filter({ hasText: "Ask Sam for a few words?" });
   await ask.getByRole("button", { name: "Ask", exact: true }).click();
@@ -625,4 +625,65 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   await rhys.reload();
   await expect(rhys.getByRole("region", { name: "Ready to use" })).not.toContainText("I actually look forward to training now.");
   await expect(rhys.getByRole("region", { name: "Your asks" })).toContainText("Withdrawn");
+});
+
+test("Sam adds a PB to Team wins; Bo sees it with no name and no numbers; Rhys can hide it", async ({ browser }) => {
+  test.skip(!rhys || !phone);
+  // a second client, Bo
+  await rhys.goto("/rhys/clients");
+  await rhys.getByLabel("First name").fill("Bo");
+  await rhys.getByLabel("Email").fill("bo@example.test");
+  await rhys.getByRole("button", { name: "Add client" }).click();
+  await expect(rhys.getByRole("heading", { name: "Bo" })).toBeVisible();
+  await rhys.getByRole("button", { name: "Make invite link" }).click();
+  const boInvite = (await rhys.locator(".lv-copy").innerText()).trim();
+  const bo = await mobile(browser);
+  await bo.goto(new URL(boInvite).pathname);
+  await bo.getByRole("button", { name: "Join" }).click();
+  await expect(bo).toHaveURL(/\/app\/welcome$/);
+
+  // Sam adds today's PR from Team wins, linked from Today
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /^Team wins/ }).click();
+  await expect(phone.getByRole("heading", { name: "Team wins" })).toBeVisible();
+  const win = phone.getByRole("article", { name: "Your win: Incline Barbell Press" }).first();
+  await win.getByRole("button", { name: "Add to Team wins" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Added to Team wins" })).toBeVisible();
+  await expect(win.getByText("In Team wins", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Recent team wins" })).toContainText("Yours");
+
+  // Bo sees it: no name, no numbers, not theirs
+  await bo.goto("/app/team");
+  const feed = bo.getByRole("region", { name: "Recent team wins" });
+  await expect(feed).toContainText("A client hit an incline barbell press PB today");
+  await expect(feed).not.toContainText("Sam");
+  await expect(feed).not.toContainText("kg");
+  await expect(feed).not.toContainText("Yours");
+
+  // Sam chooses to show the numbers
+  await win.getByLabel("Show the numbers in Team wins").check();
+  await expect(phone.getByRole("status").filter({ hasText: "Numbers showing" })).toBeVisible();
+  await bo.reload();
+  await expect(feed).toContainText("40kg × 8");
+  await expect(feed).not.toContainText("Sam");
+
+  // Lifting Lab is Sam's own tap, with the story and the lift
+  await win.getByRole("button", { name: "Share…" }).click();
+  await expect(win.getByRole("img", { name: /Story: New PR/ })).toBeVisible();
+  await expect(win.getByRole("button", { name: "Share to Lifting Lab" })).toBeVisible();
+  await expect(win).toContainText("New PB on incline barbell press: 40kg × 8.");
+
+  // Rhys sees who (they're his clients), and can hide it from everyone
+  await rhys.goto("/rhys/proof");
+  const team = rhys.getByRole("region", { name: "Team wins" });
+  await expect(team).toContainText("Sam · they added it");
+  await expect(rhys.getByRole("article", { name: "Sam: win" })).toBeVisible();
+  await team.getByRole("button", { name: "Hide" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Hidden" })).toBeVisible();
+  await bo.reload();
+  await expect(bo.getByText("Nothing in the last two weeks yet.")).toBeVisible();
+  await team.getByRole("button", { name: "Show" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Showing again" })).toBeVisible();
+  await bo.reload();
+  await expect(feed).toContainText("A client hit an incline barbell press PB today");
 });

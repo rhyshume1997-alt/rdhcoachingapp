@@ -11,6 +11,7 @@ import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
 import { setHabitAction } from "@/server/actions/client";
 import { ProofAskCard } from "./ProofAsk";
+import { TeamWinsLink } from "./TeamWins";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
@@ -86,6 +87,7 @@ export function LiveToday({ t, news, booking, unread = 0, asks = 0 }: { t: Today
       )}
 
       <ProofAskCard n={asks} />
+      <TeamWinsLink />
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">

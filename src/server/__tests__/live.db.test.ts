@@ -1233,6 +1233,93 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await db.asUser(A, (c) => c.query("delete from proof_ask where id = $1", [t.id]))).rowCount).toBe(0);
   });
 
+  it("puts a win in Team wins only by the owner's choice, never says whose, and takes it off when they say", async () => {
+    const pf = await import("../live/proof");
+    const tw = await import("../live/team");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    expect(await tw.teamFeed(B)).toEqual([]);
+    const pr = (await tw.myWins(A)).wins.find((w) => w.win.kind === "pr" && w.win.big === "120kg × 8")!;
+    expect(pr).toMatchObject({ canAdd: true, team: null, caption: expect.stringContaining("New PB") });
+    expect(pr.story.who).toBe("Alex");
+
+    // Rhys can post only a win Alex said yes to, and it goes in with no numbers
+    const asks = (await pf.proofBoard(rhys)).asks;
+    const winAsk = asks.find((a) => a.clientId === ids.a && a.kind === "win" && a.status === "yes")!;
+    const words = asks.find((a) => a.clientId === ids.a && a.kind === "testimonial")!;
+    expect((await tw.postTeamWin(rhys, words.id)).ok).toBe(false);
+    await expect(db.asUser(rhys, (c) => c.query("insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, posted_by, ask_id) values ($1, $2, $3, 'x', 'pr', $4, current_date, 'coach', $5)",
+      [crypto.uuid(), rhys.userId, ids.a, JSON.stringify({ kind: "pr", title: "Squat", big: "1kg × 1", detail: "", date: "2026-01-01", text: "" }), words.id]))).rejects.toThrow();
+    const posted = await tw.postTeamWin(rhys, winAsk.id);
+    if (!posted.ok) throw new Error(posted.error);
+    expect((await tw.postTeamWin(rhys, winAsk.id)).ok).toBe(false);
+
+    // Bo sees it with no name, no client id and no load
+    let feed = await tw.teamFeed(B);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({ mine: false, numbers: null, line: expect.stringMatching(/^A client hit an? .+ PB today$/) });
+    const raw = await db.asUser(B, (c) => db.all<Record<string, unknown>>(c, "select * from team_feed()"));
+    expect(Object.keys(raw[0]!).sort()).toEqual(["from_numbers", "id", "kind", "mine", "numbers", "title", "won_on"]);
+    expect(JSON.stringify(raw)).not.toMatch(new RegExp(`${ids.a}|Alex|120`));
+    expect(await db.asUser(B, (c) => db.all(c, "select * from team_win"))).toEqual([]);
+    expect((await tw.teamFeed(A))[0]?.mine).toBe(true);
+    // nobody outside the clients gets the list
+    expect(await db.asUser(rhys, (c) => db.all(c, "select * from team_feed()"))).toEqual([]);
+
+    // taking back Rhys's use of the win takes it off Team wins at once
+    expect((await pf.changeUse(A, winAsk.id, "no")).ok).toBe(true);
+    expect(await tw.teamFeed(B)).toEqual([]);
+    expect((await tw.postTeamWin(rhys, winAsk.id)).ok).toBe(false);
+
+    // only the owner adds their own win; Bo can't add Alex's, by key or by SQL
+    expect((await tw.addMyWin(B, pr.key, false)).ok).toBe(false);
+    await expect(db.asUser(B, (c) => c.query("insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, posted_by) values ($1, $2, $3, 'y', 'pr', $4, current_date, 'client')",
+      [crypto.uuid(), rhys.userId, ids.a, JSON.stringify({ kind: "pr", title: "Squat", big: "1kg × 1", detail: "", date: "2026-01-01", text: "" })]))).rejects.toThrow();
+    // and nothing about bodyweight or food goes in, even straight into Postgres
+    await expect(db.asUser(A, (c) => c.query("insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, posted_by) values ($1, $2, $3, 'z', 'pr', $4, current_date, 'client')",
+      [crypto.uuid(), rhys.userId, ids.a, JSON.stringify({ kind: "pr", title: "Bodyweight", big: "-3kg", detail: "", date: "2026-01-01", text: "" })]))).rejects.toThrow();
+
+    // Alex puts it back themselves, then shows the numbers
+    expect((await tw.addMyWin(A, pr.key, false)).ok).toBe(true);
+    feed = await tw.teamFeed(B);
+    expect(feed.map((f) => f.numbers)).toEqual([null]);
+    const mine = (await tw.myWins(A)).wins.find((w) => w.key === pr.key)!;
+    expect(mine.team).toMatchObject({ on: true, numbers: false });
+    expect((await tw.changeMyTeamWin(A, mine.team!.id, { numbers: true })).ok).toBe(true);
+    expect((await tw.teamFeed(B))[0]?.numbers).toBe("120kg × 8");
+    expect((await tw.changeMyTeamWin(B, mine.team!.id, { on: false })).ok).toBe(false);
+    expect((await db.asUser(B, (c) => c.query("update team_win set withdrawn_at = now() where id = $1", [mine.team!.id]))).rowCount).toBe(0);
+
+    // Rhys can hide it (and only hide it)
+    await expect(db.asUser(rhys, (c) => c.query("update team_win set show_numbers = false where id = $1", [mine.team!.id]))).rejects.toThrow();
+    await expect(db.asUser(rhys, (c) => c.query("update team_win set withdrawn_at = now() where id = $1", [mine.team!.id]))).rejects.toThrow();
+    expect((await tw.hideTeamWin(rhys, mine.team!.id, true)).ok).toBe(true);
+    expect(await tw.teamFeed(B)).toEqual([]);
+    expect((await tw.coachTeamWins(rhys)).items.find((x) => x.id === mine.team!.id)).toMatchObject({ hidden: true, name: "Alex" });
+    await expect(db.asUser(A, (c) => c.query("update team_win set hidden_at = null where id = $1", [mine.team!.id]))).rejects.toThrow();
+    expect((await tw.hideTeamWin(rhys, mine.team!.id, false)).ok).toBe(true);
+    expect(await tw.teamFeed(B)).toHaveLength(1);
+
+    // Alex takes it off
+    expect((await tw.changeMyTeamWin(A, mine.team!.id, { on: false })).ok).toBe(true);
+    expect(await tw.teamFeed(B)).toEqual([]);
+    expect(await tw.teamFeed(A)).toEqual([]);
+    const consent = await db.asUser(A, (c) => db.all<{ detail: string; granted: boolean; version: string }>(c,
+      "select detail, granted, version from consent where kind = 'team_wins' order by recorded_at, detail"));
+    expect(consent.map((x) => [x.detail, x.granted])).toEqual([["off", false], ["no_numbers", true], ["with_numbers", true], ["off", false]]);
+    expect(consent.every((x) => x.version === "team-v1")).toBe(true);
+    // nobody deletes
+    expect((await db.asUser(A, (c) => c.query("delete from team_win"))).rowCount).toBe(0);
+    expect((await db.asUser(rhys, (c) => c.query("delete from team_win"))).rowCount).toBe(0);
+
+    // Lifting Lab: a WhatsApp group invite link only; clients can open it and read nothing else of Rhys's
+    expect((await tw.saveLiftingLabLink(rhys, "https://wa.me/447700900000")).ok).toBe(false);
+    expect((await tw.saveLiftingLabLink(rhys, "https://chat.whatsapp.com/AbCdEf123456")).ok).toBe(true);
+    await expect(db.asUser(rhys, (c) => c.query("update proof_setting set lifting_lab_url = 'https://evil.example/x'"))).rejects.toThrow();
+    expect((await tw.myWins(B)).liftingLab).toBe("https://chat.whatsapp.com/AbCdEf123456");
+    expect(await db.asUser(B, (c) => db.all(c, "select * from proof_setting"))).toEqual([]);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -1248,7 +1335,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       swept.push(t);
     }
     // Proof's tables hold Alex's rows by now, and are in the sweep (the view reads through them)
-    expect(swept).toEqual(expect.arrayContaining(["proof_ask", "proof_dismissed", "consent"]));
+    expect(swept).toEqual(expect.arrayContaining(["proof_ask", "proof_dismissed", "team_win", "consent"]));
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_usable where client_id = $1", [ids.a]))).toEqual({ n: 0 });
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_setting"))).toEqual({ n: 0 });
     // RLS is forced on every table
