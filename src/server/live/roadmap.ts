@@ -4,12 +4,13 @@ import {
   type Aim, type AimResult, type Overall, type Phase, type PhaseKind, type Roadmap,
 } from "@/domain/coaching/roadmap";
 import { phaseWeeks, type RoadmapFacts } from "@/domain/coaching/roadmap-weeks";
-import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import type { CheckinTemplate } from "@/domain/coaching/plans";
 import type { LiftHistory } from "@/domain/engagement/progress";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
 import { loadTargets } from "./coach";
+import { habitsFor } from "./questions";
 
 /**
  * Roadmaps, live. Rhys plans the phases and what "on track" means; the status is worked out from
@@ -67,7 +68,7 @@ async function facts(who: Who, c: Tx, clientId: string, from: string, today: str
     if (r.s != null) steps[r.d] = r.s;
   }
   // a steps habit Rhys set up counts too, on days the phone didn't send a number
-  const habits = await one<{ body: HabitDef[] }>(c, "select v.body from habit_plan_version v join client cl on cl.tier_id = v.tier_id where cl.id = $1 and v.status = 'published'", [clientId]);
+  const habits = await habitsFor(c, clientId);
   const stepKeys = (habits?.body ?? []).filter((h) => h.kind === "target" && /step/i.test(`${h.unit ?? ""} ${h.label}`)).map((h) => h.id);
   if (stepKeys.length) {
     for (const r of await all<{ d: string; v: number }>(c,

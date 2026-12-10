@@ -6,6 +6,7 @@ import "./coach.css";
 import "@/components/client/checkin.css";
 import "./setup.css";
 import { CoachRail } from "./CoachRail";
+import { CopyToTiers } from "./CopyToTiers";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { QuestionField } from "@/components/checkin/QuestionField";
@@ -40,6 +41,8 @@ export interface LiveSetupProps {
   rail: ReactNode;
   /** more for the page header, e.g. a link to the Initial Q&A */
   extra?: ReactNode;
+  /** how many clients on these tiers have their own changes that wouldn't be on this version */
+  staleCount?: (kind: Tab, tierIds: string[], body: unknown) => Promise<number>;
 }
 
 function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) => void, remap: (m: Record<string, string>) => void) {
@@ -191,6 +194,8 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             <span>Nothing written yet.</span>
           )}
         </div>
+
+        <CopyToTiers kind={tab} setup={setup} fromTier={tier.id} update={update} flash={flash} staleCount={live?.staleCount} />
 
         {tab === "checkin" ? (
           <CheckinEditor t={ck} edit={editCk} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
@@ -471,17 +476,24 @@ export function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Que
 
 /* ------------------------------ habits editor ------------------------------ */
 
-function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: HabitDef[]) => HabitDef[]) => void; emit: (k: "selection" | "confirm") => void }) {
+export function HabitsEditor({ hs, edit, emit, max = MAX_HABITS, start = 0, intro }: {
+  hs: HabitDef[]; edit: (fn: (h: HabitDef[]) => HabitDef[]) => void; emit: (k: "selection" | "confirm") => void;
+  /** how many this list can hold (fewer when it sits under someone's tier habits) */
+  max?: number;
+  /** numbering starts after this many */
+  start?: number;
+  intro?: ReactNode;
+}) {
   const set = (i: number, patch: Partial<HabitDef>) => edit((x) => x.map((h, j) => (j === i ? { ...h, ...patch } : h)));
   return (
     <div className="cs-editor">
-      <p className="t-s muted" style={{ margin: "0 0 14px" }}>These show on their Today screen. Pick the days each one counts. On days it doesn&apos;t, it isn&apos;t shown and can&apos;t be missed.</p>
+      {intro ?? <p className="t-s muted" style={{ margin: "0 0 14px" }}>These show on their Today screen. Pick the days each one counts. On days it doesn&apos;t, it isn&apos;t shown and can&apos;t be missed.</p>}
       <ol className="cs-habits">
         {hs.map((h, i) => (
           <li key={h.id} className="cs-habit">
             <div className="cs-habit-main">
-              <input className="cs-habit-label" value={h.label} placeholder="What should they do?" aria-label={`Habit ${i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
-              <input className="cs-habit-detail" value={h.detail ?? ""} placeholder="Detail (optional), e.g. 5g, any time" aria-label={`Detail for habit ${i + 1}`} onChange={(e) => set(i, { detail: e.target.value })} />
+              <input className="cs-habit-label" value={h.label} placeholder="What should they do?" aria-label={`Habit ${start + i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
+              <input className="cs-habit-detail" value={h.detail ?? ""} placeholder="Detail (optional), e.g. 5g, any time" aria-label={`Detail for habit ${start + i + 1}`} onChange={(e) => set(i, { detail: e.target.value })} />
             </div>
             <div className="cs-acts">
               <button onClick={() => edit((x) => moveItem(x, i, i - 1))} disabled={i === 0} aria-label={`Move "${h.label}" up`}>↑</button>
@@ -519,7 +531,7 @@ function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: Habit
           </li>
         ))}
       </ol>
-      <button className="cs-addsec" disabled={hs.length >= MAX_HABITS} onClick={() => { edit((x) => [...x, blankHabit()]); emit("confirm"); }}>+ Add a habit</button>
+      <button className="cs-addsec" disabled={hs.length >= max} onClick={() => { edit((x) => [...x, blankHabit()]); emit("confirm"); }}>+ Add a habit</button>
     </div>
   );
 }
@@ -566,7 +578,7 @@ function CheckinPreview({ t }: { t: CheckinTemplate }) {
   );
 }
 
-function HabitsPreview({ hs }: { hs: HabitDef[] }) {
+export function HabitsPreview({ hs }: { hs: HabitDef[] }) {
   const today = 6; // the prototype's "today" is a Saturday
   const shown = hs.filter((h) => h.days.length === 0 || h.days.includes(today));
   const hidden = hs.length - shown.length;
@@ -589,7 +601,7 @@ function HabitsPreview({ hs }: { hs: HabitDef[] }) {
   );
 }
 
-function DiffList({ d }: { d: Diff }) {
+export function DiffList({ d }: { d: Diff }) {
   if (diffIsEmpty(d)) return <p className="t-s muted" style={{ margin: 0 }}>Only the wording around the questions changed (titles, order or photos).</p>;
   const rows: [string, string[], string][] = [["Added", d.added, "add"], ["Changed", d.changed, "chg"], ["Removed", d.removed, "rem"]];
   return (

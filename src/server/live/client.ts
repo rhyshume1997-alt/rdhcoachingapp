@@ -11,7 +11,7 @@ import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/type
 import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
 import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
-import { readTweak } from "./questions";
+import { habitsFor, readTweak } from "./questions";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -31,10 +31,10 @@ export interface MyPlan {
   checkin: { versionId: string; version: number; body: CheckinTemplate } | null;
   habits: { versionId: string; version: number; body: HabitDef[] } | null;
 }
-async function myPlan(c: Tx): Promise<MyPlan> {
+/** The tier's check-in as published (the client's own questions are merged where it's asked), and their habits with their own changes on. */
+async function myPlan(c: Tx, clientId: string): Promise<MyPlan> {
   const ci = await one<{ id: string; version: number; body: CheckinTemplate }>(c, "select v.id, v.version, v.body from checkin_template_version v where v.status = 'published' and on_tier(v.tier_id)");
-  const hb = await one<{ id: string; version: number; body: HabitDef[] }>(c, "select v.id, v.version, v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
-  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: hb ? { versionId: hb.id, version: hb.version, body: hb.body } : null };
+  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: await habitsFor(c, clientId) };
 }
 
 /* ------------------------------ today ------------------------------ */
@@ -61,7 +61,7 @@ export async function getToday(who: ClientWho): Promise<Today> {
   const today = londonDate();
   return asUser(who, async (c) => {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
     const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
       const l = logs.find((x) => x.habit_key === def.id);
@@ -110,7 +110,7 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   if (value != null && !(Number.isFinite(value) && value >= 0 && value <= 100_000)) return { ok: false, error: "That number's out of range." };
   const today = londonDate();
   return asUser(who, async (c) => {
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     if (!plan.habits?.body.some((h) => h.id === habitKey)) return { ok: false, error: "That habit isn't on your plan any more." };
     await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
       on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
@@ -343,7 +343,7 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
 export async function getCheckinContext(who: ClientWho) {
   const today = londonDate();
   return asUser(who, async (c) => {
-    const tier = await myPlan(c);
+    const tier = await myPlan(c, who.clientId);
     if (!tier.checkin) return null;
     // Rhys's questions for their tier, less any taken away for them, plus any just for them
     const plan = { checkin: { ...tier.checkin, body: mergeForm(tier.checkin.body, await readTweak(c, who.clientId, "checkin")) } };

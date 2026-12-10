@@ -283,6 +283,47 @@ test("Rhys publishes a short Q&A and asks Sam; Sam answers it; Rhys reads it", a
   await expect(qa2.getByRole("button", { name: "Ask again" })).toBeVisible();
 });
 
+test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", async () => {
+  test.skip(!samPage);
+  await rhys.goto(samPage);
+  const sec = rhys.getByRole("region", { name: "Their habits" });
+  await sec.getByRole("button", { name: 'Hide "Water"' }).click();
+  await sec.getByRole("button", { name: "+ Add a habit" }).click();
+  await sec.getByLabel("Habit 5", { exact: true }).fill("Knee rehab");
+  const preview = sec.getByLabel("Sam's habits");
+  await expect(preview).toContainText("Knee rehab");
+  await expect(preview).not.toContainText("Water");
+  await sec.getByRole("button", { name: "Save Sam's habits" }).click();
+  await expect(rhys.getByText("Sam's habits saved")).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-their-habits.png", fullPage: true });
+
+  await phone.goto("/app");
+  const habits = phone.getByRole("region", { name: "Daily habits" });
+  await expect(habits).toContainText("Knee rehab");
+  await expect(habits).toContainText("Weigh in");
+  await expect(habits).not.toContainText("Water");
+});
+
+test("Rhys copies a check-in to a second tier; it waits there as a draft", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("button", { name: "Copy this check-in to other tiers" }).click();
+  const dialog = rhys.getByRole("dialog", { name: "Copy check-in to other tiers" });
+  await dialog.getByRole("checkbox", { name: "The Standard" }).check();
+  await expect(dialog).toContainText("1 tier will change.");
+  await rhys.screenshot({ path: "test-results/live-copy-tiers.png" });
+  await dialog.getByRole("button", { name: "Copy to 1 tier" }).click();
+  await expect(dialog.getByRole("heading", { name: "Copied as drafts" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
+  // it's saved as a draft, not just on screen
+  await rhys.waitForTimeout(1500);
+  await rhys.reload();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
+});
+
 test("Rhys sends an announcement with a PDF and a win; Sam reads them", async () => {
   test.skip(!phone);
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");

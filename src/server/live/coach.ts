@@ -9,6 +9,7 @@ import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
 import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
 import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
+import { pruneTierTweaks } from "./questions";
 
 /**
  * Everything Rhys reads and writes. Every function runs through asUser(coach), so RLS only ever
@@ -472,8 +473,8 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
     for (const [oldId, plan] of Object.entries(next.plans ?? {})) {
       const tierId = idMap[oldId];
       if (!tierId) continue;
-      await syncVersioned(c, "checkin_template_version", tierId, plan.checkin, validTemplate);
-      await syncVersioned(c, "habit_plan_version", tierId, plan.habits, validHabits);
+      if (await syncVersioned(c, "checkin_template_version", tierId, plan.checkin, validTemplate)) await pruneTierTweaks(c, "checkin", tierId, plan.checkin.published!.body);
+      if (await syncVersioned(c, "habit_plan_version", tierId, plan.habits, validHabits)) await pruneTierTweaks(c, "habits", tierId, plan.habits.published!.body);
     }
     for (const [clientId, oldTier] of Object.entries(next.clientTier ?? {})) {
       const tierId = idMap[oldTier];
@@ -483,9 +484,12 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
   });
 }
 
-async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean) {
+/** Returns true when a new version went live. */
+async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean): Promise<boolean> {
   const live = await one<{ version: number }>(c, `select version from ${table} where tier_id = $1 and status = 'published'`, [tierId]);
+  let published = false;
   if (v.published && valid(v.published.body) && v.published.version > (live?.version ?? 0)) {
+    published = true;
     await c.query(`update ${table} set status = 'superseded' where tier_id = $1 and status = 'published'`, [tierId]);
     await c.query(`delete from ${table} where tier_id = $1 and status = 'draft'`, [tierId]);
     const next = (await one<{ v: number }>(c, `select coalesce(max(version), 0) + 1 v from ${table} where tier_id = $1`, [tierId]))!.v;
@@ -496,6 +500,7 @@ async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habi
     const next = (await one<{ v: number }>(c, `select coalesce(max(version), 0) + 1 v from ${table} where tier_id = $1`, [tierId]))!.v;
     await c.query(`insert into ${table} (id, tier_id, version, status, body) values ($1,$2,$3,'draft',$4)`, [uuid(), tierId, next, JSON.stringify(v.draft)]);
   }
+  return published;
 }
 
 function validTemplate(b: unknown): boolean {

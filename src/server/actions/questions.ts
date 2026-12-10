@@ -5,7 +5,10 @@ import { after } from "next/server";
 import { requireClient, requireCoach } from "../auth";
 import { isLive } from "../env";
 import { myCoachAndName } from "../live/goals";
-import { askIntake, discardIntakeDraft, publishIntake, saveIntakeDraft, saveMyIntake, saveTweak, setAskOnJoin, type Which } from "../live/questions";
+import {
+  applyToClients, askIntake, discardIntakeDraft, publishIntake, saveHabitTweak, saveIntakeDraft, saveMyIntake, saveTweak, setAskOnJoin, staleTweakCount, type Which,
+} from "../live/questions";
+import type { PlanKind } from "@/domain/coaching/copy-plans";
 import { notifyCoach } from "../live/reminders";
 
 /** Questions just for one client, and the Initial Q&A. Rhys's actions, then the client's. */
@@ -24,6 +27,24 @@ const me = async () => {
 export async function saveTweakAction(clientId: string, which: Which, tweak: unknown) {
   const r = await saveTweak(await rhys(), String(clientId), which, tweak);
   revalidatePath(`/rhys/clients/${clientId}`);
+  return r;
+}
+
+export async function saveHabitTweakAction(clientId: string, tweak: unknown) {
+  const r = await saveHabitTweak(await rhys(), String(clientId), tweak);
+  revalidatePath(`/rhys/clients/${clientId}`);
+  return r;
+}
+
+/** How many clients on these tiers have their own changes that wouldn't be on this version. */
+export async function staleTweakCountAction(kind: PlanKind, tierIds: string[], body: unknown) {
+  return staleTweakCount(await rhys(), kind, tierIds, body);
+}
+
+/** Copies one client's check-in and habit changes to others. `commit` false only previews. */
+export async function applyToClientsAction(fromId: string, toIds: string[], commit: boolean) {
+  const r = await applyToClients(await rhys(), String(fromId), toIds, commit === true);
+  if (commit && r.ok) revalidatePath("/rhys/clients/[id]", "page");
   return r;
 }
 

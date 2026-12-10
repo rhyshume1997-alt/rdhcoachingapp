@@ -1244,6 +1244,90 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await q.clientQuestions(rhys, ids.a!))!.intake.sent!.answers).toEqual({ goal: "Get stronger", knee: "Fine now" });
   });
 
+  it("lets Rhys hide, change and add habits for one client, and copy changes to tiers and other clients", async () => {
+    const q = await import("../live/questions");
+    const cp = await import("@/domain/coaching/copy-plans");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const aTier = (await db.asUser(rhys, (c) => db.one<{ tier_id: string }>(c, "select tier_id from client where id = $1", [ids.a])))!.tier_id;
+    const tierList = (await q.clientQuestions(rhys, ids.a!))!.habits.list!;
+    const ids0 = tierList.map((h) => h.id);
+    expect(ids0).toEqual(expect.arrayContaining(["h_weigh", "h_steps", "h_protein"]));
+    const knee = { id: "h_x_knee", label: "Knee rehab", detail: "10 minutes", kind: "tick" as const, days: [] };
+
+    // refused: a habit that isn't on the tier, a kind change, a target of 0, a client saving one
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["nope"], extra: [], edits: {} })).toMatchObject({ ok: false });
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: [], extra: [], edits: { h_steps: { kind: "tick" } } })).toMatchObject({ ok: false });
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: [], extra: [], edits: { h_steps: { target: 0 } } })).toMatchObject({ ok: false });
+    expect(await q.saveHabitTweak(A, ids.a!, { hidden: [], extra: [knee], edits: {} })).toMatchObject({ ok: false });
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["h_protein"], extra: [knee], edits: { h_steps: { target: 6000 } } })).toEqual({ ok: true });
+
+    // Alex's Today has one normal list with the changes in; ticking Alex's own habit works, for Bo it doesn't
+    const today = await client.getToday(A);
+    const shown = today.habits.map((h) => h.def);
+    expect(shown.map((h) => h.id)).not.toContain("h_protein");
+    expect(shown.find((h) => h.id === "h_steps")?.target).toBe(6000);
+    expect(shown.at(-1)).toMatchObject({ id: "h_x_knee", label: "Knee rehab" });
+    expect((await client.setHabit(A, "h_x_knee", true, null)).ok).toBe(true);
+    expect((await client.setHabit(B, "h_x_knee", true, null)).ok).toBe(false);
+    expect(JSON.stringify(await client.getToday(B))).not.toMatch(/Knee rehab/);
+    // at the SQL level: Alex reads only their own row and can't change it; Bo reads nothing and can't make one
+    expect((await db.asUser(A, (c) => db.all(c, "select * from client_habit_tweak"))).length).toBe(1);
+    expect((await db.asUser(B, (c) => db.all(c, "select * from client_habit_tweak"))).length).toBe(0);
+    expect((await db.asUser(A, (c) => c.query("update client_habit_tweak set hidden = '{}' where client_id = $1", [ids.a]))).rowCount).toBe(0);
+    await expect(db.asUser(B, (c) => c.query("insert into client_habit_tweak (client_id) values ($1)", [ids.b]))).rejects.toThrow();
+
+    // copying Alex's changes to other clients: previewed first, then all or none
+    const { setup } = await coach.loadSetup(rhys);
+    const other = setup.tiers.find((t) => t.id !== aTier && (setup.plans[t.id]!.habits.published?.body ?? []).some((h) => h.id === "h_creatine") && !ids0.includes("h_creatine"))!;
+    const gus = await coach.createClient(rhys, { name: "Gus", email: "gus@example.test", tierId: aTier });
+    const fin = await coach.createClient(rhys, { name: "Fin", email: "fin@example.test", tierId: other.id });
+    if (!gus.ok || !fin.ok) throw new Error("clients");
+    expect(await q.applyToClients(rhys, ids.a!, [ids.a], false)).toMatchObject({ ok: false });
+    expect(await q.applyToClients(B, ids.a!, [gus.id], true)).toMatchObject({ ok: false });
+    const pv = await q.applyToClients(rhys, ids.a!, [gus.id, fin.id], false);
+    if (!pv.ok) throw new Error(pv.error);
+    // Fin's tier has no protein habit, so hiding it doesn't apply to Fin; the steps target does
+    expect(pv.rows.find((r) => r.id === fin.id)).toMatchObject({ dropped: 1, replaces: false, problem: null });
+    expect(pv.rows.find((r) => r.id === gus.id)).toMatchObject({ dropped: 0, replaces: false, problem: null });
+    expect((await db.asUser(rhys, (c) => db.all(c, "select 1 from client_habit_tweak where client_id = any($1)", [[gus.id, fin.id]]))).length).toBe(0);
+    // an extra that clashes with Fin's tier stops everyone, Gus included
+    const creatine = { ...knee, id: "h_creatine", label: "Creatine" };
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["h_protein"], extra: [knee, creatine], edits: { h_steps: { target: 6000 } } })).toEqual({ ok: true });
+    const refused = await q.applyToClients(rhys, ids.a!, [gus.id, fin.id], true);
+    expect(refused).toMatchObject({ ok: false });
+    expect(!refused.ok && refused.error).toMatch(/^Nothing's changed\. Fin:/);
+    expect((await db.asUser(rhys, (c) => db.all(c, "select 1 from client_habit_tweak where client_id = any($1)", [[gus.id, fin.id]]))).length).toBe(0);
+    expect(await q.applyToClients(rhys, ids.a!, [gus.id], true)).toMatchObject({ ok: true });
+    expect((await q.clientQuestions(rhys, gus.id))!.habits.tweak).toEqual({ hidden: ["h_protein"], extra: [knee, creatine], edits: { h_steps: { target: 6000 } } });
+
+    // copying a tier's habits to another tier makes a draft only: nobody's list changes until it's published
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["h_protein"], extra: [knee], edits: { h_steps: { target: 6000 } } })).toEqual({ ok: true });
+    const before = setup.plans[aTier]!.habits.published!;
+    const copied = cp.copyToTiers(setup, "habits", other.id, [aTier]);
+    expect((await coach.saveSetup(rhys, copied)).ok).toBe(true);
+    const drafted = (await coach.loadSetup(rhys)).setup.plans[aTier]!.habits;
+    expect(drafted.published).toEqual(before);
+    expect(drafted.draft).toEqual(setup.plans[other.id]!.habits.published!.body);
+    expect((await client.getToday(A)).habits.map((h) => h.def.id)).toContain("h_x_knee");
+    expect((await client.getToday(A)).habits.map((h) => h.def.id)).not.toContain("h_creatine");
+    // Alex's hidden habit isn't on the copy, so Rhys is told one client has changes that won't apply
+    expect(await q.staleTweakCount(rhys, "habits", [aTier], drafted.draft)).toBe(2); // Alex and Gus
+    expect(await q.staleTweakCount(B, "habits", [aTier], drafted.draft)).toBe(0);
+    // published: that hidden id is dropped quietly, the changed target and the extra stay
+    const live = cp.publishTiers((await coach.loadSetup(rhys)).setup, "habits", [aTier], new Date().toISOString());
+    expect(live.published).toEqual([aTier]);
+    expect((await coach.saveSetup(rhys, live.setup)).ok).toBe(true);
+    expect((await q.clientQuestions(rhys, ids.a!))!.habits.tweak).toEqual({ hidden: [], extra: [knee], edits: { h_steps: { target: 6000 } } });
+    expect(await db.asUser(rhys, (c) => db.one<{ hidden: string[] }>(c, "select hidden from client_habit_tweak where client_id = $1", [ids.a]))).toEqual({ hidden: [] });
+
+    // put things back for the tests after this one
+    const back = (await coach.loadSetup(rhys)).setup;
+    back.plans[aTier]!.habits = { ...back.plans[aTier]!.habits, draft: before.body };
+    expect((await coach.saveSetup(rhys, cp.publishTiers(back, "habits", [aTier], new Date().toISOString()).setup)).ok).toBe(true);
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: [], extra: [], edits: {} })).toEqual({ ok: true });
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
