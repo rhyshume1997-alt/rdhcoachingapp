@@ -40,12 +40,12 @@ function Body({ c, review }: { c: CheckinRow; review?: CheckinReview | null }) {
           ))}
         </div>
       )}
-      {review && !c.reply && <ReviewPanel r={review.review} name={c.clientName} />}
+      {review && c.reply == null && <ReviewPanel r={review.review} name={c.clientName} />}
       <div style={{ marginTop: 12 }}>
         <ReplyBox checkinId={c.id} clientId={c.clientId} name={c.clientName} initial={c.reply}
-          attach={review && !c.reply ? { thisId: c.id, charts: review.review.charts.map((x) => ({ id: x.id, label: x.label, weight: x.weight })), photoSets: review.photoSets } : undefined} />
+          attach={review && c.reply == null ? { thisId: c.id, charts: review.review.charts.map((x) => ({ id: x.id, label: x.label, weight: x.weight })), photoSets: review.photoSets } : undefined} />
       </div>
-      {c.reply && c.extras && <div className="ck-sent"><div className="t-xs dim">Sent with the reply</div><ReplyExtras x={c.extras} /></div>}
+      {c.reply != null && c.extras && <div className="ck-sent"><div className="t-xs dim">Sent with the reply</div><ReplyExtras x={c.extras} /></div>}
     </>
   );
 }
@@ -63,14 +63,14 @@ export function CheckinView({ c, showName = false, folded = false, review }: { c
   if (folded) {
     return (
       <details id={`ck-${c.id}`} className="ck ck-fold">
-        <summary><Chevron /><span><b>{title}</b>{!c.reply && <span className="chip accent" style={{ marginLeft: 8 }}>Waiting</span>}</span><span className="s">{meta}</span></summary>
+        <summary><Chevron /><span><b>{title}</b>{c.reply == null && <span className="chip accent" style={{ marginLeft: 8 }}>Waiting</span>}{c.extras?.loom && <span className="chip" style={{ marginLeft: 8 }}>Video</span>}</span><span className="s">{meta}</span></summary>
         <div className="ck-body"><Body c={c} /></div>
       </details>
     );
   }
   return (
     <div id={`ck-${c.id}`} className="ck lv-card">
-      <div className="ck-h"><b>{title}</b><span className="t-xs dim">{meta}</span></div>
+      <div className="ck-h"><b>{title}{c.extras?.loom && <span className="chip" style={{ marginLeft: 8 }}>Video</span>}</b><span className="t-xs dim">{meta}</span></div>
       <Body c={c} review={review} />
     </div>
   );

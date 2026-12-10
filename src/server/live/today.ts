@@ -3,6 +3,9 @@ import type { CoachAlert } from "@/domain/coaching/automations";
 import { all, asUser, type Who } from "../db";
 import { londonDate } from "../env";
 import { morningList } from "./reminders";
+import { watchBoard, type ClientPatterns } from "./radar";
+import { pastClients } from "./winback";
+import type { RiskRow } from "@/domain/coaching/radar";
 
 /**
  * Rhys's Today: what needs Rhys, in the order Rhys would deal with it. Check-ins waiting for a
@@ -18,6 +21,13 @@ export interface TodayBoard {
   alerts: CoachAlert[];
   bookings: { id: string; clientId: string; name: string; session: string; date: string; start: string; minutes: number }[];
   trained: { id: string; clientId: string; name: string; title: string }[];
+  /** who might quit, from fixed rules on their logs (radar.ts) */
+  risk: RiskRow[];
+  /** patterns for clients who aren't at risk; theirs sit under their At risk row */
+  patterns: ClientPatterns[];
+  riskPatterns: Record<string, ClientPatterns["patterns"]>;
+  /** past clients on the win-back list */
+  past: number;
 }
 
 const localDate = (col: string) => `to_char((${col} at time zone 'Europe/London')::date, 'YYYY-MM-DD')`;
@@ -25,7 +35,7 @@ const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London',
 
 export async function todayBoard(coach: Who): Promise<TodayBoard> {
   const today = londonDate();
-  const [rest, alerts] = await Promise.all([
+  const [rest, alerts, watch, past] = await Promise.all([
     asUser(coach, async (c) => ({
       checkins: await all<TodayBoard["checkins"][number]>(c, `
         select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
@@ -50,13 +60,17 @@ export async function todayBoard(coach: Who): Promise<TodayBoard> {
          order by s.finished_at`, [today]),
     })),
     morningList(coach),
+    watchBoard(coach, today),
+    pastClients(coach, today),
   ]);
-  return { today, alerts, ...rest };
+  const atRisk = new Set(watch.risk.map((r) => r.clientId));
+  const riskPatterns = Object.fromEntries(watch.patterns.filter((p) => atRisk.has(p.clientId)).map((p) => [p.clientId, p.patterns]));
+  return { today, alerts, ...rest, risk: watch.risk, patterns: watch.patterns.filter((p) => !atRisk.has(p.clientId)), riskPatterns, past: past.length };
 }
 
-/** How many different people need Rhys today: a check-in to reply to, a goal to agree, or on the morning list. */
-export function peopleWhoNeedYou(b: TodayBoard): number {
-  return new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...b.alerts.map((x) => x.clientId)]).size;
+/** How many different people need Rhys today: a check-in to reply to, a goal to agree, on the morning list, or at risk. */
+export function peopleWhoNeedYou(b: Pick<TodayBoard, "checkins" | "goals" | "alerts" | "risk">): number {
+  return new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...b.alerts.map((x) => x.clientId), ...b.risk.map((x) => x.clientId)]).size;
 }
 
 export interface RailCounts { today: number; checkins: number; goals: number }

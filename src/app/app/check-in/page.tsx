@@ -25,7 +25,7 @@ export default async function Page() {
               <div>
                 <div className="pl">Week of {new Date(`${c.dueOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
-                {c.reply && <ReplyExtras x={c.extras} />}
+                {c.reply != null && <ReplyExtras x={c.extras} />}
               </div>
             </div>
           ))}

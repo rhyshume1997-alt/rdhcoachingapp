@@ -13,7 +13,7 @@ const REVIEWED = 15;
 export default async function Page() {
   const s = await requireCoach();
   const [waiting, recent] = await Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]);
-  const replied = recent.filter((r) => r.reply).slice(0, RECENT);
+  const replied = recent.filter((r) => r.reply != null).slice(0, RECENT);
   const reviews = new Map<string, CheckinReview | null>();
   for (const r of waiting.slice(0, REVIEWED)) reviews.set(r.id, await checkinReview(s, r.id));
   return (

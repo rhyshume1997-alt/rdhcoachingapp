@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import pg from "pg";
 import { makePng } from "./helpers";
 
 /**
@@ -26,6 +27,9 @@ let secret = "";
 let invite = "";
 let rhys: Page;
 let phone: Page;
+
+/** a made-up Loom video: the right shape, never fetched (requests to loom.com are blocked below) */
+const LOOM_ID = "0123456789abcdef0123456789abcdef";
 
 const mobile = async (browser: Browser) => (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
 
@@ -202,6 +206,13 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   // their last 4 weeks sit beside the reply, worked out from what they logged
   await expect(rhys.getByRole("region", { name: "Sam's last 4 weeks" })).toContainText("Lifts gone up");
   await rhys.getByLabel("Reply").fill("Strong week, Sam. Keep it going.");
+  // a Loom link is checked as Rhys types
+  const loomBox = rhys.getByLabel("Loom video");
+  await loomBox.fill(`https://loom.com.evil.com/share/${LOOM_ID}`);
+  await expect(rhys.getByText("That's not a Loom share link.")).toBeVisible();
+  await expect(rhys.getByRole("button", { name: "Send reply" })).toBeDisabled();
+  await loomBox.fill(`https://www.loom.com/share/Week-1-check-in-${LOOM_ID}`);
+  await expect(rhys.getByText(/gets a tap-to-play video/)).toBeVisible();
   await rhys.getByLabel("Add their numbers").check();
   if (hasPhoto) {
     await rhys.getByLabel("Add photos").check();
@@ -224,6 +235,40 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   }
   await phone.goto("/app/check-in");
   await expect(phone.getByText("Check-ins on time: 1 of 1")).toBeVisible();
+  // the reply is marked as having a video in Rhys's history
+  await rhys.goto("/rhys/check-ins");
+  await expect(rhys.getByRole("region", { name: "Replied" }).locator("summary").getByText("Video", { exact: true })).toBeVisible();
+});
+
+test("Sam sees Rhys's video, and nothing loads from Loom until Sam taps it", async () => {
+  test.skip(!phone);
+  const loomRequests: string[] = [];
+  const seen = (r: { url(): string }) => { if (/(^|\.)loom\.com$/.test(new URL(r.url()).hostname)) loomRequests.push(r.url()); };
+  phone.on("request", seen);
+  // never depend on loom.com: anything for it is stopped here, after it's been counted
+  await phone.route(/^https:\/\/([^/]+\.)?loom\.com\//, (route) => route.abort());
+  try {
+    await phone.goto("/app");
+    const note = phone.getByRole("region", { name: "Rhys's reply" });
+    const video = note.getByRole("region", { name: "Rhys's video" });
+    await expect(video.getByText("Rhys sent you a video")).toBeVisible();
+    await expect(video.locator("iframe")).toHaveCount(0);
+    await expect(video.getByRole("link", { name: "Open in Loom" })).toHaveAttribute("href", `https://www.loom.com/share/${LOOM_ID}`);
+    await phone.waitForLoadState("networkidle");
+    expect(loomRequests).toEqual([]);
+    await video.getByRole("button", { name: "Play Rhys's video" }).click();
+    const frame = video.locator("iframe");
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute("src", new RegExp(`^https://www\\.loom\\.com/embed/${LOOM_ID}\\?`));
+    await expect.poll(() => loomRequests.length).toBeGreaterThan(0);
+    // and on the check-in page too
+    await phone.goto("/app/check-in");
+    await expect(phone.getByText("Rhys sent you a video")).toBeVisible();
+    await expect(phone.locator("iframe")).toHaveCount(0);
+  } finally {
+    phone.off("request", seen);
+    await phone.unroute(/^https:\/\/([^/]+\.)?loom\.com\//);
+  }
 });
 
 test("Rhys sends an announcement with a PDF and a win; Sam reads them", async () => {
@@ -563,4 +608,66 @@ test("Rhys brings clients across from another app's spreadsheet; nobody's emaile
   await expect(rhys.getByRole("link", { name: /Kit Lane/ })).toBeVisible();
   await expect(rhys.getByRole("link", { name: /Mo Reyes/ })).toHaveCount(0);
   await rhys.goto(back);
+});
+
+test("Rhys archives a client; they're on Past clients with a hello ready, and Rhys can note it or hide them", async () => {
+  test.skip(!rhys);
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /Kit Lane/ }).click();
+  rhys.once("dialog", (d) => void d.accept());
+  await rhys.getByLabel("Status").selectOption("archived");
+  await expect(rhys.getByText("Saved.")).toBeVisible();
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Past clients" })).toContainText("1 person you could say hello to");
+  await rhys.goto("/rhys/clients?past");
+  const list = rhys.getByRole("region", { name: "Past clients" });
+  await expect(list).toContainText("Kit Lane");
+  await expect(list).toContainText(/Archived .* · with you/);
+  const wa = list.getByRole("link", { name: "Message Kit Lane on WhatsApp" });
+  const href = (await wa.getAttribute("href"))!;
+  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+  expect(decodeURIComponent(href.split("text=")[1]!)).toMatch(/^Hi Kit, it's Rhys\. [^\d]*$/);
+  await list.getByRole("button", { name: "Mark as contacted" }).click();
+  await list.getByLabel("Note about getting in touch with Kit Lane").fill("Said maybe in January");
+  await list.getByRole("button", { name: "Save" }).click();
+  await expect(list).toContainText("Said maybe in January");
+  await list.getByRole("button", { name: "Not now" }).click();
+  await expect(list).not.toContainText("Kit Lane");
+});
+
+test("Today shows At risk and Patterns from real logs, and Rhys can say he's spoken to them", async () => {
+  // needs the database to set up weeks of history in one go
+  const url = process.env.LIVE_DATABASE_URL;
+  test.skip(!rhys || !url, "set LIVE_DATABASE_URL to run this");
+  const db = new pg.Client({ connectionString: url });
+  await db.connect();
+  try {
+    const sam = (await db.query("select id from client where preferred_name = 'Sam'")).rows[0].id as string;
+    // Sam's been with Rhys two months, hasn't opened the app for ten days, and walked less this month
+    await db.query("update client set started_on = current_date - 60, created_at = now() - interval '60 days', last_seen_at = now() - interval '10 days' where id = $1", [sam]);
+    await db.query("update client_invite set used_at = now() - interval '60 days' where client_id = $1 and used_at is not null", [sam]);
+    await db.query(`insert into body_metric (client_id, day, steps)
+      select $1, d::date, case when d >= current_date - 27 then 5000 else 9000 end
+        from generate_series(current_date - 50, current_date - 1, interval '1 day') d
+      on conflict (client_id, day) do update set steps = excluded.steps`, [sam]);
+  } finally {
+    await db.end();
+  }
+  await rhys.goto("/rhys");
+  const risk = rhys.getByRole("region", { name: "At risk" });
+  await expect(risk).toContainText("Sam");
+  await expect(risk).toContainText("Hasn't opened the app for 10 days.");
+  // Sam's patterns sit under the At risk row, not in a second list
+  await expect(risk).toContainText(/Steps are down \d+% on the 4 weeks before/);
+  await expect(rhys.getByRole("region", { name: "Patterns" })).toHaveCount(0);
+  const wa = risk.getByRole("link", { name: "Message Sam on WhatsApp" });
+  expect(await wa.getAttribute("href")).toBe(`https://wa.me/?text=${encodeURIComponent("Hi Sam, how's things?")}`);
+  await risk.getByRole("button", { name: "Spoke to Sam" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Sam's off At risk for 2 weeks." })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "At risk" })).toHaveCount(0);
+  // snoozed, so Sam's patterns show on their own; Got it hides one
+  const pats = rhys.getByRole("region", { name: "Patterns" });
+  await expect(pats).toContainText(/Steps are down/);
+  await pats.getByRole("button", { name: /^Got it: Steps are down/ }).click();
+  await expect(rhys.getByText(/Steps are down/)).toHaveCount(0);
 });
