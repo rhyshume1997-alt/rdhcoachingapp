@@ -5,7 +5,7 @@ import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
 import { DrawnCheck, Ring } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { duration, ease, game } from "@/lib/motion/tokens";
+import { duration, game, ui, curve } from "@/lib/motion/tokens";
 import { levelName, levelOf, type Badge } from "@/domain/engagement/game";
 import "./game.css";
 
@@ -110,8 +110,8 @@ export function PointsFlights({ flights, onLand }: { flights: Flight[]; onLand: 
         <motion.span
           key={f.id}
           className="gm-fly num"
-          initial={{ x: f.from.x, y: f.from.y, opacity: 0, scale: 0.8 }}
-          animate={{ x: [f.from.x, f.from.x, f.to.x], y: [f.from.y, f.from.y - 28, f.to.y], opacity: [0, 1, 1, 0.4], scale: [0.8, 1.15, 0.85] }}
+          initial={{ x: f.from.x, y: f.from.y, opacity: 0, scale: ui.enterScale }}
+          animate={{ x: [f.from.x, f.from.x, f.to.x], y: [f.from.y, f.from.y - 28, f.to.y], opacity: [0, 1, 1, 0.4], scale: [ui.enterScale, 1.1, 0.95] }}
           transition={{ duration: game.fly.duration, ease: game.fly.ease, times: [0, 0.3, 1] }}
           onAnimationComplete={() => onLand(f.id)}
         >
@@ -126,7 +126,7 @@ export function PointsFlights({ flights, onLand }: { flights: Flight[]; onLand: 
 export function HabitRing({ done, total, closedKey }: { done: number; total: number; closedKey: number }) {
   const full = total > 0 && done >= total;
   return (
-    <motion.div key={closedKey} className={`gm-ring${full ? " full" : ""}`} initial={closedKey ? { scale: 0.82 } : false} animate={{ scale: 1 }} transition={game.pop}>
+    <motion.div key={closedKey} className={`gm-ring${full ? " full" : ""}`} initial={closedKey ? { scale: ui.enterScale } : false} animate={{ scale: 1 }} transition={game.pop}>
       <Ring value={total ? done / total : 0} size={44} stroke={4}>
         {full ? <DrawnCheck done size={18} stroke={3} color="var(--accent-ink)" /> : <span className="num gm-ring-n">{done}/{total}</span>}
       </Ring>
@@ -213,7 +213,7 @@ export function useSeenBadges(owner: string) {
 export function Beat({ at, children, className }: { at: number; children: ReactNode; className?: string }) {
   const { reduced } = useFeedback();
   return (
-    <motion.div className={className} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? duration.instant : duration.base, ease: ease.out, delay: reduced ? 0 : at }}>
+    <motion.div className={className} initial={reduced ? { opacity: 0 } : { opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1 }} style={{ transformOrigin: "top center" }} transition={{ duration: reduced ? ui.micro : ui.popover, ease: curve.out, delay: reduced ? 0 : at }}>
       {children}
     </motion.div>
   );

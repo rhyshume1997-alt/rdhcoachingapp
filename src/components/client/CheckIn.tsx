@@ -8,7 +8,7 @@ import { I } from "./icons";
 import "./checkin.css";
 import { DrawnCheck, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { spring, ui } from "@/lib/motion/tokens";
 import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/offline/db";
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
 import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
@@ -217,7 +217,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       <ClientShell active="today" hideTabs>
         {proto}
         <div className="ci ci-done">
-          <motion.div className="ci-stamp" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
+          <motion.div className="ci-stamp" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
             <DrawnCheck done size={40} stroke={3.2} />
           </motion.div>
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
@@ -302,7 +302,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           <div className="ci-extras">
             <AnimatePresence initial={false}>
               {c.media.filter((m) => m.slot === "extra").map((m) => (
-                <motion.div key={m.id} className="ci-extra" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={spring.snap}>
+                <motion.div key={m.id} className="ci-extra" layout initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={spring.snap}>
                   {urls[m.id] && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={urls[m.id]} alt={m.caption || "Attached image"} />

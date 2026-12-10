@@ -8,7 +8,7 @@ import { I } from "./icons";
 import "./workout.css";
 import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { spring, tween, ui } from "@/lib/motion/tokens";
 import { destroyOfflineDB, openOfflineDB, type OfflineSession } from "@/lib/offline/db";
 import { completeSet, finishSession, resumeOrStartSession, uncompleteSet, upsertSet } from "@/lib/offline/workout-store";
 import { applyToBests, bestsFromHistory, detectRecords, headlineRecord, fmtKg } from "@/domain/training/records";
@@ -527,7 +527,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="dock">
         <AnimatePresence>
           {toast && (
-            <motion.div key={toast.key} className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 8, x: "-50%" }} transition={spring.snap}>
+            <motion.div key={toast.key} className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
               {toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>
@@ -669,7 +669,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps", buf: "" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
                   {v.reps}
                 </button>
-                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
+                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
                 <Pressable className="tick" size="small" feedback={null} aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
                   <DrawnCheck done={done} size={20} stroke={3} />
                 </Pressable>
@@ -730,9 +730,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           role="dialog"
           aria-label="Enter set values"
           initial={{ y: "100%", x: "-50%" }}
-          animate={{ y: 0, x: "-50%" }}
-          exit={{ y: "100%", x: "-50%" }}
-          transition={spring.snap}
+          animate={{ y: 0, x: "-50%", transition: tween.sheet.in }}
+          exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0.05, bottom: 0.7 }}
@@ -780,7 +779,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return (
       <>
         <motion.div className="scrim" key={`${key}-scrim`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-        <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}
+        <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
           <div className="grab" />
           <div className="info">{children}</div>
@@ -889,7 +888,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return (
       <>
         <motion.div className="scrim" key="iscrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfo(null)} />
-        <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}
+        <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) setInfo(null); }}>
           <div className="grab" />
           <div className="info">
@@ -1046,7 +1045,7 @@ function loadingNote(ref: LibraryExercise) {
 
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} whileTap={{ scale: 0.93, backgroundColor: "var(--raise-3)" }} transition={spring.press} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <motion.button className={`key ${className}`} whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
     </motion.button>
   );

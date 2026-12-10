@@ -115,3 +115,20 @@
 .fd-item .sw{min-height:44px}
 /* one field label, everywhere in the client app */
 .app .st-field,.app .st-field>span,.app .xx-f>span,.app .xx-fl{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted-2)}
+
+/* ---------- motion and type, after Emil Kowalski (numbers come from tokens.ts as --ui-* on .app) ---------- */
+/* a press is felt within a frame: 0.97, ease-out, ~120ms. Only transform moves. */
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn){transition:transform var(--ui-micro) var(--ui-ease-out)}
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn):active{transform:scale(var(--ui-press))}
+.app .ui-row:active{background:none}
+/* tabs switch with no motion at all: they're used all day */
+.app .tab{transition:none}
+/* numbers that change or line up never shift sideways */
+.app :is(.day .mk,.week-cap,.hero-facts .v,.facts .v,.habit .hv,.ui-row-s,.lv-tab td,.rm-qt input,.xx-big,.xx-step input,.bk-dn,.bk-slot .num,.gl-pct .n,.gl-steps,.gl-ticks,.fd-check .v){font-variant-numeric:tabular-nums}
+/* uppercase labels get a little more air */
+.app .tab{letter-spacing:.08em}
+/* reading text stays under ~65 characters a line */
+.app :is(p,.ui-lede,.empty p,.paper-note p){max-width:65ch}
+/* a 44px hit area without a 44px blob: the avatar's visual stays small, the target doesn't */
+.app .avatar{position:relative;width:34px;height:34px;margin:5px}
+.app .avatar::before{content:"";position:absolute;inset:-5px}

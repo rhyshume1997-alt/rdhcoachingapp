@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { I } from "./icons";
+import { uiCssVars } from "@/lib/motion/tokens";
 import "./client.css";
 
 const tabs = [
@@ -24,7 +25,7 @@ const liveTabs = [
 
 export function ClientShell({ active, children, hideTabs = false, live = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean; live?: boolean }) {
   return (
-    <div className="app" style={hideTabs ? { paddingBottom: 0 } : undefined}>
+    <div className="app" style={hideTabs ? { ...uiCssVars, paddingBottom: 0 } : uiCssVars}>
       {children}
       {!hideTabs && (
         <nav className="tabbar" aria-label="Main">

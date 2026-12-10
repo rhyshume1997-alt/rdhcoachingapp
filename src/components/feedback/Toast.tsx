@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import "./toast.css";
 
 /**
@@ -39,10 +39,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={msg.id}
               className="toast"
               role="status"
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={spring.snap}
+              style={{ transformOrigin: "top center" }}
+              initial={{ opacity: 0, scale: ui.enterScale, y: -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0, transition: tween.toast.in }}
+              exit={{ opacity: 0, scale: ui.enterScale, transition: tween.toast.out }}
             >
               <button type="button" className="toast-main" onClick={() => setMsg(null)}>
                 <span className="toast-tick" aria-hidden>✓</span>

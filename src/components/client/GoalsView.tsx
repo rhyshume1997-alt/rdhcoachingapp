@@ -9,7 +9,7 @@ import "./extras.css";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import { goalProblems, liftAnalogy, mapConsistencyGoal, mapEventGoal, mapLiftGoal, type ClientGoal, type GoalKind, type PhaseSpan } from "@/domain/engagement/goals";
 import { strengthSinceStart, type LiftHistory } from "@/domain/engagement/progress";
 import { goalSteps } from "@/domain/engagement/motivation";
@@ -81,11 +81,11 @@ export function GoalsView({ today, rhys, mine, lifts, plannedPerWeek, phases, hy
         {mine.length === 0 && <Empty>Nothing of your own yet. Suggest one below and Rhys will agree it with you.</Empty>}
         <AnimatePresence initial={false}>
           {adding ? (
-            <motion.div key="f" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.snap} style={{ marginTop: 12 }}>
+            <motion.div key="f" initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, transition: tween.popover.out }} style={{ marginTop: 12, transformOrigin: "top center" }}>
               <AddGoal onPropose={onPropose} onDone={() => setAdding(false)} />
             </motion.div>
           ) : (
-            <motion.div key="b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginTop: 12 }}>
+            <motion.div key="b" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.micro.in }} style={{ marginTop: 12 }}>
               <button className="btn btn-line" style={{ width: "100%" }} onClick={() => setAdding(true)}>Add a goal</button>
             </motion.div>
           )}

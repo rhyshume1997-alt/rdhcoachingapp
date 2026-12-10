@@ -10,7 +10,7 @@ import "./onboarding.css";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import { addDays, canCancel, dayLabel, endOf, icsFor, slotsForDay, type Booking, type BookingSetup, type Now, type SessionType, type Slot } from "@/domain/coaching/booking";
 
 const DAYS = 14;
@@ -172,7 +172,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
         )}
         <AnimatePresence>
           {slot && (
-            <motion.div className="bk-confirm" ref={showConfirm} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.snap}>
+            <motion.div className="bk-confirm" ref={showConfirm} style={{ transformOrigin: "top center" }} initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, scale: ui.enterScale, transition: tween.popover.out }}>
               <div className="rm-ol">{type.name}</div>
               <div className="t-s muted">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}, {slot}–{slots.find((x) => x.start === slot)?.end} · {type.where}</div>
               {error && <p className="bk-err" role="alert">{error}</p>}

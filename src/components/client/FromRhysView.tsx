@@ -8,7 +8,7 @@ import "./from-rhys.css";
 import { ClientShell } from "./ClientShell";
 import { I } from "./icons";
 import { Pressable } from "@/components/motion/primitives";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import { fmtBytes, type Announcement, type CoachFile, type Win } from "@/domain/coaching/broadcasts";
 
 export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -74,7 +74,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
                     </Pressable>
                     <AnimatePresence initial={false}>
                       {isOpen && (
-                        <motion.div className="fr-ann-body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring.snap}>
+                        <motion.div className="fr-ann-body" style={{ transformOrigin: "top center" }} initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, transition: tween.popover.out }}>
                           <div className="fr-paper">
                             {a.body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
                             <div className="fr-sign">Rhys</div>
