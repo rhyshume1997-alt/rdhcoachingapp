@@ -1,5 +1,6 @@
 "use client";
 
+import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
 import { useCallback, useOptimistic, useRef, useState, useTransition } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
@@ -20,7 +21,7 @@ const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.protei
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string }) {
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -167,6 +168,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner }: { t: To
             <LevelBar ref={bar} points={points} href="/app/badges" onLevelUp={levelUp}
               extra={fresh > 0 ? <span className="gm-chip">{fresh} new {fresh === 1 ? "badge" : "badges"}</span> : null} />
             <p className="t-xs dim" style={{ margin: "8px 0 0" }}>{g.today > 0 ? <><b className="num">{g.today}</b> points today. </> : null}Points for planned sessions, check-ins and habits. Never for doing extra.</p>
+            {wrapped && <WrappedLink name={wrapped} />}
           </section>
         </>
       )}

@@ -11,7 +11,7 @@ import {
   type DatedSet, type RecentRecords, type WeekFill, type WeekRecap,
 } from "@/domain/engagement/motivation";
 import type { Goal } from "@/domain/engagement/progress";
-import type { ExerciseRef } from "@/domain/training/types";
+import type { HookRef } from "@/domain/engagement/hooks";
 
 /**
  * The client's motivation moments, worked out fresh from their own rows each time (asUser, so RLS
@@ -31,8 +31,12 @@ export async function startedOn(c: Tx, clientId: string): Promise<string | null>
   return (await one<{ d: string | null }>(c, "select to_char(started_on, 'YYYY-MM-DD') d from client where id = $1", [clientId]))?.d ?? null;
 }
 
-export async function refs(who: Who, c: Tx): Promise<Record<string, ExerciseRef>> {
-  return Object.fromEntries((await listExercises(who, c)).map((e) => [e.id, { id: e.id, name: e.name, loading: e.loading, bodyweightFraction: e.bodyweightFraction, countBothSides: e.countBothSides }]));
+/** The library as the engagement maths needs it, with each lift's increment and kit (for "next time" and plate talk). */
+export async function refs(who: Who, c: Tx): Promise<Record<string, HookRef>> {
+  return Object.fromEntries((await listExercises(who, c)).map((e) => [e.id, {
+    id: e.id, name: e.name, loading: e.loading, bodyweightFraction: e.bodyweightFraction, countBothSides: e.countBothSides,
+    incrementKg: e.incrementKg, equipment: e.equipment,
+  }]));
 }
 
 /** Completed working sets, oldest first, dated in London time. */
@@ -109,7 +113,7 @@ export interface FinishContext {
   startedOn: string | null;
   /** completed working sets before this session, oldest first */
   history: DatedSet[];
-  refs: Record<string, ExerciseRef>;
+  refs: Record<string, HookRef>;
   goals: Goal[];
   phase: { title: string; startsOn: string; weeks: number } | null;
   planned: number;

@@ -1161,6 +1161,53 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(gb.level.points).toBeLessThan(g.level.points);
   });
 
+  it("works out then vs now, plate talk and last month's Wrapped from Alex's own sets, and Bo gets none of it", async () => {
+    const hk = await import("../live/hooks");
+    const { londonDate } = await import("../env");
+    const { lastMonth } = await import("@/domain/engagement/hooks");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const today = londonDate();
+    const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const lm = lastMonth(today);
+    const inLast = new Date(Date.parse(`${lm.from}T12:00:00Z`) + 9 * 86_400_000).toISOString().slice(0, 10);
+    // a barbell lift Alex hasn't done yet, so nothing else gets mixed in
+    const used = new Set((await client.getWorkoutData(wa, ids.templateA!))!.workout.exercises.map((e) => e.ref.id));
+    const bar = (await coach.listExercises(rhys)).find((e) => !e.archived && !used.has(e.id) && e.loading === "bilateral_total" && /barbell|squat rack/i.test(`${e.equipment} ${e.name}`))!;
+    expect(bar).toBeTruthy();
+    const at = (d: string) => `${d}T10:00:00.000Z`;
+    const log = async (d: string, loadKg: number) => {
+      const sid = crypto.uuid();
+      const snap = {
+        id: sid, workoutId: ids.templateA!, prescriptionVersion: 2, title: "Lower", status: "finished" as const, startedAt: at(d), finishedAt: at(d), notes: "", rev: 1,
+        sets: [0, 1].map((i) => ({ id: `${bar.id}#${i}`, exerciseId: bar.id, setIndex: i, type: "straight" as const, loadKg, reps: 8, rir: 2, completedAt: at(d) })),
+      };
+      expect(await client.applyOp(wa, op("session.finish", sid), snap)).toBe("applied");
+    };
+    // Alex joined this month, so there's no last month to wrap yet
+    expect(await hk.myWrapped(wa)).toBeNull();
+    await db.asUser(rhys, (c) => c.query("update client set started_on = $1 where id = $2", [day(-120), ids.a]));
+    await log(day(-84), 60);
+    await log(inLast, 80);
+    await log(day(-2), 100);
+
+    const h = await hk.myProgressHooks(wa);
+    const tn = h.thenNow.find((x) => x.exerciseId === bar.id);
+    expect(tn).toMatchObject({ then: { loadKg: 60, reps: 8 }, now: { loadKg: 100, reps: 8 } });
+    expect(h.plates.find((p) => p.exerciseId === bar.id)?.text).toBe(`That's a 20kg plate each side on ${bar.name} since you started.`);
+    const w = await hk.myWrapped(wa);
+    expect(w?.month).toBe(lm.month);
+    expect(w?.cards.map((c) => c.kind)).toContain("prs");
+    expect(JSON.stringify(w)).not.toMatch(/volume|bodyweight|kcal/i);
+
+    // Bo sees none of Alex's lifts: everything is read through RLS as Bo
+    const hb = await hk.myProgressHooks(wb);
+    expect(hb.thenNow.some((x) => x.exerciseId === bar.id)).toBe(false);
+    expect(hb.plates.some((x) => x.exerciseId === bar.id)).toBe(false);
+    expect(JSON.stringify(await hk.myWrapped(wb))).not.toContain(bar.name);
+    await db.asUser(rhys, (c) => c.query("update client set started_on = current_date where id = $1", [ids.a]));
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

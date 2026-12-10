@@ -177,6 +177,8 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.getByRole("region", { name: "Points" })).toContainText("+10");
   await expect(phone.getByRole("region", { name: "Points" })).toContainText("A planned session done: +10.");
   await expect(phone.getByRole("button", { name: "New badge. Tap to turn it over" }).first()).toBeVisible();
+  // the next target comes from Rhys's rep range and the weight Sam just lifted, never made up
+  await expect(phone.getByRole("region", { name: "Next time" })).toContainText(/Next session: \d+(\.\d+)?kg × \d+ on Incline Barbell Press/);
   await phone.getByRole("link", { name: "Back to today" }).click();
   await expect(phone).toHaveURL(/\/app$/);
   // once the finish has synced, Today says so
@@ -355,6 +357,19 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("region", { name: "Your level" })).toContainText(/Level \d/);
   await expect(phone.getByText(/sessions? logged/)).toBeVisible();
   await expect(phone.getByRole("region", { name: "Personal records" })).toBeVisible();
+  // a PR can go out as a story image: just the lift, weight and reps
+  const share = phone.getByRole("button", { name: /^Share your .+ PR$/ }).first();
+  if (await share.count()) {
+    await share.click();
+    const sheet = phone.getByRole("dialog", { name: "Share your PR" });
+    await expect(sheet.getByRole("img", { name: / PR, / })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Share" })).toBeEnabled();
+    await sheet.getByRole("button", { name: "Not now" }).click();
+    await expect(sheet).toBeHidden();
+  }
+  // Sam started this month, so there's no last month to wrap yet
+  await phone.goto("/app/wrapped");
+  await expect(phone).toHaveURL(/\/app\/progress$/);
   await phone.getByRole("link", { name: /Your goals/ }).click();
   await expect(phone.getByRole("heading", { name: "Where you're heading" })).toBeVisible();
   await phone.getByRole("button", { name: "Add a goal" }).click();
