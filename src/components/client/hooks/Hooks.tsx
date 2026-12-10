@@ -77,7 +77,7 @@ export function NextTime({ targets }: { targets: NextTarget[] }) {
   if (!targets.length) return null;
   return (
     <section className="hk-next" aria-label="Next time">
-      <div className="label accent">Next time</div>
+      <div className="label">Next time</div>
       {targets.map((t) => <p key={t.exerciseId} className="hk-next-line">{nextText(t)}</p>)}
       <p className="t-xs dim">From Rhys&apos;s rep range for it. It&apos;ll be ready in the workout.</p>
     </section>
@@ -126,7 +126,7 @@ export function WrappedLink({ name, href = "/app/wrapped" }: { name: string; hre
     <a href={href} className="hk-wrap-link" aria-label={`Your ${name}, wrapped`}>
       <span className="m">{name.slice(0, 3).toUpperCase()}</span>
       <span><span className="t" style={{ display: "block" }}>Your {name}, wrapped</span><span className="s">Last month from your logs, one card at a time</span></span>
-      <span aria-hidden>›</span>
+      <I.chevron />
     </a>
   );
 }

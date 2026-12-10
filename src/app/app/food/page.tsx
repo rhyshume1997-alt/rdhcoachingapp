@@ -1,10 +1,10 @@
 import { ClientShell } from "@/components/client/ClientShell";
+import { Empty, List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 import { FoodForm } from "@/components/live/LiveFood";
 import "@/components/client/onboarding.css";
 import { requireClient } from "@/server/auth";
 import { foodWeek, getToday } from "@/server/live/client";
 import { hasMealPlan } from "@/server/live/meals";
-import Link from "next/link";
 
 export const metadata = { title: "Food" };
 const kcal = (p: number, c: number, f: number) => p * 4 + c * 4 + f * 9;
@@ -15,10 +15,10 @@ export default async function Page() {
   const [t, week, plan] = await Promise.all([getToday(who), foodWeek(who), hasMealPlan(who)]);
   return (
     <ClientShell active="food" live>
-      <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Food</h1></header>
+      <PageHeader title="Food" />
       <section className="section" aria-label="Your targets">
         <div className="sec-head"><span className="label">Rhys&apos;s targets</span></div>
-        {!t.targets ? <p className="lv-empty">Rhys hasn&apos;t set your targets yet.</p> : (
+        {!t.targets ? <Empty>Rhys hasn&apos;t set your targets yet. They&apos;ll show here once they&apos;re in.</Empty> : (
           <table className="lv-tab">
             <thead><tr><th></th><th className="r">kcal</th><th className="r">Protein</th><th className="r">Carbs</th><th className="r">Fat</th></tr></thead>
             <tbody>
@@ -31,11 +31,12 @@ export default async function Page() {
         )}
       </section>
       {plan && (
-        <section className="section" aria-label="Meal plan">
-          <Link href="/app/meals" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-            <div><div className="rt">Your meal plan</div><div className="rs">What Rhys has planned, with swaps that keep the numbers</div></div><span aria-hidden>›</span>
-          </Link>
-        </section>
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Meal plan">
+            <List><ListRow href="/app/meals" title="Your meal plan" sub="Rhys's plan, with swaps" /></List>
+          </section>
+        </>
       )}
       <div className="sec-gap" />
       <section className="section" aria-label="Log today">
@@ -46,7 +47,7 @@ export default async function Page() {
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
         <div className="sec-head"><span className="label">Last 7 days</span></div>
-        {week.length === 0 ? <p className="lv-empty">Nothing logged yet.</p> : (
+        {week.length === 0 ? <Empty>Nothing logged yet. Save today&apos;s totals above and the week builds up here.</Empty> : (
           <table className="lv-tab">
             <thead><tr><th>Day</th><th className="r">Protein</th><th className="r">Carbs</th><th className="r">Fat</th></tr></thead>
             <tbody>{week.map((d) => <tr key={d.day}><td>{new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })}</td><td className="r">{d.proteinG ?? "–"}</td><td className="r">{d.carbsG ?? "–"}</td><td className="r">{d.fatG ?? "–"}</td></tr>)}</tbody>

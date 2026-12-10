@@ -1,12 +1,11 @@
 "use client";
 
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import { GoalChart } from "./GoalChart";
 import "./extras.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
@@ -67,27 +66,19 @@ export function GoalsView({ today, rhys, mine, lifts, plannedPerWeek, phases, hy
     <GoalsCtx.Provider value={{ today, lifts, plannedPerWeek, phases }}>
     <ClientShell active="progress" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 14 }}>
-        <div className="label accent">Goals</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Where you&apos;re heading</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you.</p>
-      </section>
+      <PageHeader back={backTo("progress", !!live)} eyebrow="Goals" title="Where you're heading" lede="Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you." />
 
       <section className="section" aria-label="Rhys's targets">
         <div className="sec-head"><span className="label">From Rhys</span></div>
         {rhys.map((g) => <GoalCard key={g.id} g={g} />)}
-        {rhys.length === 0 && <p className="fr-empty">Rhys hasn&apos;t set you a target yet.</p>}
+        {rhys.length === 0 && <Empty>Rhys hasn&apos;t set you a target yet. When there is one, you&apos;ll see the route to it here.</Empty>}
       </section>
 
       <div className="sec-gap" />
       <section className="section" aria-label="Your goals">
         <div className="sec-head"><span className="label">Yours</span></div>
         {mine.map((g) => <GoalCard key={g.id} g={g} onRemove={g.status === "proposed" ? async () => { const err = await onWithdraw(g); toast({ title: err ?? "Taken back" }); } : undefined} />)}
-        {mine.length === 0 && <p className="fr-empty">Nothing of your own yet.</p>}
+        {mine.length === 0 && <Empty>Nothing of your own yet. Suggest one below and Rhys will agree it with you.</Empty>}
         <AnimatePresence initial={false}>
           {adding ? (
             <motion.div key="f" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.snap} style={{ marginTop: 12 }}>
@@ -145,7 +136,7 @@ function LiftBody({ g }: { g: ClientGoal }) {
   return (
     <>
       <div className="gl-pct">
-        <span className="n num">{m.hit ? "Done" : `${pct}%`}</span>
+        <span className={`n num${m.hit || pct >= 90 ? " near" : ""}`}>{m.hit ? "Done" : `${pct}%`}</span>
         <span className="k">{m.hit ? "You've hit it. Rhys will set the next one." : "of the way there from where you started"}</span>
       </div>
       {!m.hit && <ProgressBar value={m.journey} max={1} label={`${g.title}: ${pct}% of the way`} />}

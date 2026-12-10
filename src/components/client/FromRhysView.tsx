@@ -1,13 +1,12 @@
 "use client";
 
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import "./extras.css";
 import "./from-rhys.css";
 import { ClientShell } from "./ClientShell";
 import { I } from "./icons";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { spring } from "@/lib/motion/tokens";
 import { fmtBytes, type Announcement, type CoachFile, type Win } from "@/domain/coaching/broadcasts";
@@ -50,22 +49,14 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
   return (
     <ClientShell active={live ? "today" : "coach"} live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-
-      <section className="section fr-head">
-        <div className="label accent">Your coach</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>From Rhys</h1>
-      </section>
+      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Your coach" title="From Rhys" />
       {extra}
 
       {!hydrated ? <div style={{ minHeight: 400 }} /> : (
         <>
           <section className="section" aria-label="Announcements">
             <div className="sec-head"><span className="label">Announcements</span></div>
-            {announcements.length === 0 && <p className="fr-empty">Nothing yet. When Rhys sends something out it lands here.</p>}
+            {announcements.length === 0 && <Empty>Nothing yet. When Rhys sends something out, it lands here.</Empty>}
             <ul className="fr-anns">
               {announcements.map((a) => {
                 const isOpen = open === a.id;
@@ -102,7 +93,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
           <section className="section" aria-label="Wins from Rhys">
             <div className="sec-head"><span className="label">Things Rhys noticed</span></div>
             {wins.length === 0 ? (
-              <p className="fr-empty">When you hit something worth shouting about, Rhys will tell you here.</p>
+              <Empty>When you hit something worth shouting about, Rhys will tell you here.</Empty>
             ) : (
               <div className="fr-wins">
                 {wins.map((w) => (
@@ -121,7 +112,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
           <div className="sec-gap" />
           <section className="section" aria-label="Files">
             <div className="sec-head"><span className="label">Files</span><span className="t-xs dim">{files.length} PDF{files.length === 1 ? "" : "s"}</span></div>
-            {files.length === 0 ? <p className="fr-empty">No files yet.</p> : (
+            {files.length === 0 ? <Empty>No files yet. Plans and guides Rhys sends you will be here to open any time.</Empty> : (
               <div className="fr-files">{files.map((f) => <FileRow key={f.id} f={f} open={openFile} sizeOf={sizeOf} />)}</div>
             )}
           </section>

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ClientShell } from "@/components/client/ClientShell";
 import { requireClient } from "@/server/auth";
-import { recentSessions, workoutsFor } from "@/server/live/client";
+import { recentSessions, trainList } from "@/server/live/client";
+import { Empty, List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 
 export const metadata = { title: "Train" };
 const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -9,40 +9,46 @@ const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [workouts, recent] = await Promise.all([workoutsFor(who), recentSessions(who, 12)]);
+  const [{ workouts, nextId, activeTemplateId }, recent] = await Promise.all([trainList(who), recentSessions(who, 12)]);
   return (
     <ClientShell active="train" live>
-      <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Train</h1></header>
+      <PageHeader title="Train" />
       <section className="section" aria-label="Your workouts">
         <div className="sec-head"><span className="label">Your programme</span></div>
-        <div className="lv-list">
-          {workouts.length === 0 && <p className="lv-empty">Rhys hasn&apos;t published your programme yet.</p>}
-          {workouts.map((w) => (
-            <Link key={w.id} href={`/app/workout/${w.id}`} className="row" style={{ textDecoration: "none" }}>
-              <span><span className="rt" style={{ display: "block" }}>{w.title}</span><span className="rs" style={{ display: "block" }}>{w.subtitle ? `${w.subtitle} · ` : ""}{w.exercises} exercises</span></span>
-              <span className="t-xs muted">Start</span>
-            </Link>
-          ))}
-        </div>
+        {workouts.length === 0 ? <Empty>Rhys hasn&apos;t published your programme yet. It&apos;ll show up here as soon as it&apos;s ready.</Empty> : (
+          <List>
+            {workouts.map((w) => {
+              const going = w.id === activeTemplateId;
+              return (
+                <ListRow key={w.id} href={`/app/workout/${w.id}`}
+                  eyebrow={going ? "In progress" : w.id === nextId && !activeTemplateId ? "Next" : undefined}
+                  title={w.title}
+                  sub={`${w.subtitle ? `${w.subtitle} · ` : ""}${w.exercises} exercises`}
+                  trailing={going ? <span className="ui-go">Carry on</span> : "Start"} />
+              );
+            })}
+          </List>
+        )}
       </section>
       <div className="sec-gap" />
       <section className="section" aria-label="Extras">
-        <Link href="/app/cardio" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-          <div><div className="rt">Log cardio</div><div className="rs">A walk, a run, a class. Anything outside your plan</div></div><span aria-hidden>›</span>
-        </Link>
+        <List><ListRow href="/app/cardio" title="Log cardio" sub="A walk, a run, a class. Anything outside your plan" /></List>
       </section>
       <div className="sec-gap" />
       <section className="section" aria-label="Recent sessions">
         <div className="sec-head"><span className="label">Recent</span></div>
-        <div className="lv-list">
-          {recent.length === 0 && <p className="lv-empty">Nothing logged yet. Your sessions show up here.</p>}
-          {recent.map((r) => (
-            <div key={r.id} className="row">
-              <span><span className="rt" style={{ display: "block" }}>{r.title}</span><span className="rs" style={{ display: "block" }}>{fmt(r.date)}{r.status === "active" ? " · in progress" : ""}</span></span>
-              <span className="t-xs muted num">{r.sets} sets</span>
-            </div>
-          ))}
-        </div>
+        {recent.length === 0 ? <Empty>Nothing logged yet. Start a workout above and it shows up here.</Empty> : (
+          <div className="ui-list">
+            {recent.map((r) => r.status === "active" && r.templateId ? (
+              <ListRow key={r.id} href={`/app/workout/${r.templateId}`} title={r.title} sub={`${fmt(r.date)} · in progress · ${r.sets} sets`} trailing={<span className="ui-go">Carry on</span>} />
+            ) : (
+              <div key={r.id} className="ui-row ui-row-static">
+                <span className="ui-row-text"><span className="ui-row-t">{r.title}</span><span className="ui-row-s">{fmt(r.date)}{r.status === "active" ? " · in progress" : ""}</span></span>
+                <span className="t-xs muted num">{r.sets} sets</span>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
       <div className="sec-gap" />
     </ClientShell>

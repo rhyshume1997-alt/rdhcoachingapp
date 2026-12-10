@@ -30,7 +30,7 @@ export function ClientShell({ active, children, hideTabs = false, live = false }
         <nav className="tabbar" aria-label="Main">
           {(live ? liveTabs : tabs).map((t) => (
             <Link key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} aria-current={t.id === active ? "page" : undefined}>
-              <t.icon />
+              <t.icon size={22} />
               {t.label}
             </Link>
           ))}

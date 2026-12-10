@@ -8,7 +8,7 @@
 .app-top .right{display:flex;align-items:center;gap:6px}
 .icon-btn{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-sm);color:var(--ink)}
 .icon-btn .dot{position:absolute;top:10px;right:10px;width:8px;height:8px;background:var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
-.avatar{text-decoration:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--raise-2);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.avatar{text-decoration:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--raise-2);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
 
 .tabbar{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:430px;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
 .tab{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 0 10px;min-height:60px;color:var(--dim);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;position:relative;text-decoration:none}
@@ -18,7 +18,7 @@
 .section{padding:0 20px}
 .sec-gap{height:28px}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
-.sec-head a,.sec-head button{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
+.sec-head a,.sec-head button{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;margin:-14px -10px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
 
 /* phase strip */
 .phase{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:end;padding:6px 20px 18px}
@@ -78,7 +78,7 @@
 .paper-note .pl{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--paper-accent)}
 .paper-note p{margin:6px 0 10px;font-size:15.5px;line-height:1.5;font-weight:500}
 .paper-note .act{display:flex;gap:18px}
-.paper-note .act button{font-size:13.5px;font-weight:700;color:var(--paper-ink);text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.paper-note .act button{font-size:13.5px;font-weight:700;color:var(--paper-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px}
 
 /* list rows */
 .row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--line-2);width:100%;text-align:left}
@@ -100,3 +100,18 @@
 .proto-bar a{display:block;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r-sm);color:var(--muted);text-decoration:none;background:var(--bg)}
 .proto-bar a[aria-current="true"]{border-color:var(--accent);color:var(--accent-ink)}
 @media (max-width:1100px){.proto-bar,.proto-reset{display:none}}
+
+/* ---------- client polish: shared controls, scoped to the client app ---------- */
+/* 44px floor for every tap target */
+.app .theme-btn{width:44px;height:44px}
+.app .seg button{min-height:44px}
+/* one selected style: accent wash, an accent-ink edge and a 2px accent base. Full fill is kept for "Yours" on the booking grid. */
+.app .seg button[aria-checked="true"],
+.app .fd-days button[aria-checked="true"]{background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent-ink),inset 0 -2px 0 var(--accent)}
+.app .fd-days button{min-height:44px}
+.rm-day.on{background:var(--accent-wash);border-color:var(--accent-ink);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.bk-acts .btn{min-height:44px}
+.fr-open.btn{min-height:44px}
+.fd-item .sw{min-height:44px}
+/* one field label, everywhere in the client app */
+.app .st-field,.app .st-field>span,.app .xx-f>span,.app .xx-fl{font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted-2)}

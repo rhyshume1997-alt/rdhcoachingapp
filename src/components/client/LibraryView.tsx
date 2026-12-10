@@ -1,5 +1,6 @@
 "use client";
 
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import { DemoPlayer } from "./DemoPlayer";
@@ -7,8 +8,6 @@ import { I } from "./icons";
 import "./extras.css";
 import "./workout.css";
 import "./from-rhys.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { CATEGORIES, searchContent, type Category, type ContentItem } from "@/domain/content/library";
 
@@ -34,15 +33,7 @@ export function LibraryView({ items: mine, hydrated, live = false, protoBar }: L
   return (
     <ClientShell active={live ? "today" : "coach"} live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 14 }}>
-        <div className="label accent">Library</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>From Rhys&apos;s shelf</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Short guides and videos. Picked for where you&apos;re at.</p>
-      </section>
+      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Library" title="From Rhys's shelf" lede="Short guides and videos. Picked for where you're at." />
       <section className="section" aria-label="Find" style={{ paddingBottom: 16 }}>
         <label className="xx-f"><span>Search</span><input type="search" value={q} placeholder="Like 'eating out'" onChange={(e) => setQ(e.target.value)} /></label>
         <div className="xx-chips" role="radiogroup" aria-label="Category" style={{ marginTop: 12 }}>
@@ -51,7 +42,7 @@ export function LibraryView({ items: mine, hydrated, live = false, protoBar }: L
         </div>
       </section>
       <section className="section" aria-label="Items">
-        {!hydrated ? null : mine.length === 0 ? <p className="fr-empty">Nothing here yet. Rhys adds guides and videos over time.</p> : shown.length === 0 ? <p className="fr-empty">Nothing matches that.</p> : (
+        {!hydrated ? null : mine.length === 0 ? <Empty>Nothing here yet. Rhys adds guides and videos over time, and they&apos;ll show up here.</Empty> : shown.length === 0 ? <Empty>Nothing matches that. Try another word, or pick All.</Empty> : (
           <ul className="xx-list">
             {shown.map((i) => (
               <li key={i.id} style={{ display: "block" }}>

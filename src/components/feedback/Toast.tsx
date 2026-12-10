@@ -10,7 +10,12 @@ import "./toast.css";
  * and what happens next, in one line each. It never blocks: tap through it, or tap it to close.
  * Haptics stay with the button that caused it (useFeedback inside the gesture).
  */
-export interface ToastMsg { title: string; body?: string }
+export interface ToastMsg {
+  title: string;
+  body?: string;
+  /** one optional action, e.g. Undo. The toast stays a little longer when it has one. */
+  action?: { label: string; onClick: () => void };
+}
 
 const Ctx = createContext<(t: ToastMsg) => void>(() => {});
 export const useToast = () => useContext(Ctx);
@@ -22,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = Date.now();
     setMsg({ ...t, id });
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMsg((m) => (m?.id === id ? null : m)), 4000);
+    timer.current = setTimeout(() => setMsg((m) => (m?.id === id ? null : m)), t.action ? 6500 : 4000);
   }, []);
   return (
     <Ctx.Provider value={show}>
@@ -30,20 +35,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toast-wrap" aria-live="polite">
         <AnimatePresence>
           {msg && (
-            <motion.button
+            <motion.div
               key={msg.id}
-              type="button"
               className="toast"
               role="status"
-              onClick={() => setMsg(null)}
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={spring.snap}
             >
-              <span className="toast-tick" aria-hidden>✓</span>
-              <span><span className="toast-t">{msg.title}</span>{msg.body && <span className="toast-b">{msg.body}</span>}</span>
-            </motion.button>
+              <button type="button" className="toast-main" onClick={() => setMsg(null)}>
+                <span className="toast-tick" aria-hidden>✓</span>
+                <span><span className="toast-t">{msg.title}</span>{msg.body && <span className="toast-b">{msg.body}</span>}</span>
+              </button>
+              {msg.action && (
+                <button type="button" className="toast-act" onClick={() => { msg.action!.onClick(); setMsg(null); }}>{msg.action.label}</button>
+              )}
+            </motion.div>
           )}
         </AnimatePresence>
       </div>

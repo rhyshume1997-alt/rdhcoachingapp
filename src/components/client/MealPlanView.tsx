@@ -1,13 +1,13 @@
 "use client";
 
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ClientShell } from "./ClientShell";
 import "./plans.css";
 import "./workout.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
+import { useToast } from "@/components/feedback/Toast";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { compareToTarget, dayTotals, diffText, foodSwaps, itemMacros, mealTotals, roundMacros, swapKey, withSwaps, type Food, type MealItem, type MealPlanBody } from "@/domain/nutrition/meal-plans";
@@ -37,6 +37,8 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   const [dayType, setDayType] = useState(targets[0]?.id ?? "training");
   const [swapping, setSwapping] = useState<{ key: string; item: MealItem } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const toast = useToast();
   const target = targets.find((t) => t.id === dayType);
   const base = plan?.body.days.find((d) => d.dayType === dayType);
   const day = base ? withSwaps(base, mySwaps) : null;
@@ -47,13 +49,8 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   return (
     <ClientShell active="food" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
+      <PageHeader back={backTo("food", !!live)} eyebrow="Food" title="Your meal plan" />
       <section className="section">
-        <div className="label accent">Food</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 14px" }}>Your meal plan</h1>
         <div className="fd-days" role="radiogroup" aria-label="Day">
           {targets.map((t) => (
             <button key={t.id} role="radio" aria-checked={dayType === t.id} onClick={() => { setDayType(t.id); emit("selection"); }}>{t.label}</button>
@@ -62,7 +59,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
       </section>
 
       {!hydrated ? <div style={{ minHeight: 480 }} /> : !plan || !day ? (
-        <section className="section"><p className="fr-empty" style={{ marginTop: 14 }}>Rhys hasn&apos;t set a meal plan for you. Your numbers are on Today: hit those however suits you.</p></section>
+        <section className="section"><Empty>Rhys hasn&apos;t set a meal plan for you. Your numbers are on Today: hit those however suits you.</Empty></section>
       ) : (
         <>
           <section className="section" aria-label="Plan against your numbers">
@@ -112,7 +109,18 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
             {swapsToday > 0 && (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
                 <span className="t-xs muted">{swapsToday} swap{swapsToday === 1 ? "" : "s"} on {(target?.label ?? "this day").toLowerCase()}s. Rhys can see them.</span>
-                <button className="btn btn-ghost t-xs" onClick={async () => { emit("confirm"); for (const k of Object.keys(mySwaps).filter((x) => x.startsWith(`${dayType}:`))) await setSwap(k, null); }}>Back to Rhys&apos;s plan</button>
+                {resetting ? (
+                  <span className="xx-confirm">
+                    <button className="xx-link" onClick={() => setResetting(false)}>Keep them</button>
+                    <Pressable className="btn btn-line xx-yes" feedback={null} onClick={async () => {
+                      emit("confirm");
+                      setResetting(false);
+                      const n = swapsToday;
+                      for (const k of Object.keys(mySwaps).filter((x) => x.startsWith(`${dayType}:`))) await setSwap(k, null);
+                      toast({ title: "Back to Rhys's plan", body: `${n} swap${n === 1 ? "" : "s"} undone on ${(target?.label ?? "this day").toLowerCase()}s.` });
+                    }}>Undo {swapsToday === 1 ? "it" : `all ${swapsToday}`}</Pressable>
+                  </span>
+                ) : <button className="xx-link" onClick={() => setResetting(true)}>Back to Rhys&apos;s plan</button>}
               </div>
             )}
             <p className="fd-src">Numbers per 100g from {COFID_ATTRIBUTION} Anything marked &quot;label&quot; is from the packet.</p>

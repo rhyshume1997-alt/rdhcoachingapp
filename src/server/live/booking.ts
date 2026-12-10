@@ -1,4 +1,5 @@
 import "server-only";
+import { whatsAppLink } from "@/domain/business/billing";
 import { addDays, type Block, type Booking, type BookingSetup, type Hours, type Now, type SessionType } from "@/domain/coaching/booking";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
@@ -159,7 +160,8 @@ export async function myBookingNote(who: ClientWho, id: string): Promise<Booking
 
 /* ------------------------------ the client ------------------------------ */
 
-export interface MyBooking { setup: BookingSetup; now: Now; coachName: string }
+/** whatsapp: a wa.me link to message Rhys about moving a booking, only if Rhys has switched it on. */
+export interface MyBooking { setup: BookingSetup; now: Now; coachName: string; whatsapp: string | null }
 
 /**
  * What a client needs for the booking screen: the types open to them, Rhys's hours, their own
@@ -184,9 +186,12 @@ export async function myBooking(who: ClientWho, days = 14): Promise<MyBooking> {
         if (end > from) blocks.push({ id: `busy${i}_${k}`, date: d, from, to: end });
       }
     });
+    const wa = await one<{ whatsapp: string; name: string }>(c, `
+      select cc.whatsapp, me.preferred_name name from client me join coach_contact cc on cc.coach_id = me.coach_id
+       where me.id = $1 and cc.whatsapp_on and cc.whatsapp is not null`, [who.clientId]);
     return {
       setup: { types: types.filter((t) => open.some((o) => o.id === t.id)).map((t) => ({ ...t, tierIds: [] })), hours: await readHours(c), blocks, bookings: mine },
-      now, coachName: "Rhys",
+      now, coachName: "Rhys", whatsapp: wa ? whatsAppLink(wa.whatsapp, wa.name) : null,
     };
   });
 }

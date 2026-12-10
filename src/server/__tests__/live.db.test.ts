@@ -605,6 +605,15 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     if (b1.ok) expect((await bk.coachCancelBooking(rhys, b1.id)).ok).toBe(true);
     expect((await bk.myBooking(wb)).setup.bookings).toEqual([]);
     expect((await bk.loadDiary(rhys, d3)).setup.bookings).toEqual([]);
+
+    // a WhatsApp link for moving a booking, only once Rhys has switched it on, and only Rhys's own
+    expect((await bk.myBooking(wa)).whatsapp).toBeNull();
+    await db.asUser(rhys, (c) => c.query("insert into coach_contact (coach_id, whatsapp, whatsapp_on) values ($1, '447700900123', false)", [rhys.userId]));
+    expect((await bk.myBooking(wa)).whatsapp).toBeNull();
+    await db.asUser(rhys, (c) => c.query("update coach_contact set whatsapp_on = true where coach_id = $1", [rhys.userId]));
+    expect((await bk.myBooking(wa)).whatsapp).toBe(`https://wa.me/447700900123?text=${encodeURIComponent("Hi Rhys, it's Alex.")}`);
+    await expect(db.asUser(wa, (c) => c.query("update coach_contact set whatsapp = '447700900999'"))).resolves.toMatchObject({ rowCount: 0 });
+    await db.asUser(rhys, (c) => c.query("delete from coach_contact where coach_id = $1", [rhys.userId]));
   });
 
   it("keeps cardio to Rhys's number and goals to what Rhys agrees", async () => {

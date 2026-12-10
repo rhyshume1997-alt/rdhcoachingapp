@@ -62,6 +62,7 @@ export function Reminders() {
     <ClientShell active="today">
       <RemindersView
         top={<ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/coach/automations", label: "Rhys sets these →" }]} />}
+        back={{ href: "/client", label: "Today" }}
         today={DEMO_NOW.date} items={items} ready={ready} autos={autos} off={prefs.off} quiet={prefs.quiet}
         onToggle={(id, on) => { emit("selection"); setPrefs((p) => ({ ...p, off: on ? p.off.filter((x) => x !== id) : [...p.off, id] })); }}
         onQuiet={(q) => setPrefs((p) => ({ ...p, quiet: q }))}
