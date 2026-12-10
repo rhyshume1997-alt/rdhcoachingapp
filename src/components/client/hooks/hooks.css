@@ -59,3 +59,8 @@
 .hk-wr-nav.prev{left:0}
 .hk-wr-nav.next{right:0;width:70%}
 .hk-wr-end{display:flex;flex-direction:column;gap:10px;margin-top:24px;position:relative;z-index:2}
+
+/* numbers line up and don't shift as they change; Close gets a 44px target without growing */
+.hk-wr-big,.hk-wr-jump .a,.hk-wr-jump .b,.hk-wrap-link .m,.hk-nt .num{font-variant-numeric:tabular-nums}
+.hk-wr-close{position:relative}
+.hk-wr-close::before{content:"";position:absolute;inset:-6px -10px}

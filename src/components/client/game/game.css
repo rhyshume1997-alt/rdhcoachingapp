@@ -94,3 +94,6 @@
 
 @media (prefers-reduced-motion: reduce){.gm-flip{transition:none}}
 .gm-switches input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
+
+/* points, levels and counts never jitter sideways as they tick */
+.gm-lv-n,.gm-fly,.gm-gain-n,.gm-ring-n,.gm-pts,.gm-bar-n{font-variant-numeric:tabular-nums}

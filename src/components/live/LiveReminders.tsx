@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { RemindersView } from "@/components/client/RemindersView";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { useToast } from "@/components/feedback/Toast";
 import type { ClientAutomationId } from "@/domain/coaching/automations";
 import type { MyReminders } from "@/server/live/reminders";
 import { markRemindersReadAction, saveReminderPrefsAction } from "@/server/actions/client";
@@ -16,26 +17,28 @@ export function LiveReminders({ data, today }: { data: MyReminders; today: strin
   const [off, setOff] = useState<ClientAutomationId[]>(data.prefs.off);
   const [quiet, setQuiet] = useState(data.prefs.quiet);
   const [days, setDays] = useState<number[]>(data.prefs.trainingDays);
-  const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const toast = useToast();
+  const [failed, setFailed] = useState(false);
   const first = useRef(true);
   useEffect(() => { void markRemindersReadAction(); }, []);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    setSaved("saving");
     const t = setTimeout(async () => {
       const r = await saveReminderPrefsAction({ off, quiet, trainingDays: days });
-      setSaved(r.ok ? "saved" : "error");
+      setFailed(!r.ok);
+      if (r.ok) toast({ title: "Saved", body: "Your reminders are set." });
     }, 500);
     return () => clearTimeout(t);
-  }, [off, quiet, days]);
+  }, [off, quiet, days, toast]);
   const items = data.sent.map((r) => ({ key: r.id, title: r.title, body: r.body, sentAt: r.at, via: VIA[r.channel] }));
   return (
     <RemindersView
       today={today} items={items} ready autos={data.autos} off={off} quiet={quiet} listNote="Last 2 weeks"
       onToggle={(id, on) => { emit("selection"); setOff((xs) => (on ? xs.filter((x) => x !== id) : [...xs, id])); }}
-      onQuiet={setQuiet}
+      onQuiet={(q) => { emit("selection"); setQuiet(q); }}
       trainingDays={days} onTrainingDays={(d) => { emit("selection"); setDays(d); }}
-      status={<span className="t-xs dim" role="status">{saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : saved === "error" ? "Didn't save. Try again." : ""}</span>}
+      back={{ href: "/app", label: "Today" }}
+      status={failed ? <p className="lv-err" role="alert">That didn&apos;t save. Check your signal and change it again.</p> : null}
       phone={<PhonePush ready={data.pushReady} vapidKey={data.vapidKey} />}
     />
   );

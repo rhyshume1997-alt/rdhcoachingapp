@@ -415,3 +415,8 @@ export async function savePushSubscription(who: Who, sub: { endpoint: unknown; k
 export async function removePushSubscription(who: Who, endpoint: string): Promise<void> {
   await asUser(who, (c) => c.query("delete from push_subscription where endpoint = $1 and user_id = $2", [endpoint, who.userId]));
 }
+
+/** The days the client said they train (1 Monday to 7 Sunday), for marking rest days on Today. Empty if they haven't said. */
+export async function myTrainingDays(who: Me): Promise<number[]> {
+  return asUser(who, async (c) => (await readPrefs(c, who.clientId)).trainingDays);
+}

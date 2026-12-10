@@ -6,7 +6,7 @@ import { I } from "@/components/client/icons";
 import { useToast } from "@/components/feedback/Toast";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { renderPrCard, shareImage, type ShareCardData } from "@/components/client/share-card";
-import { spring } from "@/lib/motion/tokens";
+import { tween } from "@/lib/motion/tokens";
 import { nextText, nowText, setText, thenText, type NextTarget, type PlateTalk, type ThenNow } from "@/domain/engagement/hooks";
 import "./hooks.css";
 
@@ -55,9 +55,9 @@ function PrSheet({ data, onClose }: { data: ShareCardData; onClose: () => void }
     if (r !== "cancelled") onClose();
   };
   return (
-    <motion.div className="hk-sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div className="hk-sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.sheet.in }} exit={{ opacity: 0, transition: tween.sheet.out }} onClick={onClose}>
       <motion.div className="hk-sheet" role="dialog" aria-label="Share your PR" onClick={(e) => e.stopPropagation()}
-        initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={spring.snap}>
+        style={{ transformOrigin: "bottom center" }} initial={{ y: "100%" }} animate={{ y: 0, transition: tween.sheet.in }} exit={{ y: "100%", transition: tween.sheet.out }}>
         <div className="hk-sheet-prev">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {url ? <img src={url} alt={`${data.title} PR, ${data.prs?.[0]?.detail ?? ""}`} /> : <div className="hk-sheet-wait" aria-busy="true" />}
@@ -77,7 +77,7 @@ export function NextTime({ targets }: { targets: NextTarget[] }) {
   if (!targets.length) return null;
   return (
     <section className="hk-next" aria-label="Next time">
-      <div className="label accent">Next time</div>
+      <div className="label">Next time</div>
       {targets.map((t) => <p key={t.exerciseId} className="hk-next-line">{nextText(t)}</p>)}
       <p className="t-xs dim">From Rhys&apos;s rep range for it. It&apos;ll be ready in the workout.</p>
     </section>
@@ -126,7 +126,7 @@ export function WrappedLink({ name, href = "/app/wrapped" }: { name: string; hre
     <a href={href} className="hk-wrap-link" aria-label={`Your ${name}, wrapped`}>
       <span className="m">{name.slice(0, 3).toUpperCase()}</span>
       <span><span className="t" style={{ display: "block" }}>Your {name}, wrapped</span><span className="s">Last month from your logs, one card at a time</span></span>
-      <span aria-hidden>›</span>
+      <I.chevron />
     </a>
   );
 }

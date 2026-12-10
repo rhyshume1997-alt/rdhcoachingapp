@@ -55,6 +55,28 @@ export interface Today {
   foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null;
 }
 
+/** The workout after the last one finished, going round the programme in order. */
+async function nextWorkout(c: Tx, workouts: WorkoutSummary[]): Promise<WorkoutSummary | null> {
+  const last = await one<{ position: number | null; title: string }>(c, `
+    select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
+     where s.status = 'finished' order by s.started_at desc limit 1`);
+  return workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+}
+
+/** A session started in the last 18 hours and not finished: the one to carry on with. */
+async function activeSession(c: Tx) {
+  return one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
+}
+
+/** The Train tab: the programme, which workout is next, and which one is in progress. */
+export async function trainList(who: ClientWho) {
+  return asUser(who, async (c) => {
+    const workouts = await myWorkouts(c);
+    const [next, active] = [await nextWorkout(c, workouts), await activeSession(c)];
+    return { workouts, nextId: next?.id ?? null, activeTemplateId: active?.templateId ?? null };
+  });
+}
+
 export async function getToday(who: ClientWho): Promise<Today> {
   const today = londonDate();
   return asUser(who, async (c) => {
@@ -66,12 +88,9 @@ export async function getToday(who: ClientWho): Promise<Today> {
       return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null };
     }) : [];
     const workouts = await myWorkouts(c);
-    const last = await one<{ position: number | null; title: string }>(c, `
-      select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
-       where s.status = 'finished' order by s.started_at desc limit 1`);
-    const next = workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+    const next = await nextWorkout(c, workouts);
     const doneToday = await one<{ id: string; title: string }>(c, "select id, title_snapshot title from workout_session where status = 'finished' and (started_at at time zone 'Europe/London')::date = $1 order by started_at desc limit 1", [today]);
-    const active = await one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
+    const active = await activeSession(c);
     const monday = mondayOf(today);
     const trainedDays = new Set((await all<{ d: string }>(c, "select distinct to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session where status = 'finished' and started_at >= ($1::date - 1)", [monday])).map((r) => r.d));
     const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(monday, i); return { date: d, trained: trainedDays.has(d) }; });
@@ -381,8 +400,8 @@ export async function myProgress(who: ClientWho) {
 
 export const workoutsFor = (who: ClientWho) => asUser(who, myWorkouts);
 export async function recentSessions(who: ClientWho, limit = 10) {
-  return asUser(who, (c) => all<{ id: string; title: string; date: string; status: string; sets: number }>(c, `
-    select s.id, s.title_snapshot title, to_char(s.started_at at time zone 'Europe/London', 'YYYY-MM-DD') date, s.status::text status,
+  return asUser(who, (c) => all<{ id: string; title: string; date: string; status: string; sets: number; templateId: string | null }>(c, `
+    select s.id, s.title_snapshot title, s.workout_template_id "templateId", to_char(s.started_at at time zone 'Europe/London', 'YYYY-MM-DD') date, s.status::text status,
            (select count(*)::int from logged_set l where l.session_id = s.id and l.completed_at is not null) sets
       from workout_session s order by s.started_at desc limit $1`, [limit]));
 }

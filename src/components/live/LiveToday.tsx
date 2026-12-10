@@ -7,7 +7,7 @@ import { ClientShell } from "@/components/client/ClientShell";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { Empty, List, ListRow } from "@/components/client/ui/Ui";
 import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
 import type { Motivation } from "@/server/live/motivation";
@@ -21,7 +21,7 @@ const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.protei
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null }) {
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [] }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[] }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -66,20 +66,19 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }
     <ClientShell active="today" live>
       <header className="app-top">
         <Wordmark height={22} />
-        <div className="right" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <ThemeToggle compact />
+        <div className="right">
           <Link href="/app/reminders" className="icon-btn" aria-label={unread ? `Reminders, ${unread} new` : "Reminders"}>
             <I.bell />
             {unread > 0 && <span className="dot" />}
           </Link>
-          <Link href="/app/account" className="avatar" aria-label="Your account" style={{ textDecoration: "none" }}>{t.name.slice(0, 1).toUpperCase()}</Link>
+          <Link href="/app/account" className="avatar" aria-label="Your account">{t.name.slice(0, 1).toUpperCase()}</Link>
         </div>
       </header>
 
-      {t.status === "paused" && <div className="section"><p className="lv-empty">Your coaching&apos;s paused. Everything you&apos;ve logged is still here.</p></div>}
+      {t.status === "paused" && <div className="section"><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
 
       <section className="hero" aria-label="Today's session">
-        <div className="label accent">{longDate(t.today)}</div>
+        <div className="label">{longDate(t.today)}</div>
         {t.doneToday && !t.active ? (
           <>
             <h1 className="d-xxl hero-title">Done today</h1>
@@ -107,13 +106,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }
         <>
           <div className="sec-gap" />
           <section className="section" aria-label="New from Rhys">
-            <Link href={`/app/from-rhys?open=${news.id}`} className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-              <span>
-                <span className="label accent" style={{ display: "block" }}>{news.pinned ? "From Rhys · pinned" : "New from Rhys"}</span>
-                <span className="rt" style={{ display: "block", marginTop: 4 }}>{news.title}</span>
-              </span>
-              <I.chevron />
-            </Link>
+            <List><ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "From Rhys · pinned" : "New from Rhys"} title={news.title} /></List>
           </section>
         </>
       )}
@@ -132,12 +125,17 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }
           <div className="sec-head"><span className="label">This week</span><span className="t-xs dim num">{t.sessionsThisWeek} {t.sessionsThisWeek === 1 ? "session" : "sessions"}</span></div>
         )}
         <div className="week">
-          {t.week.map((d, i) => (
-            <div key={d.date} className={`day ${d.trained ? "done" : ""}`}>
-              <span className="dl">{DAYS[i]}</span>
-              <span className="mk num" aria-label={`${d.date}${d.trained ? ", trained" : ""}`}>{d.trained ? <DrawnCheck done size={16} stroke={3} /> : Number(d.date.slice(8))}</span>
-            </div>
-          ))}
+          {t.week.map((d, i) => {
+            const isToday = d.date === t.today;
+            // a rest day is one they didn't pick as a training day (only once they've picked some)
+            const rest = !d.trained && trainingDays.length > 0 && !trainingDays.includes(i + 1);
+            return (
+              <div key={d.date} className={`day${d.trained ? " done" : ""}${isToday ? " today" : ""}${rest ? " rest" : ""}`} aria-current={isToday ? "date" : undefined}>
+                <span className="dl">{DAYS[i]}</span>
+                <span className="mk num" aria-label={`${longDate(d.date)}${isToday ? ", today" : ""}${d.trained ? ", trained" : rest ? ", rest day" : ""}`}>{d.trained ? <DrawnCheck done size={16} stroke={3} /> : Number(d.date.slice(8))}</span>
+              </div>
+            );
+          })}
         </div>
         {m && m.weeksOnPlan > 0 && (
           <p className="t-xs muted lv-onplan"><b className="num">{m.weeksOnPlan}</b> {m.weeksOnPlan === 1 ? "week" : "weeks"} on plan since you started. A quiet week never takes one away.</p>
@@ -201,70 +199,31 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped }
       )}
       <PointsFlights flights={flights} onLand={land} />
 
-      {t.checkin.state !== "none" && (
-        <>
-          <div className="sec-gap" />
-          <section className="section" aria-label="Check-in">
-            <Link href="/app/check-in" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-              <span>
-                <span className="rt" style={{ display: "block" }}>Weekly check-in</span>
-                <span className="rs" style={{ display: "block" }}>
-                  {t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."}
-                </span>
-              </span>
-              <I.chevron />
-            </Link>
-          </section>
-        </>
-      )}
-
-      {booking && (booking.next || booking.bookable) && (
-        <>
-          <div className="sec-gap" />
-          <section className="section" aria-label="Sessions with Rhys">
-            <Link href="/app/book" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-              <span>
-                <span className="rt" style={{ display: "block" }}>{booking.next ? `Next session: ${new Date(`${booking.next.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${booking.next.start}` : "Book a session with Rhys"}</span>
-                <span className="rs" style={{ display: "block" }}>{booking.next ? `${booking.next.name}. See your bookings or book another` : "Pick a day and a time that suits you"}</span>
-              </span>
-              <I.chevron />
-            </Link>
-          </section>
-        </>
-      )}
-
       <div className="sec-gap" />
-      <section className="section" aria-label="From Rhys">
-        <Link href="/app/from-rhys" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-          <span>
-            <span className="rt" style={{ display: "block" }}>From Rhys</span>
-            <span className="rs" style={{ display: "block" }}>Announcements, files and anything Rhys has noticed</span>
-          </span>
-          <I.chevron />
-        </Link>
-        <Link href="/app/library" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
-          <span>
-            <span className="rt" style={{ display: "block" }}>Library</span>
-            <span className="rs" style={{ display: "block" }}>Rhys&apos;s guides and videos</span>
-          </span>
-          <I.chevron />
-        </Link>
-      </section>
-
-      {t.reply && (
-        <>
-          <div className="sec-gap" />
-          <section className="section" aria-label="Rhys's reply">
-            <div className="paper-note">
+      <section className="section" aria-label="Check-in and more">
+        <List>
+          {t.checkin.state !== "none" && (
+            <ListRow href="/app/check-in" title="Weekly check-in"
+              sub={t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."} />
+          )}
+          {t.reply && (
+            <div className="paper-note lv-reply" role="note" aria-label="Rhys's reply">
               <div className="pr" />
               <div>
                 <div className="pl">Rhys · your check-in</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{t.reply.text}</p>
               </div>
             </div>
-          </section>
-        </>
-      )}
+          )}
+          {booking && (booking.next || booking.bookable) && (
+            <ListRow href="/app/book"
+              title={booking.next ? `Next session: ${new Date(`${booking.next.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${booking.next.start}` : "Book a session with Rhys"}
+              sub={booking.next ? `${booking.next.name}. See your bookings or book another` : "Pick a day and a time that suits you"} />
+          )}
+          <ListRow href="/app/from-rhys" title="From Rhys" sub="Announcements, files and anything Rhys has noticed" />
+          <ListRow href="/app/library" title="Library" sub="Rhys's guides and videos" />
+        </List>
+      </section>
 
       {t.targets && (
         <>

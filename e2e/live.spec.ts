@@ -186,6 +186,11 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   // the week fills toward what Rhys planned, never past it
   await expect(phone.getByRole("region", { name: "This week" })).toContainText(/1 of \d planned sessions?/);
   await expect(phone.getByRole("region", { name: "Your level" })).toContainText(/Level \d/);
+  // today is marked on the week strip, and Train says which workout comes next
+  await expect(phone.locator('.day[aria-current="date"]')).toHaveCount(1);
+  await phone.getByRole("link", { name: "Train", exact: true }).click();
+  await expect(phone.getByRole("link", { name: /^Next/ })).toHaveCount(1);
+  await expect(phone.getByRole("link", { name: "Today" }).first()).toBeVisible();
 });
 
 test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => {
@@ -345,6 +350,13 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("status").filter({ hasText: "Logged. Rhys can see it." })).toBeVisible();
   await expect(phone.getByText("30 minutes left of the 60 Rhys planned.")).toBeVisible();
   await expect(phone.getByRole("region", { name: "Logged this week" })).toContainText("Run");
+  // removing asks first; Keep leaves it alone
+  await phone.getByRole("button", { name: /^Remove Run/ }).click();
+  await phone.getByRole("button", { name: "Keep" }).click();
+  await expect(phone.getByRole("region", { name: "Logged this week" })).toContainText("Run");
+  // every sub-page has a way back
+  await phone.getByRole("link", { name: "Train" }).first().click();
+  await expect(phone).toHaveURL(/\/app\/train$/);
 
   // the badge cabinet: new ones turn over on a tap, locked ones say how to get them
   await phone.goto("/app/badges");
@@ -470,6 +482,9 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   await phone.goto("/app");
   await phone.getByRole("link", { name: /^Reminders/ }).click();
   await expect(phone.getByRole("heading", { name: "Nudges from Rhys" })).toBeVisible();
+  // the latest three show; the rest are a tap away
+  const more = phone.getByRole("button", { name: /^Show all \d+$/ });
+  if (await more.count()) await more.click();
   await expect(phone.getByText("Rhys has replied").first()).toBeVisible();
   await expect(phone.getByText("07:40, never on rest days")).toBeVisible();
   await phone.getByRole("button", { name: "Mon" }).click();
@@ -498,6 +513,7 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: auth });
   await phone.goto("/app/account");
+  await expect(phone.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "System" })).toBeVisible();
   await phone.getByRole("button", { name: "Set it up on this phone" }).click();
   await expect(phone.getByText("Done. Next time, sign in with Face ID or fingerprint.")).toBeVisible();
   await expect(phone.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);

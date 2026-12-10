@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
-import { LEVELS, spring } from "@/lib/motion/tokens";
+import { LEVELS, spring, ui } from "@/lib/motion/tokens";
 
 export interface CelebrationSpec {
   level: 4 | 5;
@@ -42,7 +42,7 @@ export function Celebration({ spec, reduced, onDone }: { spec: CelebrationSpec |
         >
           {!reduced && <Confetti count={LEVELS[spec.level].confetti} />}
           {!spec.quiet && <motion.div
-            initial={reduced ? { opacity: 0 } : { y: -24, scale: 0.9, opacity: 0 }}
+            initial={reduced ? { opacity: 0 } : { y: -24, scale: ui.enterScale, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: -12, opacity: 0 }}
             transition={spring.reward}

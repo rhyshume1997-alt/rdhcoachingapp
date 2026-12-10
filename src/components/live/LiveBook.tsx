@@ -10,7 +10,7 @@ export function LiveBook({ data, me }: { data: MyBooking; me: string }) {
   const router = useRouter();
   return (
     <BookView
-      setup={data.setup} me={me} now={data.now} hydrated coachName={data.coachName} live
+      setup={data.setup} me={me} now={data.now} hydrated coachName={data.coachName} whatsapp={data.whatsapp} live
       onBook={async (type, day, start) => {
         const r = await bookAction(type.id, day, start);
         router.refresh();

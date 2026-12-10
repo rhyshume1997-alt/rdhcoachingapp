@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/client/game/Game";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { tween } from "@/lib/motion/tokens";
 import { setText, type Wrapped, type WrappedCard } from "@/domain/engagement/hooks";
 import "@/components/client/hooks/hooks.css";
 
@@ -18,6 +18,8 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
   const { emit, reduced } = useFeedback();
   const total = w.cards.length + 2; // intro, the cards, the end
   const [[i, dir], setAt] = useState<[number, number]>([0, 1]);
+  /** keyboard steps jump straight to the card: nothing animates for a key press */
+  const [byKey, setByKey] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const go = useCallback((d: number) => {
     setAt(([cur]) => {
@@ -25,10 +27,13 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
       return n === cur ? [cur, d] : [n, d];
     });
   }, [total]);
-  const step = (d: number) => { if (i + d >= 0 && i + d < total) emit("selection"); go(d); };
+  const step = (d: number) => { if (i + d >= 0 && i + d < total) emit("selection"); setByKey(false); go(d); };
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") { setByKey(true); go(1); }
+      if (e.key === "ArrowLeft") { setByKey(true); go(-1); }
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [go]);
@@ -42,14 +47,15 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
   };
 
   const card = i === 0 ? "intro" : i === total - 1 ? "end" : w.cards[i - 1]!;
-  const enter = reduced ? { opacity: 0 } : { opacity: 0, x: dir * 48 };
-  const leave = reduced ? { opacity: 0 } : { opacity: 0, x: dir * -48 };
+  const still = reduced || byKey;
+  const enter = still ? { opacity: 0 } : { opacity: 0, x: dir * 48 };
+  const leave = still ? { opacity: 0, transition: byKey ? tween.none.out : tween.fade.out } : { opacity: 0, x: dir * -48, transition: tween.card.out };
 
   return (
     <div className="hk-wr" role="region" aria-label={`Your ${w.name}`} aria-roledescription="carousel">
       <div className="hk-wr-bars" aria-hidden="true">
         {Array.from({ length: total }, (_, n) => (
-          <span key={n}><motion.i initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={reduced ? { duration: 0 } : spring.settle} /></span>
+          <span key={n}><motion.i initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={still ? tween.none.in : tween.card.in} /></span>
         ))}
       </div>
       <div className="hk-wr-top">
@@ -64,7 +70,7 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
           </>
         )}
         <AnimatePresence initial={false} mode="popLayout" custom={dir}>
-          <motion.div key={i} className="hk-wr-card" aria-live="polite" initial={enter} animate={{ opacity: 1, x: 0 }} exit={leave} transition={reduced ? { duration: 0 } : spring.snap} style={{ pointerEvents: "none" }}>
+          <motion.div key={i} className="hk-wr-card" aria-live="polite" initial={enter} animate={{ opacity: 1, x: 0 }} exit={leave} transition={byKey ? tween.none.in : reduced ? tween.fade.in : tween.card.in} style={{ pointerEvents: "none" }}>
             {card === "intro" ? (
               <>
                 <div className="hk-wr-eyebrow">Your month</div>

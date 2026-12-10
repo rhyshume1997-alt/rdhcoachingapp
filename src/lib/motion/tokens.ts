@@ -28,8 +28,70 @@ export const spring = {
 export const duration = { instant: 0.08, fast: 0.16, base: 0.24, reveal: 0.42, story: 0.7 } as const;
 export const ease = { out: [0.22, 1, 0.36, 1] as const, in: [0.55, 0, 1, 0.45] as const };
 
-/** Pressed scale by control size: big targets move less so they do not feel mushy. */
-export const pressScale = { small: 0.92, medium: 0.96, large: 0.975 } as const;
+/** Pressed scale by control size: big targets move less so they do not feel mushy. Never deeper than 0.97. */
+export const pressScale = { small: 0.97, medium: 0.97, large: 0.975 } as const;
+
+/**
+ * UI timing, after Emil Kowalski's rules for interface motion:
+ * - everyday UI stays under 300ms: micro-interactions 100 to 150ms, popovers 150 to 250ms,
+ *   sheets 200 to 300ms; exits run about 20% faster than enters
+ * - ease-out to enter and leave (and by default), ease-in-out for things moving across the
+ *   screen, plain ease for hover and toasts (toasts a touch slower)
+ * - only transform and opacity move; things enter from 0.95 scale, never from 0
+ * - things seen many times a day (tabs, ticking a set) barely move; keyboard actions don't animate
+ * One-off moments (celebrations, the finish screen, Wrapped) may run longer, but every step skips on a tap.
+ */
+export const curve = {
+  out: [0.23, 1, 0.32, 1] as const,
+  inOut: [0.77, 0, 0.175, 1] as const,
+  ease: [0.25, 0.1, 0.25, 1] as const,
+};
+export const ui = {
+  /** presses, toggles, ticks */
+  micro: 0.12,
+  /** popovers, inline confirms, expanding a row */
+  popover: 0.2,
+  /** sheets and drawers */
+  sheet: 0.26,
+  /** toasts: a touch slower than a popover */
+  toast: 0.3,
+  /** Wrapped cards moving across */
+  card: 0.32,
+  /** exits as a share of their enter */
+  exitRatio: 0.8,
+  /** where things enter from, and how far a press goes */
+  enterScale: 0.95,
+  press: 0.97,
+} as const;
+
+/** Ready-made tweens: `.in` for entering, `.out` for leaving (about 20% faster). */
+const pair = (d: number, e: readonly number[]) => ({
+  in: { duration: d, ease: e } as Transition,
+  out: { duration: Math.round(d * ui.exitRatio * 1000) / 1000, ease: e } as Transition,
+});
+export const tween = {
+  micro: pair(ui.micro, curve.out),
+  popover: pair(ui.popover, curve.out),
+  sheet: pair(ui.sheet, curve.out),
+  toast: pair(ui.toast, curve.ease),
+  card: pair(ui.card, curve.inOut),
+  /** reduced motion: a quick fade, or nothing */
+  fade: pair(ui.micro, curve.out),
+  none: { in: { duration: 0 } as Transition, out: { duration: 0 } as Transition },
+} as const;
+
+const bez = (c: readonly number[]) => `cubic-bezier(${c.join(",")})`;
+/** The same numbers as CSS custom properties, set on the client app's root so CSS transitions use them too. */
+export const uiCssVars = {
+  "--ui-micro": `${ui.micro * 1000}ms`,
+  "--ui-popover": `${ui.popover * 1000}ms`,
+  "--ui-sheet": `${ui.sheet * 1000}ms`,
+  "--ui-ease-out": bez(curve.out),
+  "--ui-ease-in-out": bez(curve.inOut),
+  "--ui-ease": bez(curve.ease),
+  "--ui-press": `${ui.press}`,
+  "--ui-enter": `${ui.enterScale}`,
+} as Record<string, string>;
 
 export interface LevelSpec {
   /** visual scale of the reward pop */

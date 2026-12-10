@@ -1,17 +1,16 @@
 "use client";
 
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { AnimatePresence, motion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import "./book.css";
 import "./reminders.css";
 import "./onboarding.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import { addDays, canCancel, dayLabel, endOf, icsFor, slotsForDay, type Booking, type BookingSetup, type Now, type SessionType, type Slot } from "@/domain/coaching/booking";
 
 const DAYS = 14;
@@ -30,10 +29,12 @@ export interface BookViewProps {
   onCancel: (b: Booking, type: SessionType) => Promise<string | null>;
   live?: boolean;
   protoBar?: ReactNode;
+  /** a wa.me link for moving a booking that's too close to cancel; plain words without it */
+  whatsapp?: string | null;
 }
 
 /** Booking a session with Rhys. Taken times never say who has them. */
-export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCancel, live = false, protoBar }: BookViewProps) {
+export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCancel, live = false, protoBar, whatsapp = null }: BookViewProps) {
   const { emit } = useFeedback();
   const toast = useToast();
   const types = s.types.filter((t) => t.on);
@@ -47,44 +48,77 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // the confirm sits below the times: bring it into view (above the tab bar) when it opens
+  const showConfirm = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView({ block: "nearest" }); }, []);
   const tab = live ? "today" : "coach";
   if (!hydrated) return <ClientShell active={tab} live={live}><div style={{ minHeight: 600 }} /></ClientShell>;
   if (!type) {
     return (
       <ClientShell active={tab} live={live}>
         {protoBar}
-        <section className="section"><div className="label accent">Book a session</div><h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1></section>
-        <section className="section"><p className="fr-empty">{coachName} hasn&apos;t opened any sessions for booking yet.</p></section>
+        <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} />
+        <section className="section"><Empty>{coachName} hasn&apos;t opened any sessions for booking yet. When there are times to book, they&apos;ll show here.</Empty></section>
       </ClientShell>
     );
   }
 
-  const slots = slotsForDay(s, type.id, day, now, { clientId: me }).filter((x) => x.state !== "past");
+  const all = slotsForDay(s, type.id, day, now, { clientId: me }).filter((x) => x.state !== "past");
+  // times inside the notice period are folded into one line, not a row of greyed-out buttons
+  const soon = all.filter((x) => x.state === "too_soon");
+  const slots = all.filter((x) => x.state !== "too_soon");
   const mine = s.bookings.filter((b) => b.clientId === me && b.status === "booked" && b.date >= now.date).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 
   const doBook = async () => {
     if (!slot || busy) return;
+    emit("confirm"); // in the tap, before anything waits
     setBusy(true);
     const err = await onBook(type, day, slot);
     setBusy(false);
-    if (err) { emit("warning"); setError(err); return; }
-    emit("success");
+    if (err) { setError(err); return; }
     setSlot(null); setError(null);
-    toast({ title: `Booked: ${fmtDay(day)}, ${slot}`, body: `${coachName} has it. Add it to your calendar below.` });
+    toast({ title: `Booked: ${fmtDay(day)}, ${slot}`, body: `${coachName} has it. Add it to your calendar from Your bookings.` });
   };
 
   return (
     <ClientShell active={tab} live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 14 }}>
-        <div className="label accent">Book a session</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Pick a day, then a time. Taken slots don&apos;t say who has them.</p>
+      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} lede="Pick a day, then a time." />
+
+      {mine.length > 0 && (
+      <section className="section bk-mine" aria-label="Your bookings">
+        <div className="sec-head"><span className="label">Your bookings</span></div>
+        {(
+          <ul className="rm-list">
+            {mine.map((b) => {
+              const t = s.types.find((x) => x.id === b.typeId)!;
+              const ics = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsFor(b, t, coachName))}`;
+              const ok = canCancel(s, b, now);
+              return (
+                <li key={b.id}>
+                  <div className="rm-t">{t.name}</div>
+                  <div className="rm-b">{fmtDay(b.date, { weekday: "long", day: "numeric", month: "long" })}, {b.start}–{endOf(b)} · {t.where}</div>
+                  <div className="bk-acts">
+                    <a className="btn btn-line" href={ics} download={`rdh-${b.date}-${b.start.replace(":", "")}.ics`}>Add to calendar</a>
+                    {ok ? (
+                      confirmCancel === b.id ? (
+                        <Pressable className="btn btn-line" feedback="confirm" onClick={async () => {
+                          const err = await onCancel(b, t);
+                          setConfirmCancel(null);
+                          if (err) { setError(err); return; }
+                          toast({ title: "Cancelled", body: "The slot's free for someone else now." });
+                        }}>Yes, cancel it</Pressable>
+                      ) : <button className="st-later" onClick={() => setConfirmCancel(b.id)}>Cancel</button>
+                    ) : whatsapp ? (
+                      <span className="t-xs dim">Under {t.cancelHours} hours to go. <a className="bk-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">Message {coachName} on WhatsApp</a> to move it.</span>
+                    ) : <span className="t-xs dim">Under {t.cancelHours} hours to go. Message {coachName} to move it.</span>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
+      )}
 
       {types.length > 1 && (
         <section className="section">
@@ -116,7 +150,10 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
 
       <section className="section" aria-label={`Times on ${fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}`}>
         <div className="sec-head"><span className="label">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}</span></div>
-        {slots.length === 0 ? <p className="fr-empty">Rhys isn&apos;t booking sessions this day.</p> : (
+        {soon.length > 0 && (
+          <p className="bk-soon t-xs dim">{soon.length === 1 ? `${soon[0]!.start} is` : `${soon[0]!.start} to ${soon[soon.length - 1]!.start} are`} too soon to book. Book at least {type.noticeHours} hours ahead{whatsapp ? <>, or <a className="bk-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">message {coachName}</a></> : ""}.</p>
+        )}
+        {slots.length === 0 ? (soon.length === 0 ? <Empty>{coachName} isn&apos;t booking sessions this day. Pick another day above.</Empty> : null) : (
           <div className="bk-slots">
             {slots.map((x) => (
               <button
@@ -135,7 +172,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
         )}
         <AnimatePresence>
           {slot && (
-            <motion.div className="bk-confirm" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.snap}>
+            <motion.div className="bk-confirm" ref={showConfirm} style={{ transformOrigin: "top center" }} initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, scale: ui.enterScale, transition: tween.popover.out }}>
               <div className="rm-ol">{type.name}</div>
               <div className="t-s muted">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}, {slot}–{slots.find((x) => x.start === slot)?.end} · {type.where}</div>
               {error && <p className="bk-err" role="alert">{error}</p>}
@@ -148,38 +185,6 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
         </AnimatePresence>
       </section>
 
-      <div className="sec-gap" />
-      <section className="section" aria-label="Your bookings">
-        <div className="sec-head"><span className="label">Your bookings</span></div>
-        {mine.length === 0 ? <p className="fr-empty">Nothing booked yet.</p> : (
-          <ul className="rm-list">
-            {mine.map((b) => {
-              const t = s.types.find((x) => x.id === b.typeId)!;
-              const ics = `data:text/calendar;charset=utf-8,${encodeURIComponent(icsFor(b, t, coachName))}`;
-              const ok = canCancel(s, b, now);
-              return (
-                <li key={b.id}>
-                  <div className="rm-t">{t.name}</div>
-                  <div className="rm-b">{fmtDay(b.date, { weekday: "long", day: "numeric", month: "long" })}, {b.start}–{endOf(b)} · {t.where}</div>
-                  <div className="bk-acts">
-                    <a className="btn btn-line" href={ics} download={`rdh-${b.date}-${b.start.replace(":", "")}.ics`}>Add to calendar</a>
-                    {ok ? (
-                      confirmCancel === b.id ? (
-                        <Pressable className="btn btn-line" feedback="confirm" onClick={async () => {
-                          const err = await onCancel(b, t);
-                          setConfirmCancel(null);
-                          if (err) { setError(err); return; }
-                          toast({ title: "Cancelled", body: "The slot's free for someone else now." });
-                        }}>Yes, cancel it</Pressable>
-                      ) : <button className="st-later" onClick={() => setConfirmCancel(b.id)}>Cancel</button>
-                    ) : <span className="t-xs dim">Under {t.cancelHours} hours to go. Message Rhys to move it.</span>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
       <div className="sec-gap" />
     </ClientShell>
   );

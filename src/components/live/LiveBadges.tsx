@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { ClientShell } from "@/components/client/ClientShell";
+import { PageHeader } from "@/components/client/ui/Ui";
 import { BadgeCard, LevelBar, useSeenBadges } from "@/components/client/game/Game";
 import { POINT_RULES, type Badge, type BadgeGroup, type Level } from "@/domain/engagement/game";
 import "@/components/client/game/game.css";
@@ -17,7 +17,7 @@ export function LiveBadges({ level, badges, owner }: { level: Level; badges: Bad
   const earned = badges.filter((b) => b.earnedOn).length;
   return (
     <ClientShell active="progress" live>
-      <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Level and badges</h1></header>
+      <PageHeader back={{ href: "/app/progress", label: "Progress" }} title="Level and badges" />
       <section className="section" aria-label="Your level">
         <LevelBar points={level.points} />
         <p className="t-xs dim" style={{ margin: "8px 0 0" }}><span className="num">{(level.to - level.points).toLocaleString("en-GB")}</span> points to level {level.level + 1}. Levels never go down.</p>
@@ -40,10 +40,6 @@ export function LiveBadges({ level, badges, owner }: { level: Level; badges: Bad
             </div>
           );
         })}
-      </section>
-      <div className="sec-gap" />
-      <section className="section">
-        <Link href="/app/progress" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none" }}>Back to progress</Link>
       </section>
       <div className="sec-gap" />
     </ClientShell>
