@@ -80,6 +80,24 @@ test("Rhys adds a client, writes a programme and targets, and makes an invite", 
   expect(invite).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
 });
 
+test("Rhys imports exercises from a spreadsheet; a clip that isn't a video is turned away", async () => {
+  test.skip(!rhys);
+  const back = rhys.url(); // the next test carries on from Sam's page
+  await rhys.goto("/rhys/exercises");
+  const csv = "Name,Pattern,Weight counted as,Cues,Demo link\ne.g. Example,legs,total,,\nSpreadsheet squat,legs,total,Sit down | Stand up,\nBad row,chest,total,,\n";
+  await rhys.locator('input[type="file"][accept*="csv"]').setInputFiles({ name: "exercises.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const panel = rhys.getByLabel("Spreadsheet preview");
+  await expect(panel).toContainText("1 to add");
+  await expect(panel).toContainText(/Pattern "chest"/);
+  await panel.getByRole("button", { name: "Save 1 exercise" }).click();
+  await expect(rhys.getByText("Done. 1 added, 0 updated.")).toBeVisible();
+
+  await rhys.getByRole("button", { name: /^Spreadsheet squat/ }).click();
+  await rhys.locator('input[type="file"][accept="video/*"]').setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("this is not really a video at all") });
+  await expect(rhys.getByText(/isn't a video we can take/)).toBeVisible();
+  await rhys.goto(back);
+});
+
 test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   test.skip(!invite);
   phone = await mobile(browser);

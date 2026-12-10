@@ -6,7 +6,8 @@
  * e.g. TEST_DATABASE_URL=postgresql://postgres@localhost:5433/postgres npm test
  * Skipped without it.
  */
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -919,6 +920,72 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // the app's database role can't see passkeys at all
     await expect(db.asUser(await who(jars.a), (c) => c.query("select * from passkey"))).rejects.toThrow();
     ip = "203.0.113.1";
+  });
+
+  it("keeps Rhys's clips to Rhys and his clients, and cleans up after replacing or removing one", async () => {
+    const clips = await import("../live/clips");
+    const ex = (await coach.listExercises(rhys)).find((e) => !e.archived)!;
+    const wb = await who(jars.b);
+    // a stand-in for ffmpeg: copies the bytes through
+    const copy = async (i: string, o: string) => { await copyFile(i, o); };
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, ...Buffer.from("ftypisom"), ...new Array(64).fill(7)]);
+    const body = (b: Uint8Array) => new Blob([new Uint8Array(b)]).stream();
+
+    expect(await clips.saveClip(rhys, ex.id, body(Buffer.from("definitely not a video file")), copy)).toMatchObject({ ok: false, status: 415 });
+    expect((await clips.saveClip(wb, ex.id, body(mp4), copy)).ok).toBe(false);
+    expect((await clips.saveClip(rhys, crypto.uuid(), body(mp4), copy)).ok).toBe(false);
+    expect((await clips.saveClip(rhys, ex.id, body(mp4), async () => { throw new Error("ffmpeg fell over"); })).ok).toBe(false);
+
+    const first = await clips.saveClip(rhys, ex.id, body(mp4), copy);
+    if (!first.ok) throw new Error(first.error);
+    expect((await coach.listExercises(wb)).find((e) => e.id === ex.id)?.clip).toBe(`/api/clips/${first.id}`);
+    const seen = await clips.findClip(wb, first.id);
+    expect(seen?.size).toBe(mp4.length);
+
+    // replacing it retires the old file and row
+    const second = await clips.saveClip(rhys, ex.id, body(mp4), copy);
+    if (!second.ok) throw new Error(second.error);
+    expect(await clips.findClip(wb, first.id)).toBeNull();
+    expect(existsSync(seen!.file)).toBe(false);
+
+    // clients can't add or change clips, even straight in SQL
+    await expect(db.asUser(wb, (c) => c.query("insert into media (id, coach_id, kind, object_key, content_type, bytes) values ($1, $2, 'exercise_demo', $3, 'video/mp4', 1)", [crypto.uuid(), rhys.userId, "k".repeat(30)]))).rejects.toThrow();
+    const changed = await db.asUser(wb, (c) => c.query("update media set deleted_at = now() where id = $1", [second.id]));
+    expect(changed.rowCount).toBe(0);
+    // and a clip can't be attached to a client's photo row
+    await expect(db.asUser(rhys, (c) => c.query("insert into media (id, owner_client_id, coach_id, kind, object_key, content_type, bytes) values ($1, $2, $3, 'exercise_demo', $4, 'video/mp4', 1)", [crypto.uuid(), ids.a, rhys.userId, "j".repeat(30)]))).rejects.toThrow();
+
+    expect((await clips.removeClip(rhys, ex.id)).ok).toBe(true);
+    expect(await clips.findClip(rhys, second.id)).toBeNull();
+    expect((await coach.listExercises(rhys)).find((e) => e.id === ex.id)?.clip).toBeUndefined();
+    expect(readdirSync(path.join(process.env.MEDIA_DIR!, "tmp"))).toEqual([]);
+
+    expect(clips.parseRange("bytes=0-", 100)).toEqual({ start: 0, end: 99 });
+    expect(clips.parseRange("bytes=10-19", 100)).toEqual({ start: 10, end: 19 });
+    expect(clips.parseRange("bytes=-10", 100)).toEqual({ start: 90, end: 99 });
+    expect(clips.parseRange("bytes=200-", 100)).toBe("bad");
+    expect(clips.parseRange(null, 100)).toBeNull();
+  });
+
+  it("imports a spreadsheet of exercises all or nothing", async () => {
+    const { blankExercise } = await import("@/domain/training/exercise-input");
+    const lib = await coach.listExercises(rhys);
+    const known = lib[0]!;
+    const row = (name: string) => ({ ...blankExercise(), name, pattern: "legs" as const });
+    // the second row clashes with an existing name, so nothing at all is saved
+    const clash = await coach.importExercises(rhys, [row("Sheet squat"), row(known.name)]);
+    expect(clash.ok).toBe(false);
+    expect((await coach.listExercises(rhys)).some((e) => e.name === "Sheet squat")).toBe(false);
+    expect((await coach.importExercises(rhys, [row("Sheet squat"), { ...row("bad"), demoUrl: "http://x.test" }])).ok).toBe(false);
+    expect((await coach.importExercises(rhys, [row("Twice"), row("twice")])).ok).toBe(false);
+
+    const ok = await coach.importExercises(rhys, [row("Sheet squat"), row("Sheet lunge"), { ...row(known.name), id: known.id, cues: ["New cue"] }]);
+    expect(ok).toEqual({ ok: true, added: 2, updated: 1 });
+    const after = await coach.listExercises(rhys);
+    expect(after.filter((e) => e.name.startsWith("Sheet "))).toHaveLength(2);
+    expect(after.find((e) => e.id === known.id)?.cues).toEqual(["New cue"]);
+    // a client can't import
+    await expect(coach.importExercises(await who(jars.b), [row("Sneaky")])).resolves.toMatchObject({ ok: false });
   });
 
   it("keeps every table shut to the wrong person at the SQL level", async () => {

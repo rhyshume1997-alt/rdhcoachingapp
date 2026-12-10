@@ -1,4 +1,5 @@
 import { getSession } from "@/server/auth";
+import { isLive } from "@/server/env";
 import { json, sameOrigin } from "@/server/http/guard";
 import { MAX_PDF, saveFile } from "@/server/live/from-rhys";
 
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** Rhys uploads a PDF (multipart: file, title, note, audience as JSON or "announcement"). */
 export async function POST(req: Request) {
+  if (!isLive()) return new Response("Not found", { status: 404 }); // skips the proxy, so checks this itself
   if (!sameOrigin(req)) return json({ error: "bad origin" }, 403);
   const s = await getSession();
   if (!s || s.role !== "coach") return json({ error: "signed out" }, 401);

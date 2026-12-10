@@ -16,7 +16,8 @@ RUN npm run build
 FROM node:22-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 RDH_MODE=live MEDIA_DIR=/data/media
-RUN addgroup -S rdh && adduser -S rdh -G rdh && mkdir -p /data/media && chown -R rdh:rdh /data
+# ffmpeg re-encodes Rhys's exercise clips (silent H.264, metadata stripped)
+RUN apk add --no-cache ffmpeg && addgroup -S rdh && adduser -S rdh -G rdh && mkdir -p /data/media && chown -R rdh:rdh /data
 COPY --from=build --chown=rdh:rdh /src/.next/standalone ./
 COPY --from=build --chown=rdh:rdh /src/.next/static ./.next/static
 COPY --from=build --chown=rdh:rdh /src/public ./public

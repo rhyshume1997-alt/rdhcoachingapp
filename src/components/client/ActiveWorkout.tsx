@@ -635,7 +635,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         </div>
         <ul className="ex-cues" aria-label={`How to do ${cur.name}`}>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ul>
         <div className="ex-tools">
-          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {!cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
+          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
           <button onClick={() => { emit("selection"); setCalcFor(p.ref.id); }}><I.calc size={15} /> Calc</button>
           <button onClick={() => { emit("selection"); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}><I.note size={15} /> {notes[cur.id] ? "Note" : "Add note"}</button>
           {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}><I.swap size={15} /> Swap</button>}
@@ -892,7 +892,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
-            <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} />
+            <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} clip={cur.clip} />
             <div className="label">Cues</div>
             <ol>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ol>
             {slotSets.some((x) => !x.completedAt) && (

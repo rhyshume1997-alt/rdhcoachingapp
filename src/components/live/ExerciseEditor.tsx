@@ -1,35 +1,75 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { saveExerciseAction } from "@/server/actions/coach";
-import type { ExerciseInput, LiveExercise } from "@/server/live/coach";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { importExercisesAction, removeClipAction, saveExerciseAction } from "@/server/actions/coach";
+import type { LiveExercise } from "@/server/live/coach";
+import { blankExercise, type ExerciseInput } from "@/domain/training/exercise-input";
+import { exerciseCsvTemplate, exercisesToCsv, importable, previewExerciseCsv, type ImportPreview } from "@/domain/training/exercise-csv";
 
 const LOADINGS: [ExerciseInput["loading"], string][] = [
   ["bilateral_total", "Total weight (barbell, machine stack)"], ["per_hand_pair", "Per dumbbell (pair)"], ["unilateral_per_side", "Per side (one arm/leg)"],
   ["bodyweight", "Bodyweight (+ added)"], ["assisted", "Assisted (weight taken off)"], ["plate_loaded_per_side", "Plates per side"],
 ];
 const PATTERNS = ["push", "pull", "legs", "hinge", "delts", "arms", "core"] as const;
-const blank: ExerciseInput = { name: "", equipment: "", loading: "bilateral_total", movement: "", primary: [], secondary: [], kit: "", incrementKg: 2.5, cues: [], pattern: "push", compound: false, techniques: [], demoUrl: "" };
 const toInput = (e: LiveExercise): ExerciseInput => ({
   id: e.id, name: e.name, equipment: e.equipment, loading: e.loading, movement: e.movement, primary: [...e.primary], secondary: [...(e.secondary ?? [])], kit: e.kit,
   incrementKg: e.incrementKg, cues: [...e.cues], pattern: e.pattern, compound: e.compound, techniques: [...(e.techniques ?? [])] as ExerciseInput["techniques"], demoUrl: e.demo?.url ?? "", archived: e.archived,
 });
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+const MAX_CLIP_MB = 95;
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState<ExerciseInput | null>(null);
   const [q, setQ] = useState("");
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const sheetInput = useRef<HTMLInputElement>(null);
   const shown = exercises.filter((e) => e.name.toLowerCase().includes(q.toLowerCase()));
   const f = open;
   const set = (patch: Partial<ExerciseInput>) => setOpen((x) => (x ? { ...x, ...patch } : x));
+  const library = () => exercises.map(toInput);
+
+  async function readSheet(file: File | undefined) {
+    if (!file) return;
+    setMsg({});
+    setOpen(null);
+    if (file.size > 2 * 1024 * 1024) { setMsg({ error: "That file's too big for a spreadsheet. Save it as CSV and try again." }); return; }
+    setPreview(previewExerciseCsv(await file.text(), library()));
+  }
+
   return (
     <div>
       <div className="lv-acts" style={{ marginBottom: 12 }}>
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} />
-        <button className="btn btn-accent" onClick={() => { setOpen({ ...blank }); setMsg({}); }}>Add exercise</button>
+        <button className="btn btn-accent" onClick={() => { setOpen(blankExercise()); setPreview(null); setMsg({}); }}>Add exercise</button>
+        <button className="btn btn-line" onClick={() => sheetInput.current?.click()}>Import spreadsheet</button>
+        <input ref={sheetInput} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden
+          onChange={(e) => { void readSheet(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
+      <p className="t-xs muted" style={{ margin: "0 0 12px" }}>
+        Got a lot to add? <button className="lv-link" onClick={() => download("rdh-exercise-template.csv", exerciseCsvTemplate())}>Download the template</button>, fill it in, then import it.
+        To change lots at once, <button className="lv-link" onClick={() => download("rdh-exercises.csv", exercisesToCsv(library()))}>download your library</button>, edit it and import it back.
+        In Google Sheets, save with File → Download → CSV.
+      </p>
+
+      {preview && <ImportPanel preview={preview} pending={pending} onCancel={() => setPreview(null)} onSave={() => start(async () => {
+        const r = await importExercisesAction(importable(preview));
+        if (r.ok) { setPreview(null); setMsg({ ok: `Done. ${r.added} added, ${r.updated} updated.` }); }
+        else setMsg({ error: r.error });
+      })} />}
+
       {f && (
         <div className="lv-card">
           <div className="lv-fields">
@@ -51,6 +91,7 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={f.techniques.includes("cluster")} onChange={(e) => set({ techniques: e.target.checked ? [...f.techniques, "cluster"] : f.techniques.filter((t) => t !== "cluster") })} />Cluster OK</label>
             {f.id && <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={!!f.archived} onChange={(e) => set({ archived: e.target.checked })} />Archived (hidden from new programmes)</label>}
           </div>
+          <ClipSection exerciseId={f.id} clip={exercises.find((e) => e.id === f.id)?.clip} name={f.name} onDone={() => router.refresh()} />
           <div className="lv-acts" style={{ marginTop: 12 }}>
             <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => { const r = await saveExerciseAction({ ...f, cues: f.cues.filter((c) => c.trim()) }); if (r.ok) { setMsg({ ok: `${f.name} saved.` }); setOpen(null); } else setMsg({ error: r.error }); })}>Save</button>
             <button className="btn btn-ghost" onClick={() => setOpen(null)}>Cancel</button>
@@ -59,12 +100,100 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
         </div>
       )}
       {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}
+      {!f && msg.error && <p className="lv-msg err">{msg.error}</p>}
       {shown.map((e) => (
-        <button key={e.id} className="lv-row" style={{ width: "100%", textAlign: "left" }} onClick={() => { setOpen(toInput(e)); setMsg({}); window.scrollTo({ top: 0 }); }}>
-          <div><div className="t">{e.name}{e.archived ? <span className="t-xs dim"> · archived</span> : null}</div><div className="s">{e.equipment} · {e.primary.join(", ")}</div></div>
+        <button key={e.id} className="lv-row" style={{ width: "100%", textAlign: "left" }} onClick={() => { setOpen(toInput(e)); setPreview(null); setMsg({}); window.scrollTo({ top: 0 }); }}>
+          <div><div className="t">{e.name}{e.archived ? <span className="t-xs dim"> · archived</span> : null}</div><div className="s">{e.equipment} · {e.primary.join(", ")}{e.clip ? " · Clip" : e.demo ? " · Link" : ""}</div></div>
           <span className="t-xs muted">Edit</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+function ImportPanel({ preview, pending, onSave, onCancel }: { preview: ImportPreview; pending: boolean; onSave: () => void; onCancel: () => void }) {
+  const rows = preview.rows;
+  const adds = rows.filter((r) => r.input && r.action === "add").length;
+  const updates = rows.filter((r) => r.input && r.action === "update").length;
+  const same = rows.filter((r) => r.action === "same").length;
+  const bad = rows.filter((r) => r.problems.length);
+  const changing = rows.filter((r) => r.input);
+  return (
+    <div className="lv-card" aria-label="Spreadsheet preview">
+      <div className="label">From your spreadsheet</div>
+      {preview.problem ? <p className="lv-msg err">{preview.problem}</p> : (
+        <>
+          <p style={{ margin: "8px 0" }}>
+            <b>{adds}</b> to add · <b>{updates}</b> to update{same ? <> · {same} unchanged</> : null}{bad.length ? <> · <b>{bad.length}</b> left out</> : null}
+          </p>
+          {preview.ignoredColumns.length > 0 && <p className="t-xs muted">Columns I don&apos;t know, so they&apos;re ignored: {preview.ignoredColumns.join(", ")}.</p>}
+          {bad.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 10 }}>Left out. Fix these in the sheet and import again</div>
+              {bad.map((r) => <div key={r.line} className="lv-row"><div><div className="t">Line {r.line}{r.name ? `: ${r.name}` : ""}</div><div className="s">{r.problems.join(" ")}</div></div></div>)}
+            </>
+          )}
+          {changing.length > 0 && (
+            <>
+              <div className="label" style={{ marginTop: 10 }}>Will be saved</div>
+              {changing.map((r) => <div key={r.line} className="lv-row"><div><div className="t">{r.name}</div><div className="s">{r.action === "add" ? "New" : "Updates your existing one"}</div></div></div>)}
+            </>
+          )}
+        </>
+      )}
+      <div className="lv-acts" style={{ marginTop: 12 }}>
+        {!preview.problem && adds + updates > 0 && <button className="btn btn-accent" disabled={pending} onClick={onSave}>Save {adds + updates} exercise{adds + updates === 1 ? "" : "s"}</button>}
+        <button className="btn btn-ghost" onClick={onCancel}>{adds + updates > 0 ? "Cancel" : "Close"}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Upload, replace or remove Rhys's own clip for one exercise. */
+function ClipSection({ exerciseId, clip, name, onDone }: { exerciseId?: string; clip?: string; name: string; onDone: () => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ busy?: string; error?: string; ok?: string }>({});
+  const [pending, start] = useTransition();
+  if (!exerciseId) return <p className="t-xs muted" style={{ marginTop: 12 }}>Save it first, then you can add a clip.</p>;
+
+  function upload(file: File | undefined) {
+    if (!file) return;
+    if (file.size > MAX_CLIP_MB * 1024 * 1024) { setState({ error: `That clip's over ${MAX_CLIP_MB}MB. Trim it to 20 seconds or film at 1080p.` }); return; }
+    const x = new XMLHttpRequest();
+    x.open("POST", `/api/rhys/clips?exercise=${encodeURIComponent(exerciseId!)}`);
+    x.setRequestHeader("content-type", file.type || "application/octet-stream");
+    x.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      setState({ busy: pct < 100 ? `Uploading… ${pct}%` : "Making the clip…" });
+    };
+    x.onload = () => {
+      let body: { error?: string } = {};
+      try { body = JSON.parse(x.responseText); } catch {}
+      if (x.status >= 200 && x.status < 300) { setState({ ok: "Clip saved. Clients see it on this exercise now." }); onDone(); }
+      else setState({ error: body.error ?? (x.status === 401 ? "You've been signed out. Sign in and try again." : "That didn't upload. Try again.") });
+    };
+    x.onerror = () => setState({ error: "Lost the connection. Try again on Wi-Fi." });
+    setState({ busy: "Uploading… 0%" });
+    x.send(file);
+  }
+
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line-2)" }}>
+      <div className="label">Clip</div>
+      <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Film 5 to 20 seconds on your phone. We keep the first 20 seconds, take the sound off and strip the location. Clients tap it to play on a loop.</p>
+      {clip && <video src={clip} controls muted loop playsInline preload="none" aria-label={`${name} clip`} style={{ display: "block", width: "100%", maxWidth: 360, maxHeight: 320, borderRadius: "var(--r-sm)", background: "var(--raise-3)", marginBottom: 10 }} />}
+      <div className="lv-acts">
+        <button className="btn btn-line" disabled={!!state.busy || pending} onClick={() => input.current?.click()}>{clip ? "Replace clip" : "Upload a clip"}</button>
+        {clip && <button className="btn btn-ghost" disabled={!!state.busy || pending} onClick={() => start(async () => {
+          const r = await removeClipAction(exerciseId);
+          if (r.ok) { setState({ ok: "Clip removed." }); onDone(); } else setState({ error: r.error });
+        })}>Remove clip</button>}
+        <input ref={input} type="file" accept="video/*" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+      </div>
+      {state.busy && <p className="t-xs muted" role="status" style={{ marginTop: 8 }}>{state.busy}</p>}
+      {state.ok && <p className="lv-msg ok">{state.ok}</p>}
+      {state.error && <p className="lv-msg err">{state.error}</p>}
     </div>
   );
 }
