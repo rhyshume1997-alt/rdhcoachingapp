@@ -107,3 +107,11 @@
 
 .rail .seg{display:flex;width:100%}
 .rail .seg button{flex:1;justify-content:center;padding:0 4px;font-size:12px}
+
+/* a disclosure: settings and "how this works" stay folded until asked for (shared with the demo) */
+.lv-disc>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px;min-height:44px}
+.lv-disc>summary::-webkit-details-marker{display:none}
+.lv-disc>summary svg{width:14px;height:14px;flex:none;color:var(--dim);transition:transform var(--m-micro) var(--m-ease-in-out)}
+.lv-disc[open]>summary svg{transform:rotate(90deg)}
+.au-box.lv-disc{padding-top:4px;padding-bottom:4px}
+.au-box.lv-disc[open]{padding-bottom:16px}

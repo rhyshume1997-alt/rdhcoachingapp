@@ -53,3 +53,16 @@ export async function todayBoard(coach: Who): Promise<TodayBoard> {
   ]);
   return { today, alerts, ...rest };
 }
+
+/** How many different people need Rhys today: a check-in to reply to, a goal to agree, or on the morning list. */
+export function peopleWhoNeedYou(b: TodayBoard): number {
+  return new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...b.alerts.map((x) => x.clientId)]).size;
+}
+
+export interface RailCounts { today: number; checkins: number; goals: number }
+
+/** The numbers beside Today, Check-ins and Goals in Rhys's rail. */
+export async function railCounts(coach: Who): Promise<RailCounts> {
+  const b = await todayBoard(coach);
+  return { today: peopleWhoNeedYou(b), checkins: b.checkins.length, goals: b.goals.length };
+}

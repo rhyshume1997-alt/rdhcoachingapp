@@ -1,0 +1,119 @@
+import "server-only";
+import { all, asUser, one, type Tx, type Who } from "../db";
+import { isUuid } from "../crypto";
+import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import { addDays } from "@/domain/coaching/roadmap";
+import { buildReview, CHART_POINTS, WINDOW_WEEKS, type ReplyExtras, type Review, type ReviewFacts } from "@/domain/coaching/checkin-insights";
+
+/**
+ * "Their last 4 weeks" beside a check-in, and what Rhys attaches to his reply. Everything is worked
+ * out from the logs on each request through asUser (RLS), and nothing is stored except the snapshot
+ * Rhys chooses to send with a reply.
+ */
+
+export interface PhotoSet { checkinId: string; dueOn: string; photos: { slot: string; mediaId: string }[] }
+export interface CheckinReview { review: Review; photoSets: PhotoSet[] }
+
+export interface ReplyAttach {
+  numbers?: boolean;
+  /** chart ids from the review */
+  charts?: string[];
+  /** a photo slot and the check-ins to show it from, oldest first */
+  photos?: { slot: string; checkinIds: string[] } | null;
+}
+
+const MAX_ATTACHED_CHARTS = 6;
+
+async function facts(c: Tx, checkinId: string): Promise<{ facts: ReviewFacts; clientId: string } | null> {
+  const k = await one<{ client_id: string; due: string; sent: string; started: string; tier_id: string | null }>(c, `
+    select k.client_id, to_char(k.due_on, 'YYYY-MM-DD') due,
+           to_char((coalesce(k.submitted_at, now()) at time zone 'Europe/London')::date, 'YYYY-MM-DD') sent,
+           to_char(coalesce(cl.started_on, (cl.created_at at time zone 'Europe/London')::date), 'YYYY-MM-DD') started, cl.tier_id
+      from checkin k join client cl on cl.id = k.client_id where k.id = $1 and k.status = 'submitted'`, [checkinId]);
+  if (!k) return null;
+  const cid = k.client_id;
+  const end = k.sent;
+  const from12 = addDays(end, -(CHART_POINTS * 7 - 1));
+  const from8 = addDays(end, -(WINDOW_WEEKS * 2 * 7 - 1));
+
+  const planned = await one<{ n: number }>(c, `
+    select least(7, coalesce(
+      nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = $1 and d.day_type = 'training' limit 1), 0),
+      (select count(*)::int from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published' join programme p on p.id = v.programme_id and p.active where p.client_id = $1)))::int n`, [cid]);
+  const pref = await one<{ td: number[] }>(c, "select training_days td from notification_pref where client_id = $1", [cid]);
+  const sessionDates = (await all<{ d: string }>(c, `
+    select to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session
+     where client_id = $1 and status = 'finished' and started_at >= $2::date - 1 and started_at < $3::date + 2`, [cid, from8, end]))
+    .map((r) => r.d).filter((d) => d >= from8 && d <= end);
+  const habits = k.tier_id ? (await one<{ body: HabitDef[] }>(c, "select body from habit_plan_version where tier_id = $1 and status = 'published'", [k.tier_id]))?.body ?? [] : [];
+  const habitDone = await all<{ day: string; key: string }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", habit_key \"key\" from habit_log where client_id = $1 and done and day between $2 and $3", [cid, from12, end]);
+  const tpl = k.tier_id ? await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where tier_id = $1 and status = 'published'", [k.tier_id]) : null;
+  const checkins = await all<{ id: string; dueOn: string; sentOn: string | null; answers: Record<string, unknown> | null; template: CheckinTemplate }>(c, `
+    select k.id, to_char(k.due_on, 'YYYY-MM-DD') "dueOn", to_char((k.submitted_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') "sentOn", k.answers, v.body template
+      from checkin k join checkin_template_version v on v.id = k.template_version_id
+     where k.client_id = $1 and k.status = 'submitted' and k.due_on <= $2 order by k.due_on desc limit $3`, [cid, k.due, CHART_POINTS]);
+  // exercise_id is what they actually did; substituted_from is only where a swap came from
+  const sets = await all<{ exerciseId: string; name: string; type: string; loadKg: number | null; reps: number | null; day: string }>(c, `
+    select l.exercise_id "exerciseId", e.name, l.type::text "type", l.load_kg::float8 "loadKg", l.reps,
+           to_char((l.completed_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') "day"
+      from logged_set l join exercise e on e.id = l.exercise_id
+     where l.client_id = $1 and l.completed_at is not null and l.completed_at >= $2::date - 1 and l.completed_at < $3::date + 2`, [cid, from8, end]);
+  const sleep = await all<{ day: string; hours: number }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", sleep_hours::float8 hours from body_metric where client_id = $1 and sleep_hours is not null and day between $2 and $3", [cid, from12, end]);
+
+  return {
+    clientId: cid,
+    facts: {
+      end, dueOn: k.due, startedOn: k.started, plannedPerWeek: planned?.n ?? 0, trainingDays: pref?.td ?? [],
+      sessionDates, habits, habitDone, checkinDueDay: tpl?.body.dueDay ?? null, checkins, sets, sleep,
+    },
+  };
+}
+
+async function photoSets(c: Tx, clientId: string, dueOn: string): Promise<PhotoSet[]> {
+  return all<PhotoSet>(c, `
+    select k.id "checkinId", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
+           json_agg(json_build_object('slot', m.pose, 'mediaId', m.id) order by m.created_at) photos
+      from checkin k join media m on m.checkin_id = k.id and m.deleted_at is null and m.pose is not null and m.owner_client_id = k.client_id
+     where k.client_id = $1 and k.status = 'submitted' and k.due_on <= $2
+     group by k.id, k.due_on order by k.due_on limit 104`, [clientId, dueOn]);
+}
+
+/** The review for one check-in, as Rhys sees it. Null if it isn't his client's. */
+export async function checkinReview(coach: Who, checkinId: string): Promise<CheckinReview | null> {
+  if (!isUuid(checkinId)) return null;
+  return asUser(coach, async (c) => {
+    const f = await facts(c, checkinId);
+    if (!f) return null;
+    return { review: buildReview(f.facts), photoSets: await photoSets(c, f.clientId, f.facts.dueOn) };
+  });
+}
+
+/**
+ * Builds the snapshot Rhys attaches to a reply, inside his reply's transaction. Numbers and charts
+ * are recomputed here; photos must be this client's own check-in photos in the slot he picked.
+ */
+export async function buildReplyExtras(c: Tx, checkinId: string, attach: ReplyAttach): Promise<ReplyExtras | null> {
+  const want = { numbers: !!attach.numbers, charts: (attach.charts ?? []).filter((x) => typeof x === "string").slice(0, MAX_ATTACHED_CHARTS), photos: attach.photos ?? null };
+  if (!want.numbers && !want.charts.length && !want.photos) return null;
+  const f = await facts(c, checkinId);
+  if (!f) return null;
+  const out: ReplyExtras = {};
+  if (want.numbers || want.charts.length) {
+    const r = buildReview(f.facts);
+    if (want.numbers) out.numbers = { from: r.from, to: r.to, sessions: r.sessions, habits: r.habits, checkins: r.checkins, lifts: r.lifts };
+    const charts = r.charts.filter((ch) => want.charts.includes(ch.id));
+    if (charts.length) out.charts = charts;
+  }
+  if (want.photos && typeof want.photos.slot === "string" && Array.isArray(want.photos.checkinIds)) {
+    const ids = [...new Set(want.photos.checkinIds.filter(isUuid))].slice(0, 2);
+    const sets = (await photoSets(c, f.clientId, f.facts.dueOn)).filter((s) => ids.includes(s.checkinId));
+    const items = sets.flatMap((s) => {
+      const p = s.photos.find((x) => x.slot === want.photos!.slot);
+      return p ? [{ mediaId: p.mediaId, dueOn: s.dueOn }] : [];
+    });
+    if (items.length) out.photos = { slot: want.photos.slot.slice(0, 20), items };
+  }
+  return Object.keys(out).length ? out : null;
+}

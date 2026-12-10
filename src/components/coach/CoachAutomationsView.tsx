@@ -10,6 +10,7 @@ import "./onboarding.css";
 import "./automations.css";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
+import { fmtDate } from "@/lib/dates";
 import {
   automationProblems, clientAutomations, coachAlerts, coachAutomations, coachDigest, DEFAULT_QUIET, effectiveAutomations, fill, MAX_PER_DAY, META, PLACEHOLDERS, previewWeek, ruleText,
   type Automation, type AutomationId, type ClientFacts, type CoachFacts, type Placeholder, type Reminder,
@@ -18,7 +19,7 @@ import {
 export type AutoTab = "clients" | "you";
 
 const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people", when: "Tue 16 Dec, 14:00" };
-const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const dayLabel = (iso: string) => fmtDate(iso, "day");
 const CHANNEL: Record<Reminder["channel"], string> = { push: "Notification", email: "Email (no notifications on)", inbox: "In the app" };
 
 export interface CoachAutomationsViewProps {
@@ -40,6 +41,9 @@ export interface CoachAutomationsViewProps {
   /** demo only: the coach rail (live pages already sit inside Rhys's layout) */
   rail?: ReactNode;
   headerAction?: ReactNode;
+  /** the page title and the line above it (live calls it Reminders, to match Rhys's rail) */
+  title?: string;
+  eyebrow?: string;
   /** under the header: live says whether push and email are set up on the server */
   notice?: ReactNode;
   /** on the "To you" tab: Rhys's own phone */
@@ -53,11 +57,11 @@ export function CoachAutomationsView(p: CoachAutomationsViewProps) {
     <>
       <div className="mh">
         <div>
-          <div className="label">Reminders</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Automations</h1>
+          <div className="label">{p.eyebrow ?? "Reminders"}</div>
+          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{p.title ?? "Automations"}</h1>
           <div className="sub">What goes out without you lifting a finger. You pick what, when and the words. A few rules always apply, whatever&apos;s switched on.</div>
         </div>
-        {p.headerAction}
+        {p.headerAction && <div className="mh-act">{p.headerAction}</div>}
       </div>
       {p.notice}
       <div className="cs-tabs" role="tablist">
@@ -164,7 +168,7 @@ export function Row({ a, patch }: { a: Automation; patch: (id: AutomationId, p: 
         {coach && a.days !== undefined && !editsWords ? (
           <label className="cs-field inline au-days"><span>Days</span><input type="number" min={1} max={30} value={a.days} onChange={(e) => patch(a.id, { days: Number(e.target.value) })} aria-label={`${m.name}: days`} /></label>
         ) : editsWords ? (
-          <button className="btn btn-line t-xs" aria-expanded={open} aria-label={`${open ? "Done with" : "Edit"} ${m.name}`} onClick={() => setOpen((v) => !v)}>{open ? "Done" : "Edit"}</button>
+          <button className="btn btn-line btn-sm" aria-expanded={open} aria-label={`${open ? "Done with" : "Edit"} ${m.name}`} onClick={() => setOpen((v) => !v)}>{open ? "Done" : "Edit"}</button>
         ) : <span />}
       </div>
       {open && editsWords && (

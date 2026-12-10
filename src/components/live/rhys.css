@@ -32,7 +32,9 @@
 .pg-ex{padding:10px 12px;border-bottom:1px solid var(--line-2)}
 .pg-exh{display:grid;grid-template-columns:minmax(0,1fr) 70px auto;gap:8px;align-items:center}
 .pg-sets{display:grid;gap:6px;margin-top:8px}
-.pg-set{display:grid;grid-template-columns:24px 120px 64px 64px 64px 72px 72px auto;gap:6px;align-items:center;font-size:13px}
+.pg-set{display:grid;grid-template-columns:24px 120px 130px 64px 72px 72px 32px;gap:6px;align-items:center;font-size:13px}
+.pg-reps{display:flex;align-items:center;gap:4px;color:var(--dim)}
+.lv .pg-reps input{width:56px}
 .pg-set input,.pg-set select{min-height:32px;font-size:13px;padding:0 6px}
 .pg-hd{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .lv-x{color:var(--muted);font-size:13px;font-weight:700;min-height:32px;padding:0 8px;display:inline-flex;align-items:center;text-decoration:none}
@@ -43,9 +45,111 @@
   .cw.lv .rail .brand{padding:6px 8px;width:100%}
   .cw.lv .rail .sp{display:none}
   .lv .main{padding:18px 16px 60px}
-  .pg-set{grid-template-columns:20px 1fr 52px 52px;row-gap:4px}
+  .pg-set{grid-template-columns:20px 1fr 130px 32px;row-gap:4px}
+  .pg-set.pg-hd span:nth-child(n+4){display:none}
   .lv-qa{grid-template-columns:1fr}
 }
 .lv-check{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)}
 .lv-check input[type=checkbox],.lv-check input[type=radio]{width:18px;min-height:18px;margin:0;accent-color:var(--accent)}
 .lv-check select{min-height:36px}
+
+/* ---------- one look for Rhys's side ---------- */
+.rail-div{border:0;height:1px;background:var(--line);margin:10px 10px}
+/* fields: readable weight, quiet placeholders (labels are bold; fields shouldn't inherit it) */
+.lv :is(input,select,textarea),.cs :is(input,select,textarea){font-weight:500}
+.lv ::placeholder,.cs ::placeholder{color:var(--dim);font-weight:400;opacity:1}
+.lv input:is([type=number],[inputmode=numeric],[inputmode=decimal]){max-width:88px}
+.lv-narrow{max-width:640px}
+.lv-fields.tight{grid-template-columns:repeat(auto-fill,220px)}
+/* page header: eyebrow, title, one line, and one slot on the right for the page's main action */
+.mh-act{display:flex;gap:8px;align-items:center;flex:none}
+.mh .label a{color:inherit;text-decoration:none}
+.mh .label a:hover{color:var(--ink)}
+.mh .chip{vertical-align:middle;margin-left:8px}
+.lv-banner{margin:18px 0 0;padding:12px 14px;border-radius:var(--r-sm);background:var(--attention-wash);box-shadow:inset 2px 0 0 var(--attention);font-size:14px;color:var(--ink);max-width:720px}
+.lv-lead{color:var(--muted);font-size:15px;max-width:720px;margin:18px 0 0}
+/* small square icon button (remove a set, move up/down) */
+.lv-ico{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:var(--r-sm);color:var(--muted);flex:none}
+/* the icon stays small; the hit area is 44px */
+.lv-ico::before{content:"";position:absolute;inset:-7px}
+.lv-ico:hover{background:var(--raise-2);color:var(--ink)}
+.lv-ico svg{width:16px;height:16px}
+/* chips you tick (muscles) */
+.lv-picks{display:flex;flex-wrap:wrap;gap:6px}
+.lv-pick{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.lv-pick:has(input:checked){border-color:var(--accent);background:var(--accent-wash)}
+.lv .lv-pick input{width:15px;height:15px;min-height:0;padding:0;margin:0;accent-color:var(--accent)}
+
+/* check-ins: the one to reply to is open; the rest are one line each */
+.ck{scroll-margin-top:20px}
+.ck-h{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.ck-delta{color:var(--dim);font-size:13px;margin-left:6px;white-space:nowrap}
+.ck-fold{border-bottom:1px solid var(--line-2)}
+.ck-fold>summary{list-style:none;display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:0 6px;cursor:pointer}
+.ck-fold>summary::-webkit-details-marker{display:none}
+.ck-fold>summary:hover{background:var(--raise)}
+.ck-fold>summary svg{width:14px;height:14px;color:var(--dim);transition:transform var(--m-micro) var(--m-ease-in-out)}
+.ck-fold[open]>summary svg{transform:rotate(90deg)}
+.ck-fold>summary .s{font-size:13px;color:var(--dim)}
+.ck-fold .ck-body{padding:4px 6px 18px 32px}
+.lv-list-top{border-top:1px solid var(--line)}
+
+/* training log: one line per exercise */
+.lv-session{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 16px;background:var(--raise);margin-bottom:10px}
+.lv-log td{padding:7px 0;vertical-align:baseline}
+.lv-log td:first-child{width:40%;padding-right:16px;font-weight:600}
+.lv-log .lv-sets{font-variant-numeric:tabular-nums}
+.lv-log .lv-sets .sep{color:var(--dim);margin:0 6px}
+.lv-log .rir{color:var(--dim);font-size:12.5px;margin-left:6px}
+
+/* food targets: one row per day type */
+.tg-grid{display:grid;grid-template-columns:110px repeat(4,80px) 80px;gap:8px 12px;align-items:center;font-size:14px}
+.tg-grid .th{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.tg-grid .day{font-weight:700}
+.tg-grid .kcal{text-align:right;font-variant-numeric:tabular-nums}
+.lv .tg-grid input{width:80px}
+
+/* clients list */
+.cl-tr{display:grid;grid-template-columns:minmax(180px,1.6fr) minmax(90px,1fr) 120px 130px 150px;gap:12px;align-items:center;min-height:54px;padding:6px 8px;border-bottom:1px solid var(--line-2);text-decoration:none;color:inherit;font-size:14px}
+a.cl-tr:hover{background:var(--raise)}
+.cl-tr.th{min-height:34px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);border-bottom-color:var(--line)}
+.cl-tr .nm{font-weight:700;font-size:15px}
+.cl-tr .s{font-size:12.5px;color:var(--dim);margin-top:1px}
+.cl-tr .num{font-variant-numeric:tabular-nums}
+
+/* exercise library rows */
+.ex-row{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(90px,.8fr) minmax(150px,1.5fr) 110px auto;gap:12px;align-items:center;min-height:48px;padding:4px 8px;border-bottom:1px solid var(--line-2);font-size:14px}
+.ex-row:hover{background:var(--raise)}
+.ex-row.th{min-height:34px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);border-bottom-color:var(--line)}
+.ex-row.th:hover{background:none}
+.ex-row .nm{font-weight:700}
+.ex-row .mu{color:var(--muted);font-size:13px}
+@media (max-width:820px){
+  .cl-tr{grid-template-columns:1fr auto}
+  .cl-tr>:nth-child(n+2):not(:last-child){display:none}
+  .ex-row{grid-template-columns:1fr auto}
+  .ex-row>:nth-child(n+2):not(:last-child){display:none}
+  .tg-grid{grid-template-columns:90px repeat(4,1fr)}
+  .tg-grid .kcal{display:none}
+}
+
+/* ---------- motion (values come from src/lib/motion/tokens.ts via the layout) ---------- */
+/* press: a quick scale on :active, interruptible CSS */
+.lv .btn,.lv .lv-ico,.lv .lv-x{transition:transform var(--m-micro) var(--m-ease-out),background-color var(--m-micro) ease,color var(--m-micro) ease,border-color var(--m-micro) ease}
+.lv .btn:active,.lv .lv-ico:active,.lv .lv-x:active{transform:scale(var(--m-press))}
+/* hover colour changes: plain ease */
+.lv-row,a.cl-tr,.ex-row,.ck-fold>summary,.nav-i{transition:background-color var(--m-micro) ease,color var(--m-micro) ease}
+/* folded check-ins and disclosures: open with a fade (height changes at once, opacity carries it) */
+.ck-fold::details-content,.lv-disc::details-content{opacity:0;transition:opacity var(--m-panel-exit) var(--m-ease-out),content-visibility var(--m-panel-exit) allow-discrete}
+.ck-fold[open]::details-content,.lv-disc[open]::details-content{opacity:1;transition-duration:var(--m-panel)}
+/* expanding panels grow from just under full size at the trigger, never from nothing */
+.lv-panel{transform-origin:top left;transition:opacity var(--m-panel) var(--m-ease-out),transform var(--m-panel) var(--m-ease-out)}
+@starting-style{.lv-panel{opacity:0;transform:scale(var(--m-panel-from))}}
+@media (prefers-reduced-motion:reduce){
+  .lv .btn:active,.lv .lv-ico:active,.lv .lv-x:active{transform:none}
+  @starting-style{.lv-panel{transform:none}}
+}
+/* reading width */
+.mh .sub,.lv-lead,.lv-qa dd,.lv-msg{max-width:65ch}
+.nav-i .c{font-variant-numeric:tabular-nums}
+.cu-upload:focus-within{outline:2px solid var(--accent-ink);outline-offset:2px}

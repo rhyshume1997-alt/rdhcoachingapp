@@ -1,58 +1,70 @@
 import Link from "next/link";
 import { AddClient } from "@/components/live/RhysForms";
 import { ClientImport } from "@/components/live/ClientImport";
+import { DAILY, PageHead } from "@/components/live/PageHead";
+import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
 import { requireCoach } from "@/server/auth";
-import { listClients, loadSetup } from "@/server/live/coach";
+import { listClients, loadSetup, type ClientRow } from "@/server/live/coach";
 
 export const metadata = { title: "Clients" };
-const ago = (iso: string | null) => {
+
+const ago = (iso: string | null, today: string) => {
   if (!iso) return null;
-  const d = Math.floor((Date.now() - Date.parse(iso.length === 10 ? `${iso}T12:00:00Z` : iso)) / 86_400_000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+  const d = daysBetween(iso, today);
+  return d <= 0 ? "Today" : d === 1 ? "Yesterday" : `${d} days ago`;
 };
 
-export default async function Page() {
+function Row({ c, today }: { c: ClientRow; today: string }) {
+  const planned = c.plannedWeek * 2;
+  const notes = [!c.joined ? "Hasn't joined yet" : null, c.status === "paused" ? "Paused" : null, c.joined && !c.hasProgramme ? "No programme" : null, c.joined && !c.hasTargets ? "No food targets" : null].filter(Boolean);
+  return (
+    <Link href={`/rhys/clients/${c.id}`} className="cl-tr">
+      <span><div className="nm">{c.name}</div>{notes.length > 0 && <div className="s">{notes.join(" · ")}</div>}</span>
+      <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
+      <span>{c.joined ? ago(c.lastSession, today) ?? <span className="dim">Not yet</span> : <span className="dim">–</span>}</span>
+      <span className="num">{c.joined ? (planned ? `${c.sessions14} of ${planned}` : `${c.sessions14}`) : <span className="dim">–</span>}</span>
+      <span>
+        {c.checkinWaiting > 0 ? <span className="chip accent">{c.checkinWaiting === 1 ? "Waiting" : `${c.checkinWaiting} waiting`}</span>
+          : c.lastCheckin ? <span className="muted">Last sent {fmtDate(c.lastCheckin)}</span> : <span className="dim">None yet</span>}
+      </span>
+    </Link>
+  );
+}
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; import?: string }> }) {
   const s = await requireCoach();
-  const [clients, { setup }] = await Promise.all([listClients(s), loadSetup(s)]);
+  const [clients, { setup }, sp] = await Promise.all([listClients(s), loadSetup(s), searchParams]);
+  const today = londonDate();
+  const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const current = clients.filter((c) => c.status !== "archived");
   const archived = clients.filter((c) => c.status === "archived");
+  const adding = sp.add != null;
+  const importing = sp.import != null;
   return (
     <>
-      <div className="mh">
-        <div>
-          <div className="label">Your clients</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Clients</h1>
-          <div className="sub">{current.length} current. Waiting check-ins first.</div>
-        </div>
-      </div>
-      <section className="lv-sec">
-        <h2 className="d-s">Add a client</h2>
-        <AddClient tiers={setup.tiers.map((t) => ({ id: t.id, name: t.name }))} />
-        <ClientImport tiers={setup.tiers.map((t) => ({ id: t.id, name: t.name }))} emails={current.map((c) => c.email ?? "").filter(Boolean)} today={londonDate()} />
-      </section>
-      <section className="lv-sec">
-        {current.length === 0 && <p className="sub">No clients yet. Add one above, then send them their invite link.</p>}
-        {current.map((c) => (
-          <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row">
-            <div>
-              <div className="t">{c.name} <span className="t-xs dim">{c.tierName ?? "No tier"}</span></div>
-              <div className="s">
-                {!c.joined ? "Hasn't joined yet" : [
-                  c.lastSession ? `Trained ${ago(c.lastSession)}` : "No sessions yet",
-                  `${c.sessions14} in 14 days`,
-                  c.lastCheckin ? `Check-in ${ago(c.lastCheckin)}` : null,
-                  !c.hasProgramme ? "No programme" : null,
-                  !c.hasTargets ? "No food targets" : null,
-                ].filter(Boolean).join(" · ")}
-              </div>
+      <PageHead eyebrow={DAILY} title="Clients"
+        sub={<>{current.length} current. Waiting check-ins first. Moving from another app? <Link className="lv-link" href="/rhys/clients?import">Bring clients across</Link>.</>}
+        action={!adding && <Link className="btn btn-accent" href="/rhys/clients?add">Add client</Link>} />
+
+      {adding && <section className="lv-sec"><AddClient tiers={tiers} /></section>}
+      {importing && (
+        <section className="lv-sec lv-narrow" aria-label="Bring clients across">
+          <div className="ck-h"><h2 className="d-s" style={{ margin: 0 }}>Bring clients across</h2><Link className="btn btn-ghost btn-sm" href="/rhys/clients">Close</Link></div>
+          <ClientImport tiers={tiers} emails={current.map((c) => c.email ?? "").filter(Boolean)} today={today} />
+        </section>
+      )}
+
+      <section className="lv-sec" aria-label="Your clients">
+        {current.length === 0 ? <p className="sub">No clients yet. Use Add client, then send them their invite link.</p> : (
+          <div>
+            <div className="cl-tr th" aria-hidden>
+              <span>Name</span><span>Tier</span><span>Last trained</span>
+              <span title="Finished sessions in the last 14 days, against what you planned">Sessions, 2 weeks</span><span>Check-in</span>
             </div>
-            <div className="lv-acts">
-              {c.status === "paused" && <span className="lv-pill">Paused</span>}
-              {c.checkinWaiting > 0 && <span className="lv-pill hot">{c.checkinWaiting} check-in{c.checkinWaiting === 1 ? "" : "s"} waiting</span>}
-            </div>
-          </Link>
-        ))}
+            {current.map((c) => <Row key={c.id} c={c} today={today} />)}
+          </div>
+        )}
       </section>
       {archived.length > 0 && (
         <section className="lv-sec">

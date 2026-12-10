@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveMealEditor } from "@/components/live/LiveMealEditor";
 import { requireCoach } from "@/server/auth";
@@ -15,13 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!c || !data) notFound();
   return (
     <>
-      <div className="mh">
-        <div>
-          <div className="label"><Link href={`/rhys/clients/${id}`} style={{ color: "inherit" }}>{c.name}</Link></div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Meal plan</h1>
-          <div className="sub">Foods from CoFID or a packet label only. Checked against {data.first}&apos;s targets. Nothing changes on their phone until you publish.</div>
-        </div>
-      </div>
+      <p className="lv-lead">Foods from CoFID or a packet label only. Checked against {data.first}&apos;s targets. Nothing changes on their phone until you publish.</p>
       <section className="lv-sec">
         <LiveMealEditor clientId={id} data={data} />
       </section>

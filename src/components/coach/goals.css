@@ -11,8 +11,16 @@
 .cg .cg-table input{width:72px}
 .cg-bar{width:120px}
 .cg-flag{font-size:12.5px;color:var(--attention);font-weight:700}
-.cg-link{font-size:12.5px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px;padding:0;min-height:28px}
+.cg-link{font-size:12.5px;font-weight:700;color:var(--muted);padding:0 4px;min-height:32px;position:relative}
+.cg-link:hover{color:var(--ink)}
+.cg-link::after{content:"";position:absolute;inset:-6px 0}
 .cg-tabs a[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
 .cg-set{display:grid;gap:10px;margin-top:12px}
 .cg-set label{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted)}
 .cg-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cg-agreed{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.cg-agreed>li{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line-2);font-size:14px}
+.cg-agreed ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.cg-agreed ul li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px}
+.lib-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.lib-acts{display:flex;gap:6px;justify-content:flex-end}

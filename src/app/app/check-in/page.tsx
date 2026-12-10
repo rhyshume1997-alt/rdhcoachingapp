@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckInForm } from "@/components/client/CheckIn";
 import { ClientShell } from "@/components/client/ClientShell";
+import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { requireClient } from "@/server/auth";
 import { getCheckinContext, myCheckins } from "@/server/live/client";
 import { ownerKeyFor } from "@/server/live/owner";
@@ -24,6 +25,7 @@ export default async function Page() {
               <div>
                 <div className="pl">Week of {new Date(`${c.dueOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
+                {c.reply && <ReplyExtras x={c.extras} />}
               </div>
             </div>
           ))}

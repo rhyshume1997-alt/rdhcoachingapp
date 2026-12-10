@@ -26,7 +26,30 @@ export const spring = {
 } as const;
 
 export const duration = { instant: 0.08, fast: 0.16, base: 0.24, reveal: 0.42, story: 0.7 } as const;
-export const ease = { out: [0.22, 1, 0.36, 1] as const, in: [0.55, 0, 1, 0.45] as const };
+export const ease = { out: [0.22, 1, 0.36, 1] as const, in: [0.55, 0, 1, 0.45] as const, inOut: [0.65, 0, 0.35, 1] as const };
+
+/**
+ * CSS transitions on Rhys's desktop screens, in seconds. All under 300ms: micro-interactions
+ * (press, hover, a chevron turning) 100–150ms, panels and disclosures 150–250ms, drawers
+ * 200–300ms. Exits run about 20% faster than enters. ease-out is the default, ease-in-out for
+ * things that move or morph on screen, plain ease for hover colour changes.
+ */
+export const ui = { micro: 0.12, panel: 0.2, drawer: 0.26, exitFactor: 0.8, press: 0.97, panelFrom: 0.95 } as const;
+
+const ms = (s: number) => `${Math.round(s * 1000)}ms`;
+const bezier = (b: readonly number[]) => `cubic-bezier(${b.join(",")})`;
+
+/** The tokens above as CSS custom properties, set once on Rhys's layout so stylesheets read them. */
+export const motionCssVars = {
+  "--m-micro": ms(ui.micro),
+  "--m-panel": ms(ui.panel),
+  "--m-panel-exit": ms(ui.panel * ui.exitFactor),
+  "--m-drawer": ms(ui.drawer),
+  "--m-ease-out": bezier(ease.out),
+  "--m-ease-in-out": bezier(ease.inOut),
+  "--m-press": String(ui.press),
+  "--m-panel-from": String(ui.panelFrom),
+} as Record<string, string>;
 
 /** Pressed scale by control size: big targets move less so they do not feel mushy. */
 export const pressScale = { small: 0.92, medium: 0.96, large: 0.975 } as const;

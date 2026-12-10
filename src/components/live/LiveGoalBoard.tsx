@@ -11,7 +11,7 @@ import type { GoalKind } from "@/domain/engagement/goals";
 import type { GoalBoard } from "@/server/live/goals";
 
 /** Rhys's live goals and cardio. Agreeing and targets save straight away. */
-export function LiveGoalBoard({ board }: { board: GoalBoard }) {
+export function LiveGoalBoard({ board, preset }: { board: GoalBoard; preset?: string }) {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast((v) => (v === t ? null : v)), 2600); };
@@ -39,7 +39,7 @@ export function LiveGoalBoard({ board }: { board: GoalBoard }) {
           flash(r.ok ? "Taken off." : r.error);
           router.refresh();
         }}
-        side={<SetGoal board={board} flash={flash} />}
+        side={<SetGoal board={board} flash={flash} preset={preset} />}
       />
       <AnimatePresence>
         {toast && <motion.div className="cs-toast" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={spring.snap}>{toast}</motion.div>}
@@ -53,12 +53,12 @@ const KINDS: { id: GoalKind; label: string }[] = [
 ];
 
 /** A goal from Rhys. It shows on the client's goals under "From Rhys", and they get a notification. */
-function SetGoal({ board, flash }: { board: GoalBoard; flash: (t: string) => void }) {
+function SetGoal({ board, flash, preset }: { board: GoalBoard; flash: (t: string) => void; preset?: string }) {
   const router = useRouter();
   const { emit } = useFeedback();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<GoalKind>("lift");
-  const [clientId, setClientId] = useState(board.cardio[0]?.clientId ?? "");
+  const [clientId, setClientId] = useState(board.cardio.find((c) => c.clientId === preset)?.clientId ?? board.cardio[0]?.clientId ?? "");
   const [exerciseId, setExerciseId] = useState(board.exercises[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [kg, setKg] = useState("");
@@ -71,7 +71,7 @@ function SetGoal({ board, flash }: { board: GoalBoard; flash: (t: string) => voi
   const lift = kind === "lift";
 
   return (
-    <section className="au-box" aria-label="Set a goal">
+    <section className="au-box" id="set-goal" aria-label="Set a goal" style={{ scrollMarginTop: 20 }}>
       <div className="label">Set a goal</div>
       <div className="cg-set">
         <label><span>Client</span><select value={clientId} onChange={(e) => setClientId(e.target.value)}>{board.cardio.map((c) => <option key={c.clientId} value={c.clientId}>{c.name}</option>)}</select></label>

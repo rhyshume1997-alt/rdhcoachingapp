@@ -4,7 +4,10 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { importExercisesAction, removeClipAction, saveExerciseAction } from "@/server/actions/coach";
 import type { LiveExercise } from "@/server/live/coach";
-import { blankExercise, type ExerciseInput } from "@/domain/training/exercise-input";
+import { blankExercise, MUSCLES, type ExerciseInput } from "@/domain/training/exercise-input";
+import { MUSCLE_LABEL, type Muscle } from "@/domain/training/swaps";
+import { parseDemoUrl } from "@/domain/content/demo";
+import { PageHead, SETUP } from "./PageHead";
 import { exerciseCsvTemplate, exercisesToCsv, importable, previewExerciseCsv, type ImportPreview } from "@/domain/training/exercise-csv";
 
 const LOADINGS: [ExerciseInput["loading"], string][] = [
@@ -16,7 +19,32 @@ const toInput = (e: LiveExercise): ExerciseInput => ({
   id: e.id, name: e.name, equipment: e.equipment, loading: e.loading, movement: e.movement, primary: [...e.primary], secondary: [...(e.secondary ?? [])], kit: e.kit,
   incrementKg: e.incrementKg, cues: [...e.cues], pattern: e.pattern, compound: e.compound, techniques: [...(e.techniques ?? [])] as ExerciseInput["techniques"], demoUrl: e.demo?.url ?? "", archived: e.archived,
 });
-const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+const muscle = (m: string) => MUSCLE_LABEL[m as Muscle] ?? m;
+/** What sort of demo an exercise has, in words Rhys would use. */
+const demoWord = (e: LiveExercise) => {
+  if (e.clip) return "Your clip";
+  if (!e.demo) return null;
+  const d = parseDemoUrl(e.demo.url);
+  return d?.kind === "youtube" ? "YouTube link" : d?.kind === "vimeo" ? "Vimeo link" : d?.kind === "loom" ? "Loom link" : "Video link";
+};
+
+/** Tick the muscles from the list the app knows. A muscle is main or other, not both. */
+function MusclePicks({ label, value, other, onChange }: { label: string; value: string[]; other: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <fieldset className="lv-f" style={{ border: 0, padding: 0, margin: "12px 0 0" }}>
+      <legend style={{ padding: 0, marginBottom: 6 }}>{label}</legend>
+      <div className="lv-picks">
+        {MUSCLES.map((m) => (
+          <label key={m} className="lv-pick">
+            <input type="checkbox" checked={value.includes(m)} onChange={(e) => onChange(e.target.checked ? MUSCLES.filter((x) => x === m || value.includes(x)) : value.filter((x) => x !== m))}
+              disabled={other.includes(m) && !value.includes(m)} />
+            {muscle(m)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 const MAX_CLIP_MB = 95;
 
 function download(name: string, text: string) {
@@ -49,16 +77,19 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
     setPreview(previewExerciseCsv(await file.text(), library()));
   }
 
+  const add = () => { setOpen(blankExercise()); setPreview(null); setMsg({}); };
   return (
-    <div>
+    <>
+      <PageHead eyebrow={SETUP} title="Exercises" sub={`${exercises.length} exercises. Your own names, cues and demos.`}
+        action={<button className="btn btn-accent" onClick={add}>Add exercise</button>} />
+      <section className="lv-sec">
       <div className="lv-acts" style={{ marginBottom: 12 }}>
-        <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} />
-        <button className="btn btn-accent" onClick={() => { setOpen(blankExercise()); setPreview(null); setMsg({}); }}>Add exercise</button>
+        <input placeholder="Search" aria-label="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} />
         <button className="btn btn-line" onClick={() => sheetInput.current?.click()}>Import spreadsheet</button>
         <input ref={sheetInput} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden
           onChange={(e) => { void readSheet(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
-      <p className="t-xs muted" style={{ margin: "0 0 12px" }}>
+      <p className="t-xs muted" style={{ margin: "0 0 12px", maxWidth: "65ch" }}>
         Got a lot to add? <button className="lv-link" onClick={() => download("rdh-exercise-template.csv", exerciseCsvTemplate())}>Download the template</button>, fill it in, then import it.
         To change lots at once, <button className="lv-link" onClick={() => download("rdh-exercises.csv", exercisesToCsv(library()))}>download your library</button>, edit it and import it back.
         In Google Sheets, save with File → Download → CSV.
@@ -71,7 +102,7 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
       })} />}
 
       {f && (
-        <div className="lv-card">
+        <div className="lv-card lv-panel" role="group" aria-label={f.id ? `Edit ${f.name}` : "New exercise"}>
           <div className="lv-fields">
             <label>Name<input value={f.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} /></label>
             <label>Equipment<input value={f.equipment} placeholder="Barbell, cable…" onChange={(e) => set({ equipment: e.target.value })} /></label>
@@ -80,10 +111,10 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
             <label>Smallest jump (kg)<input inputMode="decimal" value={f.incrementKg} onChange={(e) => set({ incrementKg: Number(e.target.value) || 0 })} /></label>
             <label>Movement (for swaps)<input value={f.movement} placeholder="horizontal press" onChange={(e) => set({ movement: e.target.value })} /></label>
             <label>Kit (for swaps)<input value={f.kit} placeholder="bench, cable stack" onChange={(e) => set({ kit: e.target.value })} /></label>
-            <label>Main muscles (commas)<input value={f.primary.join(", ")} onChange={(e) => set({ primary: list(e.target.value) })} /></label>
-            <label>Other muscles (commas)<input value={f.secondary.join(", ")} onChange={(e) => set({ secondary: list(e.target.value) })} /></label>
             <label>Demo link (https)<input value={f.demoUrl} placeholder="https://youtu.be/…" onChange={(e) => set({ demoUrl: e.target.value })} /></label>
           </div>
+          <MusclePicks label="Main muscles" value={f.primary} other={f.secondary} onChange={(v) => set({ primary: v })} />
+          <MusclePicks label="Other muscles" value={f.secondary} other={f.primary} onChange={(v) => set({ secondary: v })} />
           <label className="lv-f" style={{ marginTop: 12 }}>Cues, one per line (up to 6)<textarea value={f.cues.join("\n")} onChange={(e) => set({ cues: e.target.value.split("\n").slice(0, 6) })} /></label>
           <div className="lv-acts" style={{ marginTop: 10 }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={f.compound} onChange={(e) => set({ compound: e.target.checked })} />Compound</label>
@@ -101,13 +132,25 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
       )}
       {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}
       {!f && msg.error && <p className="lv-msg err">{msg.error}</p>}
-      {shown.map((e) => (
-        <button key={e.id} className="lv-row" style={{ width: "100%", textAlign: "left" }} onClick={() => { setOpen(toInput(e)); setPreview(null); setMsg({}); window.scrollTo({ top: 0 }); }}>
-          <div><div className="t">{e.name}{e.archived ? <span className="t-xs dim"> · archived</span> : null}</div><div className="s">{e.equipment} · {e.primary.join(", ")}{e.clip ? " · Clip" : e.demo ? " · Link" : ""}</div></div>
-          <span className="t-xs muted">Edit</span>
-        </button>
-      ))}
-    </div>
+      {shown.length > 0 && (
+        <div role="table" aria-label="Your exercises">
+          <div className="ex-row th" role="row"><span role="columnheader">Exercise</span><span role="columnheader">Equipment</span><span role="columnheader">Muscles</span><span role="columnheader">Demo</span><span /></div>
+          {shown.map((e) => {
+            const demo = demoWord(e);
+            return (
+              <div key={e.id} className="ex-row" role="row">
+                <span role="cell" className="nm">{e.name}{e.archived ? <span className="t-xs dim" style={{ fontWeight: 400 }}> · archived</span> : null}</span>
+                <span role="cell" className="mu">{e.equipment || <span className="dim">–</span>}</span>
+                <span role="cell" className="mu">{e.primary.length ? e.primary.map(muscle).join(", ") : <span className="dim">–</span>}</span>
+                <span role="cell" className="mu">{demo ?? <span className="dim">None</span>}</span>
+                <span role="cell"><button className="btn btn-line btn-sm" aria-label={`Edit ${e.name}`} onClick={() => { setOpen(toInput(e)); setPreview(null); setMsg({}); window.scrollTo({ top: 0 }); }}>Edit</button></span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      </section>
+    </>
   );
 }
 

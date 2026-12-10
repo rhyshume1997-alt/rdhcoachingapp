@@ -1,4 +1,5 @@
 import "server-only";
+import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuidFrom } from "../crypto";
 import { londonDate } from "../env";
@@ -50,7 +51,7 @@ export interface Today {
   week: { date: string; trained: boolean }[];
   sessionsThisWeek: number;
   checkin: { state: CheckinState; dueOn: string | null; minutes: number };
-  reply: { dueOn: string; text: string; at: string } | null;
+  reply: { dueOn: string; text: string; at: string; extras: ReplyExtras | null } | null;
   targets: Targets | null;
   foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null;
 }
@@ -82,7 +83,7 @@ export async function getToday(who: ClientWho): Promise<Today> {
       const qs = plan.checkin.body.sections.reduce((n, s) => n + s.questions.length, 0);
       checkin = { state: sent ? "sent" : today < dueOn ? "upcoming" : today === dueOn ? "due" : "late", dueOn, minutes: Math.max(3, Math.round(qs * 0.4 + plan.checkin.body.photos.slots.length * 0.5)) };
     }
-    const reply = await one<{ dueOn: string; text: string; at: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at from checkin where coach_reply is not null order by reviewed_at desc limit 1");
+    const reply = await one<{ dueOn: string; text: string; at: string; extras: ReplyExtras | null }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at, reply_extras extras from checkin where coach_reply is not null order by reviewed_at desc limit 1");
     const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
     const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1", [today]);
     return {
@@ -348,8 +349,8 @@ export async function getCheckinContext(who: ClientWho) {
 }
 
 export async function myCheckins(who: ClientWho) {
-  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null }>(c,
-    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\" from checkin where status = 'submitted' order by due_on desc limit 12"));
+  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null; extras: ReplyExtras | null }>(c,
+    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\", reply_extras extras from checkin where status = 'submitted' order by due_on desc limit 12"));
 }
 
 /* ------------------------------ progress ------------------------------ */

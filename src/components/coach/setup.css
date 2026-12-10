@@ -2,7 +2,7 @@
 .cw.cs{grid-template-columns:224px minmax(0,1fr) 420px}
 .cs input,.cs select,.cs textarea{background:var(--raise);border:1px solid var(--line-3);border-radius:var(--r-sm);padding:0 10px;min-height:38px;font-size:14px}
 .cs input:focus,.cs select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
-.cs button:disabled{opacity:.35;cursor:default}
+.cs button:disabled:not(.btn){opacity:.35;cursor:default}
 
 .cs-tiers{display:flex;gap:8px;margin-top:24px;flex-wrap:wrap;align-items:stretch}
 .cs-tierbtn{display:grid;gap:2px;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);min-width:180px}
@@ -25,8 +25,9 @@
 .cs .cs-client select{min-height:28px;font-size:12px;padding:0 6px;color:var(--muted)}
 
 .cs-tabs{display:flex;gap:0;margin-top:22px;border-bottom:1px solid var(--line)}
-.cs-tabs button{padding:12px 18px 12px 0;margin-right:22px;font-weight:800;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
-.cs-tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+.cs-tabs button,.cs-tabs a{padding:12px 0;margin-right:22px;font-weight:800;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none}
+.cs-tabs button:hover,.cs-tabs a:hover{color:var(--ink)}
+.cs-tabs button[aria-selected="true"],.cs-tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
 .cs-v{margin-left:8px;font-size:12px;font-weight:600;color:var(--dim)}
 
 .cs-status{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:10px 12px;border-radius:var(--r-sm);background:var(--bg-2);font-size:13.5px;color:var(--muted);min-height:52px}
