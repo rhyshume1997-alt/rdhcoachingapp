@@ -109,7 +109,7 @@
 .app .seg button[aria-checked="true"],
 .app .fd-days button[aria-checked="true"]{background:var(--accent-wash);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent-ink),inset 0 -2px 0 var(--accent)}
 .app .fd-days button{min-height:44px}
-.rm-day.on{background:var(--accent-wash);border-color:var(--accent-ink);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.app .rm-day.on{background:var(--accent-wash);border-color:var(--accent-ink);color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
 .bk-acts .btn{min-height:44px}
 .fr-open.btn{min-height:44px}
 .fd-item .sw{min-height:44px}
