@@ -4,6 +4,7 @@ import {
   type Aim, type AimResult, type Overall, type Phase, type PhaseKind, type Roadmap,
 } from "@/domain/coaching/roadmap";
 import { phaseWeeks, type RoadmapFacts } from "@/domain/coaching/roadmap-weeks";
+import { roadmapMap, type RoadmapMap } from "@/domain/coaching/roadmap-map";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
 import type { LiftHistory } from "@/domain/engagement/progress";
 import { all, asUser, one, type Tx, type Who } from "../db";
@@ -105,7 +106,18 @@ async function lifts(c: Tx, clientId: string, aims: Aim[]): Promise<Record<strin
   return out;
 }
 
-export interface RoadmapStatus { roadmap: Roadmap | null; today: string; current: Phase | null; week: number; results: AimResult[]; overall: Overall }
+export interface RoadmapStatus { roadmap: Roadmap | null; today: string; current: Phase | null; week: number; results: AimResult[]; overall: Overall; map?: RoadmapMap | null }
+
+/** The whole roadmap as a path, every started phase's finished weeks built from logs. */
+async function mapOf(who: Who, c: Tx, clientId: string, r: Roadmap, today: string): Promise<RoadmapMap> {
+  const started = r.phases.filter((p) => p.startsOn <= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const weeks: Record<string, ReturnType<typeof phaseWeeks>> = {};
+  if (started.length) {
+    const f = await facts(who, c, clientId, started[0]!.startsOn, today);
+    for (const p of started) weeks[p.id] = phaseWeeks(p, today, f);
+  }
+  return roadmapMap(r, today, weeks);
+}
 
 async function status(who: Who, c: Tx, clientId: string, forClient: boolean): Promise<RoadmapStatus> {
   const today = londonDate();
@@ -113,10 +125,11 @@ async function status(who: Who, c: Tx, clientId: string, forClient: boolean): Pr
   if (!roadmap) return { roadmap: null, today, current: null, week: 0, results: [], overall: "early" };
   const pos = position(roadmap, today);
   const current = pos.state === "in" ? pos.phase : null;
-  if (!current) return { roadmap, today, current: null, week: 0, results: [], overall: "early" };
+  const map = forClient ? await mapOf(who, c, clientId, roadmap, today) : null;
+  if (!current) return { roadmap, today, current: null, week: 0, results: [], overall: "early", map };
   const weeks = phaseWeeks(current, today, await facts(who, c, clientId, current.startsOn, today));
   const results = assessPhase(current, weeks, { today, lifts: await lifts(c, clientId, current.aims), showWeight: roadmap.showWeight, forClient });
-  return { roadmap, today, current, week: pos.week, results, overall: overall(results) };
+  return { roadmap, today, current, week: pos.week, results, overall: overall(results), map };
 }
 
 /** The client's own roadmap. RLS has already dropped the weight aim if Rhys hid it. */

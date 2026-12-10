@@ -3,6 +3,7 @@ import type { CoachAlert } from "@/domain/coaching/automations";
 import { all, asUser, type Who } from "../db";
 import { londonDate } from "../env";
 import { morningList } from "./reminders";
+import { recordsForRhys, type NewRecord } from "./game";
 
 /**
  * Rhys's Today: what needs Rhys, in the order Rhys would deal with it. Check-ins waiting for a
@@ -18,6 +19,8 @@ export interface TodayBoard {
   alerts: CoachAlert[];
   bookings: { id: string; clientId: string; name: string; session: string; date: string; start: string; minutes: number }[];
   trained: { id: string; clientId: string; name: string; title: string }[];
+  /** PRs from the last week, for Rhys to react to (or not). Nothing is sent unless Rhys taps */
+  records: NewRecord[];
 }
 
 const localDate = (col: string) => `to_char((${col} at time zone 'Europe/London')::date, 'YYYY-MM-DD')`;
@@ -25,7 +28,7 @@ const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London',
 
 export async function todayBoard(coach: Who): Promise<TodayBoard> {
   const today = londonDate();
-  const [rest, alerts] = await Promise.all([
+  const [rest, alerts, records] = await Promise.all([
     asUser(coach, async (c) => ({
       checkins: await all<TodayBoard["checkins"][number]>(c, `
         select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
@@ -50,6 +53,7 @@ export async function todayBoard(coach: Who): Promise<TodayBoard> {
          order by s.finished_at`, [today]),
     })),
     morningList(coach),
+    recordsForRhys(coach),
   ]);
-  return { today, alerts, ...rest };
+  return { today, alerts, records, ...rest };
 }

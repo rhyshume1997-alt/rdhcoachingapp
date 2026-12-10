@@ -282,10 +282,22 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     if (!s || s.completedAt) return;
     const v = valuesOf(s, sets, ctx);
     if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load", buf: "" }); return; }
-    emit("setComplete"); // synchronous inside the tap, before any await
     const done: LoggedSet = { ...s, loadKg: v.loadKg, reps: v.reps, completedAt: new Date().toISOString() };
     const prev = session;
     const optimistic = { ...session, sets: session.sets.map((x) => (x.id === id ? done : x)) };
+    // personal records against history plus earlier sets today, worked out before saving so a PR's
+    // sound and buzz play inside the tap (records belong to the exercise actually done, so a swap
+    // starts from its own history)
+    const p = planById[s.exerciseId]!;
+    const ref = refOf(d, s, p);
+    let rec: ReturnType<typeof headlineRecord> = null;
+    if (s.type !== "warmup") {
+      const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
+      let bests = bestsFromHistory(d.history, ref);
+      for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
+      rec = headlineRecord(detectRecords(asDone(done), ref, bests));
+    }
+    emit(rec ? "record" : "setComplete"); // synchronous inside the tap, before any await
     setSession(optimistic);
     setKp(null);
     try {
@@ -297,27 +309,18 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       showToast(`Couldn't save that set: ${e instanceof Error ? e.message : "unknown error"}`);
       return;
     }
-    // personal records against history plus earlier sets today
-    const p = planById[s.exerciseId]!;
-    const ref = refOf(d, s, p);
-    if (s.type !== "warmup") {
-      // records belong to the exercise actually done, so a swap starts from its own history
-      const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
-      let bests = bestsFromHistory(d.history, ref);
-      for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
-      const rec = headlineRecord(detectRecords(asDone(done), ref, bests));
-      if (rec) {
-        const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
-        const next = { ...prSets, [id]: label };
-        setPrSets(next);
-        sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
-        celebrate({
-          level: 4,
-          eyebrow: `Personal record · ${label}`,
-          title: ref.name,
-          detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,
-        });
-      }
+    if (rec) {
+      const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
+      const next = { ...prSets, [id]: label };
+      setPrSets(next);
+      sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
+      celebrate({
+        level: 4,
+        eyebrow: `Personal record · ${label}`,
+        title: ref.name,
+        detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,
+        haptic: false, // the record kind already played in the tap
+      });
     }
     // rest: skip between superset partners
     const nextAfter = ORDER[ORDER.indexOf(id) + 1];

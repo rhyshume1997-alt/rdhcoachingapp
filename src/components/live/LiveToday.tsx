@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useTransition } from "react";
+import { useCallback, useOptimistic, useRef, useState, useTransition } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -10,6 +10,9 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
 import type { Motivation } from "@/server/live/motivation";
+import type { MyGame } from "@/server/live/game";
+import { HabitRing, LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
+import { habitTick, levelName, POINTS } from "@/domain/engagement/game";
 import { setHabitAction } from "@/server/actions/client";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -17,17 +20,45 @@ const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.protei
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation }) {
-  const { emit } = useFeedback();
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string }) {
+  const { emit, celebrate } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
-  const toggle = (id: string, was: boolean) => {
-    emit(was ? "confirm" : "habitComplete");
+  // points shown on the bar, and points including any still flying towards it
+  const [points, setPoints] = useState(g?.level.points ?? 0);
+  const pending = useRef(g?.level.points ?? 0);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [closedKey, setClosedKey] = useState(0);
+  const bar = useRef<HTMLDivElement>(null);
+  const { seen } = useSeenBadges(owner ?? "");
+  const fresh = seen && g ? g.badges.filter((b) => b.earnedOn && !seen.has(b.id)).length : 0;
+
+  const toggle = (id: string, was: boolean, el: HTMLElement) => {
+    const on = !was;
+    const doneAfter = habits.filter((h) => h.done).length + (on ? 1 : -1);
+    const closes = on && habits.length > 0 && doneAfter === habits.length;
+    const tick = habitTick(pending.current, on);
+    pending.current = tick.points;
+    // one sound and buzz, synchronously in the tap: the biggest thing this tap did
+    emit(!on ? "confirm" : tick.levelUp ? "levelUp" : closes ? "ringClosed" : "habitComplete");
+    if (closes) setClosedKey((k) => k + 1);
+    if (g && on && bar.current) {
+      const a = el.getBoundingClientRect(), b = bar.current.getBoundingClientRect();
+      const lv = tick.after;
+      setFlights((f) => [...f, { id: Date.now() + Math.random(), text: `+${tick.points - tick.before.points}`, from: { x: a.right - 48, y: a.top + a.height / 2 }, to: { x: b.left + b.width * (lv.level > tick.before.level ? 1 : lv.progress), y: b.bottom - 4 } }]);
+    } else {
+      setPoints(tick.points);
+    }
     start(async () => {
-      setOptimistic({ id, done: !was });
-      await setHabitAction(id, !was, null);
+      setOptimistic({ id, done: on });
+      await setHabitAction(id, on, null);
     });
   };
+  const land = useCallback((fid: number) => {
+    setFlights((f) => f.filter((x) => x.id !== fid));
+    setPoints(pending.current);
+  }, []);
+  const levelUp = useCallback((n: number) => celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
   const done = habits.filter((h) => h.done).length;
   const w = t.active ?? t.next;
   return (
@@ -129,14 +160,31 @@ export function LiveToday({ t, news, booking, unread = 0, m }: { t: Today; news?
         </>
       )}
 
+      {g && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Your level">
+            <LevelBar ref={bar} points={points} href="/app/badges" onLevelUp={levelUp}
+              extra={fresh > 0 ? <span className="gm-chip">{fresh} new {fresh === 1 ? "badge" : "badges"}</span> : null} />
+            <p className="t-xs dim" style={{ margin: "8px 0 0" }}>{g.today > 0 ? <><b className="num">{g.today}</b> points today. </> : null}Points for planned sessions, check-ins and habits. Never for doing extra.</p>
+          </section>
+        </>
+      )}
+
       {habits.length > 0 && (
         <>
           <div className="sec-gap" />
           <section className="section" aria-label="Daily habits">
-            <div className="sec-head"><span className="label">Daily habits</span><span className="t-xs muted num">{done}/{habits.length}</span></div>
+            <div className="gm-ring-head">
+              <HabitRing done={done} total={habits.length} closedKey={closedKey} />
+              <div>
+                <span className="label">Daily habits</span>
+                <span className={`gm-ring-say${done === habits.length ? " done" : ""}`} style={{ display: "block" }}>{done === habits.length ? "All done today. Ring closed." : `${habits.length - done} to tick · ${POINTS.habit} points each`}</span>
+              </div>
+            </div>
             <div className="habits">
               {habits.map(({ def, done: on }) => (
-                <Pressable key={def.id} className={`habit ${on ? "on" : ""}`} onClick={() => toggle(def.id, on)} aria-pressed={on} feedback={null} size="large">
+                <Pressable key={def.id} className={`habit ${on ? "on" : ""}`} onClick={(e) => toggle(def.id, on, e.currentTarget)} aria-pressed={on} feedback={null} size="large">
                   <span className="box"><DrawnCheck done={on} size={18} stroke={3} /></span>
                   <span>
                     <span className="ht" style={{ display: "block" }}>{def.label}</span>
@@ -149,6 +197,7 @@ export function LiveToday({ t, news, booking, unread = 0, m }: { t: Today; news?
           </section>
         </>
       )}
+      <PointsFlights flights={flights} onLand={land} />
 
       {t.checkin.state !== "none" && (
         <>

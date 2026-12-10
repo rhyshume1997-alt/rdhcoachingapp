@@ -48,3 +48,23 @@ export const LEVELS: Record<FeedbackLevel, LevelSpec> = {
   4: { pop: 1.24, overlayMs: 1800, confetti: 60, takeover: false },
   5: { pop: 1.3, overlayMs: 3200, confetti: 120, takeover: true },
 };
+
+/**
+ * The game moments: points, levels, badges and the habit ring. Each one plays only because the
+ * client did something (a tap, or arriving on the finish screen after tapping Finish). None loops.
+ * A tap anywhere skips a sequence to its end; reduced motion shows the end state straight away.
+ */
+export const game = {
+  /** "+10" travelling from where it was earned to the level bar */
+  fly: { duration: 0.62, ease: [0.4, 0, 0.2, 1] as const },
+  /** a number counting up to its new value */
+  count: { duration: 0.9, ease: [0.16, 1, 0.3, 1] as const },
+  /** the level bar filling: a little slower than settle so the fill is felt */
+  fill: { type: "spring", stiffness: 120, damping: 22, mass: 1 } satisfies Transition,
+  /** a badge turning over */
+  flip: { type: "spring", stiffness: 260, damping: 20, mass: 0.9 } satisfies Transition,
+  /** the ring closing, the level number changing, a badge landing: one overshoot, then still */
+  pop: { type: "spring", stiffness: 520, damping: 14, mass: 0.6 } satisfies Transition,
+  /** gaps between the beats of the finish screen, in seconds */
+  beats: { points: 0.9, fill: 1.5, badge: 2.6, levelUp: 3.4 },
+} as const;

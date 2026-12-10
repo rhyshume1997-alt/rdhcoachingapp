@@ -13,6 +13,8 @@ import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/of
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
 import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
 import { QuestionField } from "@/components/checkin/QuestionField";
+import { CountUp, LevelBar } from "@/components/client/game/Game";
+import { levelName, levelOf, POINTS } from "@/domain/engagement/game";
 
 const MAX_EDGE = 1600;
 
@@ -48,10 +50,14 @@ export interface CheckInFormProps {
   demo?: boolean;
   /** check-ins sent before this one (live), for "That's check-in 12 sent". It only counts up. */
   sentBefore?: number;
+  /** the client's points before sending (live), so the sent screen can add this check-in's */
+  points?: number;
 }
 
-export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false, sentBefore }: CheckInFormProps) {
-  const { emit } = useFeedback();
+export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false, sentBefore, points }: CheckInFormProps) {
+  const { emit, celebrate } = useFeedback();
+  // set by the send tap, so the points only play straight after sending, never on a revisit
+  const [gain, setGain] = useState<"none" | "sent" | "filled">("none");
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(ownerKey)), [ownerKey]);
   const [c, setC] = useState<OfflineCheckin | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -173,7 +179,10 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       document.getElementById(`q-${missing[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    emit("success"); // inside the tap, before awaits
+    // inside the tap, before awaits: a level up if this check-in's points tip them over
+    const levels = points != null && levelOf(points + POINTS.checkin).level > levelOf(points).level;
+    emit(levels ? "levelUp" : "success");
+    if (points != null) setGain("sent");
     await flush();
     try {
       const done = await submitCheckin(db, c.id, REQUIRED);
@@ -219,6 +228,10 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
               {sentBefore === 0 ? "Your first check-in with Rhys." : <>That&apos;s check-in <b className="num">{sentBefore + 1}</b> sent to Rhys.</>}{" "}
               Next one&apos;s due {new Date(Date.parse(`${dueOn}T12:00:00Z`) + 7 * 86_400_000).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}.
             </p>
+          )}
+          {gain !== "none" && points != null && (
+            <GainOnSent points={points} filled={gain === "filled"} onArrive={() => setGain("filled")}
+              onLevelUp={(n) => celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false })} />
           )}
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>
@@ -320,5 +333,25 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
         </Pressable>
       </div>
     </ClientShell>
+  );
+}
+
+/** This check-in's points: "+20" counts up, then the level bar fills. Plays once, straight after sending. */
+function GainOnSent({ points, filled, onArrive, onLevelUp }: { points: number; filled: boolean; onArrive: () => void; onLevelUp: (n: number) => void }) {
+  const arrive = useRef(onArrive);
+  arrive.current = onArrive;
+  useEffect(() => {
+    if (filled) return;
+    const t = setTimeout(() => arrive.current(), 900);
+    return () => clearTimeout(t);
+  }, [filled]);
+  return (
+    <div className="gm-gain" style={{ textAlign: "left", width: "100%" }} aria-label="Points">
+      <div className="gm-gain-top">
+        <span className="gm-gain-n"><CountUp value={POINTS.checkin} from={0} prefix="+" delay={0.3} /></span>
+        <span className="gm-gain-k">points for sending it</span>
+      </div>
+      <LevelBar points={filled ? points + POINTS.checkin : points} href="/app/badges" onLevelUp={onLevelUp} />
+    </div>
   );
 }

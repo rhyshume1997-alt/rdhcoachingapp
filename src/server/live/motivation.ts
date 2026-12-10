@@ -21,22 +21,22 @@ import type { ExerciseRef } from "@/domain/training/types";
 type Me = Who & { clientId: string };
 const TZ = "Europe/London";
 
-async function trainedDays(c: Tx, exceptSession?: string): Promise<string[]> {
+export async function trainedDays(c: Tx, exceptSession?: string): Promise<string[]> {
   return (await all<{ d: string }>(c, `
     select distinct to_char((started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d from workout_session
      where status = 'finished' ${exceptSession ? "and id <> $1" : ""} order by 1`, exceptSession ? [exceptSession] : [])).map((r) => r.d);
 }
 
-async function startedOn(c: Tx, clientId: string): Promise<string | null> {
+export async function startedOn(c: Tx, clientId: string): Promise<string | null> {
   return (await one<{ d: string | null }>(c, "select to_char(started_on, 'YYYY-MM-DD') d from client where id = $1", [clientId]))?.d ?? null;
 }
 
-async function refs(who: Who, c: Tx): Promise<Record<string, ExerciseRef>> {
+export async function refs(who: Who, c: Tx): Promise<Record<string, ExerciseRef>> {
   return Object.fromEntries((await listExercises(who, c)).map((e) => [e.id, { id: e.id, name: e.name, loading: e.loading, bodyweightFraction: e.bodyweightFraction, countBothSides: e.countBothSides }]));
 }
 
 /** Completed working sets, oldest first, dated in London time. */
-async function workingSets(c: Tx, exceptSession?: string): Promise<DatedSet[]> {
+export async function workingSets(c: Tx, exceptSession?: string): Promise<DatedSet[]> {
   const rows = await all<{ id: string; exercise_id: string; d: string; type: string; load_kg: string | null; reps: number; completed_at: string; position: number }>(c, `
     select l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
            to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position

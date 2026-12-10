@@ -1107,6 +1107,60 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await mo.myRecords(wb)).records.latest.some((e) => e.exerciseId === ex && e.record.loadKg === 70)).toBe(false);
   });
 
+  it("works out points, levels and badges from logs, and lets Rhys react to a real PR once", async () => {
+    const gm = await import("../live/game");
+    const rem = await import("../live/reminders");
+    const td = await import("../live/today");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const noon = new Date("2027-02-03T12:00:00Z");
+
+    // the game, from Alex's own logs: planned sessions, check-ins and habits only
+    const g = await gm.myGame(wa);
+    expect(g.level.points).toBeGreaterThan(0);
+    expect(g.badges.find((b) => b.id === "session-1")?.earnedOn).toBeTruthy();
+    expect(g.badges.find((b) => b.id === "pr-1")?.earnedOn).toBeTruthy();
+    expect(g.badges.every((b) => b.how.length > 0)).toBe(true);
+
+    // Alex's 70kg PR waits on Rhys's Today, with nothing sent
+    const pr = (await gm.recordsForRhys(rhys)).find((r) => r.clientId === ids.a && /^70kg/.test(r.text));
+    expect(pr).toMatchObject({ name: "Alex", reaction: null });
+    expect((await td.todayBoard(rhys)).records.some((r) => r.clientId === ids.a)).toBe(true);
+    const key = { clientId: ids.a, exerciseId: pr!.exerciseId, day: pr!.day };
+
+    // only a real PR, and only 🔥 or Strong AF
+    expect(await gm.reactToRecord(rhys, { ...key, day: "2020-01-06", kind: "fire" })).toMatchObject({ ok: false });
+    expect(await gm.reactToRecord(rhys, { ...key, kind: "thumbs" })).toMatchObject({ ok: false });
+    // Bo can't react to anything (and RLS wouldn't let the row in)
+    await expect(db.asUser(wb, (c) => c.query("insert into record_reaction (id, client_id, exercise_id, day, kind) values ($1, $2, $3, $4, 'fire')", [crypto.uuid(), ids.b, pr!.exerciseId, pr!.day]))).rejects.toThrow();
+    await expect(db.asUser(wa, (c) => c.query("insert into record_reaction (id, client_id, exercise_id, day, kind) values ($1, $2, $3, $4, 'fire')", [crypto.uuid(), ids.a, pr!.exerciseId, pr!.day]))).rejects.toThrow();
+
+    const r = await gm.reactToRecord(rhys, { ...key, kind: "fire" });
+    expect(r).toMatchObject({ ok: true, fresh: true, reaction: "🔥" });
+    // a second tap changes nothing and sends nothing
+    expect(await gm.reactToRecord(rhys, { ...key, kind: "strong_af" })).toMatchObject({ ok: true, fresh: false });
+    if (!r.ok) throw new Error(r.error);
+
+    // the client hears it from Rhys once: record_notification dedupes on the key
+    pushed.length = 0;
+    expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_reacted", r.ref, { reaction: r.reaction }, noon)).toBe(1);
+    expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_reacted", r.ref, { reaction: r.reaction }, noon)).toBe(0);
+    const sent = await db.asUser(wa, (c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where kind = 'rhys_reacted'"));
+    expect(sent).toEqual([{ title: "🔥 from Rhys", body: "Rhys has seen your new PR." }]);
+
+    // Alex sees the reaction; Bo sees no reactions and none of Alex's notifications
+    expect(await gm.myReactions(wa)).toEqual({ [`${key.exerciseId}:${key.day}`]: "fire" });
+    expect(await gm.myReactions(wb)).toEqual({});
+    expect(await db.asUser(wb, (c) => db.all(c, "select 1 from record_reaction"))).toEqual([]);
+    expect(await db.asUser(wb, (c) => db.all(c, "select 1 from notification where kind = 'rhys_reacted'"))).toEqual([]);
+    // Rhys's Today shows it as sent
+    expect((await gm.recordsForRhys(rhys)).find((x) => x.clientId === ids.a && x.exerciseId === key.exerciseId && x.day === key.day)?.reaction).toBe("fire");
+
+    // Bo's game is Bo's own: none of Alex's records count
+    const gb = await gm.myGame(wb);
+    expect(gb.level.points).toBeLessThan(g.level.points);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
