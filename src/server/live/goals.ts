@@ -1,7 +1,7 @@
 import "server-only";
 import { addDays, cardioProblems, KIND_LABEL, EFFORT_LABEL, weekOf, type CardioEntry, type CardioKind, type Effort } from "@/domain/engagement/cardio";
 import { goalProblems, mapConsistencyGoal, type ClientGoal, type GoalKind, type PhaseSpan } from "@/domain/engagement/goals";
-import type { LiftHistory } from "@/domain/engagement/progress";
+import type { Goal, LiftHistory } from "@/domain/engagement/progress";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
@@ -76,7 +76,7 @@ export async function removeCardio(who: Me, id: string): Promise<Result> {
 
 /* ------------------------------ goals ------------------------------ */
 
-async function plannedPerWeek(who: Who, c: Tx, clientId: string): Promise<number> {
+export async function plannedPerWeek(who: Who, c: Tx, clientId: string): Promise<number> {
   const targets = (await loadTargets(who, clientId, c))?.targets ?? null;
   const workouts = await one<{ n: number }>(c, `
     select count(*)::int n from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published'
@@ -96,6 +96,12 @@ async function liftHistories(c: Tx, clientId: string): Promise<Record<string, Li
   const out: Record<string, LiftHistory> = {};
   for (const r of rows) (out[r.exercise_id] ??= { exerciseId: r.exercise_id, name: r.name, points: [] }).points.push({ date: r.d, loadKg: r.load, reps: r.reps });
   return out;
+}
+
+/** Lift goals that count on the finish screen: Rhys's own and the ones Rhys agreed. */
+export async function agreedLiftGoals(c: Tx, clientId: string): Promise<Goal[]> {
+  const rows = (await all<GoalRow>(c, `${GOAL_SQL} where client_id = $1 and archived_at is null and kind = 'lift' order by set_at`, [clientId])).map(toGoal);
+  return rows.filter((g) => g.status !== "proposed" && g.exerciseId && g.targetKg).map((g) => ({ id: g.id, label: g.title, exerciseId: g.exerciseId, targetKg: g.targetKg, reps: g.reps }));
 }
 
 export interface MyGoals {

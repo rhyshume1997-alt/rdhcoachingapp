@@ -11,6 +11,8 @@ export interface CelebrationSpec {
   detail?: string; // "80kg × 8 · best was 80kg × 7"
   /** confetti only: the screen already presents the achievement itself */
   quiet?: boolean;
+  /** false when it isn't inside a tap (e.g. on arriving at a screen): haptics only ever run inside the gesture */
+  haptic?: boolean;
   key?: number;
 }
 

@@ -46,9 +46,11 @@ export interface CheckInFormProps {
   prefill: Partial<Record<string, number | null>>;
   todayHref: string;
   demo?: boolean;
+  /** check-ins sent before this one (live), for "That's check-in 12 sent". It only counts up. */
+  sentBefore?: number;
 }
 
-export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false }: CheckInFormProps) {
+export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false, sentBefore }: CheckInFormProps) {
   const { emit } = useFeedback();
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(ownerKey)), [ownerKey]);
   const [c, setC] = useState<OfflineCheckin | null>(null);
@@ -212,6 +214,12 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
           <p className="t-s muted" style={{ margin: 0 }}>{demo ? <>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</> : <>Rhys will go through it and reply. You&apos;ll see the reply on Today.</>}</p>
+          {sentBefore != null && (
+            <p className="ci-tally">
+              {sentBefore === 0 ? "Your first check-in with Rhys." : <>That&apos;s check-in <b className="num">{sentBefore + 1}</b> sent to Rhys.</>}{" "}
+              Next one&apos;s due {new Date(Date.parse(`${dueOn}T12:00:00Z`) + 7 * 86_400_000).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}.
+            </p>
+          )}
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>
             <div><b className="num">{photos}</b><span>{photos === 1 ? "progress photo" : "progress photos"}</span></div>

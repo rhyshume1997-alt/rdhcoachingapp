@@ -7,12 +7,13 @@ import { GoalChart } from "./GoalChart";
 import "./extras.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { Pressable, ProgressBar } from "@/components/motion/primitives";
+import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { spring } from "@/lib/motion/tokens";
 import { goalProblems, liftAnalogy, mapConsistencyGoal, mapEventGoal, mapLiftGoal, type ClientGoal, type GoalKind, type PhaseSpan } from "@/domain/engagement/goals";
 import { strengthSinceStart, type LiftHistory } from "@/domain/engagement/progress";
+import { goalSteps } from "@/domain/engagement/motivation";
 import { fmtKg } from "@/domain/training/records";
 
 export type NewGoal = Omit<ClientGoal, "id" | "clientId" | "status" | "createdAt" | "rhysNote">;
@@ -140,6 +141,7 @@ function LiftBody({ g }: { g: ClientGoal }) {
   const since = strengthSinceStart(h, TODAY);
   const analogy = since ? liftAnalogy(since.changeKg) : null;
   const pct = Math.round(m.journey * 100);
+  const steps = goalSteps(h.points, g.targetKg, g.reps);
   return (
     <>
       <div className="gl-pct">
@@ -147,6 +149,17 @@ function LiftBody({ g }: { g: ClientGoal }) {
         <span className="k">{m.hit ? "You've hit it. Rhys will set the next one." : "of the way there from where you started"}</span>
       </div>
       {!m.hit && <ProgressBar value={m.journey} max={1} label={`${g.title}: ${pct}% of the way`} />}
+      {!m.hit && steps.length > 0 && (
+        <ol className="gl-ticks" aria-label="Steps on the way">
+          {steps.map((x) => (
+            <li key={x.pct} className={x.passed ? "on" : ""}>
+              <span className="bx"><DrawnCheck done={!!x.passed} size={14} stroke={3} /></span>
+              <span><span className="t">{x.label}</span><span className="num"> · {fmtKg(x.loadKg)} × {x.reps}</span></span>
+              <span className="w">{x.passed ? `Passed ${fmtShort(x.passed.date)}` : "To come"}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <GoalChart points={h.points} targetKg={g.targetKg} reps={g.reps} map={m} today={TODAY} label={g.title} />
       {analogy && <p className="gl-note">{analogy}</p>}
       {!m.hit && (

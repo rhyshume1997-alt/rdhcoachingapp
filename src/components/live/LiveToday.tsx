@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useOptimistic, useTransition } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
-import { DrawnCheck, Pressable } from "@/components/motion/primitives";
+import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
+import type { Motivation } from "@/server/live/motivation";
 import { setHabitAction } from "@/server/actions/client";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number }) {
+export function LiveToday({ t, news, booking, unread = 0, m }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation }) {
   const { emit } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -86,7 +88,17 @@ export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: {
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
-        <div className="sec-head"><span className="label">This week</span><span className="t-xs dim num">{t.sessionsThisWeek} {t.sessionsThisWeek === 1 ? "session" : "sessions"}</span></div>
+        {m && m.planned > 0 ? (
+          <div className="lv-week">
+            <div className="sec-head">
+              <span className="label">{m.week.complete ? "Week done" : "This week"}</span>
+              <span className={`t-xs num ${m.week.complete ? "accent" : "dim"}`}>{m.week.done} of {m.week.planned} planned {m.week.planned === 1 ? "session" : "sessions"}</span>
+            </div>
+            <ProgressBar value={m.week.done} max={m.week.planned} label={`${m.week.done} of ${m.week.planned} planned sessions this week`} />
+          </div>
+        ) : (
+          <div className="sec-head"><span className="label">This week</span><span className="t-xs dim num">{t.sessionsThisWeek} {t.sessionsThisWeek === 1 ? "session" : "sessions"}</span></div>
+        )}
         <div className="week">
           {t.week.map((d, i) => (
             <div key={d.date} className={`day ${d.trained ? "done" : ""}`}>
@@ -95,7 +107,27 @@ export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: {
             </div>
           ))}
         </div>
+        {m && m.weeksOnPlan > 0 && (
+          <p className="t-xs muted lv-onplan"><b className="num">{m.weeksOnPlan}</b> {m.weeksOnPlan === 1 ? "week" : "weeks"} on plan since you started. A quiet week never takes one away.</p>
+        )}
       </section>
+
+      {m?.recap && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Last week">
+            <div className="paper-note lv-recap">
+              <div className="pr" />
+              <div>
+                <div className="pl">{m.recap.title} · {shortDate(m.recap.from)} to {shortDate(m.recap.to)}</div>
+                <dl>
+                  {m.recap.lines.map((l) => <div key={l.k}><dt>{l.k}</dt><dd className="num">{l.v}</dd></div>)}
+                </dl>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
 
       {habits.length > 0 && (
         <>

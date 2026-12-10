@@ -1070,6 +1070,43 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     }
   });
 
+  it("works out motivation moments from the client's own logs only", async () => {
+    const mo = await import("../live/motivation");
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const ex = (await client.getWorkoutData(wa, ids.templateA!))!.workout.exercises[0]!.ref.id;
+    // a lighter session eight days ago, so today's 70kg × 8 is a record against it
+    const sid = crypto.uuid();
+    const then = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    expect(await client.applyOp(wa, op("session.finish", sid), {
+      id: sid, workoutId: ids.templateA!, prescriptionVersion: 2, title: "Upper", status: "finished", startedAt: then, finishedAt: then, notes: "", rev: 1,
+      sets: [0, 1].map((i) => ({ id: `${ex}#${i}`, exerciseId: ex, setIndex: i, type: "straight" as const, loadKg: 50, reps: 8, rir: 2, completedAt: then })),
+    })).toBe("applied");
+
+    const recs = await mo.myRecords(wa);
+    expect(recs.records.latest.find((e) => e.exerciseId === ex)?.record).toMatchObject({ kind: "heaviest", loadKg: 70, previous: 50 });
+    const m = await mo.myMotivation(wa);
+    expect(m.week.done).toBeLessThanOrEqual(m.week.planned);
+    expect(m.weeksOnPlan).toBeGreaterThanOrEqual(0);
+
+    // the finish screen compares against everything before, leaving the session itself out
+    const all = await mo.finishContext(wa, null);
+    const without = await mo.finishContext(wa, sid);
+    expect(all.history.length - without.history.length).toBe(2);
+    expect(all.sessionsBefore - without.sessionsBefore).toBe(1);
+    expect(without.history.every((x) => x.date !== then.slice(0, 10) || x.loadKg !== 50)).toBe(true);
+    expect(await mo.finishContext(wa, "not-a-uuid")).toMatchObject({ sessionsBefore: all.sessionsBefore });
+
+    // check-ins count up from their own rows
+    const n = await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from checkin where client_id = $1 and status = 'submitted'", [ids.a]));
+    expect(await mo.checkinsSent(wa)).toBe(n!.n);
+
+    // Bo sees none of it
+    const aSets = new Set(all.history.map((x) => x.id));
+    expect((await mo.finishContext(wb, sid)).history.some((x) => aSets.has(x.id))).toBe(false);
+    expect((await mo.myRecords(wb)).records.latest.some((e) => e.exerciseId === ex && e.record.loadKg === 70)).toBe(false);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

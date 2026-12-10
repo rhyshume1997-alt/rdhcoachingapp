@@ -165,6 +165,20 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
     return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
   }, { timeout: 30_000 }).toBe(5);
   await expect(phone.getByText(/No signal/)).toBeHidden();
+
+  // finishing early asks once, then the finish screen says what today showed, from the sets logged
+  await phone.locator(".wk-finish").click();
+  await phone.locator(".wk-finish").click();
+  await expect(phone).toHaveURL(/\/app\/workout\/done\?s=/);
+  await expect(phone.getByRole("heading", { name: "Done." })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "What today showed" }).locator("li").first()).toBeVisible();
+  await expect(phone.getByRole("region", { name: "What today showed" })).not.toContainText(/volume|bodyweight/i);
+  await phone.getByRole("link", { name: "Back to today" }).click();
+  await expect(phone).toHaveURL(/\/app$/);
+  // once the finish has synced, Today says so
+  await expect.poll(async () => { await phone.reload(); return phone.getByRole("heading", { name: "Done today" }).count(); }, { timeout: 30_000 }).toBe(1);
+  // the week fills toward what Rhys planned, never past it
+  await expect(phone.getByRole("region", { name: "This week" })).toContainText(/1 of \d planned sessions?/);
 });
 
 test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => {
@@ -185,6 +199,7 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   if (await front.count()) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
   await phone.getByRole("button", { name: /Send to Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  await expect(phone.getByText(/Your first check-in with Rhys\. Next one's due/)).toBeVisible();
 
   await rhys.goto("/rhys/check-ins");
   await expect.poll(async () => { await rhys.reload(); return rhys.locator(".lv-card").count(); }, { timeout: 20_000 }).toBe(1);
@@ -324,6 +339,8 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("region", { name: "Logged this week" })).toContainText("Run");
 
   await phone.goto("/app/progress");
+  await expect(phone.getByText(/sessions? logged/)).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Personal records" })).toBeVisible();
   await phone.getByRole("link", { name: /Your goals/ }).click();
   await expect(phone.getByRole("heading", { name: "Where you're heading" })).toBeVisible();
   await phone.getByRole("button", { name: "Add a goal" }).click();

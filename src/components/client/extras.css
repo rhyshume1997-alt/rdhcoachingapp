@@ -73,3 +73,11 @@
 .ex-meta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
 .ex-cues{margin:4px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14.5px}
 .ex-best{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+.gl-ticks{list-style:none;margin:0;padding:0;display:grid}
+.gl-ticks li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:7px 0;font-size:14px;border-bottom:1px solid var(--line-2)}
+.gl-ticks .bx{width:20px;height:20px;border:1.5px solid var(--line-3);border-radius:var(--r-xs);display:grid;place-items:center;color:var(--on-accent)}
+.gl-ticks li.on .bx{background:var(--accent);border-color:var(--accent)}
+.gl-ticks li.on .t{font-weight:700}
+.gl-ticks .w{font-size:12.5px;color:var(--dim)}
+.gl-ticks li.on .w{color:var(--accent-ink)}
+.gl-ticks .num{white-space:nowrap}

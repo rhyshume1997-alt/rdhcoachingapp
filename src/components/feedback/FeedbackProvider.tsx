@@ -67,7 +67,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     () => ({
       emit: (k) => svc.current!.emit(k),
       celebrate: (c) => {
-        svc.current!.emit(c.level === 5 ? "major" : "achievement");
+        if (c.haptic !== false) svc.current!.emit(c.level === 5 ? "major" : "achievement");
         setCelebration({ ...c, key: Date.now() });
       },
       settings,
