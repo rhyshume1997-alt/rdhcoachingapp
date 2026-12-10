@@ -1,0 +1,55 @@
+import "server-only";
+import type { CoachAlert } from "@/domain/coaching/automations";
+import { all, asUser, type Who } from "../db";
+import { londonDate } from "../env";
+import { morningList } from "./reminders";
+
+/**
+ * Rhys's Today: what needs Rhys, in the order Rhys would deal with it. Check-ins waiting for a
+ * reply, goals waiting for a yes, the morning list (late check-ins, gone quiet, stuck, phase
+ * ending), today's and tomorrow's sessions, and who's trained today. All through RLS as Rhys,
+ * archived clients left out. Nothing here is stored: it's worked out fresh each time.
+ */
+
+export interface TodayBoard {
+  today: string;
+  checkins: { id: string; clientId: string; name: string; submittedAt: string }[];
+  goals: { id: string; clientId: string; name: string; title: string }[];
+  alerts: CoachAlert[];
+  bookings: { id: string; clientId: string; name: string; session: string; date: string; start: string; minutes: number }[];
+  trained: { id: string; clientId: string; name: string; title: string }[];
+}
+
+const localDate = (col: string) => `to_char((${col} at time zone 'Europe/London')::date, 'YYYY-MM-DD')`;
+const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London', 'HH24:MI')`;
+
+export async function todayBoard(coach: Who): Promise<TodayBoard> {
+  const today = londonDate();
+  const [rest, alerts] = await Promise.all([
+    asUser(coach, async (c) => ({
+      checkins: await all<TodayBoard["checkins"][number]>(c, `
+        select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
+          from checkin k join client cl on cl.id = k.client_id
+         where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived'
+         order by k.submitted_at`),
+      goals: await all<TodayBoard["goals"][number]>(c, `
+        select g.id, g.client_id "clientId", cl.preferred_name name, g.label title
+          from client_goal g join client cl on cl.id = g.client_id
+         where g.status = 'proposed' and g.archived_at is null and cl.status <> 'archived'
+         order by g.set_at`),
+      bookings: await all<TodayBoard["bookings"][number]>(c, `
+        select b.id, b.client_id "clientId", cl.preferred_name name, t.name session, ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start",
+               (extract(epoch from b.ends_at - b.starts_at) / 60)::int minutes
+          from booking b join client cl on cl.id = b.client_id join session_type t on t.id = b.session_type_id
+         where b.status = 'booked' and (b.starts_at at time zone 'Europe/London')::date between $1::date and $1::date + 1
+         order by b.starts_at`, [today]),
+      trained: await all<TodayBoard["trained"][number]>(c, `
+        select s.id, s.client_id "clientId", cl.preferred_name name, s.title_snapshot title
+          from workout_session s join client cl on cl.id = s.client_id
+         where s.status = 'finished' and (coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date = $1::date and cl.status <> 'archived'
+         order by s.finished_at`, [today]),
+    })),
+    morningList(coach),
+  ]);
+  return { today, alerts, ...rest };
+}

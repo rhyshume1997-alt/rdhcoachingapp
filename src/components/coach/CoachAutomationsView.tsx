@@ -17,7 +17,7 @@ import {
 
 export type AutoTab = "clients" | "you";
 
-const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people" };
+const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people", when: "Tue 16 Dec, 14:00" };
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const CHANNEL: Record<Reminder["channel"], string> = { push: "Notification", email: "Email (no notifications on)", inbox: "In the app" };
 
@@ -211,7 +211,7 @@ function ToYou({ autos, patch, coachFacts, today, clientHref, phone }: CoachAuto
   return (
     <div className="au-cols">
       <div>
-        <p className="t-s muted" style={{ margin: "14px 0 0" }}>One notification a morning with everyone who needs you, never one per client.</p>
+        <p className="t-s muted" style={{ margin: "14px 0 0" }}>One notification a morning with everyone who needs you, never one per client. Bookings and goal suggestions come as they happen, never in quiet hours.</p>
         <ul className="au-list">{coachAutomations(autos).map((a) => <Row key={a.id} a={a} patch={patch} />)}</ul>
       </div>
       <aside className="au-side">

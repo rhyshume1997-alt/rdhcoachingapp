@@ -1,14 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireClient } from "../auth";
 import { isLive } from "../env";
 import { logFood, setHabit } from "../live/client";
 import { markRead } from "../live/from-rhys";
-import { bookSession, cancelMyBooking } from "../live/booking";
+import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
-import { markAllRead, saveMyPrefs } from "../live/reminders";
-import { logCardio, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
+import { markAllRead, notifyCoach, saveMyPrefs } from "../live/reminders";
+import { logCardio, myCoachAndName, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
+
+/** Tell Rhys after the response has gone, so the client isn't kept waiting on push services. */
+const tellRhys = (job: () => Promise<unknown>) =>
+  after(async () => {
+    try { await job(); } catch (e) { console.error("notify failed", e instanceof Error ? e.message : e); }
+  });
 
 const me = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -36,14 +43,24 @@ export async function markReadAction(kind: "announcement" | "win", ids: string[]
 }
 
 export async function bookAction(typeId: string, date: string, start: string) {
-  const r = await bookSession(await me(), String(typeId), String(date), String(start));
+  const who = await me();
+  const r = await bookSession(who, String(typeId), String(date), String(start));
+  if (r.ok) tellRhys(async () => {
+    const n = await myBookingNote(who, r.id);
+    if (n) await notifyCoach(n.coachId, n.clientId, { kind: "booked", name: n.name, session: n.session, when: n.when }, `${r.id}:booked`);
+  });
   revalidatePath("/app/book");
   revalidatePath("/app");
   return r;
 }
 
 export async function cancelMyBookingAction(id: string) {
-  const r = await cancelMyBooking(await me(), String(id));
+  const who = await me();
+  const r = await cancelMyBooking(who, String(id));
+  if (r.ok) tellRhys(async () => {
+    const n = await myBookingNote(who, String(id));
+    if (n) await notifyCoach(n.coachId, n.clientId, { kind: "cancelled", name: n.name, session: n.session, when: n.when }, `${id}:cancelled`);
+  });
   revalidatePath("/app/book");
   revalidatePath("/app");
   return r;
@@ -62,7 +79,12 @@ export async function removeCardioAction(id: string) {
 }
 
 export async function proposeGoalAction(goal: GoalInput) {
-  const r = await proposeGoal(await me(), goal ?? {});
+  const who = await me();
+  const r = await proposeGoal(who, goal ?? {});
+  if (r.ok) tellRhys(async () => {
+    const m = await myCoachAndName(who);
+    if (m) await notifyCoach(m.coachId, who.clientId, { kind: "goal_proposed", name: m.name }, r.id);
+  });
   revalidatePath("/app/goals");
   return r;
 }

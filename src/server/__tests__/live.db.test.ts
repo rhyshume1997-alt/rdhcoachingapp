@@ -988,6 +988,88 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await expect(coach.importExercises(await who(jars.b), [row("Sneaky")])).resolves.toMatchObject({ ok: false });
   });
 
+  it("tells Rhys about bookings and goal suggestions, tells clients when Rhys cancels or agrees, and lists it all on Today", async () => {
+    const rem = await import("../live/reminders");
+    const bk = await import("../live/booking");
+    const gl = await import("../live/goals");
+    const td = await import("../live/today");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const noon = new Date("2027-02-03T12:00:00Z");
+    const late = new Date("2027-02-03T23:30:00Z");
+    const dayAhead = (n: number) => new Date(Date.parse(`${bk.londonNow().date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const rhysEp = "https://fcm.googleapis.com/fcm/send/rhys-laptop";
+    const alexEp = "https://fcm.googleapis.com/fcm/send/alex-again";
+    expect((await rem.savePushSubscription(rhys, { endpoint: rhysEp, keys: { p256dh: "RRRR", auth: "rrrr" } })).ok).toBe(true);
+    expect((await rem.savePushSubscription(A, { endpoint: alexEp, keys: { p256dh: "AAAA", auth: "aaaa" } })).ok).toBe(true);
+
+    process.env.VAPID_PUBLIC_KEY = "BTestPublicKey"; process.env.VAPID_PRIVATE_KEY = "test-private"; process.env.VAPID_SUBJECT = "mailto:rhys@example.test";
+    try {
+      // Alex books: Rhys hears once, with a name, the session and the time, nothing else
+      const pt = (await bk.myBooking(A)).setup.types[0]!.id;
+      const d = dayAhead(10);
+      const b = await bk.bookSession(A, pt, d, "11:00");
+      if (!b.ok) throw new Error(b.error);
+      const note = (await bk.myBookingNote(A, b.id))!;
+      expect(note).toEqual({ coachId: rhys.userId, clientId: ids.a, name: "Alex", session: "PT session", when: bk.bookingWhen(d, "11:00") });
+      expect(note.when).toMatch(/^\w{3} \d{1,2} \w{3}, 11:00$/);
+      expect(await bk.myBookingNote(B, b.id)).toBeNull();
+      pushed.length = 0;
+      expect(await rem.notifyCoach(note.coachId, note.clientId, { kind: "booked", ...note }, `${b.id}:booked`, noon)).toBe(true);
+      expect(await rem.notifyCoach(note.coachId, note.clientId, { kind: "booked", ...note }, `${b.id}:booked`, noon)).toBe(false);
+      expect(pushed).toEqual([{ endpoint: rhysEp, payload: expect.objectContaining({ title: "Alex booked PT session", body: `${note.when}.`, url: "/rhys/bookings" }) }]);
+      // nobody else's client, and nothing in Rhys's quiet hours but the list
+      expect(await rem.notifyCoach(rhys.userId, "00000000-0000-4000-8000-000000000000", { kind: "goal_proposed", name: "X" }, "x", noon)).toBe(false);
+      pushed.length = 0;
+      expect(await rem.notifyCoach(rhys.userId, ids.a!, { kind: "cancelled", ...note }, `${b.id}:cancelled:test`, late)).toBe(true);
+      expect(pushed).toEqual([]);
+
+      // Rhys cancels it: Alex hears which session and when
+      const c = await bk.coachCancelBooking(rhys, b.id);
+      expect(c).toEqual({ ok: true, note: { ...note, coachId: rhys.userId } });
+      expect(await bk.coachCancelBooking(rhys, b.id)).toEqual({ ok: false });
+      pushed.length = 0;
+      expect(await rem.notifyEvent(rhys, [ids.a!], "booking_cancelled", b.id, { session: note.session, when: note.when }, noon)).toBe(1);
+      expect(pushed).toEqual([{ endpoint: alexEp, payload: expect.objectContaining({ title: "Session cancelled", url: "/app/book" }) }]);
+      expect(pushed[0]!.payload.body).toContain(`PT session on ${note.when}`);
+
+      // Alex suggests a goal: Rhys hears, it waits on Today, and goes once it's agreed
+      const p = await gl.proposeGoal(A, { kind: "event", title: "Holiday", by: dayAhead(60) });
+      if (!p.ok) throw new Error(p.error);
+      expect(await gl.myCoachAndName(A)).toEqual({ coachId: rhys.userId, name: "Alex" });
+      pushed.length = 0;
+      expect(await rem.notifyCoach(rhys.userId, ids.a!, { kind: "goal_proposed", name: "Alex" }, p.id, noon)).toBe(true);
+      expect(pushed[0]!.payload).toMatchObject({ title: "Alex has suggested a goal", url: "/rhys/goals" });
+      expect((await td.todayBoard(rhys)).goals).toEqual([{ id: p.id, clientId: ids.a, name: "Alex", title: "Holiday" }]);
+      expect(await gl.agreeGoal(rhys, p.id, "")).toEqual({ ok: true, clientId: ids.a });
+      expect((await td.todayBoard(rhys)).goals).toEqual([]);
+      pushed.length = 0;
+      expect(await rem.notifyEvent(rhys, [ids.a!], "goal_agreed", p.id, {}, noon)).toBe(1);
+      expect(pushed[0]!.payload).toMatchObject({ title: "Goal's in", url: "/app/goals" });
+
+      // Rhys can set a date or a turning-up goal as well as a lift; never a weight one
+      expect(await gl.setGoal(rhys, ids.a!, { kind: "event", title: "Wedding", by: dayAhead(90) })).toMatchObject({ ok: true });
+      expect(await gl.setGoal(rhys, ids.a!, { kind: "event", title: "No date yet" })).toMatchObject({ ok: false });
+      expect(await gl.setGoal(rhys, ids.a!, { kind: "other", title: "Lose a stone" })).toMatchObject({ ok: false, error: expect.stringMatching(/roadmap/) });
+      const planned = (await gl.myGoals(A)).plannedPerWeek;
+      const cons = await gl.setGoal(rhys, ids.a!, { kind: "consistency", title: "Every planned session", perWeek: 7 });
+      expect(cons.ok).toBe(planned > 0);
+      const mine = await gl.myGoals(A);
+      expect(mine.rhys.find((g) => g.title === "Wedding")).toMatchObject({ kind: "event", status: "rhys", by: dayAhead(90) });
+      if (planned > 0) expect(mine.rhys.find((g) => g.kind === "consistency")?.perWeek).toBe(Math.min(7, planned));
+      expect(JSON.stringify(await gl.myGoals(B))).not.toContain("Wedding");
+
+      // Today lists sessions for today and tomorrow, with names, for Rhys only
+      const t = await bk.bookSession(A, pt, dayAhead(1), "21:00");
+      if (!t.ok) throw new Error(t.error);
+      const board = await td.todayBoard(rhys);
+      expect(board.bookings).toEqual([expect.objectContaining({ id: t.id, name: "Alex", session: "PT session", date: dayAhead(1), start: "21:00", minutes: 60 })]);
+      expect((await bk.coachCancelBooking(rhys, t.id)).ok).toBe(true);
+    } finally {
+      delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.VAPID_SUBJECT;
+    }
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

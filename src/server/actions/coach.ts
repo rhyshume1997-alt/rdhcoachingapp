@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
+import type { ClientEventId } from "@/domain/coaching/automations";
 import type { CoachSetup } from "@/domain/coaching/plans";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
 import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
@@ -27,7 +28,7 @@ const rhys = async () => {
   return { userId: s.userId, role: "coach" as const };
 };
 /** Tell the client after the response has gone, so Rhys isn't kept waiting on push services. */
-const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Promise<string[]>), id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Record<string, string> = {}) =>
+const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Promise<string[]>), id: ClientEventId, ref: string, vars: Record<string, string> = {}) =>
   after(async () => {
     try { await notifyEvent(who, Array.isArray(ids) ? ids : await ids(), id, ref, vars); } catch (e) { console.error("notify failed", e instanceof Error ? e.message : e); }
   });
@@ -36,7 +37,7 @@ const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").slice(
 export async function createClientAction(_: { error?: string }, f: FormData): Promise<{ error?: string }> {
   const r = await createClient(await rhys(), { name: str(f, "name", 60), email: str(f, "email"), tierId: str(f, "tierId", 40) || null });
   if (!r.ok) return { error: r.error };
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   redirect(`/rhys/clients/${r.id}`);
 }
 
@@ -45,7 +46,7 @@ export async function updateClientAction(id: string, patch: { name?: string; ema
   const r = await updateClient(who, id, patch);
   if (r.ok && patch.status === "archived") await endClientSessions(who, id);
   revalidatePath(`/rhys/clients/${id}`);
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   return r;
 }
 
@@ -96,7 +97,7 @@ export async function replyAction(checkinId: string, text: string, clientId: str
   if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   return r;
 }
 
@@ -178,15 +179,19 @@ export async function toggleBlockAction(date: string, from: string | null, to: s
 }
 
 export async function cancelBookingAction(id: string) {
-  const r = await coachCancelBooking(await rhys(), String(id));
+  const who = await rhys();
+  const r = await coachCancelBooking(who, String(id));
+  if (r.note) tell(who, [r.note.clientId], "booking_cancelled", `${id}`, { session: r.note.session, when: r.note.when });
   revalidatePath("/rhys/bookings");
-  return r;
+  return { ok: r.ok };
 }
 
 export async function agreeGoalAction(id: string, note: string) {
-  const r = await agreeGoal(await rhys(), String(id), String(note ?? "").slice(0, 400));
+  const who = await rhys();
+  const r = await agreeGoal(who, String(id), String(note ?? "").slice(0, 400));
+  if (r.ok) tell(who, [r.clientId], "goal_agreed", String(id));
   revalidatePath("/rhys/goals");
-  return r;
+  return r.ok ? { ok: true as const } : r;
 }
 
 export async function archiveGoalAction(id: string) {
@@ -196,9 +201,11 @@ export async function archiveGoalAction(id: string) {
 }
 
 export async function setGoalAction(clientId: string, goal: GoalInput & { note?: string | null }) {
-  const r = await setGoal(await rhys(), String(clientId), goal ?? {});
+  const who = await rhys();
+  const r = await setGoal(who, String(clientId), goal ?? {});
+  if (r.ok) tell(who, [String(clientId)], "goal_agreed", r.id);
   revalidatePath("/rhys/goals");
-  return r;
+  return r.ok ? { ok: true as const } : r;
 }
 
 export async function setCardioTargetAction(clientId: string, minutes: number) {

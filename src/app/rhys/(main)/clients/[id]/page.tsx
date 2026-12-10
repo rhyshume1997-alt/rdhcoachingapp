@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <>
       <div className="mh">
         <div>
-          <div className="label"><Link href="/rhys" style={{ color: "inherit" }}>Clients</Link></div>
+          <div className="label"><Link href="/rhys/clients" style={{ color: "inherit" }}>Clients</Link></div>
           <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{c.name}</h1>
           <div className="sub">{c.email}{c.startedOn ? ` · started ${new Date(`${c.startedOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</div>
         </div>

@@ -124,11 +124,37 @@ export async function toggleBlock(coach: Who, date: string, from: string | null,
   });
 }
 
-/** Rhys cancels someone's booking (they're told in the app; nothing is charged here). */
-export async function coachCancelBooking(coach: Who, id: string): Promise<{ ok: boolean }> {
+/** "Tue 16 Dec, 14:00", for notifications. */
+export function bookingWhen(date: string, start: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(d).replace(",", "")}, ${start}`;
+}
+
+/** A booking, as the words a notification needs: whose, which session and when. */
+export interface BookingNote { coachId: string; clientId: string; name: string; session: string; when: string }
+
+const NOTE_SQL = `select cl.coach_id "coachId", b.client_id "clientId", cl.preferred_name name, t.name session,
+    ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start"
+   from booking b join client cl on cl.id = b.client_id join session_type t on t.id = b.session_type_id where b.id = $1`;
+const toNote = (r: Omit<BookingNote, "when"> & { date: string; start: string }): BookingNote =>
+  ({ coachId: r.coachId, clientId: r.clientId, name: r.name, session: r.session, when: bookingWhen(r.date, r.start) });
+
+/** Rhys cancels someone's booking (they're told; nothing is charged here). */
+export async function coachCancelBooking(coach: Who, id: string): Promise<{ ok: boolean; note?: BookingNote }> {
   if (!isUuid(id)) return { ok: false };
-  const r = await asUser(coach, (c) => c.query("update booking set status = 'cancelled', cancelled_by = 'coach' where id = $1 and status = 'booked'", [id]));
-  return { ok: (r.rowCount ?? 0) > 0 };
+  return asUser(coach, async (c) => {
+    const r = await c.query("update booking set status = 'cancelled', cancelled_by = 'coach' where id = $1 and status = 'booked'", [id]);
+    if (!r.rowCount) return { ok: false };
+    const n = await one<Omit<BookingNote, "when"> & { date: string; start: string }>(c, NOTE_SQL, [id]);
+    return n ? { ok: true, note: toNote(n) } : { ok: true };
+  });
+}
+
+/** The client's own booking, for telling Rhys about it. RLS only lets them read their own. */
+export async function myBookingNote(who: ClientWho, id: string): Promise<BookingNote | null> {
+  if (!isUuid(id)) return null;
+  const n = await asUser(who, (c) => one<Omit<BookingNote, "when"> & { date: string; start: string }>(c, NOTE_SQL, [id]));
+  return n && n.clientId === who.clientId ? toNote(n) : null;
 }
 
 /* ------------------------------ the client ------------------------------ */

@@ -3,8 +3,10 @@
  *
  * Two kinds go to clients:
  *  - scheduled: worked out per client per day (check-in coming up, training day, habits, onboarding)
- *  - when something happens: Rhys replies, sends something, or changes their plan
- * One kind goes to Rhys: a morning list of who needs Rhys (check-in late, gone quiet, stuck, phase ending).
+ *  - when something happens: Rhys replies, sends something, changes their plan, cancels their
+ *    session or agrees a goal
+ * Two kinds go to Rhys: a morning list of who needs Rhys (check-in late, gone quiet, stuck, phase
+ * ending), and a note straight away when a client books, cancels or suggests a goal.
  *
  * The rules that never change, whatever is switched on:
  *  - Paused clients get nothing automatic. Clients who haven't joined get nothing in the app.
@@ -20,8 +22,11 @@
 export type ClientAutomationId =
   | "checkin_eve" | "checkin_day" | "checkin_late"
   | "session_morning" | "habits_evening" | "onboarding_nudge"
-  | "rhys_replied" | "from_rhys" | "plan_changed";
-export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending";
+  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
+export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
+  | "coach_booking" | "coach_goal_proposed";
+/** Client notifications that go when Rhys does something, rather than on a schedule. */
+export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
 
 export type When = "scheduled" | "event";
@@ -54,16 +59,17 @@ export interface AutomationMeta {
   priority: number;
 }
 
-export type Placeholder = "first" | "day" | "minutes" | "session" | "step" | "left" | "what" | "count";
+export type Placeholder = "first" | "day" | "minutes" | "session" | "step" | "left" | "what" | "count" | "when";
 export const PLACEHOLDERS: Record<Placeholder, string> = {
   first: "their first name",
   day: "their check-in day",
   minutes: "how long it takes",
-  session: "today's session name",
+  session: "the session's name",
   step: "the next Start here step",
   left: "how many steps are left",
   what: "what changed (programme, meal plan, roadmap)",
   count: "how many things",
+  when: "the day and time",
 };
 
 export const META: Record<AutomationId, AutomationMeta> = {
@@ -76,11 +82,15 @@ export const META: Record<AutomationId, AutomationMeta> = {
   rhys_replied: { audience: "client", when: "event", name: "You've replied to their check-in", rule: "As soon as you send it", placeholders: ["first"], priority: 0 },
   from_rhys: { audience: "client", when: "event", name: "You've sent them something", rule: "When an announcement, file or win reaches them", placeholders: ["first"], priority: 0 },
   plan_changed: { audience: "client", when: "event", name: "Their plan's changed", rule: "When you publish a new programme, meal plan or roadmap for them", placeholders: ["first", "what"], priority: 0 },
+  booking_cancelled: { audience: "client", when: "event", name: "You've cancelled their session", rule: "As soon as you cancel a booking of theirs", placeholders: ["first", "session", "when"], priority: 0 },
+  goal_agreed: { audience: "client", when: "event", name: "A goal's agreed", rule: "When you agree a goal they suggested, or set one for them", placeholders: ["first"], priority: 0 },
   coach_digest: { audience: "coach", when: "scheduled", name: "Morning list", rule: "Every day at {time}, if anyone needs you. One notification, never one per client", placeholders: ["count"], priority: 0 },
   coach_checkin_late: { audience: "coach", when: "scheduled", name: "Check-in late", rule: "The day after someone's check-in was due and it's not in", placeholders: [], priority: 0 },
   coach_quiet: { audience: "coach", when: "scheduled", name: "Gone quiet", rule: "No session logged for {days} days (paused clients left out)", placeholders: [], priority: 0 },
   coach_onboarding_stuck: { audience: "coach", when: "scheduled", name: "Stuck getting started", rule: "Invite not opened, or Start here not touched, for {days} days", placeholders: [], priority: 0 },
   coach_phase_ending: { audience: "coach", when: "scheduled", name: "Phase ending", rule: "A phase ends within {days} days and there's nothing planned after it", placeholders: [], priority: 0 },
+  coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books or cancels a session", placeholders: [], priority: 0 },
+  coach_goal_proposed: { audience: "coach", when: "event", name: "Goal suggested", rule: "Straight away when someone suggests a goal for you to agree", placeholders: [], priority: 0 },
 };
 
 export const MAX_PER_DAY = 2;
@@ -96,11 +106,15 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "rhys_replied", on: true, title: "Rhys has replied", body: "Your check-in reply's in the app.", emailIfNoPush: true },
   { id: "from_rhys", on: true, title: "New from Rhys", body: "Open the app to have a look.", emailIfNoPush: false },
   { id: "plan_changed", on: true, title: "Your {what}'s changed", body: "Have a look before your next session.", emailIfNoPush: true },
+  { id: "booking_cancelled", on: true, title: "Session cancelled", body: "Rhys has had to cancel {session} on {when}. Book another time in the app.", emailIfNoPush: true },
+  { id: "goal_agreed", on: true, title: "Goal's in", body: "Rhys has agreed a goal with you. It's on your Goals page.", emailIfNoPush: false },
   { id: "coach_digest", on: true, time: "08:30", title: "{count} need you today", body: "Check-ins, quiet ones and anyone stuck.", emailIfNoPush: true },
   { id: "coach_checkin_late", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_quiet", on: true, days: 5, title: "", body: "", emailIfNoPush: false },
   { id: "coach_onboarding_stuck", on: true, days: 3, title: "", body: "", emailIfNoPush: false },
   { id: "coach_phase_ending", on: true, days: 10, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_booking", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_goal_proposed", on: true, title: "", body: "", emailIfNoPush: false },
 ];
 
 /* ---------------- dates ---------------- */
@@ -245,7 +259,7 @@ export function previewWeek(autos: Automation[], c: ClientFacts, from: string, d
 }
 
 /** A notification for something Rhys did. Not capped, but still never in quiet hours (it waits in the list). */
-export function eventNotification(autos: Automation[], c: ClientFacts, id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Partial<Record<Placeholder, string>> = {}): Reminder | null {
+export function eventNotification(autos: Automation[], c: ClientFacts, id: ClientEventId, ref: string, vars: Partial<Record<Placeholder, string>> = {}): Reminder | null {
   if (!c.joined) return null;
   const a = autos.find((x) => x.id === id);
   if (!a?.on || c.prefs.off.includes(id)) return null;
@@ -302,6 +316,23 @@ export function coachAlerts(autos: Automation[], clients: CoachFacts[], today: s
   }
   return out;
 }
+
+/** What happened, for a note to Rhys straight away. The words are fixed: a name, a session and a time, nothing more. */
+export type CoachEvent =
+  | { kind: "booked" | "cancelled"; name: string; session: string; when: string }
+  | { kind: "goal_proposed"; name: string };
+
+export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
+  const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed" : "coach_booking";
+  if (!autos.find((x) => x.id === id && x.on)) return null;
+  const name = first(e.name);
+  if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals & cardio." };
+  return e.kind === "booked"
+    ? { id, title: `${name} booked ${e.session}`.slice(0, 60), body: `${e.when}.` }
+    : { id, title: `${name} cancelled ${e.session}`.slice(0, 60), body: `It was ${e.when}. That time's free again.` };
+}
+
+const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
 
 /** The one morning notification Rhys gets, or nothing if nobody needs Rhys. */
 export function coachDigest(autos: Automation[], alerts: CoachAlert[]): { title: string; body: string } | null {
