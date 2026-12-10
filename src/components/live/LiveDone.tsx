@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { HighlightList } from "@/components/client/Highlights";
 import { AnimatedNumber, DrawnCheck } from "@/components/motion/primitives";
@@ -10,7 +10,10 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { openOfflineDB, type OfflineSession } from "@/lib/offline/db";
 import { finishSummary } from "@/domain/engagement/finish";
-import { recordText } from "@/domain/engagement/motivation";
+import { recordEvents, recordText, type DatedSet } from "@/domain/engagement/motivation";
+import { levelName, sessionGame, type HabitDay } from "@/domain/engagement/game";
+import { BadgeCard, CountUp, LevelBar, useSeenBadges } from "@/components/client/game/Game";
+import { game as beats } from "@/lib/motion/tokens";
 import { performedId } from "@/domain/training/types";
 import type { FinishContext } from "@/server/live/motivation";
 import "@/components/client/complete.css";
@@ -19,10 +22,13 @@ import "@/components/client/complete.css";
  * After a session: what was logged, and the true things it showed. Records and highlights are worked
  * out from the sets on this phone against the history before today, so they're right offline too.
  */
-export function LiveDone({ ownerKey, ctx }: { ownerKey: string; ctx: FinishContext }) {
+export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx: FinishContext; game: { checkins: string[]; habits: HabitDay[] }; owner: string }) {
   const { celebrate, reduced } = useFeedback();
   const [s, setS] = useState<OfflineSession | null | undefined>(undefined);
   const [skip, setSkip] = useState(false);
+  // the game beats: 0 nothing yet, 1 points, 2 the bar fills, 3 badges, 4 level up. A tap skips to 4.
+  const [beat, setBeat] = useState(0);
+  const { mark } = useSeenBadges(owner);
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("s");
     if (!id) { setS(null); return; }
@@ -30,6 +36,32 @@ export function LiveDone({ ownerKey, ctx }: { ownerKey: string; ctx: FinishConte
   }, [ownerKey]);
 
   const f = useMemo(() => (s ? finishSummary({ ...ctx, sets: s.sets, shortMinutes: s.plan?.minutes ?? null }) : null), [s, ctx]);
+  // points, level and badges: everything before this session, plus this session
+  const g = useMemo(() => {
+    if (!s || !f) return null;
+    const sets: DatedSet[] = s.sets.filter((x) => x.completedAt && x.type !== "warmup").map((x) => ({ ...x, exerciseId: performedId(x), date: ctx.today }));
+    return sessionGame(
+      { today: ctx.today, startedOn: ctx.startedOn, planned: ctx.planned, trainedDays: ctx.trainedDays, checkins: game.checkins, habits: game.habits, records: recordEvents(ctx.history, ctx.refs), sets: ctx.history, refs: ctx.refs, goals: ctx.goals },
+      { sets, records: f.records.map((r) => ({ ...r, date: ctx.today })) },
+    );
+  }, [s, f, ctx, game]);
+
+  // plays once per session, in beats, after arriving from Finish. Reloading shows where it ended.
+  useEffect(() => {
+    if (!s || !g) return;
+    const key = `rdh:game:${s.id}`;
+    if (reduced || sessionStorage.getItem(key)) { setBeat(4); return; }
+    sessionStorage.setItem(key, "1");
+    const ts = ([[1, beats.beats.points], [2, beats.beats.fill], [3, beats.beats.badge], [4, beats.beats.levelUp]] as const)
+      .map(([b, at]) => setTimeout(() => setBeat((cur) => Math.max(cur, b)), at * 1000));
+    return () => ts.forEach(clearTimeout);
+  }, [s, g, reduced]);
+  const skipAll = () => { setSkip(true); setBeat(4); };
+  // the level-up moment lands when the bar reaches the end, unless the client has tapped through
+  const onLevelUp = useCallback((n: number) => {
+    if (!skip) celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false });
+  }, [skip, celebrate]);
+
   const minutes = s ? Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000)) : 0;
 
   // a target hit, a goal step or a milestone session gets confetti once, after the numbers land.
@@ -52,7 +84,7 @@ export function LiveDone({ ownerKey, ctx }: { ownerKey: string; ctx: FinishConte
 
   return (
     <ClientShell active="train" hideTabs live>
-      <div className="cp" onPointerDown={() => setSkip(true)}>
+      <div className="cp" onPointerDown={skipAll}>
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {s?.title ?? "Done"}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>Done.</motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />
@@ -72,6 +104,33 @@ export function LiveDone({ ownerKey, ctx }: { ownerKey: string; ctx: FinishConte
                   <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div></div>
                 ))}
               </motion.section>
+            )}
+
+            {g && (
+              <section className="gm-gain" aria-label="Points">
+                <div className="gm-gain-top">
+                  <span className="gm-gain-n">{beat >= 1 ? <CountUp value={g.earned} from={0} prefix="+" /> : "+0"}</span>
+                  <span className="gm-gain-k">{g.earned === 1 ? "point" : "points"}</span>
+                </div>
+                <LevelBar points={beat >= 2 ? g.after.points : g.before.points} href="/app/badges" onLevelUp={onLevelUp} />
+                <p className="gm-gain-note">
+                  {g.earned > 0 ? `A planned session done: +${g.earned}.` : g.beyondPlan ? "This week's planned sessions were already done, so this one doesn't add points. Rest is part of the plan too." : "Today's session is already counted."}
+                </p>
+                {beat >= 3 && g.unlocked.length > 0 && (
+                  <motion.div className="gm-unlocked" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={beats.pop}>
+                    <div className="label accent">{g.unlocked.length === 1 ? "New badge" : `${g.unlocked.length} new badges`} · tap to turn over</div>
+                    <ul className="gm-badges" style={{ marginTop: 10 }}>
+                      {g.unlocked.map((b) => <BadgeCard key={b.id} b={b} isNew onSeen={mark} />)}
+                    </ul>
+                  </motion.div>
+                )}
+                {beat >= 4 && g.levelUp && (
+                  <motion.div className="gm-levelup" initial={reduced || skip ? false : { scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={beats.pop}>
+                    <span className="d">Level {g.after.level}</span>
+                    <span className="s">{g.after.name}. Level up.</span>
+                  </motion.div>
+                )}
+              </section>
             )}
 
             <HighlightList items={f.highlights} at={(x) => d(1.2 + x)} />

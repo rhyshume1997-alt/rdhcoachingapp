@@ -17,7 +17,7 @@ import {
 
 export type AutoTab = "clients" | "you";
 
-const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people", when: "Tue 16 Dec, 14:00" };
+const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people", when: "Tue 16 Dec, 14:00", reaction: "🔥" };
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const CHANNEL: Record<Reminder["channel"], string> = { push: "Notification", email: "Email (no notifications on)", inbox: "In the app" };
 

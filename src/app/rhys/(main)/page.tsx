@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCoach } from "@/server/auth";
 import { todayBoard } from "@/server/live/today";
+import { RhysRecords } from "@/components/live/RhysRecords";
 
 export const metadata = { title: "Today" };
 
@@ -25,7 +26,8 @@ export default async function Page() {
   const needs = new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...people.map((x) => x.id)]).size;
   const todays = b.bookings.filter((x) => x.date === b.today);
   const tomorrows = b.bookings.filter((x) => x.date !== b.today);
-  const nothing = !needs && !b.bookings.length && !b.trained.length;
+  const fresh = b.records.filter((r) => !r.reaction).length;
+  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length;
 
   return (
     <>
@@ -77,6 +79,14 @@ export default async function Page() {
               <span />
             </Link>
           ))}
+        </section>
+      )}
+
+      {b.records.length > 0 && (
+        <section className="lv-sec" aria-label="New PRs">
+          <h2 className="d-s">New PRs</h2>
+          <p className="sub">{fresh ? `${plural(fresh, "PR")} from the last week. Tap 🔥 or Get in and they'll hear it from you. Nothing goes unless you tap.` : "You've reacted to every PR from the last week."}</p>
+          <RhysRecords records={b.records} today={b.today} />
         </section>
       )}
 

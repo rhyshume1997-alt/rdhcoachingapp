@@ -3,6 +3,8 @@ import { ClientShell } from "@/components/client/ClientShell";
 import { requireClient } from "@/server/auth";
 import { myProgress } from "@/server/live/client";
 import { myRecords } from "@/server/live/motivation";
+import { myGame, myReactions, REACTION_LABEL } from "@/server/live/game";
+import { LevelBar } from "@/components/client/game/Game";
 import { recordText } from "@/domain/engagement/motivation";
 
 export const metadata = { title: "Progress" };
@@ -13,10 +15,19 @@ const kg = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [p, r] = await Promise.all([myProgress(who), myRecords(who)]);
+  const [p, r, g, reacted] = await Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who)]);
+  const earned = g.badges.filter((b) => b.earnedOn).length;
   return (
     <ClientShell active="progress" live>
       <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Progress</h1></header>
+      <section className="section" aria-label="Your level">
+        <LevelBar points={g.level.points} href="/app/badges" />
+        <Link href="/app/badges" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)", marginTop: 14 }}>
+          <span><span className="rt" style={{ display: "block" }}>Badges</span><span className="rs" style={{ display: "block" }}><span className="num">{earned} of {g.badges.length}</span> earned. See how points and badges work</span></span>
+          <span aria-hidden>›</span>
+        </Link>
+      </section>
+      <div className="sec-gap" />
       <section className="section">
         <div className="sec-head"><span className="label">Since you started</span>{p.startedOn && <span className="t-xs dim">{fmt(p.startedOn)}</span>}</div>
         <div className="lv-facts">
@@ -48,7 +59,7 @@ export default async function Page() {
             <p className="t-s" style={{ marginTop: 0 }}><b className="accent num">{r.records.count}</b> in the last four weeks. The latest on each lift:</p>
             <ul className="lv-prs">
               {r.records.latest.map((e) => (
-                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div></div><span className="d">{short(e.date)}</span></li>
+                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div>{reacted[`${e.exerciseId}:${e.date}`] && <div className="lv-react">{REACTION_LABEL[reacted[`${e.exerciseId}:${e.date}`]!]} from Rhys</div>}</div><span className="d">{short(e.date)}</span></li>
               ))}
             </ul>
           </>

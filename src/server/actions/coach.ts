@@ -21,6 +21,7 @@ import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type La
 import type { ContentItem } from "@/domain/content/library";
 import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
 import { announcementReach, notifyEvent, saveAutomations } from "../live/reminders";
+import { reactToRecord } from "../live/game";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -257,4 +258,13 @@ export async function saveAutomationsAction(autos: unknown) {
   const r = await saveAutomations(await rhys(), autos);
   revalidatePath("/rhys/automations");
   return r;
+}
+
+/** Rhys taps 🔥 or Get in on a client's new PR. The client hears from Rhys once, never automatically. */
+export async function reactToRecordAction(clientId: string, exerciseId: string, day: string, kind: string) {
+  const who = await rhys();
+  const r = await reactToRecord(who, { clientId, exerciseId, day, kind });
+  if (r.ok && r.fresh) tell(who, [r.clientId], "rhys_reacted", r.ref, { reaction: r.reaction });
+  revalidatePath("/rhys");
+  return r.ok ? { ok: true as const } : r;
 }

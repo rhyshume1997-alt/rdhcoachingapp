@@ -8,6 +8,8 @@ import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ProgressBar } from "@/components/motion/primitives";
+import { RoadmapMapView } from "./game/RoadmapMapView";
+import type { RoadmapMap } from "@/domain/coaching/roadmap-map";
 import { endsOn, OVERALL_LABEL, PHASE_LABEL, phaseState, STATUS_LABEL, type AimResult, type Overall, type Phase, type Roadmap } from "@/domain/coaching/roadmap";
 
 export const fmtShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
@@ -23,10 +25,12 @@ export interface RoadmapViewProps {
   live?: boolean;
   progressHref: string;
   protoBar?: ReactNode;
+  /** the roadmap as a path to the goal (live) */
+  map?: RoadmapMap | null;
 }
 
 /** The client's roadmap: where they are, whether it's working, and what's next. */
-export function RoadmapView({ roadmap: r, current, week, results, overall: o, today, hydrated, live = false, progressHref, protoBar }: RoadmapViewProps) {
+export function RoadmapView({ roadmap: r, current, week, results, overall: o, today, hydrated, live = false, progressHref, protoBar, map }: RoadmapViewProps) {
   return (
     <ClientShell active="progress" live={live}>
       {protoBar}
@@ -59,6 +63,16 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
               </ul>
               <p className="pg-how">Judged on your last two full weeks, so one off day doesn&apos;t change anything. Doing extra doesn&apos;t count for more.</p>
             </section>
+          )}
+
+          {map && map.areas.length > 0 && (
+            <>
+              <div className="sec-gap" />
+              <section className="section" aria-label="Your path">
+                <div className="sec-head"><span className="label">Your path</span></div>
+                <RoadmapMapView map={map} />
+              </section>
+            </>
           )}
 
           <div className="sec-gap" />

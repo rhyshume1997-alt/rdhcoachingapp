@@ -49,3 +49,7 @@
 .lv-check{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)}
 .lv-check input[type=checkbox],.lv-check input[type=radio]{width:18px;min-height:18px;margin:0;accent-color:var(--accent)}
 .lv-check select{min-height:36px}
+.rr-row{grid-template-columns:1fr auto}
+.rr-row:hover{background:none}
+.rr-btns{display:flex;gap:6px}
+.rr-btns .btn{min-height:36px;padding:0 12px;font-size:14px}

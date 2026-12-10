@@ -22,11 +22,11 @@
 export type ClientAutomationId =
   | "checkin_eve" | "checkin_day" | "checkin_late"
   | "session_morning" | "habits_evening" | "onboarding_nudge"
-  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
+  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed" | "rhys_reacted";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
   | "coach_booking" | "coach_goal_proposed";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
-export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
+export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed" | "rhys_reacted";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
 
 export type When = "scheduled" | "event";
@@ -59,7 +59,7 @@ export interface AutomationMeta {
   priority: number;
 }
 
-export type Placeholder = "first" | "day" | "minutes" | "session" | "step" | "left" | "what" | "count" | "when";
+export type Placeholder = "first" | "day" | "minutes" | "session" | "step" | "left" | "what" | "count" | "when" | "reaction";
 export const PLACEHOLDERS: Record<Placeholder, string> = {
   first: "their first name",
   day: "their check-in day",
@@ -70,6 +70,7 @@ export const PLACEHOLDERS: Record<Placeholder, string> = {
   what: "what changed (programme, meal plan, roadmap)",
   count: "how many things",
   when: "the day and time",
+  reaction: "what you tapped (🔥 or Get in)",
 };
 
 export const META: Record<AutomationId, AutomationMeta> = {
@@ -84,6 +85,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   plan_changed: { audience: "client", when: "event", name: "Their plan's changed", rule: "When you publish a new programme, meal plan or roadmap for them", placeholders: ["first", "what"], priority: 0 },
   booking_cancelled: { audience: "client", when: "event", name: "You've cancelled their session", rule: "As soon as you cancel a booking of theirs", placeholders: ["first", "session", "when"], priority: 0 },
   goal_agreed: { audience: "client", when: "event", name: "A goal's agreed", rule: "When you agree a goal they suggested, or set one for them", placeholders: ["first"], priority: 0 },
+  rhys_reacted: { audience: "client", when: "event", name: "You've reacted to a PR", rule: "When you tap 🔥 or Get in on one of their PRs. Only ever when you tap", placeholders: ["first", "reaction"], priority: 0 },
   coach_digest: { audience: "coach", when: "scheduled", name: "Morning list", rule: "Every day at {time}, if anyone needs you. One notification, never one per client", placeholders: ["count"], priority: 0 },
   coach_checkin_late: { audience: "coach", when: "scheduled", name: "Check-in late", rule: "The day after someone's check-in was due and it's not in", placeholders: [], priority: 0 },
   coach_quiet: { audience: "coach", when: "scheduled", name: "Gone quiet", rule: "No session logged for {days} days (paused clients left out)", placeholders: [], priority: 0 },
@@ -108,6 +110,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "plan_changed", on: true, title: "Your {what}'s changed", body: "Have a look before your next session.", emailIfNoPush: true },
   { id: "booking_cancelled", on: true, title: "Session cancelled", body: "Rhys has had to cancel {session} on {when}. Book another time in the app.", emailIfNoPush: true },
   { id: "goal_agreed", on: true, title: "Goal's in", body: "Rhys has agreed a goal with you. It's on your Goals page.", emailIfNoPush: false },
+  { id: "rhys_reacted", on: true, title: "{reaction} from Rhys", body: "Rhys has seen your new PR.", emailIfNoPush: false },
   { id: "coach_digest", on: true, time: "08:30", title: "{count} need you today", body: "Check-ins, quiet ones and anyone stuck.", emailIfNoPush: true },
   { id: "coach_checkin_late", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_quiet", on: true, days: 5, title: "", body: "", emailIfNoPush: false },

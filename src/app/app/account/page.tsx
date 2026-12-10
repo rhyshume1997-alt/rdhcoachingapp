@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode, SignOutButton } from "@/components/live/LiveAccount";
 import { PasskeyList } from "@/components/live/Passkeys";
+import { FeedbackSwitches } from "@/components/client/game/FeedbackSwitches";
 import { myPasskeys, requireClient } from "@/server/auth";
 
 export const metadata = { title: "Your account" };
@@ -21,6 +22,10 @@ export default async function Page() {
         <div className="sec-head"><span className="label">Add the app to your home screen</span></div>
         <p className="t-s muted">On iPhone: Share, then Add to Home Screen. The home-screen app signs in separately, so get a code here and type it in there.</p>
         <DeviceCode />
+        <div className="sec-gap" />
+        <div className="sec-head"><span className="label">Sounds and buzzes</span></div>
+        <p className="t-s muted">Just for this phone.</p>
+        <FeedbackSwitches />
         <div className="sec-gap" />
         <p className="t-xs dim">Rhys sees what you log here: training, check-ins, photos and food. Nobody else does. To get a copy of your data or have it deleted, ask Rhys.</p>
         <SignOutButton />

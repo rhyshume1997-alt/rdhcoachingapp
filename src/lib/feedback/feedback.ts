@@ -20,8 +20,12 @@ export type FeedbackKind =
   | "confirm" // level 1: confirming an action, toggling a habit off
   | "setComplete" // level 2: completing a set
   | "habitComplete" // level 2: completing a daily habit
+  | "ringClosed" // level 3: the last of today's habits ticked, so the ring closes
   | "success" // level 3: finishing a workout or weekly check in
   | "achievement" // level 4: personal record, milestone
+  | "record" // level 4: a set that beats one of their own bests, in the tap that logs it
+  | "levelUp" // level 4: points tip them into the next level, in the tap that earned them
+  | "badge" // level 4: turning over a badge they've just earned
   | "major" // level 5: phase complete, annual recap
   | "warning"; // a rejected or risky action, e.g. undo window expiring, sync error
 
@@ -34,7 +38,11 @@ export const LEVEL_OF: Record<FeedbackKind, FeedbackLevel> = {
   setComplete: 2,
   habitComplete: 2,
   success: 3,
+  ringClosed: 3,
   achievement: 4,
+  record: 4,
+  levelUp: 4,
+  badge: 4,
   major: 5,
 };
 
