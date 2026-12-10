@@ -189,6 +189,8 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       latest.current = done;
       setC(done);
       window.scrollTo({ top: 0 });
+      // sent: a small burst and a thumbs-up. The tap already gave the haptic.
+      celebrate({ level: 4, moment: "checkIn", eyebrow: "Check-in sent", title: "Sent to Rhys", quiet: true, haptic: false });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send");
     }
@@ -231,7 +233,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           )}
           {gain !== "none" && points != null && (
             <GainOnSent points={points} filled={gain === "filled"} onArrive={() => setGain("filled")}
-              onLevelUp={(n) => celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false })} />
+              onLevelUp={(n) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false })} />
           )}
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>

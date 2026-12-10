@@ -12,3 +12,4 @@ e2e
 deploy/homelab/.env
 deploy/homelab/data
 deploy/homelab/backups
+remotion

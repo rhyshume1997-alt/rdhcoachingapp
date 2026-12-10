@@ -84,7 +84,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     if (stats.prs.length === 0) return;
     const t = setTimeout(() => {
       const top = stats.prs[0]!;
-      celebrate({ level: 4, eyebrow: "Personal record", title: top.name, detail: prDetail(top.rec), quiet: true });
+      celebrate({ level: 4, moment: "pr", eyebrow: "Personal record", title: top.name, detail: prDetail(top.rec), quiet: true });
     }, reduced || skip ? 200 : 2100);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
