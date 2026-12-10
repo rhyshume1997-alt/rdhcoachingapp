@@ -7,6 +7,7 @@ import type { LibraryExercise } from "@/domain/training/swaps";
 import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise-input";
 import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
+import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
 
 /**
  * Everything Rhys reads and writes. Every function runs through asUser(coach), so RLS only ever
@@ -46,6 +47,49 @@ export async function createClient(coach: Who, input: { name: string; email: str
     const id = uuid();
     await c.query("insert into client (id, coach_id, preferred_name, email, tier_id, status) values ($1,$2,$3,$4,$5,'invited')", [id, coach.userId, name, email, input.tierId]);
     return { ok: true, id };
+  });
+}
+
+/**
+ * Clients brought across from another app, all or none. Each one hasn't joined yet and hears
+ * nothing until Rhys sends their invite. Weights go in through import_weight(), which only takes
+ * kg for one of Rhys's clients who hasn't joined.
+ */
+export async function importClients(coach: Who, list: ClientImportInput[]): Promise<{ ok: true; added: number; weights: number } | { ok: false; error: string }> {
+  if (coach.role !== "coach") return { ok: false, error: "Only Rhys can add clients." };
+  if (!Array.isArray(list) || !list.length) return { ok: false, error: "Nothing to add." };
+  if (list.length > MAX_CLIENT_IMPORT) return { ok: false, error: `Up to ${MAX_CLIENT_IMPORT} at a time.` };
+  const today = londonDate();
+  const emails = new Set<string>();
+  for (const x of list) {
+    const bad = importInputProblem(x, today);
+    if (bad) return { ok: false, error: bad };
+    const e = x.email.trim().toLowerCase();
+    if (emails.has(e)) return { ok: false, error: `${e} is in there twice.` };
+    emails.add(e);
+  }
+  return asUser(coach, async (c) => {
+    const tiers = new Set((await all<{ id: string }>(c, "select id from coaching_tier where archived_at is null")).map((t) => t.id));
+    let added = 0, weights = 0;
+    for (const x of list) {
+      const email = x.email.trim().toLowerCase();
+      if (x.tierId && !tiers.has(x.tierId)) throw new ImportRefused(`${x.name}: pick a tier.`);
+      if (await one(c, "select 1 from client where email = $1 and status <> 'archived'", [email])) throw new ImportRefused(`${x.name} (${email}) is already one of your clients.`);
+      const id = uuid();
+      await c.query("insert into client (id, coach_id, preferred_name, email, tier_id, status, started_on, date_of_birth) values ($1,$2,$3,$4,$5,'invited',$6,$7)",
+        [id, coach.userId, x.name.trim(), email, x.tierId, x.startedOn, x.dob]);
+      added++;
+      const put = async (d: string, kg: number) => {
+        const r = await one<{ ok: boolean }>(c, "select import_weight($1, $2::date, $3) ok", [id, d, kg]);
+        if (r?.ok) weights++;
+      };
+      if (x.startKg != null && x.startedOn) await put(x.startedOn, x.startKg);
+      if (x.currentKg != null) await put(today, x.currentKg);
+    }
+    return { ok: true as const, added, weights };
+  }).catch((err) => {
+    if (err instanceof ImportRefused) return { ok: false as const, error: err.message };
+    throw err;
   });
 }
 

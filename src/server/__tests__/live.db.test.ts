@@ -1070,6 +1070,39 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     }
   });
 
+  it("brings clients across from a spreadsheet, all or none, with weights only for people who haven't joined", async () => {
+    const { londonDate } = await import("../env");
+    const today = londonDate();
+    const tier = (await db.asUser(rhys, (c) => db.one<{ id: string }>(c, "select id from coaching_tier where archived_at is null order by sort limit 1")))?.id ?? null;
+    const row = (n: string, e: string) => ({ name: n, email: e, tierId: tier, startedOn: "2026-01-05", dob: "1990-04-01", startKg: 90.5, currentKg: 85.2 });
+
+    // one bad row stops the lot
+    const existing = await db.asUser(rhys, (c) => db.one<{ email: string }>(c, "select email from client where id = $1", [ids.a]));
+    const again = await coach.importClients(rhys, [row("Kit Lane", "kit.lane@example.test"), row("Same Email", existing!.email)]);
+    expect(again.ok).toBe(false);
+    expect(await db.asUser(rhys, (c) => db.one(c, "select 1 from client where email = 'kit.lane@example.test'"))).toBeNull();
+
+    expect((await coach.importClients(rhys, [{ ...row("Kit Lane", "kit@example.test"), currentKg: 13 }])).ok).toBe(false);
+    const r = await coach.importClients(rhys, [row("Kit Lane", "Kit.Lane@example.test"), { ...row("Mo Reyes", "mo.reyes@example.test"), startKg: null, startedOn: null, tierId: null }]);
+    expect(r).toEqual({ ok: true, added: 2, weights: 3 });
+    const kit = await db.asUser(rhys, (c) => db.one<{ id: string; status: string; started: string; dob: string; user_id: string | null }>(c,
+      "select id, status::text status, to_char(started_on, 'YYYY-MM-DD') started, to_char(date_of_birth, 'YYYY-MM-DD') dob, user_id from client where email = 'kit.lane@example.test'"));
+    expect(kit).toMatchObject({ status: "invited", started: "2026-01-05", dob: "1990-04-01", user_id: null });
+    const w = await db.asUser(rhys, (c) => db.all<{ d: string; kg: string }>(c, "select to_char(day, 'YYYY-MM-DD') d, weight_kg::text kg from body_metric where client_id = $1 order by day", [kit!.id]));
+    expect(w).toEqual([{ d: "2026-01-05", kg: "90.50" }, { d: today, kg: "85.20" }]);
+
+    // import_weight is coach only, for a client who hasn't joined, and never over a logged day
+    const A = await who(jars.a);
+    expect((await db.asUser(rhys, (c) => db.one<{ ok: boolean }>(c, "select import_weight($1, '2026-02-01'::date, 80) ok", [ids.a])))?.ok).toBe(false);
+    expect((await db.asUser(A, (c) => db.one<{ ok: boolean }>(c, "select import_weight($1, '2026-02-01'::date, 80) ok", [kit!.id])))?.ok).toBe(false);
+    expect((await db.asUser(rhys, (c) => db.one<{ ok: boolean }>(c, "select import_weight($1, $2::date, 70) ok", [kit!.id, today])))?.ok).toBe(false);
+    expect((await db.asUser(rhys, (c) => db.one<{ ok: boolean }>(c, "select import_weight($1, '2030-01-01'::date, 70) ok", [kit!.id])))?.ok).toBe(false);
+    await expect(db.asUser(rhys, (c) => c.query("insert into body_metric (client_id, day, weight_kg) values ($1, '2026-03-01', 80)", [kit!.id]))).rejects.toThrow();
+    // the client never sees someone else's import
+    expect(await db.asUser(A, (c) => db.one(c, "select 1 from client where id = $1", [kit!.id]))).toBeNull();
+    await db.asUser(rhys, (c) => c.query("update client set status = 'archived', archived_at = now() where email in ('kit.lane@example.test', 'mo.reyes@example.test')"));
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

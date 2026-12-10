@@ -5,11 +5,12 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import type { ClientEventId } from "@/domain/coaching/automations";
 import type { CoachSetup } from "@/domain/coaching/plans";
+import type { ClientImportInput } from "@/domain/coaching/client-import";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
 import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
 import { appUrl, isLive } from "../env";
 import {
-  createClient, discardProgrammeDraft, importExercises, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
+  createClient, discardProgrammeDraft, importClients, importExercises, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
@@ -110,6 +111,12 @@ export async function saveSetupAction(next: CoachSetup) {
 export async function saveExerciseAction(e: ExerciseInput) {
   const r = await saveExercise(await rhys(), e);
   revalidatePath("/rhys/exercises");
+  return r;
+}
+
+export async function importClientsAction(list: ClientImportInput[]) {
+  const r = await importClients(await rhys(), list);
+  revalidatePath("/rhys", "layout");
   return r;
 }
 

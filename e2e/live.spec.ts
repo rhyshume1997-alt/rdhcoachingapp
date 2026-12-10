@@ -513,3 +513,27 @@ test("a sign-in code puts Sam on a second phone, once; other people's photos sta
   await third.goto("/signin/link/nonsense");
   await expect(third.getByRole("heading", { name: "This link's no good." })).toBeVisible();
 });
+
+test("Rhys brings clients across from another app's spreadsheet; nobody's emailed", async () => {
+  test.skip(!rhys);
+  const back = rhys.url();
+  await rhys.goto("/rhys/clients");
+  const csv = [
+    "First name,Last name,Email,Phone,Package,Client since,Date of birth,Start kg,Current kg",
+    "Kit,Lane,kit.lane@example.test,07000 000002,Hybrid Coaching,2026-01-05,1990-04-01,90.5,85.2",
+    "Mo,Reyes,mo.reyes@example.test,,Online Coaching,24/08/2025,,13.6,13.2",
+    "Pat,Quinn,not-an-email,,,,,,",
+  ].join("\n");
+  await rhys.locator('input[type="file"][accept*="csv"]').setInputFiles({ name: "clients.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const panel = rhys.getByLabel("Clients to bring across");
+  await expect(panel).toContainText("2 to add");
+  await expect(panel).toContainText(/doesn't look like kg/);
+  await expect(panel).toContainText(/Pat Quinn/);
+  await expect(panel.getByLabel("Tier for Hybrid Coaching")).toBeVisible();
+  await panel.getByLabel("Bring Mo Reyes").uncheck();
+  await panel.getByRole("button", { name: "Add 1 client" }).click();
+  await expect(rhys.getByText(/Done\. 1 client added, with 2 weigh-ins/)).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /Kit Lane/ })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /Mo Reyes/ })).toHaveCount(0);
+  await rhys.goto(back);
+});
