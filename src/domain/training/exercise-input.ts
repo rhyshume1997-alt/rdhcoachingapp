@@ -1,4 +1,7 @@
-import type { LibraryExercise } from "./swaps";
+import { MUSCLE_LABEL, type LibraryExercise } from "./swaps";
+
+/** The muscle names the app knows. Anything else would break the client's labels and swaps. */
+export const MUSCLES = Object.keys(MUSCLE_LABEL);
 
 /** What Rhys types (or imports) for one exercise in his library. */
 export interface ExerciseInput {
@@ -23,5 +26,7 @@ export function exerciseProblems(e: ExerciseInput): string[] {
   if (e.cues.length > 6 || e.cues.some((x) => x.length > 120)) out.push("Up to 6 cues, each one short.");
   if (e.demoUrl && !/^https:\/\/[^\s]+$/.test(e.demoUrl)) out.push("Demo links must start with https://");
   if (e.techniques.some((t) => t !== "rest_pause" && t !== "cluster")) out.push("Unknown technique.");
+  const unknown = [...e.primary, ...e.secondary].filter((m) => !MUSCLES.includes(m));
+  if (unknown.length) out.push(`Muscles must be from: ${MUSCLES.join(", ")}. Not "${unknown[0]}".`);
   return out;
 }

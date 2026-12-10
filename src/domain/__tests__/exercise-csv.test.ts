@@ -45,6 +45,12 @@ describe("previewExerciseCsv", () => {
     expect(importable(p)).toEqual([]);
   });
 
+  it("only takes muscle names the app knows, in any case or spacing", () => {
+    const [ok] = importable(previewExerciseCsv("Name,Pattern,Main muscles,Other muscles\nFly,push,Chest,Front delts; Upper chest", []));
+    expect(ok).toMatchObject({ primary: ["chest"], secondary: ["front_delts", "upper_chest"] });
+    expect(previewExerciseCsv("Name,Pattern,Main muscles\nCrunch,core,abs", []).rows[0]!.problems.join()).toMatch(/Not "abs"/);
+  });
+
   it("needs a pattern for a new exercise", () => {
     expect(previewExerciseCsv("Name\nFace pull", []).rows[0]!.problems.join()).toMatch(/Add a pattern/);
   });
