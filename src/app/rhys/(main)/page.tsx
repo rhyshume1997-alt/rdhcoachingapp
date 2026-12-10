@@ -85,7 +85,7 @@ export default async function Page() {
       {b.records.length > 0 && (
         <section className="lv-sec" aria-label="New PRs">
           <h2 className="d-s">New PRs</h2>
-          <p className="sub">{fresh ? `${plural(fresh, "PR")} from the last week. Tap 🔥 or Get in and they'll hear it from you. Nothing goes unless you tap.` : "You've reacted to every PR from the last week."}</p>
+          <p className="sub">{fresh ? `${plural(fresh, "PR")} from the last week. Tap 🔥 or Strong AF and they'll hear it from you. Nothing goes unless you tap.` : "You've reacted to every PR from the last week."}</p>
           <RhysRecords records={b.records} today={b.today} />
         </section>
       )}

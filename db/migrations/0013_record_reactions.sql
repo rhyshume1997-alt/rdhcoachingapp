@@ -1,12 +1,12 @@
 -- Rhys reacting to a client's personal record. A new PR shows on Rhys's Today; Rhys taps 🔥 or
--- "Get in" and the client hears about it from Rhys. It never sends itself: a row only exists
+-- "Strong AF" and the client hears about it from Rhys. It never sends itself: a row only exists
 -- because Rhys tapped. One reaction per record (one per exercise per day, the way records are counted).
 create table record_reaction (
   id              uuid primary key,
   client_id       uuid not null references client(id),
   exercise_id     uuid not null references exercise(id),
   day             date not null,                       -- the London date of the session with the record
-  kind            text not null check (kind in ('fire', 'get_in')),
+  kind            text not null check (kind in ('fire', 'strong_af')),
   created_at      timestamptz not null default now(),
   unique (client_id, exercise_id, day)
 );

@@ -1128,7 +1128,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await td.todayBoard(rhys)).records.some((r) => r.clientId === ids.a)).toBe(true);
     const key = { clientId: ids.a, exerciseId: pr!.exerciseId, day: pr!.day };
 
-    // only a real PR, and only 🔥 or Get in
+    // only a real PR, and only 🔥 or Strong AF
     expect(await gm.reactToRecord(rhys, { ...key, day: "2020-01-06", kind: "fire" })).toMatchObject({ ok: false });
     expect(await gm.reactToRecord(rhys, { ...key, kind: "thumbs" })).toMatchObject({ ok: false });
     // Bo can't react to anything (and RLS wouldn't let the row in)
@@ -1138,7 +1138,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     const r = await gm.reactToRecord(rhys, { ...key, kind: "fire" });
     expect(r).toMatchObject({ ok: true, fresh: true, reaction: "🔥" });
     // a second tap changes nothing and sends nothing
-    expect(await gm.reactToRecord(rhys, { ...key, kind: "get_in" })).toMatchObject({ ok: true, fresh: false });
+    expect(await gm.reactToRecord(rhys, { ...key, kind: "strong_af" })).toMatchObject({ ok: true, fresh: false });
     if (!r.ok) throw new Error(r.error);
 
     // the client hears it from Rhys once: record_notification dedupes on the key

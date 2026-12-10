@@ -15,7 +15,7 @@ import type { ExerciseRef } from "@/domain/training/types";
  * Points, levels and badges, live. Worked out from the client's own rows each time (asUser, so RLS
  * keeps it to them) and never stored, so nothing can drift from the logs.
  *
- * Rhys's reactions to PRs: a new record shows on Rhys's Today, Rhys taps 🔥 or Get in, and the
+ * Rhys's reactions to PRs: a new record shows on Rhys's Today, Rhys taps 🔥 or Strong AF, and the
  * client hears about it from Rhys. Only a tap from Rhys writes a reaction; nothing sends itself.
  */
 
@@ -82,8 +82,8 @@ export async function myGame(who: Me): Promise<MyGame> {
 
 /* ------------------------------ Rhys's reactions ------------------------------ */
 
-export type ReactionKind = "fire" | "get_in";
-export const REACTION_LABEL: Record<ReactionKind, string> = { fire: "🔥", get_in: "Get in" };
+export type ReactionKind = "fire" | "strong_af";
+export const REACTION_LABEL: Record<ReactionKind, string> = { fire: "🔥", strong_af: "Strong AF" };
 
 export interface NewRecord {
   clientId: string;
@@ -150,7 +150,7 @@ export async function recordsForRhys(coach: Who): Promise<NewRecord[]> {
 export async function reactToRecord(coach: Who, input: { clientId: unknown; exerciseId: unknown; day: unknown; kind: unknown }): Promise<{ ok: true; fresh: boolean; clientId: string; ref: string; reaction: string } | { ok: false; error: string }> {
   const { clientId, exerciseId, day, kind } = input;
   if (!isUuid(clientId) || !isUuid(exerciseId) || typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "That PR didn't come through. Reload and try again." };
-  if (kind !== "fire" && kind !== "get_in") return { ok: false, error: "Pick 🔥 or Get in." };
+  if (kind !== "fire" && kind !== "strong_af") return { ok: false, error: "Pick 🔥 or Strong AF." };
   const sent = await asUser(coach, async (c) => {
     if (!(await one(c, "select 1 from client where id = $1 and status <> 'archived'", [clientId]))) return { ok: false as const, error: "Unknown client." };
     const r = await coachRefs(coach, c);
