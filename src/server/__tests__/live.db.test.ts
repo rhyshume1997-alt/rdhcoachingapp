@@ -1103,18 +1103,154 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await db.asUser(rhys, (c) => c.query("update client set status = 'archived', archived_at = now() where email in ('kit.lane@example.test', 'mo.reyes@example.test')"));
   });
 
+  it("lets Rhys ask for proof, and only uses what a client has said yes to", async () => {
+    const pf = await import("../live/proof");
+    const rem = await import("../live/reminders");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+
+    // a real PR: a lighter session five days ago, a heavier set today
+    const wd = (await client.getWorkoutData(A, ids.templateA!))!;
+    const ex = wd.workout.exercises[0]!.ref.id;
+    const ago = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    const now = new Date().toISOString();
+    const sess = (at: string, kg: number) => ({ id: crypto.uuid(), workoutId: ids.templateA!, prescriptionVersion: 1, title: "Upper", status: "finished" as const, startedAt: at, finishedAt: at, notes: "", rev: 1,
+      sets: [{ id: `${ex}#w`, exerciseId: ex, setIndex: 0, type: "warmup" as const, loadKg: kg + 100, reps: 1, completedAt: at }, { id: `${ex}#0`, exerciseId: ex, setIndex: 1, type: "straight" as const, loadKg: kg, reps: 8, completedAt: at }] });
+    for (const s of [sess(ago, 50), sess(now, 120)]) expect(await client.applyOp(A, op("session.finish", s.id), s)).toBe("applied");
+    let board = await pf.proofBoard(rhys);
+    const pr = board.wins.find((w) => w.clientId === ids.a && w.kind === "pr" && w.big === "120kg × 8");
+    expect(pr).toBeDefined();
+    // the warm-up at 220kg was never a win
+    expect(JSON.stringify(board.wins)).not.toContain("220kg");
+    expect(board.suggestions.some((s) => s.clientId === ids.a && s.ask === "testimonial" && s.milestone.kind === "pr")).toBe(true);
+
+    // only Rhys asks, and a new ask never carries an answer
+    await expect(db.asUser(A, (c) => c.query("insert into proof_ask (id, coach_id, client_id, kind, source_key) values ($1, $2, $3, 'testimonial', 'x')", [crypto.uuid(), rhys.userId, ids.a]))).rejects.toThrow();
+    const sneaky = crypto.uuid();
+    await db.asUser(rhys, (c) => c.query("insert into proof_ask (id, coach_id, client_id, kind, source_key, answered_at, quote, use) values ($1, $2, $3, 'testimonial', 'manual:sneaky', now(), 'Made up', 'first_name')", [sneaky, rhys.userId, ids.a]));
+    expect(await db.asUser(rhys, (c) => db.one(c, "select 1 from proof_usable where id = $1", [sneaky]))).toBeNull();
+    expect(await db.asUser(rhys, (c) => db.one(c, "select quote, use, answered_at from proof_ask where id = $1", [sneaky]))).toEqual({ quote: null, use: null, answered_at: null });
+    // and Rhys can't answer for them
+    await expect(db.asUser(rhys, (c) => c.query("update proof_ask set use = 'first_name', quote = 'x' where id = $1", [sneaky]))).resolves.toMatchObject({ rowCount: 0 });
+    // a win can't be bodyweight, food or volume, even written straight into Postgres
+    await expect(db.asUser(rhys, (c) => c.query("insert into proof_ask (id, coach_id, client_id, kind, source_key, win) values ($1, $2, $3, 'win', 'w:x', $4)",
+      [crypto.uuid(), rhys.userId, ids.a, JSON.stringify({ kind: "pr", title: "Bodyweight", big: "-4kg", detail: "", text: "" })]))).rejects.toThrow();
+    await expect(db.asUser(rhys, (c) => c.query("insert into proof_ask (id, coach_id, client_id, kind, source_key, win) values ($1, $2, $3, 'win', 'w:y', $4)",
+      [crypto.uuid(), rhys.userId, ids.a, JSON.stringify({ kind: "volume", title: "Squat", big: "12,000kg", detail: "", text: "" })]))).rejects.toThrow();
+    // clear the hand-made one so Rhys's real ask below is the open one (answered as "just for Rhys")
+    expect((await pf.answerAsk(A, sneaky, { quote: "Fine", use: "private" })).ok).toBe(true);
+
+    // Rhys asks Alex for a few words; once at a time
+    const t = await pf.askFor(rhys, ids.a!, "testimonial", "manual");
+    if (!t.ok) throw new Error(t.error);
+    expect((await pf.askFor(rhys, ids.a!, "testimonial", "manual")).ok).toBe(false);
+    expect((await pf.askFor(rhys, ids.a!, "testimonial", `testimonial:${ids.b}:weeks:12`)).ok).toBe(false);
+    // Alex hears in fixed words; nothing about what was asked
+    expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_asks", t.id)).toBe(1);
+    const note = await db.asUser(A, (c) => db.one<{ title: string; body: string }>(c, "select title, body from notification where kind = 'rhys_asks' order by sent_at desc limit 1"));
+    expect(note).toEqual({ title: "Rhys has a quick ask", body: "Have a look when you've a minute. It's on your Today screen." });
+
+    // Bo can't see or answer Alex's asks
+    expect(await pf.myAsks(B)).toEqual([]);
+    expect(await pf.openAskCount(B)).toBe(0);
+    expect(await db.asUser(B, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_ask where client_id = $1", [ids.a]))).toEqual({ n: 0 });
+    expect((await pf.answerAsk(B, t.id, { quote: "Not mine", use: "first_name" })).ok).toBe(false);
+    expect((await db.asUser(B, (c) => c.query("update proof_ask set use = 'first_name', quote = 'x' where id = $1", [t.id]))).rowCount).toBe(0);
+    expect(await pf.openAskCount(A)).toBe(1);
+
+    // nothing usable until a yes
+    board = await pf.proofBoard(rhys);
+    expect(board.asks.find((a) => a.id === t.id)).toMatchObject({ status: "asked", usable: null });
+    expect((await pf.answerAsk(A, t.id, { quote: "", use: "first_name" })).ok).toBe(false);
+    expect((await pf.answerAsk(A, t.id, { quote: "Stronger than ever.", stars: 9, use: "first_name" })).ok).toBe(false);
+    const ans = await pf.answerAsk(A, t.id, { quote: "Stronger than ever, and I actually enjoy training now.", stars: 5, use: "private" });
+    expect(ans).toEqual({ ok: true, coachId: rhys.userId, name: "Alex" });
+    expect((await pf.answerAsk(A, t.id, { quote: "Again", use: "first_name" })).ok).toBe(false);
+    board = await pf.proofBoard(rhys);
+    expect(board.asks.find((a) => a.id === t.id)).toMatchObject({ status: "no", usable: null, quote: "Stronger than ever, and I actually enjoy training now.", stars: 5 });
+    // the words are fixed once sent; only what Rhys can use changes
+    await expect(db.asUser(A, (c) => c.query("update proof_ask set quote = 'changed' where id = $1", [t.id]))).rejects.toThrow();
+    expect((await pf.changeUse(A, t.id, "no")).ok).toBe(false); // not a choice for words
+    expect(await pf.changeUse(A, t.id, "first_name")).toMatchObject({ ok: true, changed: true });
+    board = await pf.proofBoard(rhys);
+    const yes = board.asks.find((a) => a.id === t.id)!;
+    expect(yes.status).toBe("yes");
+    expect(yes.usable?.who).toBe("Alex");
+    expect(yes.usable?.caption).toContain("Stronger than ever");
+    expect(yes.usable?.story.who).toBe("Alex");
+    // Rhys hears that they answered, never what they said
+    expect(await rem.notifyCoach(rhys.userId, ids.a!, { kind: "proof_answered", name: "Alex" }, `${t.id}:answered`)).toBe(true);
+    const rn = await db.asUser(rhys, (c) => db.one<{ title: string; body: string }>(c, "select title, body from notification where kind = 'coach_proof' order by sent_at desc limit 1"));
+    expect(rn).toEqual({ title: "Alex has answered your ask", body: "It's on Proof." });
+
+    // taking it back hides it straight away
+    expect((await pf.changeUse(A, t.id, "private")).ok).toBe(true);
+    expect(await db.asUser(rhys, (c) => db.one(c, "select 1 from proof_usable where id = $1", [t.id]))).toBeNull();
+    board = await pf.proofBoard(rhys);
+    expect(board.asks.find((a) => a.id === t.id)).toMatchObject({ status: "withdrawn", usable: null });
+    // every change is kept as consent, with a version, against the ask
+    const consent = await db.asUser(A, (c) => db.all<{ granted: boolean; detail: string; version: string }>(c,
+      "select granted, detail, version from consent where kind = 'testimonial_use' and ref = $1 order by recorded_at, detail", [t.id]));
+    expect(consent.map((x) => [x.detail, x.granted])).toEqual([["private", false], ["first_name", true], ["private", false]]);
+    expect(consent.every((x) => x.version === "proof-v1")).toBe(true);
+
+    // asking to use the PR: the client sees the real set, and a made-up win is turned away
+    expect((await pf.askToUseWin(rhys, ids.a!, "pr:not-a-real-set")).ok).toBe(false);
+    const w = await pf.askToUseWin(rhys, ids.a!, pr!.key);
+    if (!w.ok) throw new Error(w.error);
+    expect((await pf.askToUseWin(rhys, ids.a!, pr!.key)).ok).toBe(false);
+    const mine = await pf.myAsks(A);
+    expect(mine.find((a) => a.id === w.id)?.win).toMatchObject({ kind: "pr", big: "120kg × 8" });
+    expect((await pf.answerAsk(A, w.id, { use: "private" })).ok).toBe(false); // not a choice for a win
+    expect((await pf.answerAsk(A, w.id, { use: "anonymous" })).ok).toBe(true);
+    board = await pf.proofBoard(rhys);
+    const usedWin = board.asks.find((a) => a.id === w.id)!;
+    expect(usedWin.usable).toMatchObject({ who: null, story: { who: "A client", big: "120kg × 8" } });
+    expect(usedWin.usable!.caption).not.toContain("Alex");
+    expect(board.wins.find((x) => x.key === pr!.key)?.ask).toEqual({ id: w.id, status: "yes" });
+
+    // the review link: https on a Google domain, saved by Rhys, and the ask carries it
+    expect((await pf.saveReviewLink(rhys, "http://g.page/r/abc/review")).ok).toBe(false);
+    expect((await pf.askFor(rhys, ids.a!, "review", "manual")).ok).toBe(false);
+    expect((await pf.saveReviewLink(rhys, "https://g.page/r/abc/review")).ok).toBe(true);
+    await expect(db.asUser(rhys, (c) => c.query("update proof_setting set review_url = 'https://evil.example/x'"))).rejects.toThrow();
+    const r = await pf.askFor(rhys, ids.a!, "review", "manual");
+    if (!r.ok) throw new Error(r.error);
+    expect((await pf.myAsks(A)).find((a) => a.id === r.id)?.reviewUrl).toBe("https://g.page/r/abc/review");
+    expect(await pf.answerAsk(A, r.id, {})).toMatchObject({ ok: true });
+    expect((await pf.myAsks(A)).find((a) => a.id === r.id)?.status).toBe("seen");
+
+    // a dismissed suggestion is stored for Rhys's own client only
+    expect((await pf.dismissSuggestion(rhys, `testimonial:${ids.a}:weeks:12`)).ok).toBe(true);
+    expect((await pf.dismissSuggestion(rhys, `testimonial:${crypto.uuid()}:weeks:12`)).ok).toBe(false);
+    expect((await pf.dismissSuggestion(rhys, "nonsense")).ok).toBe(false);
+    await expect(db.asUser(A, (c) => c.query("insert into proof_dismissed (coach_id, client_id, key) values ($1, $2, 'x')", [rhys.userId, ids.a]))).rejects.toThrow();
+    // clients never read Rhys's settings or dismissals
+    expect(await db.asUser(A, (c) => db.all(c, "select * from proof_setting"))).toEqual([]);
+    expect(await db.asUser(A, (c) => db.all(c, "select * from proof_dismissed"))).toEqual([]);
+    // nobody deletes an ask
+    expect((await db.asUser(rhys, (c) => c.query("delete from proof_ask where id = $1", [t.id]))).rowCount).toBe(0);
+    expect((await db.asUser(A, (c) => c.query("delete from proof_ask where id = $1", [t.id]))).rowCount).toBe(0);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
       select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'schema_migration'`));
+    const swept: string[] = [];
     for (const { t } of tables) {
       // Bo sees nothing of Alex's in any table with a client_id
       const hasClient = await db.asLogin((c) => db.one(c, "select 1 from information_schema.columns where table_name = $1 and column_name = 'client_id'", [t]));
       if (!hasClient) continue;
       const n = await db.asUser(wb, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t} where client_id = $1`, [ids.a]).catch(() => ({ n: 0 })));
       expect({ t, n: n?.n }).toEqual({ t, n: 0 });
+      swept.push(t);
     }
+    // Proof's tables hold Alex's rows by now, and are in the sweep (the view reads through them)
+    expect(swept).toEqual(expect.arrayContaining(["proof_ask", "proof_dismissed", "consent"]));
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_usable where client_id = $1", [ids.a]))).toEqual({ n: 0 });
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_setting"))).toEqual({ n: 0 });
     // RLS is forced on every table
     const open = await db.asLogin((c) => db.all<{ t: string }>(c, `
       select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace

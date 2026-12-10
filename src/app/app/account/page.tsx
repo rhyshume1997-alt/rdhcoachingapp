@@ -22,6 +22,11 @@ export default async function Page() {
         <p className="t-s muted">On iPhone: Share, then Add to Home Screen. The home-screen app signs in separately, so get a code here and type it in there.</p>
         <DeviceCode />
         <div className="sec-gap" />
+        <Link href="/app/proof" className="row" style={{ textDecoration: "none", borderTop: "1px solid var(--line)" }}>
+          <span><span className="rt" style={{ display: "block" }}>What Rhys can use</span><span className="rs" style={{ display: "block" }}>Your words and wins, and whether Rhys can share them</span></span>
+          <span aria-hidden>›</span>
+        </Link>
+        <div className="sec-gap" />
         <p className="t-xs dim">Rhys sees what you log here: training, check-ins, photos and food. Nobody else does. To get a copy of your data or have it deleted, ask Rhys.</p>
         <SignOutButton />
         <Link href="/app" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none", marginTop: 12 }}>Back to today</Link>

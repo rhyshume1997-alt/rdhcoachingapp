@@ -15,6 +15,7 @@ const ITEMS = [
   { label: "Goals & cardio", href: "/rhys/goals" },
   { label: "Updates", href: "/rhys/updates" },
   { label: "Library", href: "/rhys/library" },
+  { label: "Proof", href: "/rhys/proof" },
   { label: "Reminders", href: "/rhys/automations" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
