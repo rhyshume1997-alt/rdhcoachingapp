@@ -4,6 +4,8 @@ import { isUuid, uuid } from "../crypto";
 import { fromDbSetType, programmeProblems, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
 import type { CheckinTemplate, CoachSetup, HabitDef, TierPlan, Versioned } from "@/domain/coaching/plans";
 import type { LibraryExercise } from "@/domain/training/swaps";
+import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise-input";
+import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
 
 /**
@@ -96,11 +98,15 @@ export interface LiveExercise extends LibraryExercise { archived: boolean }
 
 const EX_COLS = `id, name, loading::text loading, bodyweight_fraction::float "bodyweightFraction", count_both_sides "countBothSides", coalesce(movement, 'other') movement,
   primary_muscles "primary", secondary_muscles "secondary", coalesce(kit, 'other') kit, coalesce(equipment, '') equipment, default_increment_kg::float "incrementKg",
-  cues, coalesce(movement_pattern, 'arms') pattern, is_compound compound, allowed_techniques techniques, demo_url, demo_label, archived_at is not null archived`;
+  cues, coalesce(movement_pattern, 'arms') pattern, is_compound compound, allowed_techniques techniques, demo_url, demo_label, demo_media_id, archived_at is not null archived`;
 
 export function rowToExercise(r: Record<string, unknown>): LiveExercise {
-  const { demo_url, demo_label, bodyweightFraction, ...rest } = r as Record<string, unknown> & { demo_url: string | null; demo_label: string | null; bodyweightFraction: number | null };
-  return { ...(rest as unknown as LiveExercise), ...(bodyweightFraction != null ? { bodyweightFraction } : {}), ...(demo_url ? { demo: { url: demo_url, label: demo_label ?? "Demo" } } : {}) };
+  const { demo_url, demo_label, demo_media_id, bodyweightFraction, ...rest } = r as Record<string, unknown> & { demo_url: string | null; demo_label: string | null; demo_media_id: string | null; bodyweightFraction: number | null };
+  return {
+    ...(rest as unknown as LiveExercise), ...(bodyweightFraction != null ? { bodyweightFraction } : {}),
+    ...(demo_url ? { demo: { url: demo_url, label: demo_label ?? "Demo" } } : {}),
+    ...(demo_media_id ? { clip: `/api/clips/${demo_media_id}` } : {}),
+  };
 }
 
 export async function listExercises(who: Who, c?: Tx): Promise<LiveExercise[]> {
@@ -108,30 +114,48 @@ export async function listExercises(who: Who, c?: Tx): Promise<LiveExercise[]> {
   return c ? run(c) : asUser(who, run);
 }
 
-export interface ExerciseInput {
-  id?: string; name: string; equipment: string; loading: LibraryExercise["loading"]; movement: string; primary: string[]; secondary: string[];
-  kit: string; incrementKg: number; cues: string[]; pattern: LibraryExercise["pattern"]; compound: boolean; techniques: ("rest_pause" | "cluster")[];
-  demoUrl: string; archived?: boolean;
-}
-const LOADINGS = ["bilateral_total", "per_hand_pair", "unilateral_per_side", "bodyweight", "assisted", "plate_loaded_per_side"];
-const PATTERNS = ["push", "pull", "legs", "hinge", "delts", "arms", "core"];
-
-export function exerciseProblems(e: ExerciseInput): string[] {
-  const out: string[] = [];
-  if (!e.name.trim() || e.name.length > 80) out.push("Give it a name.");
-  if (!LOADINGS.includes(e.loading)) out.push("Pick how the weight is counted.");
-  if (!PATTERNS.includes(e.pattern)) out.push("Pick a pattern.");
-  if (!(e.incrementKg > 0 && e.incrementKg <= 20)) out.push("The smallest jump should be 0.5 to 20kg.");
-  if (e.cues.length > 6 || e.cues.some((x) => x.length > 120)) out.push("Up to 6 cues, each one short.");
-  if (e.demoUrl && !/^https:\/\/[^\s]+$/.test(e.demoUrl)) out.push("Demo links must start with https://");
-  if (e.techniques.some((t) => t !== "rest_pause" && t !== "cluster")) out.push("Unknown technique.");
-  return out;
-}
+export type { ExerciseInput } from "@/domain/training/exercise-input";
+export { exerciseProblems } from "@/domain/training/exercise-input";
 
 export async function saveExercise(coach: Who, e: ExerciseInput): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const bad = exerciseProblems(e);
   if (bad.length) return { ok: false, error: bad[0]! };
+  return asUser(coach, (c) => writeExercise(c, coach, e));
+}
+
+/**
+ * Saves a checked spreadsheet in one go: every row or none. Each row goes through the same
+ * checks as the form, so a file can't sneak in anything the form would refuse.
+ */
+export async function importExercises(coach: Who, list: ExerciseInput[]): Promise<{ ok: true; added: number; updated: number } | { ok: false; error: string }> {
+  if (coach.role !== "coach") return { ok: false, error: "Only Rhys can add exercises." };
+  if (!Array.isArray(list) || !list.length) return { ok: false, error: "Nothing to add." };
+  if (list.length > MAX_IMPORT_ROWS) return { ok: false, error: `Up to ${MAX_IMPORT_ROWS} at a time.` };
+  const names = new Set<string>();
+  for (const e of list) {
+    const bad = exerciseProblems(e);
+    if (bad.length) return { ok: false, error: `${e.name || "A row"}: ${bad[0]}` };
+    const k = e.name.trim().toLowerCase();
+    if (names.has(k)) return { ok: false, error: `${e.name} is in there twice.` };
+    names.add(k);
+  }
   return asUser(coach, async (c) => {
+    let added = 0, updated = 0;
+    for (const e of list) {
+      const r = await writeExercise(c, coach, e);
+      if (!r.ok) throw new ImportRefused(`${e.name}: ${r.error}`);
+      if (e.id) updated++; else added++;
+    }
+    return { ok: true as const, added, updated };
+  }).catch((err) => {
+    if (err instanceof ImportRefused) return { ok: false as const, error: err.message };
+    throw err;
+  });
+}
+class ImportRefused extends Error {}
+
+async function writeExercise(c: Tx, coach: Who, e: ExerciseInput): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  {
     const dup = await one(c, "select 1 from exercise where coach_id = $1 and lower(name) = lower($2) and id <> coalesce($3::uuid, '00000000-0000-0000-0000-000000000000')", [coach.userId, e.name.trim(), e.id && isUuid(e.id) ? e.id : null]);
     if (dup) return { ok: false, error: "There's already an exercise with that name." };
     const vals = [e.name.trim(), e.equipment.trim().slice(0, 40), e.loading, e.movement.trim().slice(0, 40) || "other", e.primary.slice(0, 6), e.secondary.slice(0, 6), e.kit.trim().slice(0, 40) || "other",
@@ -148,7 +172,7 @@ export async function saveExercise(coach: Who, e: ExerciseInput): Promise<{ ok: 
     await c.query(`insert into exercise (id, coach_id, name, equipment, loading, movement, primary_muscles, secondary_muscles, kit, default_increment_kg, cues, movement_pattern, is_compound, allowed_techniques, demo_url, demo_label, source)
       values ($1,$2,$3,$4,$5::loading_convention,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, case when $15::text is null then null else 'Demo' end, 'rdh')`, [id, coach.userId, ...vals]);
     return { ok: true, id };
-  });
+  }
 }
 
 /* ------------------------------ programmes ------------------------------ */

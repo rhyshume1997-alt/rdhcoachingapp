@@ -25,6 +25,7 @@
 .lv-msg{font-size:14px}
 .lv-msg.err{color:var(--attention)}
 .lv-msg.ok{color:var(--accent-ink)}
+.lv-link{background:none;border:0;padding:0;font:inherit;color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 /* programme editor */
 .pg-w{border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:16px;background:var(--raise)}
 .pg-wh{display:flex;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--line-2)}

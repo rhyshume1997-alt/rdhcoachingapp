@@ -8,9 +8,10 @@ import type { ProgrammeBody } from "@/domain/coaching/programme";
 import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
 import { appUrl, isLive } from "../env";
 import {
-  createClient, discardProgrammeDraft, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
+  createClient, discardProgrammeDraft, importExercises, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
+import { removeClip } from "../live/clips";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
@@ -107,6 +108,18 @@ export async function saveSetupAction(next: CoachSetup) {
 
 export async function saveExerciseAction(e: ExerciseInput) {
   const r = await saveExercise(await rhys(), e);
+  revalidatePath("/rhys/exercises");
+  return r;
+}
+
+export async function importExercisesAction(list: ExerciseInput[]) {
+  const r = await importExercises(await rhys(), list);
+  revalidatePath("/rhys/exercises");
+  return r;
+}
+
+export async function removeClipAction(exerciseId: string) {
+  const r = await removeClip(await rhys(), exerciseId);
   revalidatePath("/rhys/exercises");
   return r;
 }

@@ -23,7 +23,7 @@ export function sniff(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" 
   return null;
 }
 
-const fileFor = (key: string) => {
+export const fileFor = (key: string) => {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(key)) throw new Error("bad key");
   return path.join(mediaDir(), key.slice(0, 2), key);
 };

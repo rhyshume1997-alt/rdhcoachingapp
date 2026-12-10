@@ -55,6 +55,8 @@ export interface LibraryExercise extends ExerciseRef {
   compound: boolean;
   techniques?: ("rest_pause" | "cluster")[];
   demo?: { url: string; label: string };
+  /** Rhys's own short clip, served by the app (live only): a silent MP4 that loops once tapped */
+  clip?: string;
 }
 
 /** Rhys's settings for one exercise. */
