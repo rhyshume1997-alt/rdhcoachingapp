@@ -130,3 +130,39 @@ export const game = {
   /** gaps between the beats of the finish screen, in seconds */
   beats: { points: 0.9, fill: 1.5, badge: 2.6, levelUp: 3.4 },
 } as const;
+
+/**
+ * Celebrations: confetti cannons from the bottom corners and the mascot's clips. One-off moments,
+ * so they run longer than UI motion, but a tap anywhere clears them and nothing waits on them.
+ */
+export const confetti = {
+  /** how long the pieces fly before they're gone, by size, in ms */
+  lifeMs: { small: 1100, medium: 1500, large: 1900 },
+  /** the last part of a piece's life, fading out */
+  fadeMs: 450,
+  /** px/s²: a short arc, not a float */
+  gravity: 1500,
+  /** share of the screen height the pieces reach at the top of their arc */
+  reach: { small: 0.38, medium: 0.5, large: 0.62 },
+  /** how far the cannons lean in from straight up, in radians, and how much they spread */
+  lean: 0.42,
+  spread: 0.34,
+  /** air drag per second (velocity multiplier) */
+  drag: 0.55,
+  /** reduced motion: one soft accent wash instead */
+  flash: { peak: 0.14, ms: 420 },
+} as const;
+
+export const mascot = {
+  /** the clips are rendered at this rate and frame count (see remotion/) */
+  fps: 20,
+  frames: 30,
+  /** on-screen size in CSS px */
+  size: 112,
+  /** how long it stays after the clip ends, and its fade */
+  holdMs: 500,
+  /** reduced motion: how long the still frame shows */
+  stillMs: 1400,
+  /** the frame used as the still */
+  stillFrame: 18,
+} as const;

@@ -59,7 +59,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
     setFlights((f) => f.filter((x) => x.id !== fid));
     setPoints(pending.current);
   }, []);
-  const levelUp = useCallback((n: number) => celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
+  const levelUp = useCallback((n: number) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
   const done = habits.filter((h) => h.done).length;
   const w = t.active ?? t.next;
   return (

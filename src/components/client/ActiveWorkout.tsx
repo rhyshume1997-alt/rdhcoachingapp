@@ -316,6 +316,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
       celebrate({
         level: 4,
+        moment: "pr",
         eyebrow: `Personal record · ${label}`,
         title: ref.name,
         detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,

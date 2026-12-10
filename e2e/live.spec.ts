@@ -211,6 +211,14 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   if (await front.count()) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
   await phone.getByRole("button", { name: /Send to Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  // a small burst from one cannon and the thumbs-up; it never takes taps, and a tap clears it
+  const cele = phone.locator('[data-celebration="checkIn"]');
+  await expect(cele).toHaveAttribute("data-size", "small");
+  await expect(cele.locator("canvas[data-cannons=one]")).toHaveCount(1);
+  await expect(cele.locator('.cele-mascot[data-clip="thumbsUp"] img')).toHaveJSProperty("complete", true);
+  expect(await cele.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  await phone.mouse.click(5, 5);
+  await expect(cele).toHaveCount(0);
   await expect(phone.getByText(/Your first check-in with Rhys\. Next one's due/)).toBeVisible();
   await expect(phone.getByText("points for sending it")).toBeVisible();
 

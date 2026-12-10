@@ -17,6 +17,7 @@ import { game as beats } from "@/lib/motion/tokens";
 import { performedId } from "@/domain/training/types";
 import type { FinishContext } from "@/server/live/motivation";
 import { nextTargets, thenVsNowToday } from "@/domain/engagement/hooks";
+import { biggestMoment, momentFromHighlight, type CelebrationMoment } from "@/domain/engagement/celebrations";
 import { NextTime, SharePr, ThenNowList } from "@/components/client/hooks/Hooks";
 import "@/components/client/complete.css";
 
@@ -66,10 +67,29 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
     return () => ts.forEach(clearTimeout);
   }, [s, g, reduced]);
   const skipAll = () => { setSkip(true); setBeat(4); };
+  // one celebration per finish: only the biggest of a level-up, a new badge or a goal/milestone plays.
+  // A PR already had its own the moment its set was logged.
+  const finale = useMemo<CelebrationMoment | null>(() => {
+    const ms: CelebrationMoment[] = [];
+    if (g?.levelUp) ms.push("levelUp");
+    if (g && g.unlocked.length > 0) ms.push("badge");
+    const hm = f?.moment ? momentFromHighlight(f.moment.kind) : null;
+    if (hm) ms.push(hm);
+    return biggestMoment(ms);
+  }, [g, f]);
   // the level-up moment lands when the bar reaches the end, unless the client has tapped through
   const onLevelUp = useCallback((n: number) => {
-    if (!skip) celebrate({ level: 4, eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false });
-  }, [skip, celebrate]);
+    if (!skip && finale === "levelUp") celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false });
+  }, [skip, celebrate, finale]);
+
+  // a new badge gets its celebration as the badges land, unless something bigger is coming
+  useEffect(() => {
+    if (!s || !g || beat < 3 || skip || finale !== "badge") return;
+    const key = `rdh:badge:${s.id}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    celebrate({ level: 4, moment: "badge", eyebrow: "New badge", title: g.unlocked[0]!.title, quiet: true, haptic: false });
+  }, [s, g, beat, skip, finale, celebrate]);
 
   const minutes = s ? Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000)) : 0;
 
@@ -77,13 +97,15 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
   // No haptic: it isn't inside a tap (Finish already gave one).
   useEffect(() => {
     if (!s || !f?.moment) return;
+    const hm = momentFromHighlight(f.moment.kind);
+    if (!hm || finale !== hm) return;
     const key = `rdh:moment:${s.id}`;
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, "1");
     const m = f.moment;
-    const t = setTimeout(() => celebrate({ level: 4, eyebrow: m.kind === "milestone" ? "Milestone" : "Goal", title: m.title, detail: m.detail, quiet: true, haptic: false }), reduced ? 200 : 1600);
+    const t = setTimeout(() => celebrate({ level: 4, moment: hm, eyebrow: m.kind === "milestone" ? "Milestone" : "Goal", title: m.title, detail: m.detail, quiet: true, haptic: false }), reduced ? 200 : 1600);
     return () => clearTimeout(t);
-  }, [s, f, celebrate, reduced]);
+  }, [s, f, finale, celebrate, reduced]);
 
   if (s === undefined) return <ClientShell active="train" hideTabs live><div style={{ height: "100dvh" }} /></ClientShell>;
   const d = (x: number) => (skip || reduced ? 0 : x);
@@ -136,7 +158,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
                   </motion.div>
                 )}
                 {beat >= 4 && g.levelUp && (
-                  <motion.div className="gm-levelup" initial={reduced || skip ? false : { scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={beats.pop}>
+                  <motion.div className="gm-levelup" initial={reduced || skip ? false : { scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={beats.pop}>
                     <span className="d">Level {g.after.level}</span>
                     <span className="s">{g.after.name}. Level up.</span>
                   </motion.div>
