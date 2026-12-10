@@ -8,6 +8,7 @@ import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise
 import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
 import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
+import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
 
 /**
  * Everything Rhys reads and writes. Every function runs through asUser(coach), so RLS only ever
@@ -374,16 +375,18 @@ export interface CheckinRow {
   reply: string | null; reviewedAt: string | null; photos: { id: string; slot: string; caption: string | null }[];
 }
 
+/** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
 export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number } = {}): Promise<CheckinRow[]> {
-  return asUser(coach, (c) => all<CheckinRow>(c, `
+  const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null }>(c, `
     select k.id, k.client_id "clientId", cl.preferred_name "clientName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
-           to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.coach_reply reply,
+           to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
            to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
                        from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos
       from checkin k join client cl on cl.id = k.client_id join checkin_template_version v on v.id = k.template_version_id
      where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and (not $2 or k.coach_reply is null)
      order by (k.coach_reply is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50]));
+  return rows.map(({ tweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak) }));
 }
 
 export async function replyToCheckin(coach: Who, checkinId: string, reply: string): Promise<{ ok: boolean; error?: string }> {

@@ -24,7 +24,7 @@ export type ClientAutomationId =
   | "session_morning" | "habits_evening" | "onboarding_nudge"
   | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
-  | "coach_booking" | "coach_goal_proposed";
+  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
 export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
@@ -91,6 +91,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_phase_ending: { audience: "coach", when: "scheduled", name: "Phase ending", rule: "A phase ends within {days} days and there's nothing planned after it", placeholders: [], priority: 0 },
   coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books or cancels a session", placeholders: [], priority: 0 },
   coach_goal_proposed: { audience: "coach", when: "event", name: "Goal suggested", rule: "Straight away when someone suggests a goal for you to agree", placeholders: [], priority: 0 },
+  coach_intake_answered: { audience: "coach", when: "event", name: "Q&A answered", rule: "Straight away when someone sends your Initial Q&A. Never what they wrote", placeholders: [], priority: 0 },
 };
 
 export const MAX_PER_DAY = 2;
@@ -115,6 +116,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "coach_phase_ending", on: true, days: 10, title: "", body: "", emailIfNoPush: false },
   { id: "coach_booking", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_goal_proposed", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_intake_answered", on: true, title: "", body: "", emailIfNoPush: false },
 ];
 
 /* ---------------- dates ---------------- */
@@ -320,12 +322,15 @@ export function coachAlerts(autos: Automation[], clients: CoachFacts[], today: s
 /** What happened, for a note to Rhys straight away. The words are fixed: a name, a session and a time, nothing more. */
 export type CoachEvent =
   | { kind: "booked" | "cancelled"; name: string; session: string; when: string }
-  | { kind: "goal_proposed"; name: string };
+  | { kind: "goal_proposed"; name: string }
+  /** fixed words, never any answers */
+  | { kind: "intake_answered"; name: string };
 
 export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
-  const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed" : "coach_booking";
+  const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed" : e.kind === "intake_answered" ? "coach_intake_answered" : "coach_booking";
   if (!autos.find((x) => x.id === id && x.on)) return null;
   const name = first(e.name);
+  if (e.kind === "intake_answered") return { id, title: `${name} has answered your questions`.slice(0, 60), body: "Their answers are on their page." };
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals & cardio." };
   return e.kind === "booked"
     ? { id, title: `${name} booked ${e.session}`.slice(0, 60), body: `${e.when}.` }

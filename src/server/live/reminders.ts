@@ -340,7 +340,7 @@ export async function notifyCoach(coachUserId: string, clientId: string, event: 
     const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
     const key = `${n.id}:${clientId}:${ref}`;
     const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
-    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
+    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: n.id === "coach_intake_answered" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
   });
   if (!d) return false;
   await deliver(coach, d, false);

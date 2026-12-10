@@ -1103,6 +1103,147 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await db.asUser(rhys, (c) => c.query("update client set status = 'archived', archived_at = now() where email in ('kit.lane@example.test', 'mo.reyes@example.test')"));
   });
 
+  it("lets Rhys take away, reword and add check-in questions for one client, and keeps what was asked with each check-in", async () => {
+    const q = await import("../live/questions");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const cq = (await q.clientQuestions(rhys, ids.a!))!;
+    const form = cq.checkin.form!;
+    const tierQs = form.sections.flatMap((s) => s.questions);
+    const hide = tierQs.find((x) => x.required && !x.prefillFrom)!;
+    const reword = tierQs.find((x) => x.kind === "scale" && x.id !== hide.id)!;
+    expect(cq.checkin.tweak).toEqual({ hidden: [], extra: null, edits: {} });
+
+    // refused: a question that isn't on the tier, changing a question's kind, an extra with a tier question's id, a client saving one
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: ["nope"], extra: null })).toMatchObject({ ok: false });
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [], extra: null, edits: { [reword.id]: { kind: "text" } } })).toMatchObject({ ok: false });
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [], extra: null, edits: { nope: { label: "x" } } })).toMatchObject({ ok: false });
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [], extra: null, edits: { [reword.id]: { label: " " } } })).toMatchObject({ ok: false });
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [], extra: { id: "x", title: "More", questions: [{ id: reword.id, kind: "text", label: "Clash", required: false }] } })).toMatchObject({ ok: false });
+    expect(await q.saveTweak(B, ids.a!, "checkin", { hidden: [], extra: null })).toMatchObject({ ok: false });
+
+    const extra = { id: "x_alex", title: "", questions: [{ id: "q_job", kind: "text" as const, label: "How's the new job?", required: true }] };
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [hide.id], extra, edits: { [reword.id]: { label: "Energy at work" } } })).toEqual({ ok: true });
+    expect((await q.clientQuestions(rhys, ids.a!))!.checkin.tweak).toEqual({ hidden: [hide.id], extra: { ...extra, title: "A few more" }, edits: { [reword.id]: { label: "Energy at work" } } });
+
+    // Alex gets one normal check-in: the hidden (required) one isn't asked, the reworded one reads as Rhys wrote it for them, theirs is at the end
+    const ctxA = (await client.getCheckinContext(A))!;
+    const askedA = ctxA.plan.body.sections.flatMap((s) => s.questions);
+    expect(askedA.map((x) => x.id)).not.toContain(hide.id);
+    expect(askedA.at(-1)).toMatchObject({ id: "q_job", label: "How's the new job?" });
+    expect(askedA.find((x) => x.id === reword.id)).toMatchObject({ kind: reword.kind, label: "Energy at work", required: reword.required });
+    expect(ctxA.plan.body.sections.at(-1)!.title).toBe("A few more");
+    // Bo gets the tier's check-in, with no trace of Alex's
+    const ctxB = (await client.getCheckinContext(B))!;
+    expect(ctxB.plan.body).toEqual(form);
+    expect(JSON.stringify(ctxB)).not.toMatch(/new job|Energy at work/);
+    // at the SQL level: Alex reads only their own row and can't change it; Bo reads nothing and can't make one
+    expect((await db.asUser(A, (c) => db.all(c, "select * from client_checkin_tweak"))).length).toBe(1);
+    expect((await db.asUser(B, (c) => db.all(c, "select * from client_checkin_tweak"))).length).toBe(0);
+    expect((await db.asUser(A, (c) => c.query("update client_checkin_tweak set hidden = '{}' where client_id = $1", [ids.a]))).rowCount).toBe(0);
+    await expect(db.asUser(B, (c) => c.query("insert into client_checkin_tweak (client_id) values ($1)", [ids.b]))).rejects.toThrow();
+
+    // what's kept is checked against Alex's form: no answer to the hidden one, nothing made up, nothing that doesn't fit
+    const cid = crypto.uuid();
+    const answers = { [hide.id]: "should go", q_job: "Busy but good", [reword.id]: 6, junk: "x" };
+    expect(await client.applyOp(A, op("checkin.submit", `checkin:${cid}`, { id: cid, formId: ctxA.plan.versionId, dueOn: "2026-01-04", answers, media: [], asked: askedA.map((x) => x.id) }), undefined)).toBe("applied");
+    const row = await db.asUser(rhys, (c) => db.one<{ answers: Record<string, unknown> }>(c, "select answers from checkin where id = $1", [cid]));
+    expect(row?.answers).toEqual({ q_job: "Busy but good", [reword.id]: 6 });
+    // Rhys can't touch what was asked
+    await expect(db.asUser(rhys, (c) => c.query("update checkin set tweak = null where id = $1", [cid]))).rejects.toThrow();
+
+    // Rhys puts it all back afterwards: the sent check-in still reads against what Alex was asked
+    expect(await q.saveTweak(rhys, ids.a!, "checkin", { hidden: [], extra: null, edits: {} })).toEqual({ ok: true });
+    const sent = (await coach.listCheckins(rhys, { clientId: ids.a! })).find((x) => x.id === cid)!;
+    const readAs = sent.template.sections.flatMap((s) => s.questions);
+    expect(readAs.map((x) => x.id)).toEqual(askedA.map((x) => x.id));
+    expect(readAs.find((x) => x.id === reword.id)?.label).toBe("Energy at work");
+    expect(readAs.at(-1)?.label).toBe("How's the new job?");
+    // and Alex's next one is the tier's again
+    expect((await client.getCheckinContext(A))!.plan.body).toEqual(form);
+  });
+
+  it("keeps the Initial Q&A between each client and Rhys, and asks again when Rhys says", async () => {
+    const q = await import("../live/questions");
+    const rem = await import("../live/reminders");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    expect((await q.myIntake(A)).status).toBe("none");
+    expect(await q.askIntake(rhys, ids.a!)).toMatchObject({ ok: false });
+    const body = {
+      title: "Before we start",
+      sections: [{ id: "s1", title: "You", questions: [
+        { id: "goal", kind: "text" as const, label: "What do you want from coaching?", required: true },
+        { id: "train", kind: "choice" as const, label: "How often do you train now?", options: ["Not at all", "Once or twice a week", "Three or more"], required: false },
+      ] }],
+    };
+    expect(await q.publishIntake(rhys)).toMatchObject({ ok: false });
+    expect((await q.saveIntakeDraft(rhys, { ...body, sections: [{ ...body.sections[0]!, questions: [{ id: "x", kind: "photo", label: "x", required: false }] }] })).ok).toBe(false);
+    expect((await q.saveIntakeDraft(rhys, body)).ok).toBe(true);
+    // a draft never reaches a client, and a client can't write one
+    expect((await q.myIntake(A)).status).toBe("none");
+    expect(await q.saveIntakeDraft(A, body)).toMatchObject({ ok: false });
+    await expect(db.asUser(A, (c) => c.query("insert into intake_version (id, coach_id, version, status, body) values ($1, $2, 99, 'draft', '{}')", [crypto.uuid(), rhys.userId]))).rejects.toThrow();
+    expect(await q.publishIntake(rhys)).toEqual({ ok: true, version: 1 });
+    expect((await q.loadIntake(rhys))).toMatchObject({ published: { version: 1 }, draft: null, askOnJoin: false, answered: 0 });
+
+    // Alex and Bo were here before Rhys switched asking on, so they aren't asked
+    expect((await q.myIntake(A)).status).toBe("not_asked");
+    expect(await q.intakePending(A)).toBe(false);
+    expect(await q.saveMyIntake(A, { goal: "x" }, false)).toMatchObject({ ok: false });
+    // switched on: someone Rhys adds afterwards is asked when they join; the old hands still aren't
+    expect((await q.setAskOnJoin(rhys, true)).ok).toBe(true);
+    expect((await q.loadIntake(rhys)).askOnJoin).toBe(true);
+    const dee = await coach.createClient(rhys, { name: "Dee", email: "dee@example.test", tierId: null });
+    if (!dee.ok) throw new Error(dee.error);
+    expect((await q.clientQuestions(rhys, dee.id))!.intake.status).toBe("todo");
+    expect((await q.myIntake(A)).status).toBe("not_asked");
+
+    // Rhys asks Alex, with one question reworded, one taken away and one just for Alex
+    expect(await q.saveTweak(rhys, ids.a!, "intake", {
+      hidden: ["train"], edits: { goal: { label: "What do you want from the next 12 weeks?" } },
+      extra: { id: "xi", title: "For you", questions: [{ id: "knee", kind: "text", label: "How's the knee?", required: false }] },
+    })).toEqual({ ok: true });
+    expect((await q.askIntake(rhys, ids.a!)).ok).toBe(true);
+    expect(await q.intakePending(A)).toBe(true);
+    expect(await q.intakePending(B)).toBe(false);
+    const mine = await q.myIntake(A);
+    expect(mine.form!.sections.flatMap((s) => s.questions.map((x) => [x.id, x.label]))).toEqual([["goal", "What do you want from the next 12 weeks?"], ["knee", "How's the knee?"]]);
+    expect(JSON.stringify(await q.myIntake(B))).not.toMatch(/knee|12 weeks/);
+
+    // part-way, then sent; the required one is needed and the hidden one is dropped
+    expect(await q.saveMyIntake(A, { knee: "Better" }, false)).toEqual({ ok: true, sent: false });
+    expect((await q.myIntake(A))).toMatchObject({ status: "started", answers: { knee: "Better" } });
+    expect((await q.clientQuestions(rhys, ids.a!))!.intake).toMatchObject({ status: "started", sent: null });
+    expect(await q.saveMyIntake(A, { knee: "Better" }, true)).toMatchObject({ ok: false });
+    expect(await q.saveMyIntake(A, { goal: "Get strong", knee: "Better", train: "Three or more" }, true)).toEqual({ ok: true, sent: true });
+    expect(await q.intakePending(A)).toBe(false);
+    const seen = (await q.clientQuestions(rhys, ids.a!))!.intake;
+    expect(seen).toMatchObject({ status: "done", sent: { answers: { goal: "Get strong", knee: "Better" }, version: 1, current: true } });
+    expect(seen.sent!.form.sections.flatMap((s) => s.questions.map((x) => x.label))).toEqual(["What do you want from the next 12 weeks?", "How's the knee?"]);
+
+    // only Alex and Rhys can read it; Alex can't reopen it, Rhys can't write answers
+    expect((await db.asUser(B, (c) => db.all(c, "select * from intake_answer where client_id = $1", [ids.a]))).length).toBe(0);
+    await expect(db.asUser(B, (c) => c.query("insert into intake_answer (client_id, draft) values ($1, '{}')", [ids.a]))).rejects.toThrow();
+    await db.asUser(A, (c) => c.query("update intake_answer set reopened_at = now() + interval '1 day' where client_id = $1", [ids.a]));
+    expect((await q.myIntake(A)).status).toBe("done");
+    await db.asUser(rhys, (c) => c.query(`update intake_answer set answers = '{"goal":"made up"}' where client_id = $1`, [ids.a]));
+    expect((await q.clientQuestions(rhys, ids.a!))!.intake.sent!.answers.goal).toBe("Get strong");
+
+    // Rhys hears that it's in, never what it says
+    expect(await rem.notifyCoach(rhys.userId, ids.a!, { kind: "intake_answered", name: "Alex" }, "first", new Date("2027-02-03T12:00:00Z"))).toBe(true);
+    const n = await db.asLogin((c) => db.one<{ title: string; body: string }>(c, "select title, body from notification where dedupe_key = $1", [`coach_intake_answered:${ids.a}:first`]));
+    expect(n).toEqual({ title: "Alex has answered your questions", body: "Their answers are on their page." });
+
+    // Ask again: it's back on Alex's Today with the last answers filled in; Rhys keeps the sent ones until new ones come
+    expect((await q.askIntake(rhys, ids.a!)).ok).toBe(true);
+    expect(await q.intakePending(A)).toBe(true);
+    expect(await q.myIntake(A)).toMatchObject({ status: "todo", answers: { goal: "Get strong", knee: "Better" } });
+    expect((await q.clientQuestions(rhys, ids.a!))!.intake).toMatchObject({ status: "todo", sent: { answers: { goal: "Get strong" } } });
+    expect(await q.saveMyIntake(A, { goal: "Get stronger", knee: "Fine now" }, true)).toEqual({ ok: true, sent: true });
+    expect((await q.clientQuestions(rhys, ids.a!))!.intake.sent!.answers).toEqual({ goal: "Get stronger", knee: "Fine now" });
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `

@@ -10,12 +10,13 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
 import { setHabitAction } from "@/server/actions/client";
+import { IntakeTodayRow } from "./IntakeTodayRow";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number }) {
+export function LiveToday({ t, news, booking, unread = 0, intake = false }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; intake?: boolean }) {
   const { emit } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -83,6 +84,8 @@ export function LiveToday({ t, news, booking, unread = 0 }: { t: Today; news?: {
           </section>
         </>
       )}
+
+      {intake && <IntakeTodayRow />}
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
