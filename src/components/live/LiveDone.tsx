@@ -16,6 +16,8 @@ import { BadgeCard, CountUp, LevelBar, useSeenBadges } from "@/components/client
 import { game as beats } from "@/lib/motion/tokens";
 import { performedId } from "@/domain/training/types";
 import type { FinishContext } from "@/server/live/motivation";
+import { nextTargets, thenVsNowToday } from "@/domain/engagement/hooks";
+import { NextTime, SharePr, ThenNowList } from "@/components/client/hooks/Hooks";
 import "@/components/client/complete.css";
 
 /**
@@ -45,6 +47,13 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
       { sets, records: f.records.map((r) => ({ ...r, date: ctx.today })) },
     );
   }, [s, f, ctx, game]);
+
+  // what to aim for next time (Rhys's rep range on the set), and today against 8–16 weeks ago
+  const hk = useMemo(() => {
+    if (!s) return null;
+    const today: DatedSet[] = s.sets.filter((x) => x.completedAt && x.type !== "warmup").map((x) => ({ ...x, exerciseId: performedId(x), date: ctx.today }));
+    return { next: nextTargets(s.sets, ctx.refs), thenNow: thenVsNowToday(ctx.history, today, ctx.refs, ctx.today) };
+  }, [s, ctx]);
 
   // plays once per session, in beats, after arriving from Finish. Reloading shows where it ended.
   useEffect(() => {
@@ -101,10 +110,12 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
               <motion.section className="cp-prs" aria-label="Personal records" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.95) }}>
                 <div className="cp-prs-h"><span className="chip solid">PR ×{f.records.length}</span><span className="label" style={{ color: "var(--paper-accent)" }}>Personal records</span></div>
                 {f.records.map((p) => (
-                  <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div></div>
+                  <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div><SharePr exercise={p.name} loadKg={p.record.loadKg} reps={p.record.reps} date={ctx.today} /></div>
                 ))}
               </motion.section>
             )}
+
+            {hk && <ThenNowList items={hk.thenNow} />}
 
             {g && (
               <section className="gm-gain" aria-label="Points">
@@ -145,6 +156,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
                 </tbody>
               </motion.table>
             )}
+            {hk && <NextTime targets={hk.next} />}
             <p className="t-xs dim" style={{ marginTop: 14 }}>Rhys can see it once it&apos;s sent. If you&apos;re offline it goes when you&apos;re back.</p>
           </>
         ) : (

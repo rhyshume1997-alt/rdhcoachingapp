@@ -6,16 +6,18 @@ import { myRecords } from "@/server/live/motivation";
 import { myGame, myReactions, REACTION_LABEL } from "@/server/live/game";
 import { LevelBar } from "@/components/client/game/Game";
 import { recordText } from "@/domain/engagement/motivation";
+import { myProgressHooks } from "@/server/live/hooks";
+import { PlateTalkList, SharePr, ThenNowList, WrappedLink } from "@/components/client/hooks/Hooks";
 
 export const metadata = { title: "Progress" };
 const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const kg = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
+const kg = (n: number) => `${Number(n.toFixed(2))}`; // 41.25, never 41.3
 
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [p, r, g, reacted] = await Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who)]);
+  const [p, r, g, reacted, h] = await Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who), myProgressHooks(who)]);
   const earned = g.badges.filter((b) => b.earnedOn).length;
   return (
     <ClientShell active="progress" live>
@@ -26,6 +28,7 @@ export default async function Page() {
           <span><span className="rt" style={{ display: "block" }}>Badges</span><span className="rs" style={{ display: "block" }}><span className="num">{earned} of {g.badges.length}</span> earned. See how points and badges work</span></span>
           <span aria-hidden>›</span>
         </Link>
+        {h.wrapped && <WrappedLink name={h.wrapped.name} />}
       </section>
       <div className="sec-gap" />
       <section className="section">
@@ -48,6 +51,9 @@ export default async function Page() {
           </table>
         )}
         <p className="t-xs dim">Best set each time, from your logs. Warm-ups and technique sets aren&apos;t counted.</p>
+        <ThenNowList items={h.thenNow} when="Now" />
+        <PlateTalkList items={h.plates} />
+        {(h.thenNow.length > 0 || h.plates.length > 0) && <p className="t-xs dim">Then is your best set 8 to 16 weeks ago; now is your best in the last four weeks. Plates are counted on one side of the bar.</p>}
       </section>
       <div className="sec-gap" />
       <section className="section" aria-label="Personal records">
@@ -59,7 +65,7 @@ export default async function Page() {
             <p className="t-s" style={{ marginTop: 0 }}><b className="accent num">{r.records.count}</b> in the last four weeks. The latest on each lift:</p>
             <ul className="lv-prs">
               {r.records.latest.map((e) => (
-                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div>{reacted[`${e.exerciseId}:${e.date}`] && <div className="lv-react">{REACTION_LABEL[reacted[`${e.exerciseId}:${e.date}`]!]} from Rhys</div>}</div><span className="d">{short(e.date)}</span></li>
+                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div>{reacted[`${e.exerciseId}:${e.date}`] && <div className="lv-react">{REACTION_LABEL[reacted[`${e.exerciseId}:${e.date}`]!]} from Rhys</div>}<SharePr exercise={e.name} loadKg={e.record.loadKg} reps={e.record.reps} date={e.date} /></div><span className="d">{short(e.date)}</span></li>
               ))}
             </ul>
           </>
