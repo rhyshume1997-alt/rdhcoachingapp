@@ -136,8 +136,13 @@ function cleanGoal(input: GoalInput) {
   };
 }
 
+/** Who the client's coach is, and their name, for telling Rhys about something they did. */
+export async function myCoachAndName(who: Me): Promise<{ coachId: string; name: string } | null> {
+  return asUser(who, (c) => one<{ coachId: string; name: string }>(c, `select coach_id "coachId", preferred_name name from client where id = $1`, [who.clientId]));
+}
+
 /** A goal the client sends Rhys. It goes in as proposed; Postgres won't take anything else from a client. */
-export async function proposeGoal(who: Me, input: GoalInput): Promise<Result> {
+export async function proposeGoal(who: Me, input: GoalInput): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const today = londonDate();
   if (!GOAL_KINDS.includes(input.kind as GoalKind)) return { ok: false, error: "Pick what kind of goal it is." };
   const g = cleanGoal(input);
@@ -146,10 +151,11 @@ export async function proposeGoal(who: Me, input: GoalInput): Promise<Result> {
   return asUser(who, async (c) => {
     if (g.kind === "consistency") g.perWeek = mapConsistencyGoal(g.perWeek!, Math.max(1, await plannedPerWeek(who, c, who.clientId))).perWeek;
     if (g.exerciseId && !(await one(c, "select 1 from exercise where id = $1", [g.exerciseId]))) return { ok: false as const, error: "Pick the lift." };
+    const id = uuid();
     await c.query(`insert into client_goal (id, client_id, kind, set_by, status, label, why, exercise_id, target_kg, reps, per_week, by_date)
       values ($1, $2, $3, 'client', 'proposed', $4, $5, $6, $7, $8, $9, $10)`,
-      [uuid(), who.clientId, g.kind, g.title, g.why ?? null, g.exerciseId ?? null, g.targetKg ?? null, g.reps ?? null, g.perWeek ?? null, g.by ?? null]);
-    return { ok: true as const };
+      [id, who.clientId, g.kind, g.title, g.why ?? null, g.exerciseId ?? null, g.targetKg ?? null, g.reps ?? null, g.perWeek ?? null, g.by ?? null]);
+    return { ok: true as const, id };
   });
 }
 
@@ -184,13 +190,13 @@ export async function goalBoard(coach: Who): Promise<GoalBoard> {
   });
 }
 
-/** Rhys says yes to a goal a client proposed, with an optional note back. */
-export async function agreeGoal(coach: Who, id: string, note: string): Promise<Result> {
+/** Rhys says yes to a goal a client proposed, with an optional note back. Returns whose it was, to tell them. */
+export async function agreeGoal(coach: Who, id: string, note: string): Promise<{ ok: true; clientId: string } | { ok: false; error: string }> {
   if (!isUuid(id)) return { ok: false, error: "That goal's gone." };
   const n = String(note ?? "").trim();
   if (n.length > 200) return { ok: false, error: "Keep the note under 200 characters." };
-  const r = await asUser(coach, async (c) => (await c.query("update client_goal set status = 'agreed', rhys_note = $2 where id = $1 and status = 'proposed' and archived_at is null", [id, n || null])).rowCount ?? 0);
-  return r ? { ok: true } : { ok: false, error: "That goal's gone, or it's already agreed." };
+  const r = await asUser(coach, (c) => one<{ client_id: string }>(c, "update client_goal set status = 'agreed', rhys_note = $2 where id = $1 and status = 'proposed' and archived_at is null returning client_id", [id, n || null]));
+  return r ? { ok: true, clientId: r.client_id } : { ok: false, error: "That goal's gone, or it's already agreed." };
 }
 
 /** Rhys takes a goal off a client's list. Kept, not deleted, so the history's there. */
@@ -200,23 +206,37 @@ export async function archiveGoal(coach: Who, id: string): Promise<Result> {
   return r ? { ok: true } : { ok: false, error: "That goal's gone." };
 }
 
-/** A lift target from Rhys. Same rules as the client's: no weight goals, reps 1–20. */
-export async function setGoal(coach: Who, clientId: string, input: GoalInput & { note?: string | null }): Promise<Result> {
+/**
+ * A goal from Rhys: a lift, a date to count down to, how often to turn up, or something else.
+ * Same rules as the client's: no weight goals, reps 1–20, how-often capped at the sessions planned.
+ */
+export async function setGoal(coach: Who, clientId: string, input: GoalInput & { note?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (!isUuid(clientId)) return { ok: false, error: "Pick a client." };
-  const g = cleanGoal({ ...input, kind: "lift" });
-  // the name is optional for Rhys: it defaults to the lift and numbers
-  const probs = goalProblems({ ...g, title: g.title || "Lift" }, londonDate());
-  if (probs.length) return { ok: false, error: probs[0]! };
+  const kind = (GOAL_KINDS.includes(input.kind as GoalKind) ? input.kind : "lift") as GoalKind;
+  const g = cleanGoal({ ...input, kind });
+  // for a lift the name is optional: it defaults to the lift and numbers
+  const probs = goalProblems({ ...g, title: g.title || (kind === "lift" ? "Lift" : "") }, londonDate());
+  if (probs.length) return { ok: false, error: probs[0]!.replace("Weight goals are set with Rhys on your roadmap", "Weight aims go on their roadmap") };
   const note = String(input.note ?? "").trim();
   if (note.length > 200) return { ok: false, error: "Keep the note under 200 characters." };
   return asUser(coach, async (c) => {
     if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return { ok: false as const, error: "Pick a client." };
-    const ex = await one<{ name: string }>(c, "select name from exercise where id = $1", [g.exerciseId]);
-    if (!ex) return { ok: false as const, error: "Pick the lift." };
-    const label = (g.title || `${ex.name} ${g.targetKg}kg for ${g.reps}`).slice(0, 80);
-    await c.query(`insert into client_goal (id, client_id, kind, set_by, status, label, exercise_id, target_kg, reps, by_date, rhys_note)
-      values ($1, $2, 'lift', 'coach', 'agreed', $3, $4, $5, $6, $7, $8)`, [uuid(), clientId, label, g.exerciseId, g.targetKg, g.reps, g.by ?? null, note || null]);
-    return { ok: true as const };
+    let label = g.title;
+    if (kind === "lift") {
+      const ex = await one<{ name: string }>(c, "select name from exercise where id = $1", [g.exerciseId]);
+      if (!ex) return { ok: false as const, error: "Pick the lift." };
+      label ||= `${ex.name} ${g.targetKg}kg for ${g.reps}`;
+    }
+    if (kind === "consistency") {
+      const planned = await plannedPerWeek(coach, c, clientId);
+      if (!planned) return { ok: false as const, error: "Give them a programme or training days first, so there's something to aim for." };
+      g.perWeek = mapConsistencyGoal(g.perWeek!, planned).perWeek;
+    }
+    const id = uuid();
+    await c.query(`insert into client_goal (id, client_id, kind, set_by, status, label, exercise_id, target_kg, reps, per_week, by_date, rhys_note)
+      values ($1, $2, $3, 'coach', 'agreed', $4, $5, $6, $7, $8, $9, $10)`,
+      [id, clientId, kind, label.slice(0, 80), g.exerciseId ?? null, g.targetKg ?? null, g.reps ?? null, g.perWeek ?? null, g.by ?? null, note || null]);
+    return { ok: true as const, id };
   });
 }
 

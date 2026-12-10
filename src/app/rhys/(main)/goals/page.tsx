@@ -13,7 +13,7 @@ export default async function Page() {
         <div>
           <div className="label">Clients</div>
           <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Goals & cardio</h1>
-          <div className="sub">Goals clients set themselves, waiting for a yes from you. Lift targets you set. And the cardio they do outside the plan.</div>
+          <div className="sub">Goals clients suggest, waiting for a yes from you. Goals you set them: a lift, a date to count down to, or how often to turn up. And the cardio they do outside the plan.</div>
         </div>
       </div>
       <LiveGoalBoard board={board} />

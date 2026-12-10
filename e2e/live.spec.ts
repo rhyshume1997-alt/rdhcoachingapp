@@ -46,7 +46,8 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   await rhys.getByLabel("6-digit code").fill(totp(secret));
   await rhys.getByRole("button", { name: "Finish" }).click();
   await expect(rhys).toHaveURL(/\/rhys$/);
-  await expect(rhys.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await expect(rhys.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(rhys.getByText("Nobody needs you right now.")).toBeVisible();
   // demo screens are shut in live mode
   await rhys.goto("/coach");
   await expect(rhys).toHaveURL(/\/rhys$/);
@@ -54,6 +55,8 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
 
 test("Rhys adds a client, writes a programme and targets, and makes an invite", async () => {
   test.skip(!rhys);
+  await rhys.getByRole("link", { name: "Clients", exact: true }).click();
+  await expect(rhys.getByRole("heading", { name: "Clients" })).toBeVisible();
   await rhys.getByLabel("First name").fill("Sam");
   await rhys.getByLabel("Email").fill("sam@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
@@ -214,7 +217,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
   await rhys.getByRole("button", { name: "Send", exact: true }).click();
   await expect(rhys.getByText(/Sent\. It's on their From Rhys page/)).toBeVisible();
 
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /Sam/ }).first().click();
   await rhys.getByLabel("Message").fill("Squat PR. Proper work, Sam.");
   await rhys.getByRole("button", { name: "Send win" }).click();
@@ -245,7 +248,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
 
 test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid", async () => {
   test.skip(!phone);
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /Sam/ }).first().click();
   await rhys.getByRole("link", { name: "Roadmap" }).click();
   await rhys.getByRole("button", { name: "Start a roadmap" }).click();
@@ -334,6 +337,10 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("status").filter({ hasText: "Sent to Rhys" })).toBeVisible();
   await expect(phone.getByRole("region", { name: "Your goals" }).getByText("With Rhys", { exact: true })).toBeVisible();
 
+  // it's waiting on Rhys's Today
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Goals to agree" })).toContainText("Sam");
+
   await rhys.goto("/rhys/goals");
   await rhys.getByLabel(/^Note to Sam/).fill("Good one. Let's go.");
   await rhys.getByRole("button", { name: "Agree it" }).click();
@@ -344,6 +351,15 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   const yours = phone.getByRole("region", { name: "Your goals" });
   await expect(yours.getByText("Agreed with Rhys", { exact: true })).toBeVisible();
   await expect(yours).toContainText("Good one. Let's go.");
+
+  // Rhys sets a date to count down to; Sam sees the weeks left
+  await rhys.getByLabel("Kind").selectOption("event");
+  await rhys.getByLabel("What's the date for").fill("Holiday");
+  await rhys.getByLabel("When is it").fill(new Date(Date.now() + 70 * 86_400_000).toISOString().slice(0, 10));
+  await rhys.getByRole("button", { name: "Set goal" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Set. Sam sees it on their goals." })).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByText(/weeks to go/)).toBeVisible();
 });
 
 test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", async () => {
@@ -368,7 +384,7 @@ test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", a
 
 test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like", async () => {
   test.skip(!phone);
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /^Sam/ }).first().click();
   await rhys.getByRole("link", { name: "Meal plan" }).click();
   await expect(rhys.getByText(/No plan for Sam yet/)).toBeVisible();

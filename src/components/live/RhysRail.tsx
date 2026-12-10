@@ -8,7 +8,8 @@ import { signOutAction } from "@/server/actions/auth";
 import { turnOffPush } from "./push-client";
 
 const ITEMS = [
-  { label: "Clients", href: "/rhys" },
+  { label: "Today", href: "/rhys" },
+  { label: "Clients", href: "/rhys/clients" },
   { label: "Check-ins", href: "/rhys/check-ins" },
   { label: "Bookings", href: "/rhys/bookings" },
   { label: "Goals & cardio", href: "/rhys/goals" },
@@ -21,7 +22,7 @@ const ITEMS = [
 
 export function RhysRail({ waiting = 0 }: { waiting?: number }) {
   const path = usePathname();
-  const current = (href: string) => (href === "/rhys" ? path === "/rhys" || path.startsWith("/rhys/clients") : path.startsWith(href));
+  const current = (href: string) => (href === "/rhys" ? path === "/rhys" : path.startsWith(href));
   return (
     <aside className="rail" aria-label="Coach navigation">
       <div className="brand"><Wordmark height={24} /></div>

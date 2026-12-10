@@ -1,8 +1,8 @@
 import "server-only";
 import {
-  addDays, coachAlerts, coachDigest, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
+  addDays, coachAlerts, coachDigest, coachEventNotification, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
   remindersForDay, weekdayOf, automationProblems,
-  type Automation, type AutomationId, type ClientAutomationId, type ClientFacts, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
+  type Automation, type AutomationId, type ClientAutomationId, type ClientEventId, type ClientFacts, type CoachEvent, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
 import { habitsForDay, type CheckinTemplate, type HabitDef } from "@/domain/coaching/plans";
 import type { ProgrammeWorkout } from "@/domain/coaching/programme";
@@ -233,7 +233,8 @@ async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<
 const URL_FOR: Partial<Record<AutomationId, string>> = {
   checkin_eve: "/app/check-in", checkin_day: "/app/check-in", checkin_late: "/app/check-in",
   session_morning: "/app/train", habits_evening: "/app", rhys_replied: "/app/check-in", from_rhys: "/app/updates", plan_changed: "/app",
-  coach_digest: "/rhys",
+  booking_cancelled: "/app/book", goal_agreed: "/app/goals",
+  coach_digest: "/rhys", coach_booking: "/rhys/bookings", coach_goal_proposed: "/rhys/goals",
 };
 
 /**
@@ -295,7 +296,7 @@ export async function runTick(now = new Date()): Promise<{ coaches: number; sent
  * Something Rhys did reached a client: a reply, an announcement, a file, a win or a plan change.
  * Not capped, but in their quiet hours it only goes in the list (no buzz, no email).
  */
-export async function notifyEvent(coach: Who, clientIds: string[], id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date()): Promise<number> {
+export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEventId, ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date()): Promise<number> {
   const ids = [...new Set(clientIds.filter(isUuid))];
   if (!ids.length) return 0;
   const time = londonTime(now);
@@ -321,6 +322,29 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: "rhys_rep
   });
   for (const { d, emailIfNoPush } of todo) await deliver(coach, d, emailIfNoPush);
   return todo.length;
+}
+
+/**
+ * Something a client did that Rhys wants to hear about straight away: a booking, a cancellation or a
+ * goal suggestion. It's sent as Rhys, since only the coach role writes notifications, and only after
+ * checking the client really is one of Rhys's. In Rhys's quiet hours it only goes in the list.
+ */
+export async function notifyCoach(coachUserId: string, clientId: string, event: CoachEvent, ref: string, now = new Date()): Promise<boolean> {
+  if (!isUuid(coachUserId) || !isUuid(clientId)) return false;
+  const coach: Who = { userId: coachUserId, role: "coach" };
+  const d = await asUser(coach, async (c) => {
+    if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return null;
+    const n = coachEventNotification(effectiveAutomations(await readAutos(c, coachUserId)), event);
+    if (!n) return null;
+    const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coachUserId]));
+    const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
+    const key = `${n.id}:${clientId}:${ref}`;
+    const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
+    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
+  });
+  if (!d) return false;
+  await deliver(coach, d, false);
+  return true;
 }
 
 /** Which of Rhys's clients an announcement reaches (everyone, their tier, or them by name). */
