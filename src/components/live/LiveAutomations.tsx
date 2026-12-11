@@ -27,8 +27,7 @@ export function LiveAutomations({ autos: saved, clients, today, pushReady, email
   const patch = (id: AutomationId, p: Partial<Automation>) => setAutos((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const save = async () => {
     setBusy(true); setErr(null);
-    const r = await saveAutomationsAction(autos);
-    setBusy(false);
+    const r = await saveAutomationsAction(autos).catch(() => ({ ok: false as const, error: "That didn't go. Check your signal and try again." })).finally(() => setBusy(false));
     if (!r.ok) { emit("warning"); setErr(r.error); return; }
     emit("success"); setBase(autos); flash("Saved. The next reminders go out with these.");
   };

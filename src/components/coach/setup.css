@@ -118,3 +118,32 @@
 .cs-diff dd span{font-size:13.5px;padding:3px 8px;background:var(--bg-2);border-radius:var(--r-xs)}
 .cs-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:var(--r);font-size:14px;font-weight:600;z-index:90;max-width:640px}
 .cs .ci.cs-ci{padding-bottom:20px}
+
+/* Questions & habits and the initial Q&A on a phone: one column, the rail across the top, the
+   client preview under the editor instead of beside it. */
+@media (max-width:820px){
+  .cw.cs{grid-template-columns:minmax(0,1fr)}
+  .cw.cs .rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:10px}
+  .cw.cs .rail .brand{padding:6px 8px;width:100%}
+  .cw.cs .rail .sp{display:none}
+  .cs .main{padding:18px 16px 40px}
+  .cs-preview{position:static;height:auto;overflow:visible;border-left:0;border-top:1px solid var(--line);padding:22px 16px}
+  .cs-row2,.cs-qe,.cs-habit-main{grid-template-columns:minmax(0,1fr)}
+  .cs-qe{padding-left:14px}
+  .cs .mh{flex-wrap:wrap}
+  /* the tier's name and blurb stack; action buttons wrap instead of pushing the page wide */
+  .cs-tier-head{flex-wrap:wrap}
+  .cs .cs-tier-name{width:100%}
+  .cs .cs-tier-blurb{flex:1 1 100%;min-width:0}
+  .cs-acts{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+  /* a client's page tabs scroll sideways instead of squashing to two lines */
+  .cs-tabs{overflow-x:auto;scrollbar-width:none}
+  .cs-tabs a,.cs-tabs button{flex:none;white-space:nowrap}
+  /* a question's words get the line; its tags and buttons go underneath */
+  .cs-q-row{flex-wrap:wrap;row-gap:0;padding:4px 6px 6px 10px}
+  .cs-q-label{flex:1 1 calc(100% - 40px);min-width:0}
+  .cs-q-row .cs-acts{margin-left:auto}
+  /* a new tier's name, where it starts and the buttons wrap to the phone's width */
+  .cs-newtier{flex-wrap:wrap;width:100%}
+  .cs-newtier input,.cs-newtier select{flex:1 1 100%;min-width:0}
+}

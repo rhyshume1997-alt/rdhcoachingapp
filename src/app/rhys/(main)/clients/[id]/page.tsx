@@ -121,7 +121,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <section className="lv-sec" aria-label="Send a win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
       <ClientQuestions clientId={c.id} name={c.name} />
-      <section className="lv-sec" aria-label="Settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
+      <section className="lv-sec" aria-label="Settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} name={c.name} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
       <section className="lv-sec" aria-label="Access"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} /></section>
     </>
   );

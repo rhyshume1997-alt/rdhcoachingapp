@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { fmtDate } from "@/lib/dates";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -16,7 +17,7 @@ import type { CheckinAnswer } from "@/lib/offline/db";
 import {
   addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, DAY_LONG, DAY_SHORT, daysLabel,
   diffCheckin, diffHabits, diffIsEmpty, EMPTY_CHECKIN, habitProblems, MAX_HABITS, moveItem, newId, publishCheckin, publishHabits,
-  PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, working,
+  PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, weekdayOf, working,
   type CheckinSection, type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
 } from "@/domain/coaching/plans";
 /** Sample numbers for the preview of prefilled questions (the real ones come from each client's week). */
@@ -104,6 +105,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
   const [tab, setTab] = useState<Tab>("checkin");
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  useDismiss(confirm, () => setConfirm(false));
   const [adding, setAdding] = useState(false);
 
   const tier = setup.tiers.find((t) => t.id === tierId) ?? setup.tiers[0];
@@ -217,7 +219,8 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
         {confirm && (
           <>
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
-            <motion.div className="cs-modal" role="dialog" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+            <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+              <CloseX onClose={() => setConfirm(false)} />
               <div className="label accent">{tier.name} · {tab === "checkin" ? "weekly check-in" : "daily habits"}</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(livePub?.version ?? 0) + 1}?</h2>
               {problems.length > 0 ? (
@@ -579,13 +582,17 @@ function CheckinPreview({ t }: { t: CheckinTemplate }) {
   );
 }
 
-export function HabitsPreview({ hs }: { hs: HabitDef[] }) {
-  const today = 6; // the prototype's "today" is a Saturday
+/** Today's weekday in London, 1 = Monday. */
+const londonWeekday = () => weekdayOf(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }));
+
+export function HabitsPreview({ hs, weekday }: { hs: HabitDef[]; weekday?: number }) {
+  // the real day in London, so the preview matches what the client sees on Today
+  const today = weekday ?? londonWeekday();
   const shown = hs.filter((h) => h.days.length === 0 || h.days.includes(today));
   const hidden = hs.length - shown.length;
   return (
     <div className="cs-hp">
-      <div className="label" style={{ padding: "16px 16px 10px" }}>Daily habits · Saturday</div>
+      <div className="label" style={{ padding: "16px 16px 10px" }} suppressHydrationWarning>Daily habits · {DAY_LONG[today - 1]}</div>
       {shown.length === 0 && <p className="t-s muted" style={{ padding: "0 16px" }}>Nothing on today.</p>}
       {shown.map((h) => (
         <div key={h.id} className="cs-hp-row">

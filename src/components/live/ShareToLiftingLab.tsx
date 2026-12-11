@@ -34,7 +34,7 @@ export function ShareToLiftingLab({ blob, caption, fileName, className = "btn bt
     whatsapp();
   };
   return (
-    <motion.button type="button" className={`${className} pf-btn`} whileTap={reduce ? undefined : { scale: 0.97 }}
+    <motion.button type="button" className={`${className} pf-btn`} data-press="motion" whileTap={reduce ? undefined : { scale: 0.97 }}
       transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={() => emit("selection")} onClick={share}>
       Share to Lifting Lab
     </motion.button>

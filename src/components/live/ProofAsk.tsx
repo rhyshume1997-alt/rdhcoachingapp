@@ -1,9 +1,11 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { BackLink } from "@/components/ui/BackLink";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { I } from "@/components/client/icons";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -25,7 +27,7 @@ const PRESS = 0.97;
 function Btn(p: ComponentProps<typeof motion.button>) {
   const reduce = useReducedMotion();
   const { emit } = useFeedback();
-  return <motion.button {...p} whileTap={reduce || p.disabled ? undefined : { scale: PRESS }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
+  return <motion.button {...p} data-press="motion" whileTap={reduce || p.disabled ? undefined : { scale: PRESS }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
 }
 
 /** On Today: one card while Rhys is waiting on an answer. */
@@ -68,7 +70,7 @@ const sentLine = (u: ProofUse) => (u === "first_name" ? "Rhys can use it with yo
 function TestimonialAsk({ a, done }: { a: MyAsk; done: () => void }) {
   const toast = useToast();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [quote, setQuote] = useState("");
   const [stars, setStars] = useState<number | null>(null);
   const [use, setUse] = useState<ProofUse | null>(null);
@@ -113,7 +115,7 @@ function TestimonialAsk({ a, done }: { a: MyAsk; done: () => void }) {
 function WinAsk({ a, done }: { a: MyAsk; done: () => void }) {
   const toast = useToast();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [use, setUse] = useState<ProofUse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const w = a.win!;
@@ -152,7 +154,7 @@ function WinAsk({ a, done }: { a: MyAsk; done: () => void }) {
  * rules ban review gating, so this never asks how happy someone is first.
  */
 function ReviewAsk({ a, done }: { a: MyAsk; done: () => void }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const clear = () => start(async () => { await answerAskAction(a.id, {}); done(); });
   return (
     <article className="pfc-card" aria-label="A Google review for Rhys">
@@ -174,7 +176,7 @@ function Answered({ a }: { a: MyAsk }) {
   const { emit } = useFeedback();
   const router = useRouter();
   const [use, setUse] = useState<ProofUse | null>(a.use);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const kind = a.kind as "testimonial" | "win";
   const uses = kind === "testimonial" ? TESTIMONIAL_USES : WIN_USES;
   const what = kind === "win" && a.win ? `${a.win.title}: ${a.win.from ? `${a.win.from} → ` : ""}${a.win.big}` : a.quote ?? "";
@@ -190,7 +192,16 @@ function Answered({ a }: { a: MyAsk }) {
         start(async () => {
           const r = await changeUseAction(a.id, next);
           if (!r.ok) { setUse(before); emit("warning"); toast({ title: "Didn't change", body: r.error }); return; }
-          toast({ title: "Changed", body: isUsable(next) ? sentLine(next) : "Rhys can't use it any more." });
+          // Undo puts back what it was, through the same action (and the same consent record)
+          toast({ title: "Changed", body: isUsable(next) ? sentLine(next) : "Rhys can't use it any more.", action: before ? { label: "Undo", onClick: () => {
+            setUse(before);
+            start(async () => {
+              const u = await changeUseAction(a.id, before).catch(() => ({ ok: false as const, error: "Check your signal and try again." }));
+              if (!u.ok) { setUse(next); toast({ title: "Couldn't undo that", body: u.error, tone: "problem" }); return; }
+              toast({ title: "Put back", body: isUsable(before) ? sentLine(before) : "Rhys can't use it." });
+              router.refresh();
+            });
+          } } : undefined });
           router.refresh();
         });
       }}>
@@ -214,6 +225,7 @@ export function ProofAsks({ asks }: { asks: MyAsk[] }) {
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
+        <BackLink href="/app/account" label="Your account" />
         <div className="label accent">Proof</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>What Rhys can use</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>Rhys only uses your words or wins with a yes from you. Change your mind any time and Rhys stops using it.</p>

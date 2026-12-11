@@ -83,8 +83,7 @@ export function DiaryBookingDrawer({ setup: s, now, bookingId, lastDay, label, n
                 <button className="btn btn-accent" disabled={!start || busy} onClick={async () => {
                   emit("confirm");
                   setBusy(true);
-                  const err = await onMove(b.id, date, start);
-                  setBusy(false);
+                  const err = await onMove(b.id, date, start).catch(() => "Check your signal and try again.").finally(() => setBusy(false));
                   if (err) setError(err);
                 }}>{busy ? "Moving…" : "Move it"}</button>
               </div>
@@ -94,7 +93,7 @@ export function DiaryBookingDrawer({ setup: s, now, bookingId, lastDay, label, n
             <section className="dbd-sec" aria-label="Cancel it">
               <div className="label">Or cancel it</div>
               {sure
-                ? <button className="btn btn-line" disabled={busy} onClick={async () => { emit("confirm"); setBusy(true); await onCancel(b.id); setBusy(false); }}>Yes, cancel {label ? "it" : "this booking"}</button>
+                ? <button className="btn btn-line" disabled={busy} onClick={async () => { emit("confirm"); setBusy(true); try { await onCancel(b.id); } catch { setError("That didn't go. Check your signal and try again."); } finally { setBusy(false); } }}>Yes, cancel {label ? "it" : "this booking"}</button>
                 : <button className="cs-link" onClick={() => { emit("selection"); setSure(true); }}>Cancel this booking</button>}
               <p className="t-xs dim" style={{ margin: "8px 0 0" }}>They&apos;ll see it&apos;s cancelled in the app.</p>
             </section>

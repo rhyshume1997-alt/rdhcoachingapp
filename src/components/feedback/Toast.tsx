@@ -15,6 +15,8 @@ export interface ToastMsg {
   body?: string;
   /** one optional action, e.g. Undo. The toast stays a little longer when it has one. */
   action?: { label: string; onClick: () => void };
+  /** "problem" when something didn't go through: no green tick, a plain mark instead */
+  tone?: "ok" | "problem";
 }
 
 const Ctx = createContext<(t: ToastMsg) => void>(() => {});
@@ -45,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, scale: ui.enterScale, transition: tween.toast.out }}
             >
               <button type="button" className="toast-main" onClick={() => setMsg(null)}>
-                <span className="toast-tick" aria-hidden>✓</span>
+                <span className={msg.tone === "problem" ? "toast-tick problem" : "toast-tick"} aria-hidden>{msg.tone === "problem" ? "!" : "✓"}</span>
                 <span><span className="toast-t">{msg.title}</span>{msg.body && <span className="toast-b">{msg.body}</span>}</span>
               </button>
               {msg.action && (

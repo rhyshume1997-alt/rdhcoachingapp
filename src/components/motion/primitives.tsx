@@ -25,6 +25,7 @@ export const Pressable = forwardRef<HTMLButtonElement, PressableProps>(function 
   return (
     <motion.button
       ref={ref}
+      data-press="motion"
       whileTap={{ scale: pressScale[size] }}
       transition={tween.micro.in}
       onPointerDown={(e) => {

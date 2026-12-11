@@ -1,7 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { AnimatePresence, motion } from "motion/react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import "@/components/coach/copy.css";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -22,11 +24,12 @@ export function ApplyToClients({ clientId, name, others, hasChanges }: {
   const { emit } = useFeedback();
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  useDismiss(open, () => close());
   const [tier, setTier] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [rows, setRows] = useState<ApplyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const first = name.split(" ")[0] ?? name;
   const tiers = [...new Set(others.map((o) => o.tierName ?? "No tier"))].sort();
   const shown = others.filter((o) => !tier || (o.tierName ?? "No tier") === tier);
@@ -68,8 +71,9 @@ export function ApplyToClients({ clientId, name, others, hasChanges }: {
         {open && (
           <>
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: duration.fast, ease: ease.out } }} onClick={close} />
-            <motion.div className="ct-modal" role="dialog" aria-label="Apply to other clients"
+            <motion.div className="ct-modal" role="dialog" aria-modal="true" aria-label="Apply to other clients"
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12, transition: { duration: duration.fast, ease: ease.out } }} transition={spring.snap}>
+              <CloseX onClose={close} />
               <div className="label accent">{first}&apos;s check-in and habits</div>
               <h2 className="d-m" style={{ margin: "6px 0 6px" }}>Apply to other clients</h2>
               <p className="t-s muted" style={{ margin: "0 0 12px" }}>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { importExercisesAction, removeClipAction, saveExerciseAction } from "@/server/actions/coach";
 import type { LiveExercise } from "@/server/live/coach";
@@ -60,7 +61,7 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
   const router = useRouter();
   const [open, setOpen] = useState<ExerciseInput | null>(null);
   const [q, setQ] = useState("");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const sheetInput = useRef<HTMLInputElement>(null);
@@ -196,7 +197,7 @@ function ImportPanel({ preview, pending, onSave, onCancel }: { preview: ImportPr
 function ClipSection({ exerciseId, clip, name, onDone }: { exerciseId?: string; clip?: string; name: string; onDone: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<{ busy?: string; error?: string; ok?: string }>({});
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   if (!exerciseId) return <p className="t-xs muted" style={{ marginTop: 12 }}>Save it first, then you can add a clip.</p>;
 
   function upload(file: File | undefined) {

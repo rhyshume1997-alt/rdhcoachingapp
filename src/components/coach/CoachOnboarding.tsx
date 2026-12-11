@@ -122,7 +122,7 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
             <>
               <div className="co-link">
                 <code aria-label="Invite link">{link}</code>
-                <button className="btn btn-line" onClick={() => { void navigator.clipboard?.writeText(link); emit("confirm"); flash("Copied."); }}>Copy</button>
+                <button className="btn btn-line" onClick={() => { emit("selection"); Promise.resolve(navigator.clipboard?.writeText(link)).then(() => flash("Copied."), () => flash("Couldn't copy. Press and hold the link to copy it.")); }}>Copy</button>
               </div>
               <p className="t-xs dim" style={{ margin: "6px 0 0" }}>For {c.email} · made {fmt(c.invite!.sentAt)} · runs out {fmt(c.invite!.expiresAt)}. Sending it by email from here comes with Phase 1; for now paste it into a message.</p>
               <button className="cs-link" onClick={invite}>Make a new link (the old one stops working)</button>

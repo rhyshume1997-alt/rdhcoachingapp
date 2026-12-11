@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClientTabs } from "@/components/live/ClientTabs";
 import { PageHead } from "@/components/live/PageHead";
@@ -18,7 +17,8 @@ export default async function Layout({ children, params }: { children: React.Rea
   return (
     <>
       <PageHead
-        eyebrow={<Link href="/rhys/clients">Clients</Link>}
+        back={{ href: "/rhys/clients", label: "Clients" }}
+        eyebrow="Client"
         title={<>{c.name}{status && <span className={`chip${c.status === "paused" || c.status === "archived" ? "" : " calm"}`}>{status}</span>}</>}
         sub={[c.email, c.startedOn ? `started ${fmtDate(c.startedOn, "year")}` : null].filter(Boolean).join(" · ")}
       />

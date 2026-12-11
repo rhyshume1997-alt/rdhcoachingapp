@@ -136,6 +136,24 @@ export async function snoozeRisk(coach: Who, clientId: string, today = londonDat
   });
 }
 
+/** Undo for "Spoke to them": the client can show on At risk again straight away. Same RLS. */
+export async function unsnoozeRisk(coach: Who, clientId: string): Promise<{ ok: boolean }> {
+  if (coach.role !== "coach" || !isUuid(clientId)) return { ok: false };
+  return asUser(coach, async (c) => {
+    const r = await one<{ client_id: string }>(c, `delete from radar_snooze where client_id = $1 returning client_id`, [clientId]);
+    return { ok: !!r };
+  });
+}
+
+/** Undo for "Got it": the pattern can show again. Same RLS. */
+export async function undismissPattern(coach: Who, clientId: string, key: string): Promise<{ ok: boolean }> {
+  if (coach.role !== "coach" || !isUuid(clientId) || !PATTERN_KEY_RE.test(key)) return { ok: false };
+  return asUser(coach, async (c) => {
+    const r = await one<{ client_id: string }>(c, `delete from pattern_dismissal where client_id = $1 and pattern_key = $2 returning client_id`, [clientId, key]);
+    return { ok: !!r };
+  });
+}
+
 /** "Got it": hides one pattern for one client for 21 days. */
 export async function dismissPattern(coach: Who, clientId: string, key: string, today = londonDate()): Promise<{ ok: boolean }> {
   if (coach.role !== "coach" || !isUuid(clientId) || !PATTERN_KEY_RE.test(key)) return { ok: false };

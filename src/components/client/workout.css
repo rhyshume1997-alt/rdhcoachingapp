@@ -4,7 +4,7 @@
 .wk-title{text-align:center;line-height:1.1}
 .wk-title .d-s{font-size:22px}
 .wk-title .clock{font-size:13px;color:var(--muted);font-weight:600}
-.wk-finish{min-height:38px;padding:0 14px;font-size:14px;border-radius:var(--r-sm);border:1px solid var(--line-3);font-weight:700}
+.wk-finish{min-height:44px;padding:0 14px;font-size:14px;border-radius:var(--r-sm);border:1px solid var(--line-3);font-weight:700}
 .wk-prog{margin:4px -8px 0}
 .wk-status{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 0;font-size:12px;color:var(--dim)}
 .wk-status .sv{display:inline-flex;align-items:center;gap:6px}
@@ -80,8 +80,9 @@
 .key.go{background:var(--accent);color:var(--on-accent);font-family:var(--text);font-size:16px;font-weight:800;grid-row:span 2;height:auto}
 
 /* toast */
-.toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);line-height:1.35;padding-top:8px;padding-bottom:8px}
-.toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:40px;padding:0 10px;border-radius:var(--r-sm);color:var(--bg);white-space:nowrap;flex:none}
+/* the in-workout dock note; not the app toast (Toast.tsx), so it has its own name */
+.wk-toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);line-height:1.35;padding-top:8px;padding-bottom:8px}
+.wk-toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:40px;padding:0 10px;border-radius:var(--r-sm);color:var(--bg);white-space:nowrap;flex:none}
 
 /* info sheet */
 .info{padding:6px 10px 6px}

@@ -1,8 +1,10 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useConfirm } from "@/components/ui/Confirm";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { CoachGoalsView } from "@/components/coach/CoachGoalsView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -13,6 +15,7 @@ import type { GoalBoard } from "@/server/live/goals";
 /** Rhys's live goals and cardio. Agreeing and targets save straight away. */
 export function LiveGoalBoard({ board, preset }: { board: GoalBoard; preset?: string }) {
   const router = useRouter();
+  const [ask, confirmNode] = useConfirm();
   const [toast, setToast] = useState<string | null>(null);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast((v) => (v === t ? null : v)), 2600); };
   const [targets, setTargets] = useState<Record<string, number>>({});
@@ -22,6 +25,7 @@ export function LiveGoalBoard({ board, preset }: { board: GoalBoard; preset?: st
 
   return (
     <div className="cs cu au cg">
+      {confirmNode}
       <CoachGoalsView
         today={board.today} goals={board.goals} nameOf={(id) => board.names[id] ?? "Client"} cardio={cardio} flash={flash}
         onAgree={async (g, note) => { const r = await agreeGoalAction(g.id, note); router.refresh(); return r.ok ? null : r.error; }}
@@ -34,7 +38,8 @@ export function LiveGoalBoard({ board, preset }: { board: GoalBoard; preset?: st
           router.refresh();
         }}
         onArchive={async (g) => {
-          if (!confirm(`Take "${g.title}" off ${board.names[g.clientId]?.split(" ")[0] ?? "their"} goals?`)) return;
+          const who = board.names[g.clientId]?.split(" ")[0] ?? "their";
+          if (!(await ask({ title: "Take this goal off?", body: `"${g.title}" comes off ${who}'s goals. Their logged sets stay.`, yes: "Take it off", no: "Keep it" }))) return;
           const r = await archiveGoalAction(g.id);
           flash(r.ok ? "Taken off." : r.error);
           router.refresh();
@@ -56,7 +61,7 @@ const KINDS: { id: GoalKind; label: string }[] = [
 function SetGoal({ board, flash, preset }: { board: GoalBoard; flash: (t: string) => void; preset?: string }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState<GoalKind>("lift");
   const [clientId, setClientId] = useState(board.cardio.find((c) => c.clientId === preset)?.clientId ?? board.cardio[0]?.clientId ?? "");
   const [exerciseId, setExerciseId] = useState(board.exercises[0]?.id ?? "");

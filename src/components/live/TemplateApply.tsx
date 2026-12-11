@@ -1,7 +1,9 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/Confirm";
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { lineSignature, lineWords, summarise, type ApplyLine, type ApplyMode, type TemplateKind } from "@/domain/coaching/templates";
@@ -31,7 +33,7 @@ export function TemplateApply({ kind, id, version, lines, tiers, preset, onDone 
   const [fresh, setFresh] = useState(false);
   const [mode, setMode] = useState<ApplyMode>("draft");
   const [okEdits, setOkEdits] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
 
   const shown = useMemo(() => lines.filter((l) => (!tier || (tier === "none" ? !l.tierId : l.tierId === tier)) && (!fresh || l.kind === "new")), [lines, tier, fresh]);
@@ -44,7 +46,17 @@ export function TemplateApply({ kind, id, version, lines, tiers, preset, onDone 
     : l.onVersion != null ? `On v${l.onVersion}${l.editedSince ? ", changed since" : ""}` : l.current ?? "";
   const blocked = sum.gets === 0 || (sum.edited > 0 && !okEdits);
 
-  const go = () => start(async () => {
+  const [askFirst, confirmNode] = useConfirm();
+  // publishing to several clients changes what they see at once: check first. Drafts don't.
+  const go = async () => {
+    if (mode === "publish" && !(await askFirst({
+      title: `Publish to ${plural(sum.gets, "client")}?`,
+      body: kind === "programme" ? "They get it next time they open a workout." : "They see the new targets next time they open the app.",
+      yes: `Publish to ${plural(sum.gets, "client")}`, no: "Not yet",
+    }))) return;
+    run();
+  };
+  const run = () => start(async () => {
     setError(null);
     const expect = Object.fromEntries(chosen.map((l) => [l.clientId, lineSignature(l)]));
     const r = await applyTemplateAction(kind, id, version, chosen.map((l) => l.clientId), mode, expect);
@@ -62,6 +74,7 @@ export function TemplateApply({ kind, id, version, lines, tiers, preset, onDone 
 
   return (
     <div className="lv-card" aria-label="Apply to clients" role="region">
+      {confirmNode}
       <div className="ap">
         <div>
           <div className="label">Who gets v{version}</div>
@@ -130,7 +143,7 @@ export function TemplateApply({ kind, id, version, lines, tiers, preset, onDone 
                 </label>
               )}
               <div className="lv-acts">
-                <button className="btn btn-accent" disabled={pending || blocked} onClick={go}>
+                <button className="btn btn-accent" disabled={pending || blocked} onClick={() => void go()}>
                   {pending ? "Saving…" : mode === "publish" ? `Publish to ${plural(sum.gets, "client")}` : `Save ${plural(sum.gets, "draft")}`}
                 </button>
               </div>

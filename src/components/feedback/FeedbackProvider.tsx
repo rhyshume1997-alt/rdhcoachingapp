@@ -49,6 +49,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const reduced = systemReduced || settings.reducedMotion;
   useEffect(() => {
     svc.current!.settings = { ...settings, reducedMotion: reduced };
+    // CSS reads this too: presses and shakes stop when "Less movement" is on
+    document.documentElement.dataset.motion = reduced ? "less" : "full";
   }, [settings, reduced]);
 
   const update = useCallback((p: Partial<FeedbackSettings>) => {

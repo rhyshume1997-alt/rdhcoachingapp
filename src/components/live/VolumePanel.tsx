@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import Link from "next/link";
-import { useMemo, useState, useTransition, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { blankProgramme, type ProgrammeBody } from "@/domain/coaching/programme";
@@ -113,7 +114,7 @@ export function VolumeRangesEditor({ initial }: { initial: VolumeRanges }) {
   const { emit } = useFeedback();
   const toast = useToast();
   const [r, setR] = useState<VolumeRanges>(initial);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   const setAll = (k: keyof VolumeRange, v: number | boolean) => { setR((x) => ({ ...x, all: { ...x.all, [k]: v } })); setError(null); };
   const setM = (m: Muscle, next: VolumeRange | null) => {
@@ -133,6 +134,7 @@ export function VolumeRangesEditor({ initial }: { initial: VolumeRanges }) {
         Red under the first number, amber up to the green range, green, amber up to the last number, red over it.
         A muscle on 0 sets shows as Not trained unless you tick Should be trained.
       </p>
+      <div className="vol-scroll">
       <div className="vol-grid" role="group" aria-label="Ranges">
         <span className="th">Muscle</span>{FIELDS.map(([k, what]) => <span key={k} className="th">{what}</span>)}<span className="th" />
         <span className="m"><b>Every muscle</b></span>
@@ -148,6 +150,7 @@ export function VolumeRangesEditor({ initial }: { initial: VolumeRanges }) {
             </div>
           );
         })}
+      </div>
       </div>
       <div className="lv-acts" style={{ marginTop: 14 }}>
         <button className="btn btn-accent" disabled={pending} onClick={() => {

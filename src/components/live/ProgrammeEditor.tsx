@@ -1,7 +1,10 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
+import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
@@ -42,11 +45,14 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   const { emit } = useFeedback();
   const toast = useToast();
   const [p, setP] = useState<ProgrammeBody>(() => initial ?? blankProgramme());
+  const [ask, confirmNode] = useConfirm();
   useEffect(() => { onChange?.(p); }, [p, onChange]);
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const phase = useActionPhase(pending, msg);
+  const [which, setWhich] = useState<"draft" | "publish">("publish");
   const known = useMemo(() => new Set(library.map((e) => e.id)), [library]);
   const problems = programmeProblems(p, (id) => known.has(id));
   const byPattern = useMemo(() => {
@@ -61,11 +67,10 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   const editS = (wi: number, ei: number, si: number, fn: (s: ProgrammeSet) => void) => editE(wi, ei, (e) => fn(e.sets[si]!));
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
-  const save = (publish: boolean) => start(async () => {
+  const save = (publish: boolean) => { setWhich(publish ? "publish" : "draft"); setMsg({}); start(async () => {
     if (template) {
       const t = await saveProgrammeTemplateAction(template.id, p, publish);
       if (!t.ok) { emit("warning"); setMsg({ error: t.error }); return; }
-      emit(publish ? "success" : "confirm");
       setDirty(false);
       setMsg({});
       toast(!publish ? { title: "Draft saved", body: "Only you can see it." }
@@ -76,14 +81,14 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
     }
     const r = await saveProgrammeAction(clientId, p, publish, note);
     if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
-    emit(publish ? "success" : "confirm");
     setDirty(false);
     setMsg({ ok: publish ? `Published as v${r.version}. ${clientName} gets it next time they open a workout.` : "Draft saved. Only you can see it." });
     router.refresh();
-  });
+  }); };
 
   return (
     <div>
+      {confirmNode}
       <div className="lv-card">
         <div className="lv-fields">
           <label>Programme name<input value={p.name} maxLength={80} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }))} /></label>
@@ -92,7 +97,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
         <div className="lv-f" style={{ marginTop: 12 }}>When short on time, they can use:</div>
         <div className="lv-acts" style={{ marginTop: 6 }}>
           {FIT_ORDER.map((m) => (
-            <label key={m} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
+            <label key={m} className="lv-check">
               <input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={p.timeFit.allowed.includes(m)}
                 onChange={(e) => edit((b) => ({ ...b, timeFit: { ...b.timeFit, allowed: e.target.checked ? FIT_ORDER.filter((x) => x === m || b.timeFit.allowed.includes(x)) : b.timeFit.allowed.filter((x) => x !== m) } }))} />
               {METHOD_COPY[m].title}
@@ -109,7 +114,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
             <input aria-label="Subtitle" placeholder="Subtitle (optional)" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
             <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
             <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
-            <button className="lv-x" onClick={() => { if (confirm(`Remove ${w.title || `Workout ${wi + 1}`}?`)) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove</button>
+            <button className="lv-x" onClick={async () => { if (await ask({ title: `Remove ${w.title || `Workout ${wi + 1}`}?`, body: "It comes out of this draft. Nothing changes for the client until you publish.", yes: "Remove it", no: "Keep it" })) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove workout</button>
           </div>
           {w.exercises.map((e, ei) => (
             <div key={ei} className="pg-ex">
@@ -161,13 +166,16 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
       ))}
       <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 
-      <div className="lv-card" style={{ marginTop: 20, position: "sticky", bottom: 10 }}>
+      <div className="lv-card pg-savebar" style={{ marginTop: 20 }}>
         {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>{template ? "Before you save a version" : "Before you publish"}: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
         <div className="lv-acts">
           {!template && <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}
-          <button className="btn btn-line" disabled={pending || !dirty} onClick={() => save(false)}>Save draft</button>
-          <button className="btn btn-accent" disabled={pending || problems.length > 0} onClick={() => save(true)}>{template ? `Save as v${(publishedVersion ?? 0) + 1}` : publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</button>
-          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={() => start(async () => { if (template) await discardTemplateDraftAction(template.id); else await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); })}>Throw away draft</button>}
+          <SubmitButton type="button" className="btn btn-line" phase={which === "draft" ? phase : "idle"} disabled={which === "draft" && phase !== "idle" ? false : pending || !dirty} onClick={() => save(false)} busyLabel="Saving…" doneLabel="Saved">Save draft</SubmitButton>
+          <SubmitButton type="button" phase={which === "publish" ? phase : "idle"} disabled={which === "publish" && phase !== "idle" ? false : pending || problems.length > 0} onClick={() => save(true)} busyLabel={template ? "Saving…" : "Publishing…"} doneLabel={template ? "Saved" : "Published"}>{template ? `Save as v${(publishedVersion ?? 0) + 1}` : publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</SubmitButton>
+          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={async () => {
+            if (!(await ask({ title: "Throw away the draft?", body: "Everything since the last published version goes. This can't be undone.", yes: "Throw it away", no: "Keep the draft" }))) return;
+            start(async () => { if (template) await discardTemplateDraftAction(template.id); else await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); });
+          }}>Throw away draft</button>}
         </div>
         {msg.error && <p className="lv-msg err">{msg.error}</p>}
         {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}

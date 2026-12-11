@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/components/feedback/useSafeTransition";
 import { keepForm } from "./keep-form";
 import { useActionState, useEffect } from "react";
 import { logFoodAction } from "@/server/actions/client";
@@ -7,7 +8,7 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 
 export function FoodForm({ today }: { today: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null }) {
-  const [s, act, pending] = useActionState(logFoodAction, {});
+  const [s, act, pending] = useActionState(safeAction(logFoodAction), {});
   const { emit } = useFeedback();
   const toast = useToast();
   useEffect(() => { if (s.ok) toast({ title: "Saved", body: "Rhys can see today's totals." }); }, [s, toast]);

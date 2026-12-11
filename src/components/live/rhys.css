@@ -49,7 +49,7 @@
   .pg-set.pg-hd span:nth-child(n+4){display:none}
   .lv-qa{grid-template-columns:1fr}
 }
-.lv-check{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)}
+.lv-check{display:inline-flex;gap:6px;align-items:center;min-height:24px;font-size:14px;color:var(--ink)}
 .lv-check input[type=checkbox],.lv-check input[type=radio]{width:18px;min-height:18px;margin:0;accent-color:var(--accent)}
 .lv-check select{min-height:36px}
 .rr-row{grid-template-columns:1fr auto}
@@ -133,14 +133,15 @@ a.cl-tr:hover{background:var(--raise)}
   .cl-tr>:nth-child(n+2):not(:last-child){display:none}
   .ex-row{grid-template-columns:1fr auto}
   .ex-row>:nth-child(n+2):not(:last-child){display:none}
-  .tg-grid{grid-template-columns:90px repeat(4,1fr)}
+  .tg-grid{grid-template-columns:72px repeat(4,minmax(0,1fr));gap:8px}
+  .lv .tg-grid input{width:100%;min-width:0}
   .tg-grid .kcal{display:none}
 }
 
 /* ---------- motion (values come from src/lib/motion/tokens.ts via the layout) ---------- */
 /* press: a quick scale on :active, interruptible CSS */
-.lv .btn,.lv .lv-ico,.lv .lv-x{transition:transform var(--m-micro) var(--m-ease-out),background-color var(--m-micro) ease,color var(--m-micro) ease,border-color var(--m-micro) ease}
-.lv .btn:active,.lv .lv-ico:active,.lv .lv-x:active{transform:scale(var(--m-press))}
+.lv .btn,.lv .lv-ico,.lv .lv-x{transition:scale var(--m-micro) var(--m-ease-out),background-color var(--m-micro) ease,color var(--m-micro) ease,border-color var(--m-micro) ease}
+.lv :is(.btn,.lv-ico,.lv-x):not([data-press=motion]):active:not(:focus-visible){scale:var(--ui-press,.97)}
 /* hover colour changes: plain ease */
 .lv-row,a.cl-tr,.ex-row,.ck-fold>summary,.nav-i{transition:background-color var(--m-micro) ease,color var(--m-micro) ease}
 /* folded check-ins and disclosures: open with a fade (height changes at once, opacity carries it) */
@@ -150,10 +151,18 @@ a.cl-tr:hover{background:var(--raise)}
 .lv-panel{transform-origin:top left;transition:opacity var(--m-panel) var(--m-ease-out),transform var(--m-panel) var(--m-ease-out)}
 @starting-style{.lv-panel{opacity:0;transform:scale(var(--m-panel-from))}}
 @media (prefers-reduced-motion:reduce){
-  .lv .btn:active,.lv .lv-ico:active,.lv .lv-x:active{transform:none}
+  .lv .btn:active,.lv .lv-ico:active,.lv .lv-x:active{scale:none}
   @starting-style{.lv-panel{transform:none}}
 }
 /* reading width */
 .mh .sub,.lv-lead,.lv-qa dd,.lv-msg{max-width:65ch}
 .nav-i .c{font-variant-numeric:tabular-nums}
 .cu-upload:focus-within{outline:2px solid var(--accent-ink);outline-offset:2px}
+.mh-back{margin-bottom:2px}
+/* page heads wrap on a phone: the main action goes under the title */
+@media (max-width:820px){ .mh{flex-wrap:wrap;align-items:flex-start} .mh-act{flex-wrap:wrap} }
+/* wide grids scroll sideways on a phone rather than pushing the page out */
+.vol-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* the programme save bar stays in view on a laptop; on a phone it would cover the rows */
+@media (min-width:821px){ .pg-savebar{position:sticky;bottom:10px} }
+.vol-weeks{overflow-x:auto;-webkit-overflow-scrolling:touch}

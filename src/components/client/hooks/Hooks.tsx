@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { I } from "@/components/client/icons";
@@ -46,6 +47,7 @@ function PrSheet({ data, onClose, lab = null }: { data: ShareCardData; onClose: 
   const { emit } = useFeedback();
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  useDismiss(true, onClose);
   useEffect(() => {
     let gone = false, made: string | null = null;
     renderPrCard(data, theme()).then((b) => { if (gone) return; made = URL.createObjectURL(b); setBlob(b); setUrl(made); });
@@ -60,8 +62,9 @@ function PrSheet({ data, onClose, lab = null }: { data: ShareCardData; onClose: 
   };
   return (
     <motion.div className="hk-sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.sheet.in }} exit={{ opacity: 0, transition: tween.sheet.out }} onClick={onClose}>
-      <motion.div className="hk-sheet" role="dialog" aria-label="Share your PR" onClick={(e) => e.stopPropagation()}
+      <motion.div className="hk-sheet" role="dialog" aria-modal="true" aria-label="Share your PR" onClick={(e) => e.stopPropagation()}
         style={{ transformOrigin: "bottom center" }} initial={{ y: "100%" }} animate={{ y: 0, transition: tween.sheet.in }} exit={{ y: "100%", transition: tween.sheet.out }}>
+        <CloseX onClose={onClose} />
         <div className="hk-sheet-prev">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {url ? <img src={url} alt={`${data.title} PR, ${data.prs?.[0]?.detail ?? ""}`} /> : <div className="hk-sheet-wait" aria-busy="true" />}

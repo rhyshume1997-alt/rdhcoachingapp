@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -116,6 +117,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
   return (
     <ClientShell active="train" hideTabs live>
       <div className="cp" onPointerDown={skipAll}>
+        <BackLink href="/app/train" label="Train" />
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {s?.title ?? "Done"}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>Done.</motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />
@@ -123,8 +125,8 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
         {f ? (
           <>
             <motion.div className="cp-facts" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.5) }}>
-              <div><div className="v num"><AnimatedNumber value={minutes} delay={d(0.55)} durationS={d(0.8) || 0.01} /></div><div className="k">minutes</div></div>
-              <div><div className="v num"><AnimatedNumber value={f.workingSets} delay={d(0.6)} durationS={d(0.8) || 0.01} /></div><div className="k">working sets</div></div>
+              <div><div className="v num"><AnimatedNumber value={minutes} delay={d(0.55)} durationS={d(0.8) || 0.01} /></div><div className="k">{minutes === 1 ? "minute" : "minutes"}</div></div>
+              <div><div className="v num"><AnimatedNumber value={f.workingSets} delay={d(0.6)} durationS={d(0.8) || 0.01} /></div><div className="k">{f.workingSets === 1 ? "working set" : "working sets"}</div></div>
               <div><div className="v num"><AnimatedNumber value={f.exercises} delay={d(0.65)} durationS={d(0.8) || 0.01} /></div><div className="k">{f.exercises === 1 ? "exercise" : "exercises"}</div></div>
             </motion.div>
 

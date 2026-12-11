@@ -78,7 +78,7 @@
 .paper-note .pl{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--paper-accent)}
 .paper-note p{margin:6px 0 10px;font-size:15.5px;line-height:1.5;font-weight:500}
 .paper-note .act{display:flex;gap:18px}
-.paper-note .act button{font-size:13.5px;font-weight:700;color:var(--paper-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.paper-note .act :is(button,a){display:inline-flex;align-items:center;font-size:13.5px;font-weight:700;color:var(--paper-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;min-width:44px}
 
 /* list rows */
 .row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--line-2);width:100%;text-align:left}
@@ -118,8 +118,8 @@
 
 /* ---------- motion and type, after Emil Kowalski (numbers come from tokens.ts as --ui-* on .app) ---------- */
 /* a press is felt within a frame: 0.97, ease-out, ~120ms. Only transform moves. */
-.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn){transition:transform var(--ui-micro) var(--ui-ease-out)}
-.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn):active{transform:scale(var(--ui-press))}
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn){transition:scale var(--ui-micro) var(--ui-ease-out)}
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn):not([data-press=motion]):active:not(:focus-visible){scale:var(--ui-press)}
 .app .ui-row:active{background:none}
 /* tabs switch with no motion at all: they're used all day */
 .app .tab{transition:none}

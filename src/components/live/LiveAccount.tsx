@@ -1,11 +1,14 @@
 "use client";
 
+import { safeAction } from "@/components/feedback/useSafeTransition";
+import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { useActionState } from "react";
 import { deviceCodeAction, signOutAction, type FormState } from "@/server/actions/auth";
 import { turnOffPush } from "./push-client";
 
 export function DeviceCode() {
-  const [s, act, pending] = useActionState<FormState>(async () => deviceCodeAction(), {});
+  const [s, act, pending] = useActionState<FormState, FormData>(safeAction(async () => deviceCodeAction()), {});
+  const phase = useActionPhase(pending, s);
   return (
     <div className="lv-form">
       {s.code ? (
@@ -15,7 +18,7 @@ export function DeviceCode() {
         </>
       ) : null}
       {s.error && <p className="lv-err">{s.error}</p>}
-      <form action={act}><button className="btn btn-line btn-lg btn-block" disabled={pending}>{s.code ? "Make a new code" : "Get a sign-in code"}</button></form>
+      <form action={act}><SubmitButton className="btn btn-line btn-lg btn-block" phase={phase} haptic="selection" busyLabel="Making a code…" doneLabel="Code ready">{s.code ? "Make a new code" : "Get a sign-in code"}</SubmitButton></form>
     </div>
   );
 }

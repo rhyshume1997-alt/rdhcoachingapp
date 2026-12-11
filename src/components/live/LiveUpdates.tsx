@@ -1,7 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { audienceLabel, fmtBytes, looksLikePdf, MAX_PDF_BYTES, type Audience, type Win } from "@/domain/coaching/broadcasts";
 import { fmtDate } from "@/lib/dates";
@@ -45,8 +47,9 @@ function AudiencePicker({ value, onChange, tiers, clients, withAnnouncementOnly 
 
 export function LiveUpdates({ announcements, files, tiers, clients }: { announcements: SentAnnouncement[]; files: SentFile[]; tiers: Named[]; clients: ClientLite[] }) {
   const router = useRouter();
+  const [ask, confirmNode] = useConfirm();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const tierName = (id: string) => tiers.find((t) => t.id === id)?.name ?? "a tier";
   const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "a client";
 
@@ -102,6 +105,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
 
   return (
     <>
+      {confirmNode}
       <section className="lv-sec">
         <h2 className="d-s">Send an announcement</h2>
         <div className="lv-card lv-narrow">
@@ -148,7 +152,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
             {a.fileId && <p className="t-xs dim" style={{ margin: "0 0 8px" }}>With {files.find((f) => f.id === a.fileId)?.title ?? "a file that's since been removed"}</p>}
             <div className="lv-acts" style={{ justifyContent: "space-between" }}>
               <span className="t-xs dim num">Read by {a.read} of {a.reached}</span>
-              <button className="lv-x" disabled={pending} onClick={() => { if (confirm(`Take down "${a.title}"? It disappears from their app straight away.`)) start(async () => { await takeDownAnnouncementAction(a.id); router.refresh(); }); }}>Take down</button>
+              <button className="lv-x" disabled={pending} onClick={async () => { if (await ask({ title: "Take it down?", body: `"${a.title}" disappears from their app straight away.`, yes: "Take it down", no: "Leave it up" })) start(async () => { await takeDownAnnouncementAction(a.id); router.refresh(); }); }}>Take down</button>
             </div>
           </div>
         ))}
@@ -186,7 +190,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
             </div>
             <div className="lv-acts" style={{ marginTop: 8 }}>
               <a className="lv-x" href={`/api/files/${f.id}`} target="_blank" rel="noopener">Open</a>
-              <button className="lv-x" disabled={pending} onClick={() => { if (confirm(`Remove "${f.title}"? Clients can't open it any more.`)) start(async () => { await removeFileAction(f.id); router.refresh(); }); }}>Remove</button>
+              <button className="lv-x" disabled={pending} onClick={async () => { if (await ask({ title: "Remove this file?", body: `Clients can't open "${f.title}" any more.`, yes: "Remove it", no: "Keep it" })) start(async () => { await removeFileAction(f.id); router.refresh(); }); }}>Remove</button>
             </div>
           </div>
         ))}
@@ -206,7 +210,7 @@ const WIN_KINDS = [
 export function WinBox({ clientId, name, wins }: { clientId: string; name: string; wins: Win[] }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState("pr");
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});

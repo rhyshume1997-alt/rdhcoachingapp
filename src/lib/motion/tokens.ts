@@ -80,6 +80,24 @@ export const ui = {
   panelFrom: 0.95,
 } as const;
 
+/**
+ * Submit feedback (SubmitButton / useSubmitState). A press that worked turns the whole button
+ * --ok green with a tick and a past-tense word for `doneMs`, then it settles back. A press that
+ * failed shakes once sideways (transform only) and the message says what went wrong. Reduced
+ * motion and "Less movement" keep the colour and the tick, and drop the shake and the pop.
+ */
+export const submit = {
+  /** how long "Saved" stays before the button settles back */
+  doneMs: 1100,
+  /** a sheet that closes after a submit waits this long first, so the green is seen (never blocks) */
+  seeMs: 450,
+  /** the tick and colour coming in */
+  in: ui.micro,
+  /** one sideways shake, px, and its length in seconds */
+  shake: [0, -6, 6, -4, 4, 0] as const,
+  shakeS: 0.28,
+} as const;
+
 /** Ready-made tweens: `.in` for entering, `.out` for leaving (about 20% faster). */
 const pair = (d: number, e: readonly number[]) => ({
   in: { duration: d, ease: e } as Transition,
@@ -108,6 +126,7 @@ export const uiCssVars = {
   "--ui-ease": bez(curve.ease),
   "--ui-press": `${ui.press}`,
   "--ui-enter": `${ui.enterScale}`,
+  "--ui-done": `${submit.doneMs}ms`,
 } as Record<string, string>;
 
 const ms = (s: number) => `${Math.round(s * 1000)}ms`;

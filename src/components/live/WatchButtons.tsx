@@ -1,18 +1,34 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { dismissPatternAction, hidePastAction, markContactedAction, snoozeRiskAction } from "@/server/actions/watch";
+import { dismissPatternAction, hidePastAction, markContactedAction, snoozeRiskAction, undismissPatternAction, unhidePastAction, unsnoozeRiskAction } from "@/server/actions/watch";
+
+type Undoable = () => Promise<{ ok: boolean }>;
+/** Runs Rhys's tap, then offers Undo on the toast; Undo goes back through the server and RLS. */
+function useUndoable() {
+  const toast = useToast();
+  const [pending, start] = useSafeTransition();
+  const run = (job: Undoable, undo: Undoable, done: { title: string; body: string }, undone: string) => start(async () => {
+    const r = await job().catch(() => ({ ok: false }));
+    if (!r.ok) { toast({ title: "That didn't go", body: "Try again.", tone: "problem" }); return; }
+    toast({ ...done, action: { label: "Undo", onClick: () => start(async () => {
+      const u = await undo().catch(() => ({ ok: false }));
+      toast(u.ok ? { title: "Undone", body: undone } : { title: "Couldn't undo that", body: "Try again.", tone: "problem" });
+    }) } });
+  });
+  return { pending, run };
+}
 
 /** "Spoke to them": off At risk for 14 days. */
 export function SpokeButton({ clientId, name }: { clientId: string; name: string }) {
   const { emit } = useFeedback();
-  const toast = useToast();
-  const [pending, start] = useTransition();
+  const { pending, run } = useUndoable();
   return (
     <button type="button" className="btn btn-line btn-sm" disabled={pending} aria-label={`Spoke to ${name}`}
-      onClick={() => { emit("selection"); start(async () => { const r = await snoozeRiskAction(clientId); if (r.ok) toast({ title: "Noted", body: `${name}'s off At risk for 2 weeks.` }); }); }}>
+      onClick={() => { emit("selection"); run(() => snoozeRiskAction(clientId), () => unsnoozeRiskAction(clientId), { title: "Noted", body: `${name}'s off At risk for 2 weeks.` }, `${name} can show on At risk again.`); }}>
       Spoke to them
     </button>
   );
@@ -21,10 +37,10 @@ export function SpokeButton({ clientId, name }: { clientId: string; name: string
 /** "Got it": hides one pattern for this client for 21 days. */
 export function GotItButton({ clientId, patternKey, label }: { clientId: string; patternKey: string; label: string }) {
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const { pending, run } = useUndoable();
   return (
     <button type="button" className="btn btn-ghost btn-sm" disabled={pending} aria-label={`Got it: ${label}`}
-      onClick={() => { emit("selection"); start(async () => { await dismissPatternAction(clientId, patternKey); }); }}>
+      onClick={() => { emit("selection"); run(() => dismissPatternAction(clientId, patternKey), () => undismissPatternAction(clientId, patternKey), { title: "Got it", body: "Hidden for 3 weeks." }, "It can show again."); }}>
       Got it
     </button>
   );
@@ -34,7 +50,8 @@ export function GotItButton({ clientId, patternKey, label }: { clientId: string;
 export function PastActions({ clientId, name }: { clientId: string; name: string }) {
   const { emit } = useFeedback();
   const toast = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
+  const undoable = useUndoable();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +79,8 @@ export function PastActions({ clientId, name }: { clientId: string; name: string
   return (
     <>
       <button type="button" className="btn btn-line btn-sm" onClick={() => { emit("selection"); setOpen(true); }}>Mark as contacted</button>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={pending}
-        onClick={() => { emit("selection"); start(async () => { const r = await hidePastAction(clientId); if (r.ok) toast({ title: "Not now", body: `${name}'s hidden for 60 days.` }); }); }}>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={pending || undoable.pending}
+        onClick={() => { emit("selection"); undoable.run(() => hidePastAction(clientId), () => unhidePastAction(clientId), { title: "Not now", body: `${name}'s hidden for 60 days.` }, `${name}'s back on Past clients.`); }}>
         Not now
       </button>
     </>

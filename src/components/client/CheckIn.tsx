@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -171,11 +173,13 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
   const missing = c ? missingRequired(c, REQUIRED) : REQUIRED;
   const answered = c ? questions.filter((q) => c.answers[q.id] != null && c.answers[q.id] !== "").length : 0;
 
+  const sub = useSubmitState();
   const send = async () => {
-    if (!db || !c) return;
+    if (!db || !c || sub.busy) return;
     if (missing.length) {
       setShowMissing(true);
       emit("warning");
+      sub.show(false);
       document.getElementById(`q-${missing[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -183,14 +187,18 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
     const levels = points != null && levelOf(points + POINTS.checkin).level > levelOf(points).level;
     emit(levels ? "levelUp" : "success");
     if (points != null) setGain("sent");
-    await flush();
+    setError(null);
     try {
-      const done = await submitCheckin(db, c.id, REQUIRED);
+      const done = await sub.run(async () => { await flush(); return submitCheckin(db, c.id, REQUIRED); });
+      if (!done) return;
       latest.current = done;
-      setC(done);
-      window.scrollTo({ top: 0 });
-      // sent: a small burst and a thumbs-up. The tap already gave the haptic.
-      celebrate({ level: 4, moment: "checkIn", eyebrow: "Check-in sent", title: "Sent to Rhys", quiet: true, haptic: false });
+      // the button goes green for a moment, then the sent screen
+      window.setTimeout(() => {
+        setC(done);
+        window.scrollTo({ top: 0 });
+        // sent: a small burst and a thumbs-up. The tap already gave the haptic.
+        celebrate({ level: 4, moment: "checkIn", eyebrow: "Check-in sent", title: "Sent to Rhys", quiet: true, haptic: false });
+      }, submitTok.seeMs);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send");
     }
@@ -252,7 +260,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       {proto}
       <div className="ci">
         <header className="ci-top">
-          <Link href={todayHref} className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
@@ -330,9 +338,9 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
         <div className="t-xs muted" style={{ flex: 1 }}>
           {missing.length ? <>{missing.length} required left</> : <>Ready to send</>}
         </div>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} style={{ minWidth: 180 }}>
+        <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
           Send to Rhys <I.arrow />
-        </Pressable>
+        </SubmitButton>
       </div>
     </ClientShell>
   );

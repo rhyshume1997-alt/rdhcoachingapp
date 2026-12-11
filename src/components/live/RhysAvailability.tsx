@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { fmtDate } from "@/lib/dates";
 import { addTimeOffAction, newCalendarFeedAction, removeTimeOffAction, stopCalendarFeedAction } from "@/server/actions/calendar";
@@ -16,7 +17,7 @@ import "./availability.css";
 export function TimeOffBox({ items, today }: { items: TimeOff[]; today: string }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [from, setFrom] = useState(today);
   const [until, setUntil] = useState("");
   const [part, setPart] = useState(false);
@@ -74,7 +75,7 @@ export function TimeOffBox({ items, today }: { items: TimeOff[]; today: string }
 export function CalendarFeedBox({ madeAt }: { madeAt: string | null }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [sure, setSure] = useState(false);

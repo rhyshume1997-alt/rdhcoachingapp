@@ -54,7 +54,7 @@ export async function myCardio(who: Me): Promise<MyCardio> {
 /** Cardio, or anything else off plan (a class, sport, a gym session). Effort is optional: the words or a 1-10. */
 export interface CardioInput { date: string; kind: string; minutes: number; distanceKm?: number | null; effort?: string | null; rpe?: number | null; label?: string | null; note?: string | null }
 
-export async function logCardio(who: Me, input: CardioInput): Promise<Result> {
+export async function logCardio(who: Me, input: CardioInput): Promise<Result & { id?: string }> {
   const today = londonDate();
   const minutes = Math.round(Number(input.minutes));
   const distanceKm = input.distanceKm == null || input.distanceKm === ("" as unknown) ? undefined : Math.round(Number(input.distanceKm) * 100) / 100;
@@ -69,10 +69,12 @@ export async function logCardio(who: Me, input: CardioInput): Promise<Result> {
   const probs = cardioProblems({ minutes, distanceKm, date }, today);
   if (probs.length) return { ok: false, error: probs[0]! };
   const note = String(input.note ?? "").trim().slice(0, 120) || null;
+  const id = uuid();
   await asUser(who, (c) => c.query(
     "insert into cardio_entry (id, client_id, day, kind, minutes, distance_km, effort, rpe, label, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-    [uuid(), who.clientId, date, input.kind, minutes, distanceKm ?? null, input.effort ?? null, rpe, label, note]));
-  return { ok: true };
+    [id, who.clientId, date, input.kind, minutes, distanceKm ?? null, input.effort ?? null, rpe, label, note]));
+  // the id lets the client's Undo take this one entry off again (removeCardio, same RLS)
+  return { ok: true, id };
 }
 
 export async function removeCardio(who: Me, id: string): Promise<Result> {

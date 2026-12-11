@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { ClientShell } from "@/components/client/ClientShell";
 import { IntakeForm, IntakeSent } from "@/components/live/IntakeForm";
 import { requireClient } from "@/server/auth";
@@ -13,6 +14,7 @@ export default async function Page() {
   if (q.form && q.status === "done") return <IntakeSent form={q.form} answers={q.answers} submittedAt={q.submittedAt} />;
   return (
     <ClientShell active="today" hideTabs live>
+      <BackLink href="/app" label="Today" />
       <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>Rhys&apos;s questions</h1></header>
       <section className="section">
         <p className="lv-empty">Nothing to answer right now.</p>

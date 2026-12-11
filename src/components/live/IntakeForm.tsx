@@ -1,7 +1,10 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { I } from "@/components/client/icons";
@@ -26,7 +29,8 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
   const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>(initial);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showMissing, setShowMissing] = useState(false);
-  const [sending, setSending] = useState(false);
+  const sub = useSubmitState();
+  const sending = sub.busy;
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,11 +68,12 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
     }
     emit("success"); // inside the tap, before awaits
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    setSending(true);
     setError(null);
-    const r = await saveMyIntakeAction(latest.current, true);
-    setSending(false);
+    const r = await sub.run(() => saveMyIntakeAction(latest.current, true).catch(() => ({ ok: false as const, error: "That didn't go. Your answers are still here; try again." })));
+    if (!r) return;
     if (!r.ok) { setError(r.error); return; }
+    // the green "Sent" shows for a moment before the thank-you screen
+    await new Promise((res) => window.setTimeout(res, submitTok.seeMs));
     setSent(true);
     window.scrollTo({ top: 0 });
     toast({ title: "Sent to Rhys", body: "Rhys reads these before your first check-in." });
@@ -93,7 +98,7 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
     <ClientShell active="today" hideTabs live>
       <div className="ci">
         <header className="ci-top">
-          <Link href="/app" className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href="/app" className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">{saved === "saving" ? "Saving…" : saved === "error" ? "Couldn't save. Check your signal." : saved === "saved" ? "Saved. Come back to it any time." : sentBefore ? "Rhys has asked again. Your last answers are filled in." : "Saves as you go"}</div>
@@ -115,9 +120,9 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
       </div>
       <div className="ci-go">
         <div className="t-xs muted" style={{ flex: 1 }}>{missing.length ? <>{missing.length} required left</> : <>Ready to send</>}</div>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} disabled={sending} style={{ minWidth: 180 }}>
-          {sending ? "Sending…" : <>Send to Rhys <I.arrow /></>}
-        </Pressable>
+        <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
+          Send to Rhys <I.arrow />
+        </SubmitButton>
       </div>
     </ClientShell>
   );
@@ -129,6 +134,7 @@ export function IntakeSent({ form, answers, submittedAt }: { form: IntakeBody; a
     <ClientShell active="today" hideTabs live>
       {/* Sending revalidates the page, so this can replace the form's own "Sent to Rhys" screen
           straight away: same heading either way, with the form's name above it */}
+      <BackLink href="/app" label="Today" />
       <header className="app-top"><div><div className="label">{form.title}</div><h1 className="d-l" style={{ margin: "4px 0 0" }}>Sent to Rhys</h1></div></header>
       <section className="section">
         <p className="lv-empty" style={{ paddingBottom: 0 }}>Sent to Rhys{submittedAt ? ` on ${new Date(submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" })}` : ""}. If Rhys wants anything updated, it&apos;ll show on Today.</p>

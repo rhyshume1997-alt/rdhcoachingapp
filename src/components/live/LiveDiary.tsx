@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { CoachBookingsView } from "@/components/coach/CoachBookingsView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addDays, weekdayOf, type SessionType } from "@/domain/coaching/booking";
@@ -18,7 +19,7 @@ const blank = (): SessionType => ({ id: `new_${Date.now().toString(36)}`, name: 
 export function LiveDiary({ diary, week, timeOff, feedMadeAt }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [types, setTypes] = useState(diary.setup.types);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
@@ -36,10 +37,12 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt }: { diary: Diary; 
         onToggleBlock={(d, from, to) => run(() => toggleBlockAction(d, from, to))}
         onToggleDay={(d) => run(() => toggleBlockAction(d, null, null))}
         onPatchType={(id, p) => { setTypes((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t))); setDirty(true); setMsg({}); }}
-        onSaveHours={(weekday, hs) => run(async () => {
-          const r = await saveHoursAction(weekday, hs.map((h) => ({ from: h.from, to: h.to })));
-          if (!r.ok) setMsg({ error: r.error });
-        })}
+        onSaveHours={(weekday, hs) => new Promise<void>((done) => run(async () => {
+          try {
+            const r = await saveHoursAction(weekday, hs.map((h) => ({ from: h.from, to: h.to })));
+            if (!r.ok) setMsg({ error: r.error });
+          } finally { done(); }
+        }))}
         onCancelBooking={(id, label) => { emit("selection"); setOpen({ id, label }); }}
         settingsExtra={<><TimeOffBox items={timeOff} today={diary.now.date} /><CalendarFeedBox madeAt={feedMadeAt} /></>}
         typesFooter={

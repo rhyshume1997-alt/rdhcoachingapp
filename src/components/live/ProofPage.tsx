@@ -1,13 +1,14 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition, type ComponentProps } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { useToast } from "@/components/feedback/Toast";
+import { useToast, type ToastMsg } from "@/components/feedback/Toast";
 import { duration, ease } from "@/lib/motion/tokens";
 import { fmtDay, STATUS_LABEL, type ProofStatus } from "@/domain/engagement/proof";
-import { askAction, dismissAction, reviewLinkAction } from "@/server/actions/proof";
+import { askAction, dismissAction, undismissAction, reviewLinkAction } from "@/server/actions/proof";
 import { hideTeamWinAction, liftingLabLinkAction, postTeamWinAction } from "@/server/actions/team";
 import type { AskView, ProofBoard } from "@/server/live/proof";
 import type { CoachTeamItem } from "@/server/live/team";
@@ -25,7 +26,7 @@ const PRESS = 0.97;
 function Btn(p: ComponentProps<typeof motion.button>) {
   const reduce = useReducedMotion();
   const { emit } = useFeedback();
-  return <motion.button {...p} whileTap={reduce || p.disabled ? undefined : { scale: PRESS }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
+  return <motion.button {...p} data-press="motion" whileTap={reduce || p.disabled ? undefined : { scale: PRESS }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
 }
 
 const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
@@ -42,8 +43,8 @@ function useAct() {
   const toast = useToast();
   const { emit } = useFeedback();
   const router = useRouter();
-  const [pending, start] = useTransition();
-  const run = (job: () => Promise<{ ok: boolean; error?: string }>, done: { title: string; body?: string }) => start(async () => {
+  const [pending, start] = useSafeTransition();
+  const run = (job: () => Promise<{ ok: boolean; error?: string }>, done: ToastMsg) => start(async () => {
     const r = await job();
     if (!r.ok) { emit("warning"); toast({ title: "That didn't go", body: "error" in r ? r.error : undefined }); return; }
     emit("success");
@@ -77,7 +78,7 @@ function Suggestions({ board }: { board: ProofBoard }) {
             <div><div className="t">{s.text}</div><div className="s">{s.why} · {day(s.milestone.date)}</div></div>
             <div className="pf-acts">
               <Btn type="button" className="btn btn-accent pf-btn" disabled={pending} onClick={() => run(() => askAction(s.clientId, s.ask, s.key), { title: "Asked", body: `${first(s.name)} will see it in the app.` })}>Ask</Btn>
-              <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => run(() => dismissAction(s.key), { title: "Hidden", body: "It won't come back for this one." })}>Not now</Btn>
+              <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => run(() => dismissAction(s.key), { title: "Hidden", body: "It won't come back for this one.", action: { label: "Undo", onClick: () => run(() => undismissAction(s.key), { title: "Back in the list" }) } })}>Not now</Btn>
             </div>
           </motion.div>
         ))}

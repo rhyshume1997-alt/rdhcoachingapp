@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -46,6 +47,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   const swapsToday = Object.keys(mySwaps).filter((k) => k.startsWith(`${dayType}:`)).length;
   const setSwap = async (key: string, item: MealItem | null) => { const err = await onSwap(key, item); setError(err); };
 
+  useDismiss(!!swapping, () => setSwapping(null));
   return (
     <ClientShell active="food" live={live}>
       {protoBar}
@@ -137,8 +139,9 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
           return (
             <>
               <motion.div className="scrim" key="fscrim" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.sheet.in }} exit={{ opacity: 0, transition: tween.sheet.out }} onClick={() => setSwapping(null)} />
-              <motion.div className="sheet" key="fsheet" role="dialog" aria-label={`Swap ${from.name}`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}>
+              <motion.div className="sheet" key="fsheet" role="dialog" aria-modal="true" aria-label={`Swap ${from.name}`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}>
                 <div className="grab" />
+                <CloseX onClose={() => setSwapping(null)} />
                 <div className="info">
                   <div className="label">Swap {swapping.item.grams}g {from.name.toLowerCase()}</div>
                   <p className="t-s muted" style={{ margin: "6px 0 0" }}>Amounts are worked out so the {from.group === "veg" ? "portion" : "main macro"} stays the same. What else changes is shown.</p>

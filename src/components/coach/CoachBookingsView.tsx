@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import "./coach.css";
 import "./setup.css";
 import "./updates.css";
@@ -37,7 +37,8 @@ export interface CoachBookingsViewProps {
   onToggleBlock: (date: string, from: string, to: string) => void;
   onToggleDay: (date: string) => void;
   onPatchType: (id: string, patch: Partial<SessionType>) => void;
-  onSaveHours: (weekday: number, hours: Hours[]) => void;
+  /** may return a promise: the typed hours stay on screen, marked Saving…, until it settles */
+  onSaveHours: (weekday: number, hours: Hours[]) => void | Promise<unknown>;
   /** Rhys cancels someone's booking (live) */
   onCancelBooking?: (id: string, label: string) => void;
   /** under the session types, e.g. Add and Save (live) */
@@ -111,7 +112,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                           aria-label={`${fmt(d, { weekday: "long", day: "numeric" })} ${t}: ${x.state === "blocked" ? "greyed out, click to open" : "free, click to grey out"}`}
                           onClick={() => { emit("selection"); onToggleBlock(d, x.start, x.end); }}
                         >
-                          {x.state === "blocked" ? "Greyed out" : "Free"}
+                          {x.state === "blocked" ? <><span className="bkc-long">Greyed out</span><span className="bkc-short">Off</span></> : "Free"}
                         </button>
                       );
                     })}
@@ -160,8 +161,30 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
   );
 }
 
-function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number, hs: Hours[]) => void }) {
+function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number, hs: Hours[]) => void | Promise<unknown> }) {
+  // what Rhys typed stays on screen while it saves, and until the saved hours come back the same;
+  // it never flicks back to the old hours in between
   const [draft, setDraft] = useState<Record<number, string>>({});
+  const [saving, setSaving] = useState<Record<number, boolean>>({});
+  const drop = (wd: number) => setDraft((d) => { const { [wd]: _, ...rest } = d; return rest; });
+  useEffect(() => {
+    setDraft((d) => {
+      let changed = false;
+      const next = { ...d };
+      for (const [k, v] of Object.entries(d)) {
+        const wd = Number(k), parsed = parseHours(v, wd);
+        if (!saving[wd] && parsed && hoursText(parsed, wd) === hoursText(hours, wd)) { delete next[wd]; changed = true; }
+      }
+      return changed ? next : d;
+    });
+  }, [hours, saving]);
+  const save = (wd: number, parsed: Hours[]) => {
+    setSaving((x) => ({ ...x, [wd]: true }));
+    Promise.resolve(onSave(wd, parsed)).catch(() => undefined).finally(() => {
+      setSaving((x) => ({ ...x, [wd]: false }));
+      // a demo save (no promise) has already changed the hours: nothing to wait for
+    });
+  };
   return (
     <section className="au-box" aria-label="Your hours">
       <div className="label">Your hours</div>
@@ -173,8 +196,9 @@ function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number,
         return (
           <label key={n} className="bkc-hours">
             <span>{n}</span>
-            <input value={v} aria-label={`${n} hours`} onChange={(e) => setDraft((d) => ({ ...d, [wd]: e.target.value }))} onBlur={() => { if (parsed && draft[wd] !== undefined) { onSave(wd, parsed); setDraft((d) => { const { [wd]: _, ...rest } = d; return rest; }); } }} />
+            <input value={v} aria-label={`${n} hours`} onChange={(e) => setDraft((d) => ({ ...d, [wd]: e.target.value }))} onBlur={() => { if (parsed && draft[wd] !== undefined) { if (hoursText(parsed, wd) === hoursText(hours, wd)) drop(wd); else save(wd, parsed); } }} />
             {!parsed && <em className="co-bad">Use HH:MM-HH:MM</em>}
+            {parsed && saving[wd] && <em className="t-xs dim" role="status">Saving…</em>}
           </label>
         );
       })}

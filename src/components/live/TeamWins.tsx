@@ -1,14 +1,16 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { BackLink } from "@/components/ui/BackLink";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { I } from "@/components/client/icons";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { useToast } from "@/components/feedback/Toast";
+import { useToast, type ToastMsg } from "@/components/feedback/Toast";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { duration, ease } from "@/lib/motion/tokens";
 import { addTeamWinAction, changeTeamWinAction } from "@/server/actions/team";
@@ -26,7 +28,7 @@ import "./proof.css";
 function Btn(p: ComponentProps<typeof motion.button>) {
   const reduce = useReducedMotion();
   const { emit } = useFeedback();
-  return <motion.button {...p} whileTap={reduce || p.disabled ? undefined : { scale: 0.97 }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
+  return <motion.button {...p} data-press="motion" whileTap={reduce || p.disabled ? undefined : { scale: 0.97 }} transition={{ duration: duration.fast, ease: ease.out }} onPointerDown={(e) => { emit("selection"); p.onPointerDown?.(e); }} />;
 }
 
 /** On Today: a quiet link in. */
@@ -53,7 +55,7 @@ function OwnWin({ w }: { w: MyWin }) {
   const toast = useToast();
   const { emit } = useFeedback();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [numbers, setNumbers] = useState(w.team?.numbers ?? false);
   const [sharing, setSharing] = useState(false);
   const [img, setImg] = useState<{ blob: Blob; url: string } | null>(null);
@@ -67,12 +69,18 @@ function OwnWin({ w }: { w: MyWin }) {
     }).catch(() => {});
     return () => { gone = true; if (url) URL.revokeObjectURL(url); setImg(null); };
   }, [sharing, w.story]);
-  const act = (job: () => Promise<{ ok: boolean; error?: string }>, done: { title: string; body?: string }) => start(async () => {
-    const r = await job();
-    if (!r.ok) { emit("warning"); toast({ title: "That didn't go", body: "error" in r ? r.error : undefined }); return; }
-    emit("success");
+  // the buzz happens in the tap (Btn); this only reports back
+  const act = (job: () => Promise<{ ok: boolean; error?: string }>, done: ToastMsg) => start(async () => {
+    const r = await job().catch(() => ({ ok: false as const, error: "Check your signal and try again." }));
+    if (!r.ok) { toast({ title: "That didn't go", body: "error" in r ? r.error : undefined, tone: "problem" }); return; }
     toast(done);
     router.refresh();
+  });
+  const teamId = w.team?.id;
+  // taking it off can be undone: it goes back on through the same action and checks
+  const takeOff = () => teamId && act(() => changeTeamWinAction(teamId, { on: false }), {
+    title: "Taken off", body: "It's gone from Team wins.",
+    action: { label: "Undo", onClick: () => act(() => changeTeamWinAction(teamId, { on: true }), { title: "Back in Team wins" }) },
   });
   const on = Boolean(w.team?.on);
   return (
@@ -85,7 +93,7 @@ function OwnWin({ w }: { w: MyWin }) {
         {on ? (
           <>
             <span className="pf-chip yes">In Team wins</span>
-            <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => act(() => changeTeamWinAction(w.team!.id, { on: false }), { title: "Taken off", body: "It's gone from Team wins." })}>Take it off</Btn>
+            <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={takeOff}>Take it off</Btn>
           </>
         ) : w.canAdd ? (
           <Btn type="button" className="btn btn-line pf-btn" disabled={pending} onClick={() => act(() => addTeamWinAction(w.key, numbers), { title: "Added to Team wins", body: numbers ? "With the numbers. No name." : "No name, no numbers." })}>Add to Team wins</Btn>
@@ -126,6 +134,7 @@ export function TeamWins({ feed, wins, liftingLab }: { feed: TeamItem[]; wins: M
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
+        <BackLink href="/app" label="Today" />
         <div className="label accent">Team</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Team wins</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>What other people Rhys coaches have hit in the last two weeks. No names. Only what they chose to put here.</p>

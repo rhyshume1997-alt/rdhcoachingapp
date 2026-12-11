@@ -1,5 +1,8 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -265,6 +268,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const { plans, planById, order: ORDER } = ctx;
   const byId = useMemo(() => Object.fromEntries(sets.map((s) => [s.id, s])), [sets]);
   const nextId = ORDER.find((id) => byId[id] && !byId[id]!.completedAt) ?? null;
+  // sets a tap has logged that aren't saved on the phone yet: quick taps on Log each take the
+  // next set, never the same one twice, and an earlier save landing can't un-tick a later one
+  const claimed = useRef(new Set<string>());
+  const nextUnclaimed = () => ORDER.find((id) => byId[id] && !byId[id]!.completedAt && !claimed.current.has(id)) ?? null;
   const working = sets.filter((s) => s.type !== "warmup");
   const workingDone = working.filter((s) => s.completedAt).length;
   const elapsed = session ? Math.floor((now - new Date(session.startedAt).getTime()) / 1000) : 0;
@@ -276,10 +283,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
   };
 
-  const logSet = async (id: string) => {
-    if (!db || !session) return;
+  const logSet = async (id: string | null) => {
+    if (!db || !session || !id) return;
     const s = byId[id];
-    if (!s || s.completedAt) return;
+    if (!s || s.completedAt || claimed.current.has(id)) return;
     const v = valuesOf(s, sets, ctx);
     if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load", buf: "" }); return; }
     const done: LoggedSet = { ...s, loadKg: v.loadKg, reps: v.reps, completedAt: new Date().toISOString() };
@@ -298,13 +305,18 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       rec = headlineRecord(detectRecords(asDone(done), ref, bests));
     }
     emit(rec ? "record" : "setComplete"); // synchronous inside the tap, before any await
-    setSession(optimistic);
+    claimed.current.add(id);
+    // on top of whatever's newest, so a second quick tap doesn't undo the first on screen
+    setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? done : x)) } : optimistic));
     setKp(null);
     try {
       const saved = await completeSet(db, session.id, id, { loadKg: v.loadKg, reps: v.reps });
-      setSession(saved);
+      claimed.current.delete(id);
+      // keep any set another quick tap ticked that's still saving
+      setSession((cur) => (cur ? { ...saved, sets: saved.sets.map((x) => (claimed.current.has(x.id) ? (cur.sets.find((y) => y.id === x.id) ?? x) : x)) } : saved));
     } catch (e) {
-      setSession(prev);
+      claimed.current.delete(id);
+      setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? s : x)) } : prev));
       emit("warning");
       showToast(`Couldn't save that set: ${e instanceof Error ? e.message : "unknown error"}`);
       return;
@@ -426,8 +438,11 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     setSession(saved);
   };
 
+  const fin = useSubmitState();
+  // once it's finished, more taps (while the green shows, before the finish screen) do nothing
+  const finished = useRef(false);
   const finish = async () => {
-    if (!db || !session) return;
+    if (!db || !session || fin.busy || finished.current) return;
     if (!confirmFinish && workingDone < working.length) {
       setConfirmFinish(true);
       emit("selection");
@@ -435,8 +450,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       return;
     }
     emit("success");
-    await finishSession(db, session.id);
-    router.push(d.paths.complete(session.id));
+    const r = await fin.run(async () => {
+      try { await finishSession(db, session.id); }
+      catch (e) {
+        // finished already (another tap, another tab): that's the outcome wanted, not an error
+        if (!/already finished/i.test(String((e as Error)?.message ?? e))) throw e;
+      }
+      finished.current = true;
+      return { ok: true };
+    });
+    // green for a moment, then the finish screen
+    if (r) window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
   };
 
   const reset = async () => {
@@ -453,11 +477,22 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const proto = (
     <>
       {d.demo && <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout/complete", label: "Completion (demo data) →" }, { href: "/client/check-in", label: "Check-in →" }, { href: "/coach", label: "Coach workspace →" }]} />}
-      <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
+      {d.demo && <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
         Reset demo workout
-      </button>
+      </button>}
     </>
   );
+
+  // Escape closes whichever sheet is open (the keypad keeps what was typed, like a tap outside)
+  const openSheet = kp ? "kp" : info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
+  useDismiss(!!openSheet, () => {
+    if (kp) { void commitField(kp.setId, kp.field, kp.buf); setKp(null); }
+    else if (info) setInfo(null);
+    else if (calcFor) setCalcFor(null);
+    else if (noteFor) setNoteFor(null);
+    else if (planSheet) setPlanSheet(false);
+    else if (swapFor) setSwapFor(null);
+  });
 
   if (setup) {
     return (
@@ -473,6 +508,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           onStart={startWith}
           onCancel={setup === "replan" ? () => setSetup(null) : () => router.push(d.paths.today)}
           startLabel={setup === "replan" ? "Use this version" : "Start workout"}
+          back={setup === "replan" ? undefined : { href: d.paths.today, label: "Today" }}
         />
       </ClientShell>
     );
@@ -487,7 +523,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="wk">
         <header className="wk-top">
           <div className="wk-top-row">
-            <Pressable className="icon-btn" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
+            <Pressable className="icon-btn" data-back="" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
               <I.close />
             </Pressable>
             <div className="wk-title">
@@ -501,9 +537,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 ) : null}
               </div>
             </div>
-            <Pressable className="wk-finish" onClick={finish} style={confirmFinish ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} feedback={null}>
+            <SubmitButton type="button" phase={fin.phase} className="wk-finish" haptic={null} onClick={() => void finish()} style={confirmFinish && fin.phase === "idle" ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} busyLabel="Finishing…" doneLabel="Finished">
               {confirmFinish ? `Finish? ${working.length - workingDone} left` : "Finish"}
-            </Pressable>
+            </SubmitButton>
           </div>
           <div className="wk-prog">
             <ProgressBar value={workingDone} max={working.length || 1} height={3} label="Working sets completed" />
@@ -528,7 +564,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="dock">
         <AnimatePresence>
           {toast && (
-            <motion.div key={toast.key} className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
+            <motion.div key={toast.key} className="wk-toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
               {toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>
@@ -566,17 +602,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               </div>
             </div>
             {nextVals.needsLoad ? (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)}>Add weight</Pressable>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())}>Add weight</Pressable>
             ) : (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
                 <DrawnCheck done size={20} stroke={3} /> Log set
               </Pressable>
             )}
           </div>
         ) : (
-          <Pressable className="btn btn-accent btn-lg btn-block" onClick={finish} feedback={null}>
+          <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
             Finish session <I.arrow />
-          </Pressable>
+          </SubmitButton>
         )}
       </div>
 
@@ -783,6 +819,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
           <div className="grab" />
+          <CloseX onClose={onClose} />
           <div className="info">{children}</div>
         </motion.div>
       </>
@@ -892,6 +929,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) setInfo(null); }}>
           <div className="grab" />
+          <CloseX onClose={() => setInfo(null)} />
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
@@ -1046,7 +1084,7 @@ function loadingNote(ref: LibraryExercise) {
 
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
     </motion.button>
   );

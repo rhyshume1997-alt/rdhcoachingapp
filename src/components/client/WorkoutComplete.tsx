@@ -1,5 +1,8 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
+import { useToast } from "@/components/feedback/Toast";
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
@@ -108,6 +111,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     <ClientShell active="train" hideTabs>
       <ProtoBar items={[{ href: "/client?state=done", label: "← Today (done state)" }, { href: "/client/workout", label: "Active workout" }, { href: "/coach", label: "Coach workspace →" }]} />
       <div className="cp" onPointerDown={() => setSkip(true)}>
+        <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
@@ -228,20 +232,28 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
     volumeKg: inc.volume ? data.volumeKg : undefined, comparison: inc.volume ? data.comparison : undefined,
     prs: inc.prs ? data.prs : undefined, lines: inc.lines ? data.lines : undefined,
   };
+  useDismiss(true, onClose);
+  const toast = useToast();
   const save = async () => {
     setBusy(true);
     emit("confirm");
-    const blob = await renderShareCard(filtered);
-    const file = new File([blob], "rdh-session.png", { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); }
-    setBusy(false);
+    try {
+      const blob = await renderShareCard(filtered);
+      const file = new File([blob], "rdh-session.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); }
+    } catch {
+      toast({ title: "Couldn't make the image", body: "Try again in a moment.", tone: "problem" });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <>
       <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} style={{ position: "fixed", inset: 0, background: "var(--scrim)", zIndex: 60 }} />
-      <motion.div className="share-sheet" role="dialog" aria-label="Share session" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
+      <motion.div className="share-sheet" role="dialog" aria-modal="true" aria-label="Share session" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
         <div className="grab" />
+        <CloseX onClose={onClose} />
         <div className="share-prev">
           <div className="rc">
             <div className="rc-k">RDH Coaching · Training receipt</div>

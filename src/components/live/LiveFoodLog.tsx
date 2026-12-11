@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { FoodBars } from "@/components/client/FoodBars";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { tween } from "@/lib/motion/tokens";
+import { submit, tween } from "@/lib/motion/tokens";
 import { bar, canSwitchDay, eatenFrom, entryProblems, kcalOf, targetKcal, type DayType, type FoodEntry, type Targets } from "@/domain/nutrition/food-left";
 import { addFoodAction, removeFoodAction } from "@/server/actions/client";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import "@/components/client/workout.css";
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
+/** An id made on the phone, so a send that's retried after a lost reply is still one entry (the server dedupes on it) */
+const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
 const intOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
 const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.proteinG ? `${e.proteinG}g P` : null, e.carbsG ? `${e.carbsG}g C` : null, e.fatG ? `${e.fatG}g F` : null].filter(Boolean).join(" · ") || "–");
 
@@ -23,10 +27,18 @@ const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.pr
 export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested }: { today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType }) {
   const { emit } = useFeedback();
   const toast = useToast();
-  const [entries, setEntries] = useState(initial);
-  // undos still on their way to the server: a refresh that lands first mustn't bring them back
+  // What the server last said, plus what this phone has done since and the server hasn't shown yet.
+  // Adds and undos are kept by id until a refresh includes them, so a refresh that was already on
+  // its way (from an earlier add) can never wipe a later one off the bars.
+  const added = useRef(new Map<string, FoodEntry>());
   const removing = useRef(new Set<string>());
-  useEffect(() => setEntries(initial.filter((e) => !removing.current.has(e.id))), [initial]);
+  const [tick, bump] = useState(0);
+  const entries = useMemo(() => {
+    for (const e of initial) added.current.delete(e.id);
+    const all = [...initial, ...added.current.values()].filter((e) => !removing.current.has(e.id));
+    return all.sort((a, b) => a.at.localeCompare(b.at));
+  }, [initial, tick]);
+  const refresh = () => bump((n) => n + 1);
   const [day, setDay] = useState<DayType>(suggested);
   const key = `rdh:daytype:${today}`;
   useEffect(() => {
@@ -38,24 +50,35 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
 
   const target = targets[day];
   const eaten = eatenFrom(entries);
+  const left = (list: FoodEntry[]) => bar("kcal", targetKcal(target), eatenFrom(list).kcal).text;
 
-  const remove = async (e: FoodEntry) => {
+  const putBack = async (e: FoodEntry) => {
+    const r = await addFoodAction({ id: newId(), kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null }).catch(() => null);
+    if (r?.ok) { added.current.set(r.entry.id, r.entry); refresh(); }
+    else toast({ title: "Couldn't put that back", body: r && !r.ok ? r.error : "Try again in a moment.", tone: "problem" });
+  };
+
+  const remove = async (e: FoodEntry, withToast: boolean) => {
     removing.current.add(e.id);
-    setEntries((xs) => xs.filter((x) => x.id !== e.id));
+    refresh();
+    if (withToast) {
+      const after = entries.filter((x) => x.id !== e.id);
+      toast({ title: "Taken off", body: `${fmt(e.kcal)} kcal. ${left(after)}.`, action: { label: "Undo", onClick: () => { emit("confirm"); void putBack(e); } } });
+    }
     const r = await removeFoodAction(e.id).catch(() => ({ ok: false, error: undefined as string | undefined }));
-    removing.current.delete(e.id);
     if (!r.ok) {
-      setEntries((xs) => (xs.some((x) => x.id === e.id) ? xs : [...xs, e].sort((a, b) => a.at.localeCompare(b.at))));
-      toast({ title: "Couldn't undo that", body: r.error ?? "Try again in a moment." });
+      removing.current.delete(e.id);
+      refresh();
+      toast({ title: "Couldn't take that off", body: r.error ?? "Try again in a moment.", tone: "problem" });
+    } else {
+      added.current.delete(e.id);
     }
   };
-  const undo = (e: FoodEntry) => { emit("confirm"); void remove(e); };
 
-  const added = (e: FoodEntry) => {
-    const next = [...entries, e];
-    setEntries(next);
-    const k = bar("kcal", targetKcal(target), eatenFrom(next).kcal);
-    toast({ title: "Added", body: `${fmt(e.kcal)} kcal. ${k.text}.`, action: { label: "Undo", onClick: () => undo(e) } });
+  const onAdded = (e: FoodEntry) => {
+    added.current.set(e.id, e);
+    refresh();
+    toast({ title: "Added", body: `${fmt(e.kcal)} kcal. ${left([...entries, e])}.`, action: { label: "Undo", onClick: () => { emit("confirm"); void remove(e, false); } } });
   };
 
   return (
@@ -81,14 +104,14 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
                 <span className="t">{e.at || "–"}</span>
                 <span className="m">{e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
                 <span className="k">{fmt(e.kcal)} kcal</span>
-                <button type="button" className="fl-undo" onClick={() => undo(e)} aria-label={`Undo ${fmt(e.kcal)} kcal${e.at ? ` from ${e.at}` : ""}`}>Undo</button>
+                <button type="button" className="fl-undo" onClick={() => { emit("confirm"); void remove(e, true); }} aria-label={`Undo ${fmt(e.kcal)} kcal${e.at ? ` from ${e.at}` : ""}`}>Undo</button>
               </li>
             ))}
           </ul>
         </>
       )}
 
-      <AddSheet open={open} onClose={() => setOpen(false)} onAdded={(e) => { added(e); setOpen(false); }} />
+      <AddSheet open={open} onClose={() => setOpen(false)} onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }} />
     </>
   );
 }
@@ -98,20 +121,28 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
   const [mode, setMode] = useState<"macros" | "kcal">("macros");
   const [p, setP] = useState(""), [c, setC] = useState(""), [f, setF] = useState(""), [k, setK] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setP(""); setC(""); setF(""); setK(""); setErr(null); } }, [open]);
+  const sub = useSubmitState();
+  useDismiss(open, onClose);
+  // the boxes empty once something's been added, never when the sheet opens (a reset that landed
+  // after the first keystroke would wipe what was typed)
+  const clear = () => { setP(""); setC(""); setF(""); setK(""); setErr(null); };
+  // one id per thing being added: kept while the same values are retried, new once they change or it lands
+  const attempt = useRef<{ key: string; id: string | null } | null>(null);
 
   const v = mode === "kcal" ? { kind: "kcal" as const, kcal: intOrNull(k) } : { kind: "macros" as const, proteinG: intOrNull(p), carbsG: intOrNull(c), fatG: intOrNull(f) };
   const preview = mode === "macros" ? kcalOf(Number(p) || 0, Number(c) || 0, Number(f) || 0) : Number(k) || 0;
 
   const add = async () => {
+    if (sub.busy) return;
     const problem = entryProblems(v);
-    if (problem) { emit("warning"); setErr(problem); return; }
-    emit("confirm");
-    setBusy(true);
-    const r = await addFoodAction(v);
-    setBusy(false);
-    if (r.ok) onAdded(r.entry);
+    if (problem) { emit("warning"); setErr(problem); sub.show(false); return; }
+    setErr(null);
+    const key = JSON.stringify(v);
+    if (attempt.current?.key !== key) attempt.current = { key, id: newId() };
+    const send = { ...v, id: attempt.current.id };
+    const r = await sub.run(() => addFoodAction(send).catch(() => ({ ok: false as const, error: "Couldn't add that. Try again." })));
+    if (!r) return;
+    if (r.ok) { attempt.current = null; clear(); onAdded(r.entry); }
     else setErr(r.error);
   };
 
@@ -122,6 +153,7 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
           <motion.div className="scrim" key="fl-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.sheet.in }} exit={{ opacity: 0, transition: tween.sheet.out }} onClick={onClose} />
           <motion.div className="sheet fl-sheet" key="fl-sheet" role="dialog" aria-label="Add food" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}>
             <div className="grab" />
+            <CloseX onClose={onClose} />
             <div className="info">
               <div className="label">Add food</div>
               <div className="seg" role="radiogroup" aria-label="What you know">
@@ -140,7 +172,7 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
                 )}
                 <p className="fl-sum">{mode === "macros" ? <>That&apos;s <b className="num">{fmt(preview)}</b> kcal (4 per gram of protein and carbs, 9 per gram of fat).</> : <>Calories only fills the calories bar, not the macros.</>}</p>
                 {err && <p className="lv-err" role="alert">{err}</p>}
-                <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={busy}>{busy ? "Adding…" : "Add it"}</button>
+                <SubmitButton phase={sub.phase} className="btn btn-accent btn-lg btn-block" busyLabel="Adding…" doneLabel="Added">Add it</SubmitButton>
               </form>
             </div>
           </motion.div>

@@ -66,7 +66,8 @@ test("Rhys adds a client, writes a programme and targets, and makes an invite", 
   await rhys.getByLabel("First name").fill("Sam");
   await rhys.getByLabel("Email").fill("sam@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
-  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible();
+  // the redirect renders Sam's page, which can be slow on a loaded machine
+  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible({ timeout: 20_000 });
 
   await rhys.getByRole("link", { name: "Programme", exact: true }).click();
   await rhys.getByRole("button", { name: "+ Add workout" }).click();
@@ -174,7 +175,9 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
 
   // finishing early asks once, then the finish screen says what today showed, from the sets logged
   await phone.locator(".wk-finish").click();
-  await phone.locator(".wk-finish").click();
+  // the confirming tap is a double tap: the second one is ignored, and nothing errors
+  await phone.locator(".wk-finish").click({ clickCount: 2 });
+  await expect(phone.getByText("That didn't go")).toHaveCount(0);
   await expect(phone).toHaveURL(/\/app\/workout\/done\?s=/);
   await expect(phone.getByRole("heading", { name: "Done." })).toBeVisible();
   await expect(phone.getByRole("region", { name: "What today showed" }).locator("li").first()).toBeVisible();
@@ -514,6 +517,10 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
     await rhys.getByLabel(`${d} hours`).press("Tab");
     await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   }
+  // typed hours never flick back while they save, and every day's save lands
+  await expect(rhys.getByText("Saving…")).toHaveCount(0, { timeout: 15_000 });
+  await rhys.reload();
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   await expect(rhys.getByRole("grid")).toBeVisible();
 
   await phone.goto("/app");
@@ -723,16 +730,18 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   await sheet.getByLabel("Carbs (g)").fill("50");
   await sheet.getByLabel("Fat (g)").fill("10");
   await expect(sheet.getByText(/That's 410 kcal/)).toBeVisible();
-  await sheet.getByRole("button", { name: "Add it" }).click();
-  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
+  // wait for the server action itself, so a slow server under load reads as slow, not as wrong
+  const action = () => phone.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"], { timeout: 30_000 });
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410), { timeout: 15_000 });
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
   await expect(phone.locator(".fb-row[data-nutrient=kcal] .fb-v")).toHaveText(`${(kcal0 - 410).toLocaleString("en-GB")} kcal left`);
 
   await phone.getByRole("button", { name: "Add food" }).click();
   await sheet.getByRole("radio", { name: "Calories only" }).click();
   await sheet.getByLabel("Calories").fill("250");
-  await sheet.getByRole("button", { name: "Add it" }).click();
-  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660));
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660), { timeout: 15_000 });
   // calories only leaves the macros alone
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
   await expect(phone.getByRole("list", { name: "Logged today" }).getByRole("listitem")).toHaveCount(2);
@@ -777,12 +786,21 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   if (await more.count()) await more.click();
   await expect(phone.getByText("Rhys has replied").first()).toBeVisible();
   await expect(phone.getByText("07:40, never on rest days")).toBeVisible();
+  // taps spread out, so one save is in flight while more come in: the last state always wins,
+  // and "Saving…" stays until it's on the server
   await phone.getByRole("button", { name: "Mon" }).click();
+  await phone.waitForTimeout(150);
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await phone.waitForTimeout(400);
   await phone.getByRole("button", { name: "Thu" }).click();
-  await expect(phone.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Saving…" })).toHaveCount(0, { timeout: 15_000 });
+  await expect(phone.getByRole("status").filter({ hasText: "Saved" }).last()).toBeVisible();
   await expect(phone.getByRole("switch", { name: "Check-in day" })).toBeDisabled();
   await phone.reload();
+  await expect(phone.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
   await expect(phone.getByRole("button", { name: "Thu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(phone.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "false");
   // Rhys's preview shows the days Sam picked
   await rhys.goto("/rhys/automations");
   await expect(rhys.getByText(/Trains Mon, Thu/)).toBeVisible();
@@ -821,8 +839,9 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await expect(other).toHaveURL(/\/app$/);
 
   // removed on Account: it doesn't sign anyone in any more
-  phone.once("dialog", (d) => void d.accept());
   await phone.getByRole("button", { name: /^Remove / }).click();
+  // the app asks first, in its own box
+  await phone.getByRole("alertdialog", { name: "Remove it?" }).getByRole("button", { name: "Remove it" }).click();
   await expect(phone.getByRole("status").filter({ hasText: "Removed." })).toBeVisible();
   const third = await mobile(browser);
   const cdp3 = await third.context().newCDPSession(third);
@@ -1072,6 +1091,8 @@ test("Rhys makes a programme template, publishes it to Sam, and Sam's Train scre
   await expect(apply.getByRole("region", { name: "What happens" })).toContainText(/Replaces Programme, v\d+/);
   await apply.getByRole("radio", { name: /Publish to each now/ }).check();
   await apply.getByRole("button", { name: "Publish to 1 client" }).click();
+  // publishing to clients asks first, in the app
+  await rhys.getByRole("alertdialog", { name: "Publish to 1 client?" }).getByRole("button", { name: "Publish to 1 client" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Published to 1 client" })).toBeVisible();
   await expect(rhys.getByRole("region", { name: "Who's on it" })).toContainText(/Sam\s*On v1/);
 
@@ -1088,10 +1109,17 @@ test("Rhys makes a programme template, publishes it to Sam, and Sam's Train scre
 test("Rhys archives a client; they're on Past clients with a hello ready, and Rhys can note it or hide them", async () => {
   test.skip(!rhys);
   await rhys.goto("/rhys/clients");
-  // brought across from the spreadsheet, so the app calls Kit by first name
+  // brought across from the spreadsheet: Rhys sees the full name, Kit Lane
   await rhys.getByRole("link", { name: /^Kit\b/ }).click();
-  rhys.once("dialog", (d) => void d.accept());
   await rhys.getByLabel("Status").selectOption("archived");
+  // a clear confirm first: Escape keeps them, the named button archives
+  const ask = rhys.getByRole("alertdialog", { name: "Archive Kit Lane?" });
+  await expect(ask).toBeVisible();
+  await rhys.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(rhys.getByLabel("Status")).not.toHaveValue("archived");
+  await rhys.getByLabel("Status").selectOption("archived");
+  await ask.getByRole("button", { name: "Archive Kit Lane" }).click();
   await expect(rhys.getByText("Saved.")).toBeVisible();
   await rhys.goto("/rhys");
   await expect(rhys.getByRole("region", { name: "Past clients" })).toContainText("1 person you could say hello to");

@@ -1673,6 +1673,11 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await pf.dismissSuggestion(rhys, `testimonial:${ids.a}:weeks:12`)).ok).toBe(true);
     expect((await pf.dismissSuggestion(rhys, `testimonial:${crypto.uuid()}:weeks:12`)).ok).toBe(false);
     expect((await pf.dismissSuggestion(rhys, "nonsense")).ok).toBe(false);
+    // Undo on "Not now": only Rhys, only his own dismissal, then it's hidden again for the rest
+    expect((await pf.undismissSuggestion(A, `testimonial:${ids.a}:weeks:12`)).ok).toBe(false);
+    expect((await pf.undismissSuggestion(rhys, `testimonial:${ids.a}:weeks:12`)).ok).toBe(true);
+    expect((await pf.undismissSuggestion(rhys, `testimonial:${ids.a}:weeks:12`)).ok).toBe(false);
+    expect((await pf.dismissSuggestion(rhys, `testimonial:${ids.a}:weeks:12`)).ok).toBe(true);
     await expect(db.asUser(A, (c) => c.query("insert into proof_dismissed (coach_id, client_id, key) values ($1, $2, 'x')", [rhys.userId, ids.a]))).rejects.toThrow();
     // clients never read Rhys's settings or dismissals
     expect(await db.asUser(A, (c) => db.all(c, "select * from proof_setting"))).toEqual([]);
@@ -1951,6 +1956,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       expect(await db.asUser(A, (c) => db.all(c, "select * from radar_snooze"))).toEqual([]);
       await expect(db.asUser(A, (c) => c.query("insert into radar_snooze (client_id, coach_id, until) values ($1, $2, current_date)", [ids.a, rhys.userId]))).rejects.toThrow();
       await expect(db.asUser(A, (c) => c.query("delete from radar_snooze").then((r) => r.rowCount))).resolves.toBe(0);
+      // Undo: back on the list at once; nobody else can undo it
+      expect(await rd.unsnoozeRisk(nobody, ids.a!)).toEqual({ ok: false });
+      expect(await rd.unsnoozeRisk(A, ids.a!)).toEqual({ ok: false });
+      expect(await rd.unsnoozeRisk(rhys, ids.a!)).toEqual({ ok: true });
+      expect((await rd.watchBoard(rhys)).risk.find((r) => r.clientId === ids.a)).toBeDefined();
+      expect(await rd.snoozeRisk(rhys, ids.a!)).toEqual({ ok: true });
       // a client cancelling stamps the time in Postgres; Rhys's cancellations from earlier have it too
       expect((await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from booking where status = 'cancelled' and cancelled_at is null")))?.n).toBe(0);
 
@@ -1958,6 +1969,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       expect(await rd.dismissPattern(rhys, ids.a!, "drop:energy")).toEqual({ ok: true });
       expect(await rd.dismissPattern(rhys, ids.a!, "drop:energy; select 1")).toEqual({ ok: false });
       expect(await rd.dismissPattern(nobody, ids.a!, "steps:down")).toEqual({ ok: false });
+      // Undo on "Got it"
+      expect(await rd.undismissPattern(nobody, ids.a!, "drop:energy")).toEqual({ ok: false });
+      expect(await rd.undismissPattern(rhys, ids.a!, "drop:energy; select 1")).toEqual({ ok: false });
+      expect(await rd.undismissPattern(rhys, ids.a!, "drop:energy")).toEqual({ ok: true });
+      expect(await db.asUser(rhys, (c) => db.all(c, "select 1 from pattern_dismissal where client_id = $1 and pattern_key = 'drop:energy'", [ids.a]))).toEqual([]);
+      expect(await rd.dismissPattern(rhys, ids.a!, "drop:energy")).toEqual({ ok: true });
       expect(await db.asUser(A, (c) => db.all(c, "select * from pattern_dismissal"))).toEqual([]);
       expect(await db.asUser(B, (c) => db.all(c, "select * from pattern_dismissal"))).toEqual([]);
       await expect(db.asUser(A, (c) => c.query("insert into pattern_dismissal (client_id, coach_id, pattern_key, until) values ($1, $2, 'steps:down', current_date)", [ids.a, rhys.userId]))).rejects.toThrow();
@@ -1985,6 +2002,11 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       const after = await wbk.pastClients(rhys);
       expect(after.find((r) => r.clientId === kit)?.lastContact?.note).toBe("Said maybe in January");
       expect(after.find((r) => r.clientId === mo)).toBeUndefined();
+      // Undo on "Not now": back on the list; nobody else can do it
+      expect(await wbk.unhidePast(nobody, mo)).toEqual({ ok: false });
+      expect(await wbk.unhidePast(rhys, mo)).toEqual({ ok: true });
+      expect((await wbk.pastClients(rhys)).find((r) => r.clientId === mo)).toBeDefined();
+      expect(await wbk.hidePast(rhys, mo)).toEqual({ ok: true });
       // only Rhys: not a client, not anyone else
       expect(await wbk.pastClients(A)).toEqual([]);
       expect(await wbk.pastClients(nobody)).toEqual([]);

@@ -1,7 +1,5 @@
 /* Page header */
 .ui-head{padding:calc(6px + var(--safe-t)) 20px 14px}
-.ui-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;padding:0 8px 0 2px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none}
-.ui-back-mark{display:inline-grid;transform:rotate(180deg);color:var(--muted)}
 .ui-head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .ui-head .label{margin-bottom:6px}
 .ui-title{margin:0}

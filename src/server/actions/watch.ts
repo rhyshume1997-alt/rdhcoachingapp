@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireCoach } from "../auth";
 import { isLive } from "../env";
-import { dismissPattern, snoozeRisk } from "../live/radar";
-import { hidePast, markContacted } from "../live/winback";
+import { dismissPattern, snoozeRisk, undismissPattern, unsnoozeRisk } from "../live/radar";
+import { hidePast, markContacted, unhidePast } from "../live/winback";
 
 /** Rhys's buttons on At risk, Patterns and Past clients. Nothing here sends anything to a client. */
 
@@ -35,6 +35,25 @@ export async function markContactedAction(clientId: string, note: string) {
 
 export async function hidePastAction(clientId: string) {
   const r = await hidePast(await rhys(), String(clientId));
+  fresh();
+  return r;
+}
+
+/** The undos for the three above: through the same RLS, as Rhys. */
+export async function unsnoozeRiskAction(clientId: string) {
+  const r = await unsnoozeRisk(await rhys(), String(clientId));
+  fresh();
+  return r;
+}
+
+export async function undismissPatternAction(clientId: string, key: string) {
+  const r = await undismissPattern(await rhys(), String(clientId), String(key).slice(0, 60));
+  fresh();
+  return r;
+}
+
+export async function unhidePastAction(clientId: string) {
+  const r = await unhidePast(await rhys(), String(clientId));
   fresh();
   return r;
 }
