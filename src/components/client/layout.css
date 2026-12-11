@@ -1,0 +1,79 @@
+/* The client app at every size (ClientShell.tsx). One tree; CSS decides the layout, so nothing
+   flashes and nothing sniffs the device.
+   - phone, to 767px: exactly as before (client.css): one 430px column, the five tabs at the bottom
+   - tablet, 768 to 1023px: a 720px column and the bottom tabs, centred
+   - laptop, 1024px up: a side nav (the five places, then the rest), and a wider page. Pages that
+     ask for it (`wide`) lay out in columns: .dash (Today), .dk-grid, .fl-grid (Food)
+   Screens without tabs (the workout, check-in, welcome, sign-in) stay one focused column. */
+
+:root{--side-w:232px}
+
+/* the side nav's own parts, and the bottom tabs' highlight: phone and tablet */
+.side-brand,.side-rule,.side-x{display:none}
+@media (max-width:1023px){
+  .tab[data-on]{color:var(--ink)}
+  .tab[data-on]::before{content:"";position:absolute;top:-1px;left:28%;right:28%;height:2px;background:var(--accent)}
+}
+
+/* ---------- tablet ---------- */
+@media (min-width:768px) and (max-width:1023px){
+  body:has(.app[data-nav]){background:var(--bg)}
+  .app[data-nav]{max-width:none;border-left:0;border-right:0}
+  .app[data-nav]>.app-main{max-width:720px;margin:0 auto;padding:0 12px}
+  .app[data-nav] .tabbar{max-width:none;grid-template-columns:repeat(5,minmax(0,136px));justify-content:center}
+  .app[data-nav] .tab[data-on]::before{left:24%;right:24%}
+}
+
+/* the check-in reads at a comfortable width on anything bigger than a phone */
+@media (min-width:768px){
+  .app[data-read]{max-width:640px}
+  .app[data-read] :is(.ci-go,.dock){max-width:640px}
+}
+
+/* ---------- laptop ---------- */
+@media (min-width:1024px){
+  body:has(.app[data-nav]){background:var(--bg)}
+  .app[data-nav]{max-width:none;margin:0;padding:0 0 0 var(--side-w);border:0}
+  .app[data-nav]>.app-main{max-width:760px;margin:0 auto;padding:8px 20px 64px}
+  .app[data-nav][data-wide]>.app-main{max-width:1180px}
+
+  /* the tabs become the side nav: a column on the left, the whole height of the window */
+  .app[data-nav] .tabbar{top:0;bottom:0;left:0;right:auto;transform:none;width:var(--side-w);max-width:none;display:flex;flex-direction:column;gap:2px;padding:22px 14px 18px;border-top:0;border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain}
+  .app[data-nav] .tabbar>*{flex-shrink:0}
+  .app[data-nav] .tab{flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);font-size:14.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+  .app[data-nav] .tab svg{width:20px;height:20px;flex:none}
+  .app[data-nav] .tab[aria-current="page"]{background:var(--raise-2);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent)}
+  .app[data-nav] .side-brand{display:block;padding:0 12px 22px}
+  .app[data-nav] .side-rule{display:block;border:0;height:1px;background:var(--line);margin:12px 12px}
+  .app[data-nav] .side-x{display:flex;min-height:40px;font-size:14px}
+  /* the logo's in the side nav: the page's own top bar keeps just its buttons */
+  .app[data-nav] .app-top>img:first-child{display:none}
+  .app[data-nav] .app-top .right{margin-left:auto}
+  /* no bottom tabs: the sync note sits low, over the page rather than the nav */
+  body:has(.app[data-nav]) .live-sync{bottom:16px;left:calc(50% + var(--side-w) / 2)}
+
+  /* two columns where the page asks for them; the spacer divs give way to the grid's gap */
+  .app[data-nav] .dk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;align-items:start}
+  .app[data-nav] .dk-grid>.sec-gap{display:none}
+  .app[data-nav] .dk-grid>.dk-span{grid-column:1/-1}
+  .app[data-nav] .dk-grid>section{padding-top:16px;padding-bottom:16px}
+
+  /* Today: two columns of cards (hairline, small radius, raised), the session first */
+  .dash{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;padding:0 20px 24px}
+  .dash-col{display:grid;gap:20px;align-content:start;min-width:0}
+  .dash .sec-gap{display:none}
+  .dash :is(.section,.hero){margin:0;padding:20px 22px 22px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
+  .dash .hero{padding-top:22px}
+  .dash .hero .btn-block{width:auto;min-width:280px}
+  .dash .paper-note{border:1px solid var(--paper-border)}
+
+  /* Food: the bars and the add button beside what's been logged */
+  .fl-grid:has(.fl-side){display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 36px;align-items:start}
+  .fl-grid:has(.fl-side) .fl-side>.sec-head:first-child{margin-top:0 !important}
+}
+@media (min-width:1280px){
+  .app[data-nav]>.app-main{padding-left:28px;padding-right:28px}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:1024px){
+  .app[data-nav] .tab:not([aria-current="page"]):hover{background:var(--raise);color:var(--ink)}
+}

@@ -1,6 +1,8 @@
 /* Purposeful line icons, 1.75 stroke, square caps to match the brand's hard edges. */
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "square" as const, strokeLinejoin: "miter" as const };
 export const I = {
+  people: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20v-1.5A4.5 4.5 0 017 14h4a4.5 4.5 0 014.5 4.5V20M16 5.2a3.5 3.5 0 010 6.6M18.5 14.2a4.5 4.5 0 013 4.3V20" /></svg>),
+  menu: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M4 6.5h16M4 12h16M4 17.5h16" /></svg>),
   today: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><rect x="3.5" y="5" width="17" height="15.5" /><path d="M3.5 9.5h17M8 3v4M16 3v4" /><path d="M8 14h3v3H8z" fill="currentColor" stroke="none" /></svg>),
   train: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M2.5 12h19M6 7.5v9M18 7.5v9M3.5 9.5v5M20.5 9.5v5" /></svg>),
   food: (p: { size?: number }) => (<svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" {...S}><path d="M7 3v8M4.5 3v5a2.5 2.5 0 005 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 4-3.5 7.5V13H17" /></svg>),

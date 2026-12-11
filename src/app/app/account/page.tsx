@@ -1,23 +1,23 @@
 import { List, ListRow, PageHeader } from "@/components/client/ui/Ui";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { ColourPicker } from "@/components/theme/ColourPicker";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode, SignOutButton } from "@/components/live/LiveAccount";
 import { PasskeyList } from "@/components/live/Passkeys";
 import { FeedbackSwitches } from "@/components/client/game/FeedbackSwitches";
 import { myPasskeys, requireClient } from "@/server/auth";
+import { myPref } from "@/server/live/prefs";
 
 export const metadata = { title: "Your account" };
 
 export default async function Page() {
   const s = await requireClient();
-  const keys = await myPasskeys();
+  const [keys, pref] = await Promise.all([myPasskeys(), myPref({ userId: s.userId, role: "client" })]);
   return (
     <ClientShell active="today" live>
       <PageHeader back={{ href: "/app", label: "Today" }} title="Your account" lede={`${s.name} · ${s.email}`} />
       <section className="section">
-        <div className="sec-head"><span className="label">Appearance</span></div>
-        <ThemeToggle />
-        <p className="t-xs dim">System follows your phone&apos;s light or dark setting.</p>
+        <div className="sec-head"><h2 className="label" id="colour-theme" style={{ margin: 0 }}>Colour and theme</h2></div>
+        <ColourPicker mode="settings" initial={pref} />
         <div className="sec-gap" />
         <div className="sec-head"><span className="label">Face ID or fingerprint</span></div>
         <p className="t-s muted">Sign in with your face, finger or screen lock instead of a code. Set it up on each phone, and in the home-screen app too.</p>

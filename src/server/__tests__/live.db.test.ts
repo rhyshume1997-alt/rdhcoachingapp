@@ -29,7 +29,7 @@ vi.mock("next/headers", () => ({
   }),
   headers: async () => new Headers({ "cf-connecting-ip": ip, "user-agent": "vitest" }),
 }));
-vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect ${to}`); } }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`redirect ${to}`); }, unstable_rethrow: () => {} }));
 /* push services: record what would have gone, and let a test say a phone has gone */
 const pushed: { endpoint: string; payload: { title: string; body: string; url: string } }[] = [];
 const goneEndpoints = new Set<string>();
@@ -2290,6 +2290,39 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await db.asUser(B, (c) => db.one<{ s: boolean }>(c, "select shows_weight($1) s", [ids.a])))?.s).toBe(false);
   });
 
+  it("keeps each person's colour to themselves: their own row only, Rhys can't read a client's, and only the listed colours", async () => {
+    const prefs = await import("../live/prefs");
+    const wb = await who(jars.b);
+    const bo = { userId: wb.userId, role: "client" as const };
+    // no row yet: they haven't been asked
+    expect(await prefs.myPref(bo)).toBeNull();
+    expect(await prefs.savePref(bo, { accent: "teal" })).toEqual({ ok: true, pref: { accent: "teal", theme: "system" } });
+    expect(await prefs.savePref(bo, { theme: "dark" })).toEqual({ ok: true, pref: { accent: "teal", theme: "dark" } });
+    expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
+    expect(await prefs.savePref(rhys, { accent: "rose", theme: "light" })).toMatchObject({ ok: true });
+    expect(await prefs.myPref(rhys)).toEqual({ accent: "rose", theme: "light" });
+
+    // Rhys can't read Bo's, and Bo can't read Rhys's: each sees one row, their own
+    const seen = async (w: { userId: string; role: "coach" | "client" }) => db.asUser(w, (c) => db.all<{ user_id: string }>(c, "select user_id from user_pref"));
+    expect((await seen(rhys)).map((r) => r.user_id)).toEqual([rhys.userId]);
+    expect((await seen(bo)).map((r) => r.user_id)).toEqual([bo.userId]);
+    // and can't change it, or make one for someone else
+    expect(await db.asUser(rhys, (c) => c.query("update user_pref set accent = 'slate' where user_id = $1", [bo.userId]).then((r) => r.rowCount))).toBe(0);
+    expect(await db.asUser(bo, (c) => c.query("update user_pref set accent = 'slate' where user_id = $1", [rhys.userId]).then((r) => r.rowCount))).toBe(0);
+    await db.asUser(rhys, (c) => c.query("delete from user_pref where user_id = $1", [rhys.userId])).catch(() => undefined); // no delete grant: stays
+    await expect(db.asUser(bo, (c) => c.query("insert into user_pref (user_id, accent) values ($1, 'slate')", [rhys.userId]))).rejects.toThrow(/row-level security/);
+    expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
+    expect(await prefs.myPref(rhys)).toEqual({ accent: "rose", theme: "light" });
+
+    // only the hand-picked colours and the three themes, at the app and in Postgres
+    for (const bad of [{ accent: "purple" }, { accent: "#6A93D5" }, { theme: "sepia" }, { accent: "teal", user_id: rhys.userId }, {}]) {
+      expect(await prefs.savePref(bo, bad as never)).toMatchObject({ ok: false, error: expect.any(String) });
+    }
+    await expect(db.asUser(bo, (c) => c.query("update user_pref set accent = 'gold' where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
+    await expect(db.asUser(bo, (c) => c.query("update user_pref set theme = 'sepia' where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
+    expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -2330,6 +2363,10 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       const mine = await db.asUser(rhys, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t} where client_id = $1`, [wb.clientId]));
       expect({ t, rhysSees: (mine?.n ?? 0) > 0 }).toEqual({ t, rhysSees: true });
     }
+    // colour and theme (user_pref): keyed on user_id, not client_id, so checked by hand. Bo sees
+    // only Bo's row; Rhys sees only his own, never a client's
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [wb.userId]))).toEqual({ n: 0 });
+    expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [rhys.userId]))).toEqual({ n: 0 });
     // the app role can't touch auth tables at all
     for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration", "calendar_feed"]) {
       await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);

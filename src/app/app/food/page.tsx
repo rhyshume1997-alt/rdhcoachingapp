@@ -19,7 +19,7 @@ export default async function Page() {
   const [t, day, week, plan, td] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who)]));
   const dayType = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays: td, trainedToday: !!(t.doneToday || t.active) }) : "training";
   return (
-    <ClientShell active="food" live>
+    <ClientShell active="food" live wide>
       <PageHeader title="Food" />
       <section className="section" aria-label="Today">
         {!t.targets ? <Empty>Rhys hasn&apos;t set your targets yet. Your bars show here once they&apos;re in.</Empty> : (
@@ -31,10 +31,12 @@ export default async function Page() {
           <FoodForm today={t.foodToday} />
         </details>
       </section>
+      {/* on a laptop: Rhys's targets beside the last 7 days */}
+      <div className="dk-grid">
       {plan && (
         <>
           <div className="sec-gap" />
-          <section className="section" aria-label="Meal plan">
+          <section className="section dk-span" aria-label="Meal plan">
             <List><ListRow href="/app/meals" title="Your meal plan" sub="Rhys's plan, with swaps" /></List>
           </section>
         </>
@@ -66,6 +68,7 @@ export default async function Page() {
           </table>
         )}
       </section>
+      </div>
       <div className="sec-gap" />
     </ClientShell>
   );

@@ -34,6 +34,9 @@ const LOOM_ID = "0123456789abcdef0123456789abcdef";
 
 const mobile = async (browser: Browser) => (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
 
+/** the page's accent fill right now, as #RRGGBB */
+const accentOf = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toUpperCase());
+
 test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   test.skip(!process.env.LIVE_BASE || TOKEN.length < 16, "live server not running");
   rhys = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -50,8 +53,20 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   secret = (await rhys.locator("code").last().innerText()).trim();
   await rhys.getByLabel("6-digit code").fill(totp(secret));
   await rhys.getByRole("button", { name: "Finish" }).click();
+  // once, straight after setup: pick a colour. Rhys picks Rose (his share cards stay RDH blue: see the Proof test)
+  await expect(rhys).toHaveURL(/\/rhys\/colour$/);
+  await expect(rhys.getByRole("heading", { name: "Pick your colour" })).toBeVisible();
+  await rhys.getByRole("radio", { name: /^Rose/ }).click();
+  expect(await accentOf(rhys)).toBe("#D68AA4");
+  await rhys.getByRole("button", { name: "Use this" }).click();
   await expect(rhys).toHaveURL(/\/rhys$/);
   await expect(rhys.getByRole("heading", { name: "Today" })).toBeVisible();
+  // it's his from the first paint now, and the picker isn't shown again
+  await rhys.reload();
+  expect(await rhys.locator("html").getAttribute("data-accent")).toBe("rose");
+  expect(await accentOf(rhys)).toBe("#D68AA4");
+  await rhys.goto("/rhys/colour");
+  await expect(rhys).toHaveURL(/\/rhys$/);
   await expect(rhys.getByText("Nobody needs you right now.")).toBeVisible();
   // demo screens are shut in live mode
   await rhys.goto("/coach");
@@ -119,6 +134,36 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   const other = await mobile(browser);
   await other.goto(new URL(invite).pathname);
   await expect(other.getByRole("heading", { name: /no good/ })).toBeVisible();
+
+  // first sign-in: Sam picks a colour before anything else. Teal changes the page straight away...
+  await expect(phone.getByRole("heading", { name: "Pick your colour" })).toBeVisible();
+  expect(await accentOf(phone)).toBe("#6A93D5");
+  await phone.getByRole("radio", { name: /^Teal/ }).click();
+  expect(await accentOf(phone)).toBe("#4FA39C");
+  await phone.getByRole("button", { name: "Use this" }).click();
+  await expect(phone.getByRole("heading", { name: "Welcome, Sam." })).toBeVisible();
+  // ...and it's still teal after a reload, from the server, with no flash of blue
+  await phone.reload();
+  expect(await phone.locator("html").getAttribute("data-accent")).toBe("teal");
+  expect(await accentOf(phone)).toBe("#4FA39C");
+  await expect(phone.getByRole("heading", { name: "Pick your colour" })).toHaveCount(0);
+  // Sam changes it later in Account: it applies at once, says Saved, and sticks
+  await phone.goto("/app/account");
+  await expect(phone.getByRole("radio", { name: /^Teal/ })).toHaveAttribute("aria-checked", "true");
+  await phone.getByRole("radio", { name: /^Slate/ }).click();
+  expect(await accentOf(phone)).toBe("#8A98AE");
+  await phone.getByRole("button", { name: "Save" }).click();
+  await expect(phone.getByRole("button", { name: "Saved" })).toBeVisible();
+  await phone.reload();
+  expect(await phone.locator("html").getAttribute("data-accent")).toBe("slate");
+  // a colour Sam didn't save doesn't stick: tap Rose, leave, and it's back to slate
+  await phone.getByRole("radio", { name: /^Rose/ }).click();
+  expect(await accentOf(phone)).toBe("#D68AA4");
+  await phone.goto("/app");
+  expect(await accentOf(phone)).toBe("#8A98AE");
+  // Rhys's choice is Rhys's: his own page is still rose
+  await rhys.reload();
+  expect(await accentOf(rhys)).toBe("#D68AA4");
 
   await phone.goto("/app");
   await expect(phone.getByRole("heading", { name: "Upper A" })).toBeVisible();
@@ -821,7 +866,7 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: auth });
   await phone.goto("/app/account");
-  await expect(phone.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "System" })).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Light or dark" }).getByRole("radio", { name: "Match my phone" })).toBeVisible();
   await phone.getByRole("button", { name: "Set it up on this phone" }).click();
   await expect(phone.getByText("Done. Next time, sign in with Face ID or fingerprint.")).toBeVisible();
   await expect(phone.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);
@@ -989,6 +1034,23 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   const png = await readFile(await file.path());
   expect(png.subarray(1, 4).toString()).toBe("PNG");
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+  // Rhys picked rose for his own screens, but the picture is RDH blue: the solid accent rule is
+  // brand blue (#6A93D5) and nothing in it is his rose (#D68AA4)
+  const colours = await rhys.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+    c.drawImage(img, 0, 0);
+    const d = c.getImageData(0, 0, img.width, img.height).data;
+    let blue = 0, rose = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] === 0x6a && d[i + 1] === 0x93 && d[i + 2] === 0xd5) blue++;
+      if (d[i] === 0xd6 && d[i + 1] === 0x8a && d[i + 2] === 0xa4) rose++;
+    }
+    return { blue, rose };
+  }, png.toString("base64"));
+  expect(await accentOf(rhys)).toBe("#D68AA4");
+  expect(colours.blue).toBeGreaterThan(12 * 120);
+  expect(colours.rose).toBe(0);
   await rhys.screenshot({ path: "test-results/live-proof.png", fullPage: true });
 
   // Sam changes their mind about the words: they're off Rhys's list straight away
