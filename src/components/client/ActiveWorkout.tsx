@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -426,8 +428,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     setSession(saved);
   };
 
+  const fin = useSubmitState();
   const finish = async () => {
-    if (!db || !session) return;
+    if (!db || !session || fin.busy) return;
     if (!confirmFinish && workingDone < working.length) {
       setConfirmFinish(true);
       emit("selection");
@@ -435,8 +438,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       return;
     }
     emit("success");
-    await finishSession(db, session.id);
-    router.push(d.paths.complete(session.id));
+    const r = await fin.run(async () => { await finishSession(db, session.id); return { ok: true }; }).catch(() => null);
+    // green for a moment, then the finish screen
+    if (r) window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
   };
 
   const reset = async () => {
@@ -501,9 +505,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 ) : null}
               </div>
             </div>
-            <Pressable className="wk-finish" onClick={finish} style={confirmFinish ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} feedback={null}>
+            <SubmitButton type="button" phase={fin.phase} className="wk-finish" haptic={null} onClick={() => void finish()} style={confirmFinish && fin.phase === "idle" ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} busyLabel="Finishing…" doneLabel="Finished">
               {confirmFinish ? `Finish? ${working.length - workingDone} left` : "Finish"}
-            </Pressable>
+            </SubmitButton>
           </div>
           <div className="wk-prog">
             <ProgressBar value={workingDone} max={working.length || 1} height={3} label="Working sets completed" />
@@ -574,9 +578,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             )}
           </div>
         ) : (
-          <Pressable className="btn btn-accent btn-lg btn-block" onClick={finish} feedback={null}>
+          <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
             Finish session <I.arrow />
-          </Pressable>
+          </SubmitButton>
         )}
       </div>
 

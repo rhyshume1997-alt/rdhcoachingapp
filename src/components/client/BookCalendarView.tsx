@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
@@ -61,7 +63,8 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   const [moving, setMoving] = useState<Booking | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState();
+  const busy = sub.busy;
   const dragged = useRef(false);
 
   const type = (moving ? types.find((t) => t.id === moving.typeId) : null) ?? types.find((t) => t.id === typeId) ?? types[0];
@@ -96,15 +99,26 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
 
   const confirm = async () => {
     if (!picked || busy) return;
-    emit("confirm");
-    setBusy(true);
-    const err = moving ? await onMove(moving, picked.date, picked.start) : await onBook(type, picked.date, picked.start);
-    setBusy(false);
-    if (err) { setError(err); return; }
+    setError(null);
+    const err = await sub.run(async () => {
+      const e = moving ? await onMove(moving, picked.date, picked.start) : await onBook(type, picked.date, picked.start);
+      return e ? { ok: false, error: e } : { ok: true };
+    }).catch(() => ({ ok: false, error: "That didn't go. Check your signal and try again." }));
+    if (!err) return;
+    if (!err.ok) { setError(err.error ?? null); return; }
     toast(moving
       ? { title: `Moved to ${short(picked.date)}, ${picked.start}`, body: `${coachName} knows. The old time's free again.` }
       : { title: `Booked: ${short(picked.date)}, ${picked.start}`, body: `${coachName} has it. Add it to your calendar below.` });
-    setPicked(null); setMoving(null); setError(null);
+    // green for a moment, then the panel goes
+    window.setTimeout(() => { setPicked(null); setMoving(null); setError(null); }, submitTok.seeMs);
+  };
+
+  /** Undo a cancel: book the same time again, through the same rules (notice, weekly limit, overlaps). */
+  const rebook = async (b: Booking, t: (typeof s.types)[number]) => {
+    const err = await onBook(t, b.date, b.start).catch(() => "That didn't go. Check your signal and try again.");
+    toast(err
+      ? { title: "Couldn't book it again", body: /taken|booked|overlap|free/i.test(err) ? "Someone's taken that time since. Pick another." : err, tone: "problem" }
+      : { title: `Booked again: ${short(b.date)}, ${b.start}`, body: `${coachName} has it.` });
   };
 
   const startMove = (b: Booking) => {
@@ -226,9 +240,9 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
               <div className="t-s muted">{long(picked.date)}, {picked.start}–{pickedCell.end}{type.where ? ` · ${type.where}` : ""}</div>
               {error && <p className="bk-err" role="alert">{error}</p>}
               <div className="st-go">
-                <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={() => void confirm()} disabled={busy}>
-                  {busy ? (moving ? "Moving…" : "Booking…") : moving ? "Move it" : "Book it"}
-                </Pressable>
+                <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" onClick={() => void confirm()} busyLabel={moving ? "Moving…" : "Booking…"} doneLabel={moving ? "Moved" : "Booked"}>
+                  {moving ? "Move it" : "Book it"}
+                </SubmitButton>
                 <button className="st-later" onClick={() => { setPicked(null); setError(null); }}>Not this one</button>
               </div>
             </motion.div>
@@ -260,7 +274,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
                         setConfirmCancel(null);
                         if (err) { setError(err); return; }
                         if (moving?.id === b.id) setMoving(null);
-                        toast({ title: "Cancelled", body: "The slot's free for someone else now." });
+                        toast({ title: "Cancelled", body: "The slot's free for someone else now.", action: { label: "Undo", onClick: () => { emit("confirm"); void rebook(b, t); } } });
                       }}>Yes, cancel it</Pressable>
                     ) : <button className="st-later" onClick={() => { emit("selection"); setConfirmCancel(b.id); }}>Cancel</button>)}
                     {!okMove && !okCancel && <span className="t-xs dim">Under {Math.max(moveWindowHours(s, b), t.cancelHours)} hours to go. {whatsapp ? <a className="bk-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">Message {coachName} on WhatsApp</a> : <>Message {coachName}</>} to change it.</span>}

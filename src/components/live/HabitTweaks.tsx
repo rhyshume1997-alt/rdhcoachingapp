@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState, useTransition } from "react";
 import { HabitsEditor, HabitsPreview } from "@/components/coach/CoachSetup";
@@ -49,15 +50,26 @@ export function HabitTweaks({ clientId, name, tierName, list, initial }: {
     return { ...x, edits: next };
   });
 
+  const phase = useActionPhase(pending, { error });
   const save = () => {
     if (problems.length) { emit("warning"); setError(problems[0]!); return; }
-    emit("confirm");
     setError(null);
+    // what they had before this save, so Undo can put it back (through the same action and checks)
+    const before = JSON.parse(saved) as HabitTweak;
     start(async () => {
-      const r = await saveHabitTweakAction(clientId, tidy);
+      const r = await saveHabitTweakAction(clientId, tidy).catch(() => ({ ok: false as const, error: "That didn't go. Try again." }));
       if (!r.ok) { setError(r.error); return; }
       setSaved(JSON.stringify(tidy));
-      toast({ title: `${first}'s habits saved`, body: "They see the new list next time they open Today. Ticks already made stay." });
+      toast({ title: `${first}'s habits saved`, body: "They see the new list next time they open Today. Ticks already made stay.", action: { label: "Undo", onClick: () => {
+        emit("confirm");
+        start(async () => {
+          const u = await saveHabitTweakAction(clientId, before).catch(() => ({ ok: false as const, error: "Couldn't put it back. Try again." }));
+          if (!u.ok) { toast({ title: "Couldn't undo that", body: u.error, tone: "problem" }); return; }
+          setT(structuredClone({ ...before, edits: before.edits ?? {} }));
+          setSaved(JSON.stringify(before));
+          toast({ title: "Put back", body: `${first}'s habits are as they were.` });
+        });
+      } } });
     });
   };
 
@@ -119,7 +131,7 @@ export function HabitTweaks({ clientId, name, tierName, list, initial }: {
         </div>
 
         <div className="lv-acts qt-go">
-          <Pressable className="btn btn-accent" feedback={null} onClick={save} disabled={pending || !dirty}>{pending ? "Saving…" : `Save ${first}'s habits`}</Pressable>
+          <SubmitButton type="button" phase={phase} onClick={save} disabled={phase === "idle" && !dirty} busyLabel="Saving…" doneLabel="Saved">{`Save ${first}'s habits`}</SubmitButton>
           {!dirty && !isEmptyHabitTweak(tidy) && <span className="t-xs dim">Saved. {first} gets this list.</span>}
           {!dirty && isEmptyHabitTweak(tidy) && <span className="t-xs dim">{first} gets the same as everyone on {tierName}.</span>}
           {error && <span className="lv-msg err" role="alert">{error}</span>}

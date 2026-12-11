@@ -821,8 +821,9 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await expect(other).toHaveURL(/\/app$/);
 
   // removed on Account: it doesn't sign anyone in any more
-  phone.once("dialog", (d) => void d.accept());
   await phone.getByRole("button", { name: /^Remove / }).click();
+  // the app asks first, in its own box
+  await phone.getByRole("alertdialog", { name: "Remove it?" }).getByRole("button", { name: "Remove it" }).click();
   await expect(phone.getByRole("status").filter({ hasText: "Removed." })).toBeVisible();
   const third = await mobile(browser);
   const cdp3 = await third.context().newCDPSession(third);
@@ -1088,8 +1089,15 @@ test("Rhys archives a client; they're on Past clients with a hello ready, and Rh
   test.skip(!rhys);
   await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /Kit Lane/ }).click();
-  rhys.once("dialog", (d) => void d.accept());
   await rhys.getByLabel("Status").selectOption("archived");
+  // a clear confirm first: Escape keeps them, the named button archives
+  const ask = rhys.getByRole("alertdialog", { name: "Archive Kit Lane?" });
+  await expect(ask).toBeVisible();
+  await rhys.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(rhys.getByLabel("Status")).not.toHaveValue("archived");
+  await rhys.getByLabel("Status").selectOption("archived");
+  await ask.getByRole("button", { name: "Archive Kit Lane" }).click();
   await expect(rhys.getByText("Saved.")).toBeVisible();
   await rhys.goto("/rhys");
   await expect(rhys.getByRole("region", { name: "Past clients" })).toContainText("1 person you could say hello to");

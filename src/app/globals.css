@@ -224,8 +224,8 @@ html[data-motion=less] :where(button,[role=button],a.btn,a.ui-row,.tab,summary,l
 /* ---------- submit states (SubmitButton in components/feedback/Submit.tsx) ----------
    --ok green means "that worked" and nothing else. Busy keeps its colour, dims a little and
    won't take another press. */
-.btn[data-state=busy]{opacity:.78;cursor:progress}
-.btn[data-state=done],.btn-line[data-state=done],.btn-ghost[data-state=done]{background:var(--ok);color:var(--on-ok);border-color:transparent;box-shadow:inset 0 -2px 0 var(--ok-edge)}
+[data-submit][data-state=busy]{opacity:.78;cursor:progress}
+[data-submit][data-state=done]{background:var(--ok);color:var(--on-ok);border-color:transparent;box-shadow:inset 0 -2px 0 var(--ok-edge)}
 .sb-done{display:inline-flex;align-items:center;gap:8px}
 /* the light version on small controls: a tick or a row that just worked */
 [data-done=true]{color:var(--ok-ink)}

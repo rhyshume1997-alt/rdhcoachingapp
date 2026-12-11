@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -52,6 +53,7 @@ export function NewTemplate() {
 
 /** Name and Rhys's own note, then copy or archive. */
 export function TemplateDetails({ kind, id, name, note, archived }: { kind: TemplateKind; id: string; name: string; note: string; archived: boolean }) {
+  const [ask, confirmNode] = useConfirm();
   const router = useRouter();
   const { emit } = useFeedback();
   const toast = useToast();
@@ -62,6 +64,7 @@ export function TemplateDetails({ kind, id, name, note, archived }: { kind: Temp
   const dirty = n !== name || t !== note;
   return (
     <div className="lv-card lv-narrow">
+      {confirmNode}
       <div className="lv-fields" style={{ gridTemplateColumns: "1fr" }}>
         <label>Name<input value={n} maxLength={80} onChange={(e) => { setN(e.target.value); setError(null); }} /></label>
         <label>Note for you<textarea value={t} maxLength={500} style={{ minHeight: 80 }} placeholder="Who it's for, what to watch. Only you see this." onChange={(e) => { setT(e.target.value); setError(null); }} /></label>
@@ -77,8 +80,8 @@ export function TemplateDetails({ kind, id, name, note, archived }: { kind: Temp
           if (!r.ok) { emit("warning"); setError(r.error); return; }
           emit("confirm"); toast({ title: "Copy made", body: "You're looking at the copy now." }); router.push(r.href);
         })}>Make a copy</button>
-        <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => {
-          if (!archived && !window.confirm("Archive it? It comes off the list and can't be applied. Clients keep what they've got.")) return;
+        <button className="btn btn-ghost btn-sm" disabled={pending} onClick={async () => {
+          if (!archived && !(await ask({ title: "Archive this template?", body: "It comes off the list and can't be applied. Clients keep what they've got, and you can bring it back.", yes: "Archive it", no: "Keep it" }))) return;
           start(async () => {
             const r = await archiveTemplateAction(kind, id, !archived);
             if (!r.ok) { emit("warning"); setError("Couldn't do that."); return; }
@@ -170,6 +173,7 @@ export function ClientTemplateBar({ clientId, name, origin, choices, canCopy, pr
   origin: { published: { source: SourceRef; edited: boolean; latest: number } | null; draft: { id: string; source: SourceRef | null } | null } | null;
   choices: { id: string; name: string; version: number }[];
 }) {
+  const [askBar, confirmBar] = useConfirm();
   const router = useRouter();
   const { emit } = useFeedback();
   const toast = useToast();
@@ -183,6 +187,7 @@ export function ClientTemplateBar({ clientId, name, origin, choices, canCopy, pr
   const draft = origin?.draft;
   return (
     <div className="lv-card org" aria-label="Templates" role="region">
+      {confirmBar}
       <div className="from">
         {pub ? <><b>{sourceWords(pub.source)}</b>{pub.edited && <span className="chip attention" style={{ marginLeft: 8 }}>Changed since</span>}{pub.latest > pub.source.version && <> · <Link className="lv-link" href={`/rhys/templates/programme/${pub.source.templateId}`}>v{pub.latest} is out</Link></>}</>
           : <>Written for {name}, not from a template.</>}
@@ -196,8 +201,8 @@ export function ClientTemplateBar({ clientId, name, origin, choices, canCopy, pr
                 <select aria-label="Template" value={pick} onChange={(e) => setPick(e.target.value)}>
                   {choices.map((c) => <option key={c.id} value={c.id}>{c.name} (v{c.version})</option>)}
                 </select>
-                <button className="btn btn-line btn-sm" disabled={pending || !pick} onClick={() => {
-                  if (draft && !window.confirm(`This replaces the draft you've got for ${name}. Carry on?`)) return;
+                <button className="btn btn-line btn-sm" disabled={pending || !pick} onClick={async () => {
+                  if (draft && !(await askBar({ title: "Replace the draft?", body: `This replaces the draft you've got for ${name}. Nothing changes for ${name} until you publish.`, yes: "Replace the draft", no: "Keep my draft" }))) return;
                   start(async () => {
                     const r = await startFromTemplateAction(clientId, pick);
                     if (!r.ok) { emit("warning"); setError(r.error); return; }

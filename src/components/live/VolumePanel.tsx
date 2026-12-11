@@ -133,6 +133,7 @@ export function VolumeRangesEditor({ initial }: { initial: VolumeRanges }) {
         Red under the first number, amber up to the green range, green, amber up to the last number, red over it.
         A muscle on 0 sets shows as Not trained unless you tick Should be trained.
       </p>
+      <div className="vol-scroll">
       <div className="vol-grid" role="group" aria-label="Ranges">
         <span className="th">Muscle</span>{FIELDS.map(([k, what]) => <span key={k} className="th">{what}</span>)}<span className="th" />
         <span className="m"><b>Every muscle</b></span>
@@ -148,6 +149,7 @@ export function VolumeRangesEditor({ initial }: { initial: VolumeRanges }) {
             </div>
           );
         })}
+      </div>
       </div>
       <div className="lv-acts" style={{ marginTop: 14 }}>
         <button className="btn btn-accent" disabled={pending} onClick={() => {

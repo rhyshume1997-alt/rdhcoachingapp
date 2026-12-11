@@ -1,5 +1,7 @@
 "use client";
 
+import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedback/Submit";
+import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
 import { keepForm } from "./keep-form";
 import { useActionState, useRef, useState, useTransition } from "react";
@@ -68,6 +70,7 @@ function AttachPicker({ o, value, onChange }: { o: AttachOptions; value: ReplyAt
 
 export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) {
   const [s, act, pending] = useActionState(createClientAction, {});
+  const phase = useActionPhase(pending, s);
   return (
     <form onSubmit={keepForm(act)} className="lv-card lv-narrow lv-panel" aria-label="Add a client">
       <div className="lv-fields">
@@ -76,7 +79,7 @@ export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) 
         <label>Tier<select name="tierId" defaultValue={tiers[0]?.id}>{tiers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </div>
       <div className="lv-acts" style={{ marginTop: 12 }}>
-        <button className="btn btn-accent" disabled={pending}>{pending ? "Adding…" : "Add client"}</button>
+        <SubmitButton phase={phase} busyLabel="Adding…" doneLabel="Added">Add client</SubmitButton>
         <Link className="btn btn-ghost" href="/rhys/clients">Cancel</Link>
       </div>
       {s.error && <p className="lv-msg err">{s.error}</p>}
@@ -128,23 +131,25 @@ export function AccessPanel({ id, joined, name, inviteLive, inviteExpires, canEm
   );
 }
 
-export function ClientSettings({ id, tierId, status, tiers, joined }: { id: string; tierId: string | null; status: ClientStatus; tiers: { id: string; name: string }[]; joined: boolean }) {
+export function ClientSettings({ id, name = "them", tierId, status, tiers, joined }: { id: string; name?: string; tierId: string | null; status: ClientStatus; tiers: { id: string; name: string }[]; joined: boolean }) {
   const [pending, start] = useTransition();
+  const [ask, confirmNode] = useConfirm();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
-  const run = (patch: Parameters<typeof updateClientAction>[1], confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const run = async (patch: Parameters<typeof updateClientAction>[1], archiving = false) => {
+    if (archiving && !(await ask({ title: `Archive ${name}?`, body: <><p>{name === "them" ? "They're" : `${name}'s`} signed out and can&apos;t sign back in. Their data is kept for a year.</p><p>You&apos;ll find them under Past clients.</p></>, yes: `Archive ${name}`, no: "Keep them" }))) return;
     start(async () => { const r = await updateClientAction(id, patch); setMsg(r.ok ? { ok: true } : { error: r.error }); });
   };
   return (
     <div className="lv-fields tight">
+      {confirmNode}
       <label>Tier
-        <select value={tierId ?? ""} disabled={pending} onChange={(e) => run({ tierId: e.target.value })}>
+        <select value={tierId ?? ""} disabled={pending} onChange={(e) => void run({ tierId: e.target.value })}>
           {!tierId && <option value="">Pick a tier</option>}
           {tiers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
       <label>Status
-        <select value={status} disabled={pending} onChange={(e) => run({ status: e.target.value as ClientStatus }, e.target.value === "archived" ? "Archive them? They're signed out and can't sign back in. Their data is kept for a year." : undefined)}>
+        <select value={status} disabled={pending} onChange={(e) => void run({ status: e.target.value as ClientStatus }, e.target.value === "archived")}>
           {!joined && <option value="invited">Invited</option>}
           {joined && <option value="active">Active</option>}
           <option value="paused">Paused</option>
@@ -163,7 +168,7 @@ const FIELDS = [["daysPerWeek", "days a week"], ["proteinG", "protein, grams"], 
 /** One row per day type: days a week, protein, carbs, fat, and the kcal that makes. */
 export function TargetsForm({ id, initial }: { id: string; initial: Targets | null }) {
   const [t, setT] = useState<Targets>(initial ?? { training: { proteinG: 160, carbsG: 250, fatG: 70, daysPerWeek: 4 }, rest: { proteinG: 160, carbsG: 180, fatG: 70, daysPerWeek: 3 } });
-  const [pending, start] = useTransition();
+  const sub = useSubmitState();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
   const set = (k: keyof Targets, f: keyof Targets["training"], v: string) => { setT((x) => ({ ...x, [k]: { ...x[k], [f]: Number(v.replace(/\D/g, "")) } })); setMsg({}); };
   const kcal = (d: Targets["training"]) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
@@ -180,7 +185,7 @@ export function TargetsForm({ id, initial }: { id: string; initial: Targets | nu
         ))}
       </div>
       <div className="lv-acts" style={{ marginTop: 14 }}>
-        <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => { const r = await saveTargetsAction(id, t, ""); setMsg(r.ok ? { ok: true } : { error: r.error }); })}>{initial ? "Publish new targets" : "Publish targets"}</button>
+        <SubmitButton type="button" phase={sub.phase} busyLabel="Publishing…" doneLabel="Published" onClick={() => void sub.run(async () => { const r = await saveTargetsAction(id, t, "").catch(() => ({ ok: false as const, error: "That didn't go. Try again." })); setMsg(r.ok ? { ok: true } : { error: r.error }); return r; })}>{initial ? "Publish new targets" : "Publish targets"}</SubmitButton>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Published. They&apos;ll see them next time they open the app.</span>}
       </div>
@@ -197,7 +202,8 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(initial ?? "");
-  const [pending, start] = useTransition();
+  const sub = useSubmitState();
+  const pending = sub.busy;
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
   const [extras, setExtras] = useState<ReplyAttach>({});
   const [loom, setLoom] = useState("");
@@ -208,14 +214,15 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   const send = () => {
     if (pending || !ready) return;
     emit("confirm");
+    setMsg({});
     // the next reply box still waiting, found now, before this one moves to Replied
     const waiting = [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-waiting]")];
     const next = waiting[waiting.indexOf(box.current!) + 1] ?? waiting.find((x) => x !== box.current);
     const nextId = next?.dataset.replyFor;
-    start(async () => {
+    void sub.run(async () => {
       // a sent reply being edited keeps what it had; a new one sends what's ticked
-      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom);
-      if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
+      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
+      if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
       toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
       if (nextId) {
@@ -223,6 +230,7 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
         go();
         setTimeout(() => { if ((document.activeElement as HTMLElement | null)?.dataset?.replyFor !== nextId) go(); }, 250);
       }
+      return r;
     });
   };
   return (
@@ -233,7 +241,7 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
       {!sent && <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />}
       {attach && !sent && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
       <div className="lv-acts" style={{ marginTop: 8 }}>
-        <button className="btn btn-accent" disabled={pending || !ready} onClick={send}>{sent ? "Update reply" : "Send reply"}</button>
+        <SubmitButton type="button" phase={sub.phase} haptic={null} disabled={!ready && sub.phase === "idle"} onClick={send} busyLabel="Sending…" doneLabel={sent ? "Updated" : "Sent"}>{sent ? "Update reply" : "Send reply"}</SubmitButton>
         <span className="t-xs dim">or Ctrl + Enter</span>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Sent.</span>}

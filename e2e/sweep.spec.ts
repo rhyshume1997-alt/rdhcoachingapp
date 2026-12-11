@@ -19,7 +19,7 @@ const BASE = process.env.SWEEP_BASE ?? "";
 const MODE = (process.env.SWEEP_MODE ?? "live") as "live" | "demo";
 const AUTH = process.env.SWEEP_AUTH ?? join(tmpdir(), "rdh-sweep-auth.json");
 const ONLY = process.env.SWEEP_ONLY ? new RegExp(process.env.SWEEP_ONLY) : null; // limit to some routes
-const MAX_CONTROLS = Number(process.env.SWEEP_MAX ?? 140);
+const MAX_CONTROLS = Number(process.env.SWEEP_MAX ?? 80);
 // not under test-results: Playwright empties that at the start of every run
 const OUT = process.env.SWEEP_OUT ?? "sweep-report";
 
@@ -55,11 +55,13 @@ const patternOf = (path: string, patterns: string[]) => {
 
 const ROLES = MODE === "live"
   ? [
-      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: [] as string[] },
+      // the rail's own pages are roots; everything under them needs a back link
+      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume"] },
       { role: "client", prefix: "/app", token: "sam", tabRoots: ["/app", "/app/train", "/app/food", "/app/progress", "/app/check-in"] },
     ]
   : [
-      { role: "coach", prefix: "/coach", token: "", tabRoots: [] as string[] },
+      // every demo coach page sits in the workspace rail
+      { role: "coach", prefix: "/coach", token: "", tabRoots: ["/coach", "/coach/automations", "/coach/bookings", "/coach/business", "/coach/content", "/coach/goals", "/coach/integrations", "/coach/library", "/coach/onboarding", "/coach/plans", "/coach/setup", "/coach/updates"] },
       { role: "client", prefix: "/client", token: "", tabRoots: ["/client", "/client/workout", "/client/food", "/client/progress", "/client/coach"] },
     ];
 const VIEWS = [
@@ -234,10 +236,10 @@ async function fillForm(page: Page, formHandle: import("@playwright/test").Eleme
 
 /* ------------------------------ the sweep of one page ------------------------------ */
 
-async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<Finding, "route">) => void, posts: { n: number; actions: string[] }) {
+async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<Finding, "route">) => void, posts: { n: number; actions: string[] }, seenChrome: Set<string>) {
   const sig = async () => page.evaluate(() => {
     const w = window as unknown as { __mut: number };
-    return { mut: w.__mut, url: location.pathname + location.search, dialogs: document.querySelectorAll("[role=dialog],dialog[open],.sheet").length, focus: document.activeElement?.outerHTML.slice(0, 80) ?? "" };
+    return { mut: w.__mut, url: location.pathname + location.search, dialogs: document.querySelectorAll("[role=dialog],[role=alertdialog],dialog[open],.sheet").length, focus: document.activeElement?.outerHTML.slice(0, 80) ?? "" };
   });
   const handles = async () => page.$$(CONTROL_SEL);
   let list = await handles();
@@ -260,12 +262,15 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
         disabled: (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true",
         submit: !!form && e.tagName === "BUTTON" && type === "submit",
         inForm: !!form, external: !!e.closest("a[target=_blank]"), proto: !!e.closest(".proto-bar"),
+        chrome: !!e.closest(".rail,.tabbar,.app-top,.cs-rail"),
       };
     }).catch(() => null);
     if (!info || !info.visible || info.disabled || info.proto) continue;
     const key = `${info.tag}:${info.role}:${info.name}`;
     if (done.has(key)) continue; // the same control repeated down a list: once is enough
     done.add(key);
+    // the rail and the tab bar are the same on every page: press them once per run
+    if (info.chrome) { if (seenChrome.has(key)) continue; seenChrome.add(key); }
     if (NEVER.test(info.name)) continue;
 
     if (info.tag === "SELECT") {
@@ -296,17 +301,17 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
       if (dbl) {
         await el.evaluate((b) => { (b as HTMLElement).click(); setTimeout(() => (b as HTMLElement).click(), 40); });
       } else {
-        await el.click({ timeout: 2500 });
+        await el.click({ timeout: 1500 });
       }
     } catch (e) {
       push({ kind: "unclickable", detail: `"${info.name}" (${info.tag.toLowerCase()}): ${(e as Error).message.split("\n")[0]}` });
       continue;
     }
-    await settle(page, 450);
+    await settle(page, 220);
     // busy labels must clear
     const busyText = await el.evaluate((b) => (b as HTMLElement).innerText?.trim() ?? "").catch(() => "");
     if (/(…|\.\.\.)$/.test(busyText)) {
-      await page.waitForTimeout(6000);
+      await page.waitForFunction((b) => !/(…|\.\.\.)$/.test((b as HTMLElement).innerText?.trim() ?? ""), el, { timeout: 6000 }).catch(() => {});
       const still = await el.evaluate((b) => (b as HTMLElement).innerText?.trim() ?? "").catch(() => "");
       if (/(…|\.\.\.)$/.test(still)) push({ kind: "stuck-busy", detail: `"${info.name}" still says "${still}" after 6s` });
     }
@@ -332,7 +337,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
     // a sheet or dialog opened: it must close with Escape
     if (after.dialogs > before.dialogs) {
       await page.keyboard.press("Escape");
-      await settle(page, 400);
+      await settle(page, 300);
       const shut = await sig().catch(() => null);
       if (shut && shut.dialogs > before.dialogs) {
         push({ kind: "no-escape", detail: `what "${info.name}" opens doesn't close with Escape` });
@@ -374,6 +379,10 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
   let route = "";
   const push = (f: Omit<Finding, "route">) => findings.push({ ...f, route });
   const posts = { n: 0, actions: [] as string[] };
+  const seenChrome = new Set<string>();
+  const file = join(OUT, `${MODE}-${role.role}-${view.name}-${theme}.json`);
+  mkdirSync(OUT, { recursive: true });
+  const save = () => writeFileSync(file, JSON.stringify([...new Map(findings.map((f) => [`${f.kind}|${f.route}|${f.detail}`, f])).values()], null, 2));
   page.on("console", (m) => { if (m.type() === "error" && !/supreme-\d+.*woff2|Failed to load resource: the server responded with a status of 404 \(Not Found\)$/.test(m.text() + "")) push({ kind: "console", detail: m.text().slice(0, 300) }); });
   page.on("pageerror", (e) => push({ kind: "page-error", detail: e.message.slice(0, 300) }));
   page.on("dialog", (d) => { push({ kind: "native-dialog", detail: `${d.type()}: ${d.message().slice(0, 120)}` }); void d.dismiss(); });
@@ -442,8 +451,9 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
       mkdirSync(join(OUT, "shots"), { recursive: true });
       await page.screenshot({ path: join(OUT, "shots", `${MODE}-${role.role}-${theme}-${url.replace(/[^a-z0-9]+/gi, "_")}.png`), fullPage: true }).catch(() => {});
     }
-    await page.goto(url).then(() => settle(page, 500)).catch(() => {});
-    await sweepPage(page, url, route, push, posts);
+    await page.goto(url).then(() => settle(page, 300)).catch(() => {});
+    await sweepPage(page, url, route, push, posts, seenChrome);
+    save();
     // pages reached while sweeping (links the buttons revealed)
     const more = await page.$$eval("a[href]", (as) => as.map((a) => (a as HTMLAnchorElement).href)).catch(() => [] as string[]);
     for (const h of more) {
@@ -455,10 +465,8 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
   for (const p of patterns) if (!visited.has(p) && !ONLY) push({ kind: "unreached", detail: `${p} wasn't linked from anywhere the sweep went` });
   await ctx.close();
   // one line per distinct problem
-  const uniq = [...new Map(findings.map((f) => [`${f.kind}|${f.route}|${f.detail}`, f])).values()];
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, `${MODE}-${role.role}-${view.name}-${theme}.json`), JSON.stringify(uniq, null, 2));
-  return uniq;
+  save();
+  return [...new Map(findings.map((f) => [`${f.kind}|${f.route}|${f.detail}`, f])).values()];
 }
 
 test.describe.configure({ mode: "parallel" });

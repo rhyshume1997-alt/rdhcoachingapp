@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/Confirm";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -55,6 +56,7 @@ export function PasskeySignIn() {
 
 /** On Account: add this phone, see the others, remove one. */
 export function PasskeyList({ keys }: { keys: PasskeyRow[] }) {
+  const [ask, confirmNode] = useConfirm();
   const router = useRouter();
   const { emit } = useFeedback();
   const [can, setCan] = useState<boolean | null>(null);
@@ -78,12 +80,13 @@ export function PasskeyList({ keys }: { keys: PasskeyRow[] }) {
     }
   };
   const remove = async (k: PasskeyRow) => {
-    if (!window.confirm(`Remove the one on ${k.label || "this device"}? You'll need a code to sign in there again.`)) return;
+    if (!(await ask({ title: "Remove it?", body: `You'll need a code to sign in on ${k.label || "this device"} again.`, yes: "Remove it", no: "Keep it" }))) return;
     const r = await passkeyRemoveAction(k.id);
     if (r.ok) { setMsg({ ok: "Removed." }); router.refresh(); } else setMsg({ err: r.error });
   };
   return (
     <div className="lv-form" style={{ display: "grid", gap: 10 }}>
+      {confirmNode}
       {keys.length > 0 && (
         <ul className="rm-list" aria-label="Your passkeys">
           {keys.map((k) => (
