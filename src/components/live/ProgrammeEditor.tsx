@@ -97,7 +97,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
         <div className="lv-f" style={{ marginTop: 12 }}>When short on time, they can use:</div>
         <div className="lv-acts" style={{ marginTop: 6 }}>
           {FIT_ORDER.map((m) => (
-            <label key={m} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
+            <label key={m} className="lv-check">
               <input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={p.timeFit.allowed.includes(m)}
                 onChange={(e) => edit((b) => ({ ...b, timeFit: { ...b.timeFit, allowed: e.target.checked ? FIT_ORDER.filter((x) => x === m || b.timeFit.allowed.includes(x)) : b.timeFit.allowed.filter((x) => x !== m) } }))} />
               {METHOD_COPY[m].title}

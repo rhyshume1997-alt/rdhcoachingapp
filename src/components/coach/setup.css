@@ -139,4 +139,11 @@
   /* a client's page tabs scroll sideways instead of squashing to two lines */
   .cs-tabs{overflow-x:auto;scrollbar-width:none}
   .cs-tabs a,.cs-tabs button{flex:none;white-space:nowrap}
+  /* a question's words get the line; its tags and buttons go underneath */
+  .cs-q-row{flex-wrap:wrap;row-gap:0;padding:4px 6px 6px 10px}
+  .cs-q-label{flex:1 1 calc(100% - 40px);min-width:0}
+  .cs-q-row .cs-acts{margin-left:auto}
+  /* a new tier's name, where it starts and the buttons wrap to the phone's width */
+  .cs-newtier{flex-wrap:wrap;width:100%}
+  .cs-newtier input,.cs-newtier select{flex:1 1 100%;min-width:0}
 }

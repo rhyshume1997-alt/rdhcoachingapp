@@ -240,7 +240,7 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
   :where(.cs-acts button){min-width:44px !important}
   /* every button, the theme switch, and tick-box rows: the whole row is the target */
   :where(.btn:not(.btn-sm),.seg button){min-height:44px !important}
-  :where(.lv-check,.cu-pick,.cs-check,.gm-lv-link){min-height:44px}
+  :where(.lv-check,.cu-pick,.cs-check,.gm-lv-link){min-height:44px !important}
   :where(.sw,.cg-link){min-width:44px !important}
   :where(.cs-q-label,.fd-days button,.cs-habit-kind .seg button){min-height:44px !important}
   :where(.cs-days){flex-wrap:wrap;gap:4px}
