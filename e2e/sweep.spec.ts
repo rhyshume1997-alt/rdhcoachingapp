@@ -179,6 +179,16 @@ async function layoutChecks(page: Page, phone: boolean) {
       if (!visible(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= vw) continue;
+      // scrolled out of sight inside its own scrolling box (a list with a max height): not covered
+      let clipped = false;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (!/(auto|scroll|hidden)/.test(s.overflowY + s.overflowX)) continue;
+        const ar = a.getBoundingClientRect();
+        const cy = r.top + r.height / 2, cx = r.left + r.width / 2;
+        if (cy < ar.top || cy > ar.bottom || cx < ar.left || cx > ar.right) { clipped = true; break; }
+      }
+      if (clipped) continue;
       const x = Math.min(vw - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
       const top = document.elementFromPoint(x, y);
       if (!top || el.contains(top) || top.contains(el) || el.closest("label")?.contains(top) || top.closest("label")?.contains(el)) continue;

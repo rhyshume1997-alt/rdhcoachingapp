@@ -126,6 +126,7 @@
   .cw>.rail .sp{display:none}
   .cw .main{padding:18px 16px 40px}
   .cw .cs-preview{position:static;height:auto;overflow:visible;border-left:0;border-top:1px solid var(--line);padding:22px 16px}
+  .cw .cl-list{position:static;height:auto;max-height:50vh;border-right:0;border-bottom:1px solid var(--line)}  /* the exercise list sits above the editor */
   .cw .mh{flex-wrap:wrap;align-items:flex-start;gap:12px}
   .cw .tb{overflow-x:auto;overscroll-behavior-x:contain}  /* the client table scrolls sideways */
   .cw table{display:block;max-width:100%;overflow-x:auto}
