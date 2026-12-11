@@ -16,6 +16,7 @@ import {
 import { removeClip } from "../live/clips";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
+import type { ReplyAttach } from "../live/review";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
@@ -93,9 +94,10 @@ export async function saveTargetsAction(id: string, t: Targets, note: string) {
   return r;
 }
 
-export async function replyAction(checkinId: string, text: string, clientId: string) {
+export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach) {
   const who = await rhys();
-  const r = await replyToCheckin(who, checkinId, text);
+  // the notification stays data-free: what's attached is only ever read from the check-in itself
+  const r = await replyToCheckin(who, checkinId, text, attach);
   if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");

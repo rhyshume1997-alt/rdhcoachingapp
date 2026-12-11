@@ -319,12 +319,20 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await client.applyOp(wa, op("set.upsert", sid), session(2, 1))).toBe("applied");
     let rows = await coach.listSessions(rhys, ids.a!);
     expect(rows[0]!.sets).toHaveLength(3);
+    // a session still in progress isn't "trained" on Rhys's client list yet
+    const listed = (await coach.listClients(rhys)).find((x) => x.id === ids.a)!;
+    expect(listed.lastSession).toBeNull();
+    expect(listed.sessions14).toBe(0);
     // a swap: the set records the exercise actually done, and where it came from
     const swapped = session(4, 3, "finished");
     swapped.sets[2] = { ...swapped.sets[2]!, performedExerciseId: alt } as never;
     expect(await client.applyOp(wa, op("session.finish", sid), swapped)).toBe("applied");
     rows = await coach.listSessions(rhys, ids.a!);
     expect(rows[0]!.status).toBe("finished");
+    const after = (await coach.listClients(rhys)).find((x) => x.id === ids.a)!;
+    expect(after.lastSession).not.toBeNull();
+    expect(after.sessions14).toBe(1);
+    expect(after.plannedWeek).toBeGreaterThan(0);
     const set3 = await db.asUser(rhys, (c) => db.one<{ exercise_id: string; substituted_from: string; type: string }>(c, "select exercise_id, substituted_from, type::text type from logged_set where session_id = $1 and device_key = $2", [sid, `${ex}#2`]));
     expect(set3).toEqual({ exercise_id: alt, substituted_from: ex, type: "working" });
     // Bo can't write into Alex's session, or log sets against Alex
@@ -401,14 +409,36 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // Rhys sees it with the photo, and viewing the photo is audited
     const list = await coach.listCheckins(rhys, { clientId: ids.a! });
     expect(list).toHaveLength(1);
+    // the first one has nothing before it to compare against
+    expect(list[0]!.prevAnswers).toBeNull();
+    expect(list[0]!.prevDueOn).toBeNull();
     expect(JSON.stringify(list[0])).toContain(mid);
     expect((await media.readMedia(rhys, mid))?.contentType).toBe("image/jpeg");
     const audited = await db.asLogin((c) => db.one<{ n: number }>(c, "select count(*)::int n from audit_log where action = 'photo.view' and target = $1", [mid]));
     expect(audited?.n).toBe(1);
 
     // Rhys replies; Alex sees it; Alex can't edit the reply or the answers afterwards
-    expect((await coach.replyToCheckin(rhys, cid, "Good work. Keep steps up.")).ok).toBe(true);
-    expect((await client.getToday(wa)).reply?.text).toBe("Good work. Keep steps up.");
+    // Rhys sees their last 4 weeks, worked out from logs; Bo can't build it for Alex's check-in
+    const rv = await import("../live/review");
+    const review = await rv.checkinReview(rhys, cid);
+    expect(review?.review.lifts).toBeDefined();
+    expect(review?.photoSets).toEqual([{ checkinId: cid, dueOn: ctx.dueOn, photos: [{ slot: "front", mediaId: mid }] }]);
+    expect(await rv.checkinReview(wb, cid)).toBeNull();
+
+    // Rhys replies with Alex's numbers and photo attached; a photo id from someone else is dropped
+    expect((await coach.replyToCheckin(rhys, cid, "Good work. Keep steps up.", { numbers: true, photos: { slot: "front", checkinIds: [cid, cb] } })).ok).toBe(true);
+    const today = await client.getToday(wa);
+    expect(today.reply?.text).toBe("Good work. Keep steps up.");
+    expect(today.reply?.extras?.numbers?.sessions).toBeDefined();
+    expect(today.reply?.extras?.photos).toEqual({ slot: "front", items: [{ mediaId: mid, dueOn: ctx.dueOn }] });
+    expect((await client.myCheckins(wa))[0]?.extras?.photos?.items[0]?.mediaId).toBe(mid);
+    expect((await coach.listCheckins(rhys, { clientId: ids.a! }))[0]?.extras?.photos?.items).toHaveLength(1);
+    // Bo sees none of it, can't load the photo, and Alex can't change what Rhys attached
+    expect(await db.asUser(wb, (c) => db.one(c, "select reply_extras from checkin where id = $1", [cid]))).toBeNull();
+    expect((await client.getToday(wb)).reply?.extras ?? null).toBeNull();
+    expect(await media.readMedia(wb, mid)).toBeNull();
+    expect((await media.readMedia(wa, mid))?.contentType).toBe("image/jpeg");
+    await expect(db.asUser(wa, (c) => c.query("update checkin set reply_extras = '{}' where id = $1", [cid]))).rejects.toThrow();
     await expect(db.asUser(wa, (c) => c.query("update checkin set coach_reply = 'mine' where id = $1", [cid]))).rejects.toThrow();
     await expect(db.asUser(wa, (c) => c.query("update checkin set answers = '{}' where id = $1", [cid]))).rejects.toThrow();
     // Bo can't reply to anything

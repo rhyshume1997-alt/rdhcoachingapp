@@ -9,6 +9,7 @@ import "./bookings.css";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addDays, slotsForDay, weekdayOf, type BookingSetup, type Hours, type Now, type SessionType } from "@/domain/coaching/booking";
 
+// grid labels need odd shapes ("8", "Tuesday 8"); everything else uses fmtDate
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -56,23 +57,25 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
   const times = [...new Set(cols.flatMap((c) => c.slots.map((x) => x.start)))].sort();
   const calls = s.bookings.filter((b) => b.status === "booked" && b.typeId !== pt?.id && b.date >= days[0]! && b.date <= days[6]!);
   const patchType = onPatchType;
+  // session types and hours sit behind Settings; open to start with if there's nothing to book yet
+  const [settings, setSettings] = useState(!pt);
   if (!hydrated) return <div style={{ minHeight: 400 }} />;
 
   return (
-          <div className="au-cols bkc-cols">
+          <div className="bkc-cols">
             <div>
               <div className="bkc-nav">
                 <button className="btn btn-line t-xs" disabled={week <= 0} onClick={() => onWeek(week - 1)}>← Week before</button>
                 <span className="label">{fmt(days[0]!, { day: "numeric", month: "short" })} – {fmt(days[6]!, { day: "numeric", month: "short" })}</span>
                 <button className="btn btn-line t-xs" onClick={() => onWeek(week + 1)}>Week after →</button>
               </div>
-              {!pt && <p className="t-s muted">Add a session type on the right and your diary shows here.</p>}
+              {!pt && <p className="t-s muted">Add a session type in Settings below and your diary shows here.</p>}
               {pt && <div className="bkc-grid" role="grid" aria-label={`${pt.name}s, week of ${fmt(days[0]!, { day: "numeric", month: "long" })}`} style={{ gridTemplateColumns: `56px repeat(7, minmax(0, 1fr))` }}>
                 <div />
                 {cols.map(({ d, slots }) => {
                   const dayBlocked = s.blocks.some((b) => b.date === d && !b.from);
                   return (
-                    <div key={d} className="bkc-dh" role="columnheader">
+                    <div key={d} className={`bkc-dh${d === now.date ? " today" : ""}`} role="columnheader" aria-current={d === now.date ? "date" : undefined}>
                       <b>{DAY_NAMES[weekdayOf(d) - 1]} {fmt(d, { day: "numeric" })}</b>
                       {slots.length > 0 && d >= now.date && (
                         <button className="bkc-dayb" onClick={() => { emit("selection"); onToggleDay(d); }}>
@@ -92,7 +95,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                         const bk = s.bookings.find((y) => y.id === x.bookingId);
                         const ty = s.types.find((y) => y.id === bk?.typeId);
                         const label = `${nameOf(x.clientId)}, ${ty?.name ?? pt.name}, ${fmt(d, { weekday: "long", day: "numeric", month: "long" })} ${bk?.start ?? x.start}`;
-                        if (onCancelBooking && bk) return <button key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)} aria-label={`${label}. Tap to cancel it`} onClick={() => onCancelBooking(bk.id, label)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk.start !== x.start ? ` ${bk.start}` : ""}</span></button>;
+                        if (onCancelBooking && bk) return <button key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)} aria-label={`${label}. Click to cancel it`} onClick={() => onCancelBooking(bk.id, label)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk.start !== x.start ? ` ${bk.start}` : ""}</span></button>;
                         return <div key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk && bk.start !== x.start ? ` ${bk.start}` : ""}</span></div>;
                       }
                       if (x.state === "past") return <div key={d} className="bkc-c past" role="gridcell" />;
@@ -103,7 +106,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                           role="gridcell"
                           className={`bkc-c ${x.state}`}
                           disabled={dayBlocked}
-                          aria-label={`${fmt(d, { weekday: "long", day: "numeric" })} ${t}: ${x.state === "blocked" ? "greyed out, tap to open" : "free, tap to grey out"}`}
+                          aria-label={`${fmt(d, { weekday: "long", day: "numeric" })} ${t}: ${x.state === "blocked" ? "greyed out, click to open" : "free, click to grey out"}`}
                           onClick={() => { emit("selection"); onToggleBlock(d, x.start, x.end); }}
                         >
                           {x.state === "blocked" ? "Greyed out" : "Free"}
@@ -123,7 +126,9 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                 </div>
               )}
             </div>
-            <aside className="au-side">
+            <details className="lv-disc bkc-settings" open={settings} onToggle={(e) => setSettings((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary><Chevron />Settings<span className="t-xs dim" style={{ fontWeight: 400 }}>What clients can book, and your hours</span></summary>
+              <div className="bkc-set-cols">
               <section className="au-box" aria-label="Session types">
                 <div className="label">What clients can book</div>
                 {s.types.map((t) => (
@@ -146,7 +151,8 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                 {typesFooter}
               </section>
               <HoursBox hours={s.hours} onSave={onSaveHours} />
-            </aside>
+              </div>
+            </details>
           </div>
   );
 }
@@ -172,3 +178,5 @@ function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number,
     </section>
   );
 }
+
+const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;

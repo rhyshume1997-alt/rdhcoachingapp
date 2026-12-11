@@ -46,19 +46,21 @@ export function LiveAutomations({ autos: saved, clients, today, pushReady, email
       ) : null}
       coachFacts={clients.map((c) => c.coach)}
       clientHref={(id) => `/rhys/clients/${id}`}
+      eyebrow="Setup" title="Reminders"
       headerAction={
         <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
-          <button className="btn btn-accent" disabled={!dirty || busy} onClick={() => void save()}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+          {dirty || busy
+            ? <button className="btn btn-accent" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
+            : <span className="t-s dim" role="status" style={{ minHeight: 48, display: "inline-flex", alignItems: "center" }}>Saved</span>}
           {dirty && <button className="btn btn-ghost t-xs" disabled={busy} onClick={() => setAutos(base)}>Undo changes</button>}
         </div>
       }
       notice={
         <>
           {(!pushReady || !emailReady) && (
-            <p className="lv-msg" style={{ marginTop: 0 }}>
-              {!pushReady && "Phone notifications aren't set up on the server yet (VAPID keys). "}
-              {!emailReady && "Email isn't set up yet (Resend key). "}
-              Until then, reminders wait in each client&apos;s list in the app.
+            <p className="lv-banner" role="note">
+              {!pushReady && !emailReady ? "Phone and email reminders aren't on yet." : !pushReady ? "Phone reminders aren't on yet." : "Email reminders aren't on yet."}{" "}
+              They wait in each client&apos;s app until they are.
             </p>
           )}
           {held > 0 && <p className="lv-msg err">{held === 1 ? "One reminder needs" : `${held} reminders need`} a look before you can save.</p>}

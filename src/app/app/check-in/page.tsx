@@ -2,6 +2,7 @@ import { Empty, PageHeader } from "@/components/client/ui/Ui";
 import { addDays, mondayOf } from "@/domain/engagement/motivation";
 import { CheckInForm } from "@/components/client/CheckIn";
 import { ClientShell } from "@/components/client/ClientShell";
+import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { requireClient } from "@/server/auth";
 import { getCheckinContext, myCheckins } from "@/server/live/client";
 import { ownerKeyFor } from "@/server/live/owner";
@@ -33,6 +34,7 @@ export default async function Page() {
               <div>
                 <div className="pl">Due {dayMonth(c.dueOn)} · sent</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
+                {c.reply && <ReplyExtras x={c.extras} />}
               </div>
             </div>
           ))}

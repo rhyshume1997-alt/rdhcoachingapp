@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDate } from "@/lib/dates";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import "./coach.css";
@@ -84,7 +85,7 @@ function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) =
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void flush(); } }, [flush]);
   return [state, update, true] as const;
 }
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
 
 type Tab = "checkin" | "habits";
 
@@ -147,7 +148,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
       <main className="main">
         <div className="mh">
           <div>
-            <div className="label">Your setup</div>
+            <div className="label">Setup</div>
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Questions &amp; habits</h1>
             <div className="sub">What each tier gets asked every week and ticks off every day. Nothing changes for a client until you publish.</div>
           </div>

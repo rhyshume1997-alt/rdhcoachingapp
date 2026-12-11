@@ -4,90 +4,113 @@ import { CheckinView } from "@/components/live/CheckinView";
 import { ClientQuestions } from "@/components/live/ClientQuestions";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
+import { goalLine } from "@/components/coach/goal-text";
+import { chunkText, summariseSets } from "@/domain/training/log-summary";
+import { fmtDate } from "@/lib/dates";
 import { winsFor } from "@/server/live/from-rhys";
+import { goalBoard } from "@/server/live/goals";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
+import { checkinReview } from "@/server/live/review";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
 
 export const metadata = { title: "Client" };
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
+/**
+ * A client at a glance, in the order Rhys deals with them: a check-in waiting, what they've
+ * trained, food targets, programme, goals, a win to send, then settings and access.
+ */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireCoach();
   const { id } = await params;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions, wins] = await Promise.all([loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id)]);
+  const [{ setup }, prog, targets, checkins, sessions, wins, board] = await Promise.all([
+    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }),
+  ]);
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
+  const waiting = checkins.filter((k) => !k.reply).length;
+  const review = checkins[0] && !checkins[0].reply ? await checkinReview(s, checkins[0].id) : null;
+  const goals = board.goals.filter((g) => g.clientId === id);
+  const proposed = goals.filter((g) => g.status === "proposed").length;
+  const agreed = goals.filter((g) => g.status !== "proposed");
+
   return (
     <>
-      <div className="mh">
-        <div>
-          <div className="label"><Link href="/rhys/clients" style={{ color: "inherit" }}>Clients</Link></div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{c.name}</h1>
-          <div className="sub">{c.email}{c.startedOn ? ` · started ${new Date(`${c.startedOn}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</div>
-        </div>
-      </div>
-
-      <section className="lv-sec"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} /></section>
-      <section className="lv-sec"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
-
-      <section className="lv-sec">
-        <h2 className="d-s">Programme</h2>
-        <div className="lv-card">
-          {prog.published ? (
-            <p className="lv-msg" style={{ marginTop: 0 }}>{prog.published.body.name} · v{prog.published.version}, published {prog.published.publishedAt} · {prog.published.body.workouts.map((w) => w.title).join(", ")}</p>
-          ) : <p className="lv-msg" style={{ marginTop: 0 }}>Nothing published yet.</p>}
-          {prog.draft && <p className="lv-msg">There&apos;s an unpublished draft.</p>}
-          <div className="lv-acts">
-            <Link className="btn btn-accent" href={`/rhys/clients/${c.id}/programme`}>{prog.published || prog.draft ? "Edit programme" : "Write programme"}</Link>
-            <Link className="btn btn-line" href={`/rhys/clients/${c.id}/roadmap`}>Roadmap</Link>
-            <Link className="btn btn-line" href={`/rhys/clients/${c.id}/meals`}>Meal plan</Link>
-          </div>
-        </div>
+      <section className="lv-sec" aria-label="Check-ins">
+        <h2 className="d-s">{waiting ? "Check-in to reply to" : "Check-ins"}</h2>
+        {checkins.length === 0 && <p className="sub">None yet.</p>}
+        {checkins.slice(0, 1).map((k) => <CheckinView key={k.id} c={k} review={review} />)}
+        {checkins.length > 1 && <div className="lv-list-top" style={{ marginTop: 6 }}>{checkins.slice(1).map((k) => <CheckinView key={k.id} c={k} folded />)}</div>}
       </section>
 
-      <section className="lv-sec">
+      <section className="lv-sec" aria-label="Training log">
+        <h2 className="d-s">Training log</h2>
+        {sessions.length === 0 && <p className="sub">No sessions yet.</p>}
+        {sessions.map((x) => {
+          const lines = summariseSets(x.sets);
+          return (
+            <div key={x.id} className="lv-session">
+              <div className="ck-h">
+                <b>{x.title}</b>
+                <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? " · in progress" : x.status === "abandoned" ? " · stopped" : ""}{x.minutes ? ` · fitted to ${x.minutes} min` : ""}</span>
+              </div>
+              {lines.length > 0 ? (
+                <table className="lv-tab lv-log" style={{ marginTop: 6 }}>
+                  <tbody>
+                    {lines.map((l, i) => (
+                      <tr key={i}>
+                        <td>{l.exercise}{l.swappedFrom ? <span className="t-xs dim" style={{ fontWeight: 400 }}> (swapped from {l.swappedFrom})</span> : null}</td>
+                        <td className="lv-sets">
+                          {l.chunks.map((ch, j) => (
+                            <span key={j}>
+                              {j > 0 && <span className="sep">·</span>}
+                              {chunkText(ch).split(", ").map((part, k) => <span key={k} data-set>{k > 0 ? ", " : ""}{part}</span>)}
+                              {ch.rir.some((r) => r != null) && <span className="rir">RIR {ch.rir.map((r) => r ?? "–").join(", ")}</span>}
+                            </span>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="t-xs dim" style={{ margin: "6px 0 0" }}>No sets logged yet.</p>}
+              {x.notes && <p className="lv-msg" style={{ whiteSpace: "pre-wrap" }}>Note: {x.notes}</p>}
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="lv-sec" aria-label="Food targets">
         <h2 className="d-s">Food targets</h2>
-        <div className="lv-card">
-          {targets && <p className="lv-msg" style={{ marginTop: 0 }}>v{targets.version}, since {targets.since}.</p>}
+        <div className="lv-card" style={{ maxWidth: 640 }}>
+          {targets && <p className="t-xs dim" style={{ marginTop: 0 }}>Version {targets.version}, since {fmtDate(targets.since)}.</p>}
           <TargetsForm id={c.id} initial={targets?.targets ?? null} />
         </div>
       </section>
 
-      <section className="lv-sec"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
+      <section className="lv-sec" aria-label="Programme">
+        <h2 className="d-s">Programme</h2>
+        <div className="lv-card">
+          {prog.published ? (
+            <p className="lv-msg" style={{ margin: 0 }}><b>{prog.published.body.name}</b> · version {prog.published.version}, published {fmtDate(prog.published.publishedAt)} · {prog.published.body.workouts.map((w) => w.title).join(", ")}</p>
+          ) : <p className="lv-msg" style={{ margin: 0 }}>Nothing published yet. Write it on the Programme tab.</p>}
+          {prog.draft && <p className="lv-msg" style={{ marginBottom: 0 }}>There&apos;s an unpublished draft.</p>}
+        </div>
+      </section>
 
+      <section className="lv-sec" aria-label="Goals">
+        <h2 className="d-s">Goals</h2>
+        <p className="lv-msg" style={{ margin: 0 }}>
+          {agreed.length ? agreed.map(goalLine).join("; ") : "No goals yet."}
+          {proposed > 0 && <> · <Link className="lv-link" href="/rhys/goals">{proposed} waiting for a yes</Link></>}
+          {" · "}<Link className="lv-link" href={`/rhys/goals?client=${c.id}#set-goal`}>Set a goal</Link>
+        </p>
+      </section>
+
+      <section className="lv-sec" aria-label="Send a win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
       <ClientQuestions clientId={c.id} name={c.name} />
-
-      <section className="lv-sec">
-        <h2 className="d-s">Check-ins</h2>
-        {checkins.length === 0 && <p className="sub">None yet.</p>}
-        {checkins.map((k) => <CheckinView key={k.id} c={k} />)}
-      </section>
-
-      <section className="lv-sec">
-        <h2 className="d-s">Training log</h2>
-        {sessions.length === 0 && <p className="sub">No sessions yet.</p>}
-        {sessions.map((x) => (
-          <div key={x.id} className="lv-card">
-            <div className="lv-acts" style={{ justifyContent: "space-between" }}>
-              <b>{x.title}</b>
-              <span className="t-xs dim">{when(x.startedAt)}{x.status === "active" ? " · in progress" : x.status === "abandoned" ? " · stopped" : ""}{x.minutes ? ` · fitted to ${x.minutes} min` : ""}</span>
-            </div>
-            <table className="lv-tab" style={{ marginTop: 8 }}>
-              <tbody>
-                {x.sets.filter((z) => z.done).map((z, i) => (
-                  <tr key={i}>
-                    <td>{z.exercise}{z.swappedFrom ? <span className="t-xs dim"> (swapped from {z.swappedFrom})</span> : null}</td>
-                    <td className="t-xs dim">{z.type === "working" ? "" : z.type}</td>
-                    <td className="r num">{z.loadKg ?? 0}kg × {z.reps ?? 0}{z.rir != null ? ` @${z.rir} RIR` : ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {x.notes && <p className="lv-msg" style={{ whiteSpace: "pre-wrap" }}>Note: {x.notes}</p>}
-          </div>
-        ))}
-      </section>
+      <section className="lv-sec" aria-label="Settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
+      <section className="lv-sec" aria-label="Access"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} /></section>
     </>
   );
 }

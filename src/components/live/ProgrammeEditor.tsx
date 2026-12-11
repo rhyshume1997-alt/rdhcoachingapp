@@ -11,6 +11,10 @@ import { discardDraftAction, saveProgrammeAction } from "@/server/actions/coach"
 type Ex = { id: string; name: string; pattern: string };
 const PATTERN_LABEL: Record<string, string> = { push: "Push", pull: "Pull", legs: "Legs", hinge: "Hinge", delts: "Delts", arms: "Arms", core: "Core" };
 
+const Up = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 10 8 5.5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Down = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 6 8 10.5 12.5 6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Cross = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m4.5 4.5 7 7m0-7-7 7" strokeLinecap="round" /></svg>;
+
 const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
   const j = i + d;
   if (j < 0 || j >= xs.length) return xs;
@@ -82,8 +86,8 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
           <div className="pg-wh">
             <input aria-label="Workout name" placeholder={`Workout ${wi + 1}`} value={w.title} maxLength={60} onChange={(e) => editW(wi, (x) => { x.title = e.target.value; })} />
             <input aria-label="Subtitle" placeholder="Subtitle (optional)" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
-            <button className="lv-x" aria-label="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}>↑</button>
-            <button className="lv-x" aria-label="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}>↓</button>
+            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
+            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
             <button className="lv-x" onClick={() => { if (confirm(`Remove ${w.title || `Workout ${wi + 1}`}?`)) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove</button>
           </div>
           {w.exercises.map((e, ei) => (
@@ -99,27 +103,30 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
                   <option value="">Solo</option>{["A", "B", "C", "D", "E", "F"].map((g) => <option key={g} value={g}>SS {g}</option>)}
                 </select>
                 <div className="lv-acts" style={{ gap: 0 }}>
-                  <button className="lv-x" aria-label="Move up" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, -1); })}>↑</button>
-                  <button className="lv-x" aria-label="Move down" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, 1); })}>↓</button>
+                  <button className="lv-ico" aria-label="Move up" title="Move up" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, -1); })}><Up /></button>
+                  <button className="lv-ico" aria-label="Move down" title="Move down" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, 1); })}><Down /></button>
                   <button className="lv-x" onClick={() => editW(wi, (x) => { x.exercises = x.exercises.filter((_, i) => i !== ei); })}>Remove</button>
                 </div>
               </div>
               <input style={{ marginTop: 6 }} placeholder="Note for them (optional): tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(ev) => editE(wi, ei, (x) => { x.note = ev.target.value || undefined; })} />
               <div className="pg-sets">
-                <div className="pg-set pg-hd"><span>#</span><span>Type</span><span>Reps from</span><span>to</span><span>RIR</span><span>Rest (s)</span><span>Drop %</span><span /></div>
+                <div className="pg-set pg-hd" aria-hidden><span>#</span><span>Type</span><span>Reps</span><span>RIR</span><span>Rest (s)</span><span>Drop %</span><span /></div>
                 {e.sets.map((s, si) => (
                   <div key={si} className="pg-set">
                     <span className="num dim">{si + 1}</span>
                     <select aria-label="Set type" value={s.type} onChange={(ev) => editS(wi, ei, si, (x) => { x.type = ev.target.value as ProgrammeSet["type"]; if (x.type !== "backoff") delete x.loadDropFromTop; })}>
                       {SET_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
-                    <input aria-label="Reps from" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
-                    <input aria-label="Reps to" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                    <span className="pg-reps">
+                      <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
+                      <span aria-hidden>–</span>
+                      <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                    </span>
                     <input aria-label="Reps in reserve" inputMode="decimal" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
                     <input aria-label="Rest seconds" inputMode="numeric" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })} />
                     <input aria-label="Drop from top set, percent" inputMode="numeric" disabled={s.type !== "backoff"} value={s.loadDropFromTop != null ? Math.round(-s.loadDropFromTop * 100) : ""}
                       onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.loadDropFromTop; else x.loadDropFromTop = -Math.abs(v) / 100; })} />
-                    <button className="lv-x" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}>Remove</button>
+                    <button className="lv-ico" aria-label={`Remove set ${si + 1}`} title="Remove set" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}><Cross /></button>
                   </div>
                 ))}
                 <div><button className="lv-x" onClick={() => editE(wi, ei, (x) => { x.sets.push(x.sets.length ? { ...x.sets[x.sets.length - 1]! } : workingSet()); })}>+ Add set</button></div>

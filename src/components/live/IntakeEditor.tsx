@@ -23,7 +23,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day
  * Rhys asks). Edits save as a draft a moment after typing stops; clients only ever get what's
  * published.
  */
-export function IntakeEditor({ initial }: { initial: IntakeState }) {
+export function IntakeEditor({ initial, counts }: { initial: IntakeState; counts?: Parameters<typeof RhysRail>[0]["counts"] }) {
   const { emit } = useFeedback();
   const toast = useToast();
   const [published, setPublished] = useState(initial.published);
@@ -101,7 +101,7 @@ export function IntakeEditor({ initial }: { initial: IntakeState }) {
 
   return (
     <div className="cw cs">
-      <RhysRail />
+      <RhysRail counts={counts} />
       <main className="main">
         <div className="mh">
           <div>

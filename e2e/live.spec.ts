@@ -57,12 +57,13 @@ test("Rhys adds a client, writes a programme and targets, and makes an invite", 
   test.skip(!rhys);
   await rhys.getByRole("link", { name: "Clients", exact: true }).click();
   await expect(rhys.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await rhys.getByRole("link", { name: "Add client" }).click();
   await rhys.getByLabel("First name").fill("Sam");
   await rhys.getByLabel("Email").fill("sam@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
   await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible();
 
-  await rhys.getByRole("link", { name: "Write programme" }).click();
+  await rhys.getByRole("link", { name: "Programme", exact: true }).click();
   await rhys.getByRole("button", { name: "+ Add workout" }).click();
   await rhys.getByLabel("Workout name").fill("Upper A");
   for (let i = 0; i < 2; i++) {
@@ -95,7 +96,7 @@ test("Rhys imports exercises from a spreadsheet; a clip that isn't a video is tu
   await panel.getByRole("button", { name: "Save 1 exercise" }).click();
   await expect(rhys.getByText("Done. 1 added, 0 updated.")).toBeVisible();
 
-  await rhys.getByRole("button", { name: /^Spreadsheet squat/ }).click();
+  await rhys.getByRole("button", { name: "Edit Spreadsheet squat" }).click();
   await rhys.locator('input[type="file"][accept="video/*"]').setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("this is not really a video at all") });
   await expect(rhys.getByText(/isn't a video we can take/)).toBeVisible();
   await rhys.goto(back);
@@ -138,7 +139,7 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.locator(".set.done")).toHaveCount(3);
   await expect.poll(async () => {
     await rhys.reload();
-    return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
+    return rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]").count();
   }, { timeout: 20_000 }).toBe(3);
 
   // no signal in the gym: sets keep saving on the phone and go up when it's back
@@ -158,11 +159,11 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.locator(".set.done")).toHaveCount(5);
   await expect(phone.getByText(/No signal\. \d+ changes? saved on this phone/)).toBeVisible({ timeout: 10_000 });
   await rhys.reload();
-  await expect(rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr")).toHaveCount(3);
+  await expect(rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]")).toHaveCount(3);
   await phone.context().setOffline(false);
   await expect.poll(async () => {
     await rhys.reload();
-    return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
+    return rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]").count();
   }, { timeout: 30_000 }).toBe(5);
   await expect(phone.getByText(/No signal/)).toBeHidden();
 
@@ -239,7 +240,8 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
     if (!(await inp.inputValue())) await inp.fill((await inp.getAttribute("inputmode")) === "decimal" || (await inp.getAttribute("inputmode")) === "numeric" ? "80" : "Good week");
   }
   const front = phone.getByLabel("Add front photo");
-  if (await front.count()) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
+  const hasPhoto = (await front.count()) > 0;
+  if (hasPhoto) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
   await phone.getByRole("button", { name: /Send to Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
   // a small burst from one cannon and the thumbs-up; it never takes taps, and a tap clears it
@@ -255,17 +257,40 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
 
   await rhys.goto("/rhys/check-ins");
   await expect.poll(async () => { await rhys.reload(); return rhys.locator(".lv-card").count(); }, { timeout: 20_000 }).toBe(1);
-  if (await front.count()) {
-    const img = rhys.locator(".lv-photos img").first();
-    await expect(img).toBeVisible();
-    expect(await img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(100);
+  if (hasPhoto) {
+    // the photo uploads from the phone's outbox on its own, so it can land just after the answers
+    await expect.poll(async () => {
+      await rhys.reload();
+      const img = rhys.locator(".lv-photos img").first();
+      if (!(await img.count())) return 0;
+      return img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; });
+    }, { timeout: 20_000 }).toBeGreaterThan(100);
   }
+  // their last 4 weeks sit beside the reply, worked out from what they logged
+  await expect(rhys.getByRole("region", { name: "Sam's last 4 weeks" })).toContainText("Lifts gone up");
   await rhys.getByLabel("Reply").fill("Strong week, Sam. Keep it going.");
+  await rhys.getByLabel("Add their numbers").check();
+  if (hasPhoto) {
+    await rhys.getByLabel("Add photos").check();
+    await expect(rhys.getByLabel("Photo", { exact: true })).toHaveValue("front");
+  }
   await rhys.getByRole("button", { name: "Send reply" }).click();
-  await expect(rhys.getByText("Sent.")).toBeVisible();
+  await expect(rhys.getByRole("status").filter({ hasText: "Reply sent" })).toBeVisible();
+  // it moves to Replied, folded to one line
+  await expect(rhys.getByRole("region", { name: "Replied" }).locator("details")).toHaveCount(1);
 
   await phone.goto("/app");
-  await expect(phone.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
+  const note = phone.getByRole("region", { name: "Rhys's reply" });
+  await expect(note.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
+  // what Rhys attached: Sam's own numbers and photo, and nobody else's
+  await expect(note.getByRole("region", { name: "Your numbers" })).toContainText("Check-ins on time: 1 of 1");
+  if (hasPhoto) {
+    const img = note.getByRole("img", { name: /front photo/ });
+    await expect(img).toBeVisible();
+    await expect.poll(() => img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; })).toBeGreaterThan(100);
+  }
+  await phone.goto("/app/check-in");
+  await expect(phone.getByText("Check-ins on time: 1 of 1")).toBeVisible();
 });
 
 test("Rhys reads Sam's check-in against the questions Sam was asked", async () => {
@@ -431,7 +456,7 @@ test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid"
 test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async () => {
   test.skip(!phone);
   await rhys.goto("/rhys/bookings");
-  await expect(rhys.getByText(/Add a session type on the right/)).toBeVisible();
+  await expect(rhys.getByText(/Add a session type in Settings below/)).toBeVisible();
   await rhys.getByRole("button", { name: "+ Add a session type" }).click();
   await rhys.getByLabel("PT session: where").fill("The gym");
   await rhys.getByRole("button", { name: "Save session types" }).click();
@@ -597,8 +622,9 @@ test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like"
 test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in the list", async ({ request }) => {
   test.skip(!phone);
   await rhys.goto("/rhys/automations");
-  await expect(rhys.getByRole("heading", { name: "Automations" })).toBeVisible();
-  await expect(rhys.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await expect(rhys.getByRole("heading", { name: "Reminders" })).toBeVisible();
+  await expect(rhys.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(rhys.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await rhys.getByRole("button", { name: "Edit Training day" }).click();
   await rhys.getByLabel("Training day: time").fill("07:40");
   await rhys.getByRole("button", { name: "Save", exact: true }).click();
@@ -711,6 +737,7 @@ test("Rhys brings clients across from another app's spreadsheet; nobody's emaile
   test.skip(!rhys);
   const back = rhys.url();
   await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: "Bring clients across" }).click();
   const csv = [
     "First name,Last name,Email,Phone,Package,Client since,Date of birth,Start kg,Current kg",
     "Kit,Lane,kit.lane@example.test,07000 000002,Hybrid Coaching,2026-01-05,1990-04-01,90.5,85.2",

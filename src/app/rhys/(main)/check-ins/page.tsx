@@ -1,20 +1,36 @@
 import { CheckinView } from "@/components/live/CheckinView";
+import { DAILY, PageHead } from "@/components/live/PageHead";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
+import { checkinReview, type CheckinReview } from "@/server/live/review";
 
 export const metadata = { title: "Check-ins" };
 
+const RECENT = 30;
+/** "Their last 4 weeks" is worked out for this many waiting check-ins; the rest get it when they move up */
+const REVIEWED = 15;
+
 export default async function Page() {
   const s = await requireCoach();
-  const rows = await listCheckins(s, { limit: 40 });
-  const waiting = rows.filter((r) => !r.reply);
+  const [waiting, recent] = await Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]);
+  const replied = recent.filter((r) => r.reply).slice(0, RECENT);
+  const reviews = new Map<string, CheckinReview | null>();
+  for (const r of waiting.slice(0, REVIEWED)) reviews.set(r.id, await checkinReview(s, r.id));
   return (
     <>
-      <div className="mh"><div><div className="label">This week</div><h1 className="d-xl" style={{ margin: "8px 0 0" }}>Check-ins</h1><div className="sub">{waiting.length} waiting for a reply.</div></div></div>
-      <section className="lv-sec">
-        {rows.length === 0 && <p className="sub">Nothing in yet.</p>}
-        {rows.map((r) => <CheckinView key={r.id} c={r} showName />)}
+      <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Ctrl + Enter sends and takes you to the next one.` : "Nothing waiting for a reply."} />
+      <section className="lv-sec" aria-label="Waiting">
+        <h2 className="d-s">Waiting</h2>
+        {waiting.length === 0 && <p className="sub">All replied.</p>}
+        {waiting.map((r) => <CheckinView key={r.id} c={r} showName review={reviews.get(r.id)} />)}
       </section>
+      {replied.length > 0 && (
+        <section className="lv-sec" aria-label="Replied">
+          <h2 className="d-s">Replied</h2>
+          <p className="t-xs dim" style={{ margin: "-6px 0 10px" }}>{replied.length === RECENT ? `The last ${RECENT}, newest first.` : "Newest first."} Click one to open it.</p>
+          <div className="lv-list-top">{replied.map((r) => <CheckinView key={r.id} c={r} showName folded />)}</div>
+        </section>
+      )}
     </>
   );
 }

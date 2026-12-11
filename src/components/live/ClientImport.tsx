@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { previewClientCsv, toImport, type ClientImportPreview } from "@/domain/coaching/client-import";
 import { importClientsAction } from "@/server/actions/coach";
+import { fmtDate } from "@/lib/dates";
 
 const kg = (n: number | null) => (n == null ? null : `${n} kg`);
-const day = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
+const day = (d: string | null) => (d ? fmtDate(d, "year") : null);
 
 /**
  * Bring clients across from another app as a spreadsheet. Rhys sees every row first, picks a
@@ -41,7 +42,7 @@ export function ClientImport({ tiers, emails, today }: { tiers: { id: string; na
   return (
     <div>
       <div className="lv-acts">
-        <button className="btn btn-line" onClick={() => input.current?.click()}>Bring clients across</button>
+        <button className="btn btn-line" onClick={() => input.current?.click()}>Choose a CSV</button>
         <input ref={input} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden
           onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
       </div>

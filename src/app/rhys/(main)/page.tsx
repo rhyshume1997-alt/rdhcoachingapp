@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
 import { todayBoard } from "@/server/live/today";
 import { RhysRecords } from "@/components/live/RhysRecords";
@@ -12,7 +13,7 @@ const ago = (iso: string) => {
   const d = Math.floor(h / 24);
   return d === 1 ? "yesterday" : `${d} days ago`;
 };
-const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const longDate = (iso: string) => fmtDate(iso, "long");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Rhys's first screen: who needs Rhys today, then what's booked and who's trained. */
@@ -50,9 +51,9 @@ export default async function Page() {
         <section className="lv-sec" aria-label="Check-ins to reply to">
           <h2 className="d-s">Check-ins to reply to</h2>
           {b.checkins.map((k) => (
-            <Link key={k.id} href={`/rhys/clients/${k.clientId}`} className="lv-row">
+            <Link key={k.id} href={`/rhys/check-ins#ck-${k.id}`} className="lv-row">
               <div><div className="t">{k.name}</div><div className="s">Sent {ago(k.submittedAt)}</div></div>
-              <span className="lv-pill hot">Reply</span>
+              <span className="btn btn-line btn-sm">Reply</span>
             </Link>
           ))}
         </section>
@@ -64,7 +65,7 @@ export default async function Page() {
           {b.goals.map((g) => (
             <Link key={g.id} href="/rhys/goals" className="lv-row">
               <div><div className="t">{g.name}</div><div className="s">{g.title}</div></div>
-              <span className="lv-pill hot">Have a look</span>
+              <span className="btn btn-line btn-sm">Have a look</span>
             </Link>
           ))}
         </section>

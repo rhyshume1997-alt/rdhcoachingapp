@@ -7,6 +7,8 @@ import type { LibraryExercise } from "@/domain/training/swaps";
 import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise-input";
 import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
+import { buildReplyExtras, type ReplyAttach } from "./review";
+import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
 import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
 import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
 import { pruneTierTweaks } from "./questions";
@@ -21,18 +23,23 @@ export interface ClientRow {
   id: string; name: string; email: string | null; status: ClientStatus; tierId: string | null; tierName: string | null;
   joined: boolean; lastSeen: string | null; lastSession: string | null; sessions14: number;
   checkinWaiting: number; lastCheckin: string | null; hasProgramme: boolean; hasTargets: boolean;
+  /** sessions a week Rhys has planned: training days from the targets, else the programme's workouts (max 7) */
+  plannedWeek: number;
 }
 
 export async function listClients(coach: Who): Promise<ClientRow[]> {
   return asUser(coach, (c) => all<ClientRow>(c, `
     select cl.id, cl.preferred_name name, cl.email, cl.status::text status, cl.tier_id "tierId", t.name "tierName",
            cl.user_id is not null joined, to_char(cl.last_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "lastSeen",
-           (select to_char(max(s.started_at), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id) "lastSession",
+           (select to_char(max((coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
            (select count(*)::int from workout_session s where s.client_id = cl.id and s.status = 'finished' and s.started_at > now() - interval '14 days') "sessions14",
            (select count(*)::int from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) "checkinWaiting",
            (select to_char(max(k.submitted_at), 'YYYY-MM-DD') from checkin k where k.client_id = cl.id and k.status = 'submitted') "lastCheckin",
            exists (select 1 from programme p join programme_version v on v.programme_id = p.id and v.status = 'published' where p.client_id = cl.id and p.active) "hasProgramme",
-           exists (select 1 from nutrition_target_version v where v.client_id = cl.id and v.status = 'published') "hasTargets"
+           exists (select 1 from nutrition_target_version v where v.client_id = cl.id and v.status = 'published') "hasTargets",
+           least(7, coalesce(
+             nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = cl.id and d.day_type = 'training' limit 1), 0),
+             (select count(*)::int from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published' join programme p on p.id = v.programme_id and p.active where p.client_id = cl.id)))::int "plannedWeek"
       from client cl left join coaching_tier t on t.id = cl.tier_id
      order by (cl.status = 'archived'), (select count(*) from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) desc, cl.preferred_name`));
 }
@@ -374,6 +381,10 @@ export async function saveTargets(coach: Who, clientId: string, t: Targets, note
 export interface CheckinRow {
   id: string; clientId: string; clientName: string; dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
   reply: string | null; reviewedAt: string | null; photos: { id: string; slot: string; caption: string | null }[];
+  /** the client's previous submitted check-in, for the change in number answers */
+  prevDueOn: string | null; prevAnswers: Record<string, unknown> | null;
+  /** what Rhys attached to his reply, as sent */
+  extras: ReplyExtras | null;
 }
 
 /** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
@@ -383,20 +394,26 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
            to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
            to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
-                       from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos
+                       from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos,
+           to_char(prev.due_on, 'YYYY-MM-DD') "prevDueOn", prev.answers "prevAnswers", k.reply_extras extras
       from checkin k join client cl on cl.id = k.client_id join checkin_template_version v on v.id = k.template_version_id
+      left join lateral (select p.due_on, p.answers from checkin p where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by p.due_on desc limit 1) prev on true
      where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and (not $2 or k.coach_reply is null)
      order by (k.coach_reply is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50]));
   return rows.map(({ tweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak) }));
 }
 
-export async function replyToCheckin(coach: Who, checkinId: string, reply: string): Promise<{ ok: boolean; error?: string }> {
+/** `attach` replaces what's attached; leave it out to keep what's there (editing a sent reply). */
+export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach): Promise<{ ok: boolean; error?: string }> {
   const r = reply.trim();
   if (!r) return { ok: false, error: "Write a reply first." };
   if (r.length > 4000) return { ok: false, error: "That's a long one. Keep it under 4,000 characters." };
   if (!isUuid(checkinId)) return { ok: false, error: "No such check-in." };
   return asUser(coach, async (c) => {
-    const row = await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r]);
+    const extras = attach ? await buildReplyExtras(c, checkinId, attach) : undefined;
+    const row = extras === undefined
+      ? await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r])
+      : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' returning client_id", [checkinId, r, extras]);
     if (!row) return { ok: false, error: "No such check-in." };
     await audit(c, coach, row.client_id, "checkin.reply");
     return { ok: true };

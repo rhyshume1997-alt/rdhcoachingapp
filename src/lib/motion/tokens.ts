@@ -26,7 +26,16 @@ export const spring = {
 } as const;
 
 export const duration = { instant: 0.08, fast: 0.16, base: 0.24, reveal: 0.42, story: 0.7 } as const;
-export const ease = { out: [0.22, 1, 0.36, 1] as const, in: [0.55, 0, 1, 0.45] as const };
+export const ease = { out: [0.22, 1, 0.36, 1] as const, in: [0.55, 0, 1, 0.45] as const, inOut: [0.65, 0, 0.35, 1] as const };
+
+/**
+ * CSS transitions on Rhys's desktop screens, in seconds. All under 300ms: micro-interactions
+ * (press, hover, a chevron turning) 100–150ms, panels and disclosures 150–250ms, drawers
+ * 200–300ms. Exits run about 20% faster than enters. ease-out is the default, ease-in-out for
+ * things that move or morph on screen, plain ease for hover colour changes.
+ */
+// The numbers are the shared `ui` scale below (panel = popover, drawer = sheet, exit = exitRatio,
+// enter-from = enterScale), so Rhys's screens and the client app move alike.
 
 /** Pressed scale by control size: big targets move less so they do not feel mushy. Never deeper than 0.97. */
 export const pressScale = { small: 0.97, medium: 0.97, large: 0.975 } as const;
@@ -92,6 +101,22 @@ export const uiCssVars = {
   "--ui-press": `${ui.press}`,
   "--ui-enter": `${ui.enterScale}`,
 } as Record<string, string>;
+
+const ms = (s: number) => `${Math.round(s * 1000)}ms`;
+const bezier = (b: readonly number[]) => `cubic-bezier(${b.join(",")})`;
+
+/** The tokens above as CSS custom properties, set once on Rhys's layout so stylesheets read them. */
+export const motionCssVars = {
+  "--m-micro": ms(ui.micro),
+  "--m-panel": ms(ui.popover),
+  "--m-panel-exit": ms(ui.popover * ui.exitRatio),
+  "--m-drawer": ms(ui.sheet),
+  "--m-ease-out": bezier(ease.out),
+  "--m-ease-in-out": bezier(ease.inOut),
+  "--m-press": String(ui.press),
+  "--m-panel-from": String(ui.enterScale),
+} as Record<string, string>;
+
 
 export interface LevelSpec {
   /** visual scale of the reward pop */

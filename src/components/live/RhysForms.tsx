@@ -1,20 +1,81 @@
 "use client";
 
+import Link from "next/link";
 import { keepForm } from "./keep-form";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { useToast } from "@/components/feedback/Toast";
+import { fmtDate } from "@/lib/dates";
 import { codeAction, createClientAction, inviteAction, replyAction, saveTargetsAction, signOutClientAction, updateClientAction } from "@/server/actions/coach";
 import type { ClientStatus, Targets } from "@/server/live/coach";
+import type { PhotoSet, ReplyAttach } from "@/server/live/review";
+
+export interface AttachOptions { thisId: string; charts: { id: string; label: string; weight?: boolean }[]; photoSets: PhotoSet[] }
+
+const slotWord = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Tick boxes under the reply: their numbers, charts Rhys picks, and a then-and-now photo pair. */
+function AttachPicker({ o, value, onChange }: { o: AttachOptions; value: ReplyAttach; onChange: (v: ReplyAttach) => void }) {
+  const slots = [...new Set(o.photoSets.flatMap((p) => p.photos.map((x) => x.slot)))];
+  const photos = value.photos ?? null;
+  const withSlot = (slot: string) => o.photoSets.filter((p) => p.photos.some((x) => x.slot === slot));
+  const pairFor = (slot: string) => {
+    const sets = withSlot(slot);
+    const now = sets.find((p) => p.checkinId === o.thisId) ?? sets[sets.length - 1];
+    const first = sets[0];
+    return [...new Set([first?.checkinId, now?.checkinId].filter((x): x is string => !!x))];
+  };
+  const charts = value.charts ?? [];
+  const chartsOn = value.charts !== undefined;
+  const label = (p: PhotoSet) => `${fmtDate(p.dueOn, "year")}${p.checkinId === o.thisId ? " (this one)" : ""}`;
+  return (
+    <div>
+      <div className="rv-attach" role="group" aria-label="Attach">
+        <label><input type="checkbox" checked={!!value.numbers} onChange={(e) => onChange({ ...value, numbers: e.target.checked })} />Add their numbers</label>
+        {o.charts.length > 0 && (
+          <label><input type="checkbox" checked={chartsOn} onChange={(e) => onChange({ ...value, charts: e.target.checked ? [(o.charts.find((c) => !c.weight) ?? o.charts[0]!).id] : undefined })} />Add a chart</label>
+        )}
+        {slots.length > 0 && (
+          <label><input type="checkbox" checked={!!photos} onChange={(e) => onChange({ ...value, photos: e.target.checked ? { slot: slots[0]!, checkinIds: pairFor(slots[0]!) } : null })} />Add photos</label>
+        )}
+      </div>
+      {chartsOn && (
+        <fieldset className="rv-pick lv-picks" aria-label="Charts to add">
+          {o.charts.map((c) => (
+            <label key={c.id} className="lv-pick"><input type="checkbox" checked={charts.includes(c.id)}
+              onChange={(e) => onChange({ ...value, charts: e.target.checked ? [...charts, c.id] : charts.filter((x) => x !== c.id) })} />{c.label}</label>
+          ))}
+        </fieldset>
+      )}
+      {photos && (
+        <div className="rv-pick">
+          <label>Photo <select aria-label="Photo" value={photos.slot} onChange={(e) => onChange({ ...value, photos: { slot: e.target.value, checkinIds: pairFor(e.target.value) } })}>
+            {slots.map((x) => <option key={x} value={x}>{slotWord(x)}</option>)}
+          </select></label>
+          {withSlot(photos.slot).length > 1 && (["Then", "Now"] as const).map((w, i) => (
+            <label key={w}>{w} <select aria-label={`${w} photo from`} value={photos.checkinIds[i] ?? ""} onChange={(e) => {
+              const ids = [...photos.checkinIds]; ids[i] = e.target.value;
+              onChange({ ...value, photos: { ...photos, checkinIds: ids } });
+            }}>{withSlot(photos.slot).map((p) => <option key={p.checkinId} value={p.checkinId}>{label(p)}</option>)}</select></label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) {
   const [s, act, pending] = useActionState(createClientAction, {});
   return (
-    <form onSubmit={keepForm(act)} className="lv-card">
+    <form onSubmit={keepForm(act)} className="lv-card lv-narrow lv-panel" aria-label="Add a client">
       <div className="lv-fields">
-        <label>First name<input name="name" required maxLength={60} autoComplete="off" /></label>
+        <label>First name<input name="name" required maxLength={60} autoComplete="off" autoFocus /></label>
         <label>Email<input name="email" type="email" required autoComplete="off" /></label>
         <label>Tier<select name="tierId" defaultValue={tiers[0]?.id}>{tiers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      </div>
+      <div className="lv-acts" style={{ marginTop: 12 }}>
         <button className="btn btn-accent" disabled={pending}>{pending ? "Adding…" : "Add client"}</button>
+        <Link className="btn btn-ghost" href="/rhys/clients">Cancel</Link>
       </div>
       {s.error && <p className="lv-msg err">{s.error}</p>}
     </form>
@@ -31,7 +92,7 @@ export function AccessPanel({ id, joined, name, inviteLive, inviteExpires, canEm
     <div className="lv-card">
       {!joined ? (
         <>
-          <p className="lv-msg" style={{ marginTop: 0 }}>{inviteLive ? `There's a live invite link (runs out ${inviteExpires}). Making a new one stops the old one working.` : `${name} hasn't got a working invite link yet.`}</p>
+          <p className="lv-msg" style={{ marginTop: 0 }}>{inviteLive ? `There's a live invite link (runs out ${fmtDate(inviteExpires, "day")}). Making a new one stops the old one working.` : `${name} hasn't got a working invite link yet.`}</p>
           <div className="lv-acts">
             {canEmail && <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => { const r = await inviteAction(id, true); if (r.emailed) emit("success"); setOut(r); })}>{inviteLive ? `Email a new link to ${name}` : `Email the invite to ${name}`}</button>}
             <button className={canEmail ? "btn btn-line" : "btn btn-accent"} disabled={pending} onClick={() => start(async () => setOut(await inviteAction(id)))}>{inviteLive ? "Make a new invite link" : "Make invite link"}</button>
@@ -73,7 +134,7 @@ export function ClientSettings({ id, tierId, status, tiers, joined }: { id: stri
     start(async () => { const r = await updateClientAction(id, patch); setMsg(r.ok ? { ok: true } : { error: r.error }); });
   };
   return (
-    <div className="lv-fields">
+    <div className="lv-fields tight">
       <label>Tier
         <select value={tierId ?? ""} disabled={pending} onChange={(e) => run({ tierId: e.target.value })}>
           {!tierId && <option value="">Pick a tier</option>}
@@ -94,24 +155,29 @@ export function ClientSettings({ id, tierId, status, tiers, joined }: { id: stri
   );
 }
 
+const DAY_ROWS = [["training", "Training day"], ["rest", "Rest day"]] as const;
+const FIELDS = [["daysPerWeek", "days a week"], ["proteinG", "protein, grams"], ["carbsG", "carbs, grams"], ["fatG", "fat, grams"]] as const;
+
+/** One row per day type: days a week, protein, carbs, fat, and the kcal that makes. */
 export function TargetsForm({ id, initial }: { id: string; initial: Targets | null }) {
   const [t, setT] = useState<Targets>(initial ?? { training: { proteinG: 160, carbsG: 250, fatG: 70, daysPerWeek: 4 }, rest: { proteinG: 160, carbsG: 180, fatG: 70, daysPerWeek: 3 } });
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
-  const set = (k: keyof Targets, f: keyof Targets["training"], v: string) => setT((x) => ({ ...x, [k]: { ...x[k], [f]: Number(v) } }));
+  const set = (k: keyof Targets, f: keyof Targets["training"], v: string) => { setT((x) => ({ ...x, [k]: { ...x[k], [f]: Number(v.replace(/\D/g, "")) } })); setMsg({}); };
   const kcal = (d: Targets["training"]) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
   return (
     <div>
-      {(["training", "rest"] as const).map((k) => (
-        <div key={k} className="lv-fields" style={{ marginBottom: 10 }}>
-          <div className="lv-f"><span>{k === "training" ? "Training day" : "Rest day"}</span><span className="num" style={{ color: "var(--ink)", fontSize: 15 }}>{kcal(t[k]).toLocaleString("en-GB")} kcal</span></div>
-          <label>Protein g<input inputMode="numeric" value={t[k].proteinG} onChange={(e) => set(k, "proteinG", e.target.value)} /></label>
-          <label>Carbs g<input inputMode="numeric" value={t[k].carbsG} onChange={(e) => set(k, "carbsG", e.target.value)} /></label>
-          <label>Fat g<input inputMode="numeric" value={t[k].fatG} onChange={(e) => set(k, "fatG", e.target.value)} /></label>
-          <label>Days a week<input inputMode="numeric" value={t[k].daysPerWeek} onChange={(e) => set(k, "daysPerWeek", e.target.value)} /></label>
-        </div>
-      ))}
-      <div className="lv-acts">
+      <div className="tg-grid" role="group" aria-label="Food targets">
+        <span className="th">Day</span><span className="th">Days/wk</span><span className="th">P (g)</span><span className="th">C (g)</span><span className="th">F (g)</span><span className="th kcal">kcal</span>
+        {DAY_ROWS.map(([k, label]) => (
+          <div key={k} style={{ display: "contents" }}>
+            <span className="day">{label}</span>
+            {FIELDS.map(([f, what]) => <input key={f} className="num" inputMode="numeric" aria-label={`${label}: ${what}`} value={t[k][f]} onChange={(e) => set(k, f, e.target.value)} />)}
+            <span className="kcal num">{kcal(t[k]).toLocaleString("en-GB")}</span>
+          </div>
+        ))}
+      </div>
+      <div className="lv-acts" style={{ marginTop: 14 }}>
         <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => { const r = await saveTargetsAction(id, t, ""); setMsg(r.ok ? { ok: true } : { error: r.error }); })}>{initial ? "Publish new targets" : "Publish targets"}</button>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Published. They&apos;ll see them next time they open the app.</span>}
@@ -120,15 +186,47 @@ export function TargetsForm({ id, initial }: { id: string; initial: Targets | nu
   );
 }
 
-export function ReplyBox({ checkinId, clientId, initial }: { checkinId: string; clientId: string; initial: string | null }) {
+/**
+ * Rhys's reply to a check-in. Ctrl or Cmd + Enter sends. Once it's sent, focus goes straight to
+ * the next check-in still waiting, so Rhys can work down the list without the mouse.
+ */
+export function ReplyBox({ checkinId, clientId, name, initial, attach }: { checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions }) {
+  const { emit } = useFeedback();
+  const toast = useToast();
+  const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(initial ?? "");
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
+  const [extras, setExtras] = useState<ReplyAttach>({});
+  const send = () => {
+    if (pending || !text.trim()) return;
+    emit("confirm");
+    // the next reply box still waiting, found now, before this one moves to Replied
+    const waiting = [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-waiting]")];
+    const next = waiting[waiting.indexOf(box.current!) + 1] ?? waiting.find((x) => x !== box.current);
+    const nextId = next?.dataset.replyFor;
+    start(async () => {
+      // a sent reply being edited keeps what it had; a new one sends what's ticked
+      const r = await replyAction(checkinId, text, clientId, attach && !initial ? extras : undefined);
+      if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
+      setMsg({ ok: true });
+      toast({ title: initial ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
+      if (nextId) {
+        const go = () => document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`)?.focus({ preventScroll: false });
+        go();
+        setTimeout(() => { if ((document.activeElement as HTMLElement | null)?.dataset?.replyFor !== nextId) go(); }, 250);
+      }
+    });
+  };
   return (
     <div>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Your reply. They see it on Today." aria-label="Reply" maxLength={4000} />
+      <textarea ref={box} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder="Your reply. They see it on Today." aria-label="Reply" maxLength={4000}
+        data-reply-for={checkinId} data-waiting={initial ? undefined : ""}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+      {attach && !initial && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
       <div className="lv-acts" style={{ marginTop: 8 }}>
-        <button className="btn btn-accent" disabled={pending || !text.trim()} onClick={() => start(async () => { const r = await replyAction(checkinId, text, clientId); setMsg(r.ok ? { ok: true } : { error: r.error }); })}>{initial ? "Update reply" : "Send reply"}</button>
+        <button className="btn btn-accent" disabled={pending || !text.trim()} onClick={send}>{initial ? "Update reply" : "Send reply"}</button>
+        <span className="t-xs dim">or Ctrl + Enter</span>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Sent.</span>}
       </div>

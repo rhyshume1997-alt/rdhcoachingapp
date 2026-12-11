@@ -1,4 +1,5 @@
 import { LiveDiary } from "@/components/live/LiveDiary";
+import { DAILY, PageHead } from "@/components/live/PageHead";
 import { addDays, weekdayOf } from "@/domain/coaching/booking";
 import { requireCoach } from "@/server/auth";
 import { loadDiary, londonNow } from "@/server/live/booking";
@@ -13,13 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
   const diary = await loadDiary({ userId: s.userId, role: "coach" }, monday);
   return (
     <>
-      <div className="mh">
-        <div>
-          <div className="label">Sessions</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Bookings</h1>
-          <div className="sub">Tap a free slot to grey it out, tap it again to open it. Clients see it as &quot;Not available&quot;, never why. Greying out never cancels a booking.</div>
-        </div>
-      </div>
+      <PageHead eyebrow={DAILY} title="Bookings" sub={<>Click a free slot to grey it out, click it again to open it. Clients see it as &quot;Not available&quot;, never why. Greying out never cancels a booking.</>} />
       <LiveDiary diary={diary} week={w} />
     </>
   );

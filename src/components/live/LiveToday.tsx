@@ -4,6 +4,7 @@ import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
 import { useCallback, useOptimistic, useRef, useState, useTransition } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
+import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -215,6 +216,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
               <div>
                 <div className="pl">Rhys · your check-in</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{t.reply.text}</p>
+                <ReplyExtras x={t.reply.extras} />
               </div>
             </div>
           )}
