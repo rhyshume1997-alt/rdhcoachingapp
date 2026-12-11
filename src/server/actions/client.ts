@@ -7,6 +7,7 @@ import { isLive } from "../env";
 import { addFoodEntry, logFood, removeFoodEntry, setHabit } from "../live/client";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
+import { saveDaily } from "../live/daily";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
 import { markAllRead, notifyCoach, saveMyPrefs } from "../live/reminders";
@@ -28,6 +29,11 @@ export async function setHabitAction(habitKey: string, done: boolean, value: num
   const r = await setHabit(await me(), String(habitKey), !!done, value == null ? null : Number(value));
   revalidatePath("/app");
   return r;
+}
+
+/** Today's (or yesterday's) answers to Rhys's daily questions, as they stand. No points, nobody's told. */
+export async function saveDailyAction(day: string, answers: Record<string, string | number | null>) {
+  return saveDaily(await me(), String(day), answers ?? {});
 }
 
 export async function logFoodAction(_: { error?: string; ok?: boolean }, f: FormData): Promise<{ error?: string; ok?: boolean }> {
