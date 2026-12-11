@@ -107,7 +107,7 @@ export function IntakeEditor({ initial, counts }: { initial: IntakeState; counts
         <div className="mh">
           <div>
             <BackLink href="/rhys/setup" label="Questions & habits" className="mh-back" />
-            <div className="label">Setup</div>
+            <div className="label">Set up</div>
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Initial Q&amp;A</h1>
             <div className="sub">What you ask every client once, when they start. You see the answers on their page. Nothing changes for anyone until you publish.</div>
           </div>

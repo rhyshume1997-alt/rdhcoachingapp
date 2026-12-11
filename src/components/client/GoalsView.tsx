@@ -62,13 +62,13 @@ const STATUS: Record<ClientGoal["status"], { text: string; cls: string }> = {
 export function GoalsView({ today, rhys, mine, lifts, plannedPerWeek, phases, hydrated, onPropose, onWithdraw, live = false, protoBar }: GoalsViewProps) {
   const [adding, setAdding] = useState(false);
   const toast = useToast();
-  if (!hydrated) return <ClientShell active="progress" live={live}><div style={{ minHeight: 600 }} /></ClientShell>;
+  if (!hydrated) return <ClientShell active="more" live={live}><div style={{ minHeight: 600 }} /></ClientShell>;
 
   return (
     <GoalsCtx.Provider value={{ today, lifts, plannedPerWeek, phases }}>
-    <ClientShell active="progress" live={live}>
+    <ClientShell active="more" live={live}>
       {protoBar}
-      <PageHeader back={backTo("progress", !!live)} eyebrow="Goals" title="Where you're heading" lede="Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you." />
+      <PageHeader back={backTo("more", !!live)} eyebrow="Goals" title="Where you're heading" lede="Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you." />
 
       <section className="section" aria-label="Rhys's targets">
         <div className="sec-head"><span className="label">From Rhys</span></div>

@@ -11,6 +11,7 @@ import "./automations.css";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { fmtDate } from "@/lib/dates";
+import { BackLink } from "@/components/ui/BackLink";
 import {
   automationProblems, clientAutomations, coachAlerts, coachAutomations, coachDigest, DEFAULT_QUIET, effectiveAutomations, fill, MAX_PER_DAY, META, PLACEHOLDERS, previewWeek, ruleText,
   type Automation, type AutomationId, type ClientFacts, type CoachFacts, type Placeholder, type Reminder,
@@ -44,6 +45,8 @@ export interface CoachAutomationsViewProps {
   /** the page title and the line above it (live calls it Reminders, to match Rhys's rail) */
   title?: string;
   eyebrow?: string;
+  /** live: the way back to Set up, top left */
+  back?: { href: string; label: string };
   /** under the header: live says whether push and email are set up on the server */
   notice?: ReactNode;
   /** on the "To you" tab: Rhys's own phone */
@@ -57,6 +60,7 @@ export function CoachAutomationsView(p: CoachAutomationsViewProps) {
     <>
       <div className="mh">
         <div>
+          {p.back && <BackLink href={p.back.href} label={p.back.label} className="mh-back" />}
           <div className="label">{p.eyebrow ?? "Reminders"}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{p.title ?? "Automations"}</h1>
           <div className="sub">What goes out without you lifting a finger. You pick what, when and the words. A few rules always apply, whatever&apos;s switched on.</div>

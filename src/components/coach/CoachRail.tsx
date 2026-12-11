@@ -10,30 +10,30 @@ type Page = "today" | "setup" | "library" | "updates" | "plans" | "onboarding" |
 
 // Built pages are links. The rest are shown so the shape of the workspace is clear,
 // but they're marked as not built yet rather than pretending to work.
-const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: boolean }[] = [
-  { label: "Today", href: "/coach", page: "today" },
-  { label: "Clients", count: "38" },
-  { label: "Onboarding", href: "/coach/onboarding", page: "onboarding" },
-  { label: "Check-ins", count: "7", hot: true },
-  { label: "Bookings", href: "/coach/bookings", page: "bookings" },
-  { label: "Goals & cardio", href: "/coach/goals", page: "goals" },
-  { label: "Questions & habits", href: "/coach/setup", page: "setup" },
-  { label: "Messages", count: "5", hot: true },
-  { label: "Announcements & files", href: "/coach/updates", page: "updates" },
-  { label: "Automations", href: "/coach/automations", page: "automations" },
-  { label: "Programmes" },
-  { label: "Roadmaps & meal plans", href: "/coach/plans", page: "plans" },
-  { label: "Exercise swaps", href: "/coach/library", page: "library" },
-  { label: "Library & demos", href: "/coach/content", page: "content" },
-  { label: "Payments & referrals", href: "/coach/business", page: "business" },
-  { label: "Connections", href: "/coach/integrations", page: "integrations" },
+const ITEMS: { label: string; icon: (p: { size?: number }) => React.ReactNode; href?: string; page?: Page; count?: string; hot?: boolean }[] = [
+  { label: "Today", icon: I.today, href: "/coach", page: "today" },
+  { label: "Clients", icon: I.people, count: "38" },
+  { label: "Onboarding", icon: I.user, href: "/coach/onboarding", page: "onboarding" },
+  { label: "Check-ins", icon: I.note, count: "7", hot: true },
+  { label: "Bookings", icon: I.clock, href: "/coach/bookings", page: "bookings" },
+  { label: "Goals & cardio", icon: I.target, href: "/coach/goals", page: "goals" },
+  { label: "Questions & habits", icon: I.checklist, href: "/coach/setup", page: "setup" },
+  { label: "Messages", icon: I.chat, count: "5", hot: true },
+  { label: "Announcements & files", icon: I.megaphone, href: "/coach/updates", page: "updates" },
+  { label: "Automations", icon: I.bell, href: "/coach/automations", page: "automations" },
+  { label: "Programmes", icon: I.stack },
+  { label: "Roadmaps & meal plans", icon: I.progress, href: "/coach/plans", page: "plans" },
+  { label: "Exercise swaps", icon: I.swap, href: "/coach/library", page: "library" },
+  { label: "Library & demos", icon: I.book, href: "/coach/content", page: "content" },
+  { label: "Payments & referrals", icon: I.calc, href: "/coach/business", page: "business" },
+  { label: "Connections", icon: I.link, href: "/coach/integrations", page: "integrations" },
 ];
 
 /** on a phone, the four along the bottom (the rest are under More) */
-const PHONE_MAIN: Partial<Record<Page, (p: { size?: number }) => React.ReactNode>> = { today: I.today, bookings: I.clock, goals: I.progress, setup: I.note };
+const PHONE_MAIN: Partial<Record<Page, (p: { size?: number }) => React.ReactNode>> = { today: I.today, bookings: I.clock, goals: I.target, setup: I.checklist };
 
 export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {
-  const phone = (it: (typeof ITEMS)[number]) => ({ label: it.label, href: it.href ?? "", current: it.page === current, off: !it.href });
+  const phone = (it: (typeof ITEMS)[number]) => ({ label: it.label, href: it.href ?? "", icon: it.icon, current: it.page === current, off: !it.href });
   return (
     <>
     <PhoneNav label="Coach navigation"
@@ -44,12 +44,12 @@ export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () 
       <div className="brand"><Wordmark height={24} /></div>
       {ITEMS.map((it) =>
         it.href ? (
-          <Link key={it.label} href={it.href} className="nav-i" aria-current={it.page === current ? "page" : undefined}>
-            {it.label}{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
+          <Link key={it.label} href={it.href} className="nav-i nav-ico" aria-current={it.page === current ? "page" : undefined}>
+            <span className="nav-ico-w"><it.icon size={20} /><span>{it.label}</span></span>{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
           </Link>
         ) : (
-          <span key={it.label} className="nav-i off" aria-disabled="true" title="Not built in the prototype yet">
-            {it.label}{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
+          <span key={it.label} className="nav-i nav-ico off" aria-disabled="true" title="Not built in the prototype yet">
+            <span className="nav-ico-w"><it.icon size={20} /><span>{it.label}</span></span>{it.count && <span className={`c ${it.hot ? "hot" : ""}`}>{it.count}</span>}
           </span>
         ),
       )}

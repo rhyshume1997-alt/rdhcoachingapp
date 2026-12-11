@@ -6,15 +6,18 @@ import { CloseX, useDismiss } from "./Dismiss";
 import { I } from "@/components/client/icons";
 import "./phone-nav.css";
 
-export type PhoneNavItem = { label: string; href: string; current: boolean; count?: number; countLabel?: string; off?: boolean };
+type Icon = (p: { size?: number }) => ReactNode;
+/** current: true or "page" on the page itself, "true" on a page that sits under it */
+export type PhoneNavItem = { label: string; href: string; current: boolean | "page" | "true"; count?: number; countLabel?: string; off?: boolean; icon?: Icon };
 
 /**
  * The coach side on a phone (up to 820px wide): the rail's four main places along the bottom and
- * "More", which opens a sheet with every place, the theme switch and sign out. On anything wider
- * the rail shows instead and this isn't displayed (rhys.css / coach.css). Same links, same order.
+ * "More", which opens a sheet with the rest, the theme switch and sign out. Every place has an icon
+ * and a word. On anything wider the rail shows instead and this isn't displayed (rhys.css /
+ * coach.css).
  */
 export function PhoneNav({ main, groups, footer, label }: {
-  main: (PhoneNavItem & { icon: (p: { size?: number }) => ReactNode })[];
+  main: (PhoneNavItem & { icon: Icon })[];
   groups: { label?: string; items: PhoneNavItem[] }[];
   footer?: ReactNode;
   label: string;
@@ -28,7 +31,7 @@ export function PhoneNav({ main, groups, footer, label }: {
   const inMore = !main.some((m) => m.current) && groups.some((g) => g.items.some((i) => i.current));
   const link = (it: PhoneNavItem, cls: string, body: ReactNode) => it.off
     ? <span key={it.label} className={`${cls} off`} aria-disabled="true">{body}</span>
-    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current ? "page" : undefined} onClick={close}>{body}</Link>;
+    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current === "true" ? "true" : it.current ? "page" : undefined} onClick={close}>{body}</Link>;
   const count = (it: PhoneNavItem) => (it.count ?? 0) > 0 && <span className="pn-n"><span aria-hidden>{it.count}</span><span className="sr-only">, {it.countLabel ?? it.count}</span></span>;
   return (
     <>
@@ -41,12 +44,12 @@ export function PhoneNav({ main, groups, footer, label }: {
       {open && (
         <>
           <div className="pn-scrim" onClick={close} aria-hidden />
-          <div ref={sheet} className="pn-sheet" role="dialog" aria-modal="true" aria-label="Every page">
+          <div ref={sheet} className="pn-sheet" role="dialog" aria-modal="true" aria-label="More">
             <CloseX onClose={close} />
             {groups.map((g, k) => (
               <div key={k} className="pn-group">
                 {g.label && <div className="label">{g.label}</div>}
-                {g.items.map((it) => link(it, "pn-link", <><span>{it.label}</span>{count(it)}</>))}
+                {g.items.map((it) => link(it, "pn-link", <><span className="pn-w">{it.icon && <it.icon size={22} />}<span>{it.label}</span></span>{count(it)}</>))}
               </div>
             ))}
             {footer && <div className="pn-foot">{footer}</div>}

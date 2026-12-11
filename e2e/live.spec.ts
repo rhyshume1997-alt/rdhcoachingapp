@@ -978,11 +978,15 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   });
   expect(sync.status()).toBe(200);
 
-  // Rhys: a count on Today, then the suggestion on Proof
+  // Rhys: a count on Today, then the suggestion on Reviews & wins (under Set up)
   await rhys.goto("/rhys");
-  await expect(rhys.getByRole("link", { name: /Proof.*worth making/ })).toBeVisible();
-  await rhys.getByRole("link", { name: "Proof", exact: true }).click();
-  await expect(rhys.getByRole("heading", { name: "Proof", exact: true })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /Reviews & wins.*worth making/ })).toBeVisible();
+  await rhys.getByRole("link", { name: "Set up", exact: true }).click();
+  await rhys.getByRole("link", { name: /^Reviews & wins/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Reviews & wins", exact: true })).toBeVisible();
+  // Set up stays lit in the rail, and the way back is top left
+  await expect(rhys.getByRole("complementary", { name: "Coach navigation" }).getByRole("link", { name: "Set up", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(rhys.locator("main [data-back]")).toHaveText("Set up");
   const bank = rhys.getByRole("region", { name: "Proof bank" });
   await expect(bank.getByText(/Heaviest yet\. Was 30kg\./)).toBeVisible();
   await rhys.getByLabel("Link", { exact: true }).fill("http://g.page/r/abc/review");
@@ -1270,4 +1274,35 @@ test("Rhys opens Numbers: real counts from the app, a period switch, a tier pric
   const csv = await res.text();
   expect(csv).toContain('"Sam"');
   expect(csv).not.toMatch(/@/);
+});
+
+test("Sam's More tab reaches the rest with a way back; Rhys's Set up reaches his", async () => {
+  test.skip(!phone || !rhys);
+  // client: five tabs, More last; its rows go places, and those pages come back to More
+  await phone.goto("/app");
+  const tabs = phone.getByRole("navigation", { name: "Main" });
+  await tabs.getByRole("link", { name: "More", exact: true }).click();
+  await expect(phone).toHaveURL(/\/app\/more$/);
+  await expect(tabs.getByRole("link", { name: "More", exact: true })).toHaveAttribute("aria-current", "page");
+  const rows = phone.locator(".app-main");
+  for (const name of ["Weekly check-in", "Book a session", "From Rhys", "Goals", "Team wins", "Library", "Reminders", "Your account"]) {
+    await expect(rows.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+  await rows.getByRole("link", { name: /^Weekly check-in/ }).click();
+  await expect(phone).toHaveURL(/\/app\/check-in$/);
+  await expect(phone.locator("[data-back]").first()).toBeVisible();
+  await phone.goto("/app/account");
+  await expect(phone.locator("[data-back]")).toHaveText("More");
+  await phone.locator("[data-back]").click();
+  await expect(phone).toHaveURL(/\/app\/more$/);
+  // Rhys: seven places and Settings, and Set up lists the rest as tiles
+  await rhys.goto("/rhys");
+  const rail = rhys.getByRole("complementary", { name: "Coach navigation" });
+  for (const name of ["Today", "Clients", "Check-ins", "Bookings", "Goals", "Numbers", "Set up", "Settings"]) await expect(rail.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await rail.getByRole("link", { name: "Set up", exact: true }).click();
+  await expect(rhys.getByRole("heading", { name: "Set up", level: 1 })).toBeVisible();
+  await rhys.getByRole("link", { name: /^Programme templates/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Programme templates", level: 1 })).toBeVisible();
+  await rhys.locator("main [data-back]").click();
+  await expect(rhys).toHaveURL(/\/rhys\/set-up$/);
 });

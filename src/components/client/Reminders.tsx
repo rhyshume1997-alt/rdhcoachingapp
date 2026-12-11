@@ -59,10 +59,10 @@ export function Reminders() {
   const newest = ready ? sent[0]?.sentAt : undefined;
   useEffect(() => { if (newest) setSeen(newest); }, [newest, setSeen]);
   return (
-    <ClientShell active="today">
+    <ClientShell active="more">
       <RemindersView
         top={<ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/coach/automations", label: "Rhys sets these →" }]} />}
-        back={{ href: "/client", label: "Today" }}
+        back={{ href: "/client/more", label: "More" }}
         today={DEMO_NOW.date} items={items} ready={ready} autos={autos} off={prefs.off} quiet={prefs.quiet}
         onToggle={(id, on) => { emit("selection"); setPrefs((p) => ({ ...p, off: on ? p.off.filter((x) => x !== id) : [...p.off, id] })); }}
         onQuiet={(q) => setPrefs((p) => ({ ...p, quiet: q }))}

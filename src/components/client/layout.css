@@ -45,7 +45,9 @@
   .app[data-nav] .tab[aria-current="page"]{background:var(--raise-2);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent)}
   .app[data-nav] .side-brand{display:block;padding:0 12px 22px}
   .app[data-nav] .side-rule{display:block;border:0;height:1px;background:var(--line);margin:12px 12px}
-  .app[data-nav] .side-x{display:flex;min-height:40px;font-size:14px}
+  /* More's places under the tabs: an icon and a word each, like the tabs */
+  .app[data-nav] .side-x{display:flex;min-height:44px;font-size:14px}
+  .app[data-nav] .side-x svg{width:18px;height:18px}
   /* the logo's in the side nav: the page's own top bar keeps just its buttons */
   .app[data-nav] .app-top>img:first-child{display:none}
   .app[data-nav] .app-top .right{margin-left:auto}

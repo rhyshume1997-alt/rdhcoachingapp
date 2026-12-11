@@ -74,7 +74,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   const stopSettle = () => { window.clearTimeout(settle.current); settle.current = undefined; };
 
   const type = (moving ? types.find((t) => t.id === moving.typeId) : null) ?? types.find((t) => t.id === typeId) ?? types[0];
-  const tab = live ? "today" : "coach";
+  const tab = "more";
   if (!type) {
     return (
       <ClientShell active={tab} live={live} wide>

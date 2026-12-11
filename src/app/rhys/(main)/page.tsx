@@ -130,9 +130,9 @@ export default async function Page() {
       )}
 
       {proof > 0 && (
-        <section className="lv-sec" aria-label="Proof">
+        <section className="lv-sec" aria-label="Reviews and wins">
           <Link href="/rhys/proof" className="lv-row">
-            <div><div className="t">Proof</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
+            <div><div className="t">Reviews &amp; wins</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
             <span className="lv-pill hot">{proof}</span>
           </Link>
         </section>

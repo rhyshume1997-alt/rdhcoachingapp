@@ -26,7 +26,7 @@ export function ReferPage() {
   const [b, , hydrated] = useBusiness();
   const toast = useToast();
   const [copied, setCopied] = useState(false);
-  if (!hydrated) return <ClientShell active="coach"><div style={{ minHeight: 600 }} /></ClientShell>;
+  if (!hydrated) return <ClientShell active="more"><div style={{ minHeight: 600 }} /></ClientShell>;
   const first = F.client.firstName;
   const code = referralCode(first, ME);
   const link = referralLink(code);
@@ -44,7 +44,7 @@ export function ReferPage() {
   };
 
   return (
-    <ClientShell active="coach">
+    <ClientShell active="more">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/business", label: "Rhys's side →" }]} />
       <BackLink href="/client/more" label="More" />
       <header className="app-top">

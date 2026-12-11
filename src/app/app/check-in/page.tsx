@@ -23,8 +23,8 @@ export default async function Page() {
   if (!ctx || ctx.sent) {
     const past = ctx ? await myCheckins(who) : [];
     return (
-      <ClientShell active="coach" live>
-        <PageHeader title="Check-in" />
+      <ClientShell active="more" live>
+        <PageHeader back={{ href: "/app/more", label: "More" }} title="Check-in" />
         <section className="section">
           <Empty>{!ctx ? "Rhys hasn't set your check-in yet. It'll show up here when it's ready." : `This week's is sent. The next one opens on ${dayMonth(addDays(mondayOf(ctx.dueOn), 7))}.`}</Empty>
           <div style={{ height: 16 }} />

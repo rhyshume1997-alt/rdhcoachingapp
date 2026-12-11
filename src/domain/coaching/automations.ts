@@ -363,7 +363,7 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
   if (e.kind === "intake_answered") return { id, title: `${name} has answered your questions`.slice(0, 60), body: "Their answers are on their page." };
   if (e.kind === "proof_answered") return { id, title: `${name} has answered your ask`.slice(0, 60), body: "It's on Proof." };
   if (e.kind === "proof_changed") return { id, title: `${name} has changed what you can use`.slice(0, 60), body: "Check Proof before you post anything of theirs." };
-  if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals & cardio." };
+  if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals." };
   if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"
     ? { id, title: `${name} booked ${e.session}`.slice(0, 60), body: `${e.when}.` }

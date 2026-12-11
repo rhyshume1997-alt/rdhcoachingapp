@@ -55,7 +55,7 @@ export function LiveReminders({ data, today }: { data: MyReminders; today: strin
       onToggle={(id, on) => { emit("selection"); setOff((xs) => (on ? xs.filter((x) => x !== id) : [...xs, id])); }}
       onQuiet={(q) => { emit("selection"); setQuiet(q); }}
       trainingDays={days} onTrainingDays={(d) => { emit("selection"); setDays(d); }}
-      back={{ href: "/app", label: "Today" }}
+      back={{ href: "/app/more", label: "More" }}
       status={saving ? <p className="t-xs muted" role="status" style={{ margin: 0 }}>Saving…</p>
         : failed ? <p className="lv-err" role="alert">That didn&apos;t save. Check your signal and change it again.</p> : null}
       phone={<PhonePush ready={data.pushReady} vapidKey={data.vapidKey} />}

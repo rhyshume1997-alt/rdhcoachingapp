@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CoachLibraryView } from "@/components/coach/CoachLibraryView";
 import { PageHead, SETUP } from "./PageHead";
+import { BACK_TO_SETUP } from "./setup-pages";
 import { spring } from "@/lib/motion/tokens";
 import { saveContentAction, setContentLiveAction } from "@/server/actions/coach";
 import type { CoachLibrary } from "@/server/live/library";
@@ -22,8 +23,8 @@ export function LiveLibrary({ lib }: { lib: CoachLibrary }) {
         onSave={async (item, publish) => { const r = await saveContentAction(item, publish); router.refresh(); return r.ok ? null : r.error; }}
         onToggle={async (item) => { const r = await setContentLiveAction(item.id, !item.published); router.refresh(); return r.ok ? null : r.error; }}
         head={(add) => (
-          <PageHead eyebrow={SETUP} title="Library" action={add}
-            sub={<>What clients can read and watch. Each tier only sees what you aim at it. PDFs go in <Link href="/rhys/updates">Updates</Link>, and exercise demos on each <Link href="/rhys/exercises">exercise</Link>.</>} />
+          <PageHead back={BACK_TO_SETUP} eyebrow={SETUP} title="Library" action={add}
+            sub={<>What clients can read and watch. Each tier only sees what you aim at it. PDFs go in <Link href="/rhys/updates">Announcements</Link>, and exercise demos on each <Link href="/rhys/exercises">exercise</Link>.</>} />
         )}
       />
       <AnimatePresence>

@@ -47,9 +47,9 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
   }, [hydrated, open, wins.length]);
 
   return (
-    <ClientShell active={live ? "today" : "coach"} live={live}>
+    <ClientShell active="more" live={live}>
       {protoBar}
-      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Your coach" title="From Rhys" />
+      <PageHeader back={backTo("more", !!live)} eyebrow="Your coach" title="From Rhys" />
       {extra}
 
       {!hydrated ? <div style={{ minHeight: 400 }} /> : (

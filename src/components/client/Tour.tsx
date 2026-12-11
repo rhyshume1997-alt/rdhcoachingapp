@@ -90,5 +90,5 @@ export const TODAY_TOUR: TourStep[] = [
   { target: "tab-train", title: "Train", body: "Your workout's in here. Do a set, tap Log set. That's it." },
   { target: "tab-food", title: "Food", body: "Rhys's meal plan. Don't fancy something? Tap Swap." },
   { target: "tab-progress", title: "Progress", body: "Your lifts, then and now. This is the good bit." },
-  { target: "tab-coach", title: "Coach", body: "Messages, files and news from Rhys. A dot means something new." },
+  { target: "tab-more", title: "More", body: "The rest: news and files from Rhys, booking, your goals and your account." },
 ];

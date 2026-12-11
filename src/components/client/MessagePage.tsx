@@ -19,7 +19,7 @@ export function MessagePage() {
   const [b, , hydrated] = useBusiness();
   const wa = hydrated && b.whatsappOn ? whatsAppLink(b.whatsapp, F.client.firstName) : null;
   return (
-    <ClientShell active="coach">
+    <ClientShell active="more">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/business", label: "Rhys sets the number →" }]} />
       <BackLink href="/client/more" label="More" />
       <header className="app-top">

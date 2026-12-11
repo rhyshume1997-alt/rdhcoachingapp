@@ -8,6 +8,9 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast, type ToastMsg } from "@/components/feedback/Toast";
 import { duration, ease } from "@/lib/motion/tokens";
 import { fmtDay, STATUS_LABEL, type ProofStatus } from "@/domain/engagement/proof";
+import { BackLink } from "@/components/ui/BackLink";
+import { SETUP } from "./PageHead";
+import { BACK_TO_SETUP } from "./setup-pages";
 import { askAction, dismissAction, undismissAction, reviewLinkAction } from "@/server/actions/proof";
 import { hideTeamWinAction, liftingLabLinkAction, postTeamWinAction } from "@/server/actions/team";
 import type { AskView, ProofBoard } from "@/server/live/proof";
@@ -305,8 +308,9 @@ export function ProofPage({ board, team }: { board: ProofBoard; team: TeamBoard 
     <div className="pf">
       <div className="mh">
         <div>
-          <div className="label">Clients</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Proof</h1>
+          <BackLink {...BACK_TO_SETUP} className="mh-back" />
+          <div className="label">{SETUP}</div>
+          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Reviews &amp; wins</h1>
           <div className="sub">Wins from what your clients log, and their words when they say yes. Nothing&apos;s yours to use until they do, and they can change their mind.</div>
         </div>
       </div>

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { NewTemplate } from "@/components/live/Templates";
 import { PageHead, SETUP } from "@/components/live/PageHead";
+import { BACK_TO_SETUP } from "@/components/live/setup-pages";
 import { usageWords } from "@/domain/coaching/templates";
 import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
 import { listTemplates, type TemplateSummary } from "@/server/live/templates";
 import "@/components/live/templates.css";
 
-export const metadata = { title: "Templates" };
+export const metadata = { title: "Programme templates" };
 
 const href = (t: TemplateSummary) => `/rhys/templates/${t.kind === "programme" ? "programme" : "food"}/${t.id}`;
 
@@ -46,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const archived = [...programmes, ...targets].filter((t) => t.archived);
   return (
     <>
-      <PageHead eyebrow={SETUP} title="Templates"
+      <PageHead back={BACK_TO_SETUP} eyebrow={SETUP} title="Programme templates"
         sub="Write a programme or food targets once, then give it to as many clients as you like."
         action={!adding && <Link className="btn btn-accent" href="/rhys/templates?new">New template</Link>} />
       {adding && <section className="lv-sec"><NewTemplate /></section>}

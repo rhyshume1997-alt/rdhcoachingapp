@@ -38,7 +38,7 @@ test("Start here walks through every step, with the tour on Today, then says you
   await expect(tour).toContainText("This is today");
   for (let i = 0; i < 7; i++) await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour).toContainText("8 of 8");
-  await expect(tour).toContainText("Messages, files and news from Rhys");
+  await expect(tour).toContainText("news and files from Rhys");
   await tour.getByRole("button", { name: "Got it" }).click();
   await expect(page).toHaveURL(/\/client\/start$/);
   await expect(page.getByText("5 of 7")).toBeVisible();

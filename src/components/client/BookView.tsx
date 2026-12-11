@@ -50,13 +50,13 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
   const [busy, setBusy] = useState(false);
   // the confirm sits below the times: bring it into view (above the tab bar) when it opens
   const showConfirm = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView({ block: "nearest" }); }, []);
-  const tab = live ? "today" : "coach";
+  const tab = "more";
   if (!hydrated) return <ClientShell active={tab} live={live} wide><div style={{ minHeight: 600 }} /></ClientShell>;
   if (!type) {
     return (
       <ClientShell active={tab} live={live} wide>
         {protoBar}
-        <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} />
+        <PageHeader back={backTo("more", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} />
         <section className="section"><Empty>{coachName} hasn&apos;t opened any sessions for booking yet. When there are times to book, they&apos;ll show here.</Empty></section>
       </ClientShell>
     );
@@ -81,7 +81,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
   return (
     <ClientShell active={tab} live={live} wide>
       {protoBar}
-      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} lede="Pick a day, then a time." />
+      <PageHeader back={backTo("more", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} lede="Pick a day, then a time." />
 
       {mine.length > 0 && (
       <section className="section bk-mine" aria-label="Your bookings">

@@ -7,6 +7,8 @@ import { automationProblems, type Automation, type AutomationId } from "@/domain
 import type { LiveClientFacts } from "@/server/live/reminders";
 import { saveAutomationsAction } from "@/server/actions/coach";
 import { PhonePush } from "./LiveReminders";
+import { SETUP } from "./PageHead";
+import { BACK_TO_SETUP } from "./setup-pages";
 
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -45,7 +47,7 @@ export function LiveAutomations({ autos: saved, clients, today, pushReady, email
       ) : null}
       coachFacts={clients.map((c) => c.coach)}
       clientHref={(id) => `/rhys/clients/${id}`}
-      eyebrow="Setup" title="Reminders"
+      eyebrow={SETUP} title="Reminders" back={BACK_TO_SETUP}
       headerAction={
         <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
           {dirty || busy

@@ -13,8 +13,8 @@ export default async function Page() {
   const s = await requireClient();
   const [keys, pref] = await Promise.all([myPasskeys(), myPref({ userId: s.userId, role: "client" })]);
   return (
-    <ClientShell active="today" live>
-      <PageHeader back={{ href: "/app", label: "Today" }} title="Your account" lede={`${s.name} · ${s.email}`} />
+    <ClientShell active="more" live>
+      <PageHeader back={{ href: "/app/more", label: "More" }} title="Your account" lede={`${s.name} · ${s.email}`} />
       <section className="section">
         <div className="sec-head"><h2 className="label" id="colour-theme" style={{ margin: 0 }}>Colour and theme</h2></div>
         <ColourPicker mode="settings" initial={pref} />

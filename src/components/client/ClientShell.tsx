@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { I } from "./icons";
+import { DEMO_MORE, LIVE_MORE } from "./nav-items";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { uiCssVars } from "@/lib/motion/tokens";
 import "./client.css";
@@ -14,47 +15,34 @@ const tabs = [
   { id: "train", label: "Train", href: "/client/workout", icon: I.train },
   { id: "food", label: "Food", href: "/client/food", icon: I.food },
   { id: "progress", label: "Progress", href: "/client/progress", icon: I.progress },
-  { id: "coach", label: "Coach", href: "/client/coach", icon: I.chat },
+  { id: "more", label: "More", href: "/client/more", icon: I.menu },
 ] as const;
 
-/** The live app's tabs: only what's real so far. */
+/** The live app's tabs: the four places people go every day, and More for the rest. */
 const liveTabs = [
   { id: "today", label: "Today", href: "/app", icon: I.today },
   { id: "train", label: "Train", href: "/app/train", icon: I.train },
   { id: "food", label: "Food", href: "/app/food", icon: I.food },
   { id: "progress", label: "Progress", href: "/app/progress", icon: I.progress },
-  { id: "coach", label: "Check-in", href: "/app/check-in", icon: I.note },
+  { id: "more", label: "More", href: "/app/more", icon: I.menu },
 ] as const;
 
-/** On a laptop the side nav has room for the places a phone reaches from Today. */
-const liveMore = [
-  { label: "Book a session", href: "/app/book" },
-  { label: "From Rhys", href: "/app/from-rhys" },
-  { label: "Goals", href: "/app/goals" },
-  { label: "Library", href: "/app/library" },
-  { label: "Reminders", href: "/app/reminders" },
-];
-const demoMore = [
-  { label: "Book a session", href: "/client/book" },
-  { label: "Goals", href: "/client/goals" },
-  { label: "Library", href: "/client/library" },
-  { label: "Reminders", href: "/client/reminders" },
-  { label: "Everything else", href: "/client/more" },
-];
+export type ClientTab = (typeof tabs)[number]["id"];
 
 /**
  * The client app's frame. One tree for every screen size, laid out by CSS (layout.css), so the
  * server sends the same page to a phone and a laptop and nothing flashes:
- * - phone (to 767px): one column and the five tabs along the bottom, as it's always been
+ * - phone (to 767px): one column and the five tabs along the bottom, each an icon and a word
  * - tablet (768 to 1023px): a wider column, still with the bottom tabs
- * - laptop (1024px up): the tabs become a side nav with the rest of the app under them, and the
- *   page gets a wider area (`wide` pages lay out in columns there)
+ * - laptop (1024px up): the tabs become a side nav with More's places listed under them (the same
+ *   rows as the More page, in the same order), and the page gets a wider area (`wide` pages lay
+ *   out in columns there)
  * `hideTabs` screens (the workout, the welcome steps) stay one focused column at any size; `read`
  * (the check-in) makes that column a comfortable reading width on anything bigger than a phone.
  */
-export function ClientShell({ active, children, hideTabs = false, live = false, wide = false, read = false }: { active: (typeof tabs)[number]["id"]; children: ReactNode; hideTabs?: boolean; live?: boolean; wide?: boolean; read?: boolean }) {
+export function ClientShell({ active, children, hideTabs = false, live = false, wide = false, read = false }: { active: ClientTab; children: ReactNode; hideTabs?: boolean; live?: boolean; wide?: boolean; read?: boolean }) {
   const path = usePathname() ?? "";
-  const more = live ? [...liveMore, { label: "Your account", href: "/app/account" }] : demoMore;
+  const more = live ? LIVE_MORE : DEMO_MORE;
   const here = (href: string) => path === href || path.startsWith(`${href}/`);
   const extra = more.find((m) => here(m.href));
   return (
@@ -73,7 +61,10 @@ export function ClientShell({ active, children, hideTabs = false, live = false, 
           ))}
           <hr className="side-rule" />
           {more.map((m) => (
-            <Link key={m.href} href={m.href} className="tab side-x" aria-current={extra === m ? "page" : undefined}>{m.label}</Link>
+            <Link key={m.href} href={m.href} className="tab side-x" aria-current={extra === m ? "page" : undefined}>
+              <m.icon size={18} />
+              {m.title}
+            </Link>
           ))}
         </nav>
       )}
