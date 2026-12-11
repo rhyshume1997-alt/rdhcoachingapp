@@ -49,7 +49,7 @@ async function http(route, path, init = {}) {
   return { status: r.status, body, text };
 }
 async function action(route, c, page, name, args, file) {
-  const r = await callAction(BASE, page, name, args, cookieOf(c.token), file).catch((e) => ({ status: 0, value: undefined, ms: 0, raw: String(e) }));
+  const r = await callAction(BASE, page, name, args, cookieOf(c.token), file).catch((e) => ({ status: 0, value: undefined, ms: 0, raw: `${String(e)}${e?.cause ? ` (${e.cause.code ?? e.cause.message ?? e.cause})` : ""}` }));
   rec(`action ${route}`, r.status, r.ms);
   if (r.status !== 200) problems.push(`${route}: HTTP ${r.status} ${r.raw.slice(0, 120)}`);
   return r.value;
