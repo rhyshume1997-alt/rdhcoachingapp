@@ -1175,3 +1175,37 @@ test("Today shows At risk and Patterns from real logs, and Rhys can say he's spo
   await pats.getByRole("button", { name: /^Got it: Steps are down/ }).click();
   await expect(rhys.getByText(/Steps are down/)).toHaveCount(0);
 });
+
+test("Rhys opens Numbers: real counts from the app, a period switch, a tier price and an export", async () => {
+  test.skip(!rhys);
+  await rhys.goto("/rhys");
+  await rhys.getByRole("link", { name: "Numbers" }).click();
+  await expect(rhys).toHaveURL(/\/rhys\/insights$/);
+  await expect(rhys.getByRole("heading", { name: "Numbers", level: 1 })).toBeVisible();
+  // Sam joined and trains, so someone's active; Sam's check-in got a reply
+  const clients = rhys.getByRole("region", { name: "Clients" });
+  await expect(clients).toContainText(/Active now\s*[1-9]/);
+  await expect(rhys.getByRole("region", { name: "Check-ins" })).toContainText(/Your reply time\s*[\d.]+h\s*Median [\d.]+h, and 9 in 10 within [\d.]+h/);
+  await expect(rhys.getByRole("region", { name: "Proof and referrals" })).toContainText("Referrals aren't tracked in the app yet");
+  // charts carry their numbers as text too
+  await expect(rhys.getByRole("img", { name: /^New each month, .* Latest \d+ so far\./ })).toBeVisible();
+  // the period switch
+  await rhys.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "12 months" }).click();
+  await expect(rhys).toHaveURL(/p=12m/);
+  await expect(rhys.getByRole("link", { name: "12 months" })).toHaveAttribute("aria-current", "page");
+  // a tier price turns on the estimate, labelled as one
+  const money = rhys.getByRole("region", { name: "Money" });
+  await expect(money).toContainText("Estimate from your tier prices");
+  await money.getByRole("textbox").first().fill("120");
+  await money.getByRole("button", { name: "Save" }).first().click();
+  await expect(money.getByText("Saved.")).toBeVisible();
+  await rhys.reload();
+  await expect(rhys.getByRole("region", { name: "Money" })).toContainText(/A month, estimated\s*£[\d,]+/);
+  // the export is Rhys's: a spreadsheet of names and dates, no emails
+  const res = await rhys.request.get("/api/rhys/insights?table=clients");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toMatch(/text\/csv/);
+  const csv = await res.text();
+  expect(csv).toContain('"Sam"');
+  expect(csv).not.toMatch(/@/);
+});
