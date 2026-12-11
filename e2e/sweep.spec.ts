@@ -476,7 +476,8 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
       if (!back) push({ kind: "no-back", detail: "sub-page with no back arrow" });
     } else if (!(await hasWayOut(page)) && !(await hasRail(page))) push({ kind: "dead-end", detail: "no tab bar, rail or back link" });
     // the client's nav: the tabs along the bottom on a phone, a side nav from 1024px up
-    if (role.role === "client" && isRoot) {
+    // the workout logger is a focused full screen on purpose (no tabs); it has its own way out
+    if (role.role === "client" && isRoot && !landed.endsWith("/workout")) {
       const nav = await page.evaluate(() => {
         const n = document.querySelector(".app .tabbar");
         if (!n) return null;
