@@ -21,7 +21,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const needUpdate = sm.usage.older + sm.usage.edited;
   return (
     <>
-      <PageHead eyebrow={<Link href="/rhys/templates">Templates</Link>}
+      <PageHead back={{ href: "/rhys/templates", label: "Templates" }} eyebrow="Template"
         title={<>{sm.name}{sm.archived && <span className="chip">Archived</span>}</>}
         sub={[sm.version ? `Food targets, v${sm.version}, saved ${fmtDate(sm.savedAt)}` : "Food targets", usageWords(sm.usage)].join(" · ")}
         action={sm.version && !sm.archived ? (applying ? <Link className="btn btn-ghost" href={base}>Close</Link> : <Link className="btn btn-accent" href={`${base}?apply`}>Apply to clients</Link>) : null} />

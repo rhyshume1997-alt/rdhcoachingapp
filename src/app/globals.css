@@ -48,6 +48,12 @@
   --attention-wash:rgba(196,105,62,.13);
   --calm:#43735A;
   --calm-wash:rgba(67,115,90,.12);
+  /* success: only for "that worked" (a submit that went through). Never for actions or decoration.
+     --on-ok on --ok is 5.4:1; --ok-ink (ticks and words on the page) is 5.2:1 on --bg */
+  --ok:#5E9E78;
+  --ok-edge:#477F5F;
+  --on-ok:#0D2016;
+  --ok-ink:#3F6F55;
   /* weekly-sets marker, Rhys's side only. Always with a word, never colour alone (each ≥5:1 on --bg) */
   --rag-red:#A8432F;
   --rag-red-wash:rgba(168,67,47,.12);
@@ -107,6 +113,10 @@
   --attention-wash:rgba(229,155,116,.13);
   --calm:#9DC4AE;
   --calm-wash:rgba(157,196,174,.12);
+  --ok:#7DB892;
+  --ok-edge:#5E987A;
+  --on-ok:#0D2016;
+  --ok-ink:#9DC4AE;
   --rag-red:#EE9A86;
   --rag-red-wash:rgba(238,154,134,.13);
   --rag-amber:#E3BB6A;
@@ -192,3 +202,30 @@ input,textarea{caret-color:var(--accent-ink)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.001ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
 }
+
+/* ---------- press feel: every control reacts on pointer down ----------
+   Values from src/lib/motion/tokens.ts (set on <body> by the root layout). `scale` composes with
+   any transform a component already has. Keyboard presses don't animate (:focus-visible), and
+   reduced motion or the app's "Less movement" switch (html[data-motion=less]) turn it off.
+   Pressable (motion) handles its own press, so it's left out here. */
+:where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):not([data-press=motion]){
+  transition:scale var(--ui-micro,120ms) var(--ui-ease-out,ease-out),background-color var(--ui-micro,120ms) ease,color var(--ui-micro,120ms) ease,border-color var(--ui-micro,120ms) ease,box-shadow var(--ui-micro,120ms) ease;
+}
+:where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):not([data-press=motion]):not(:disabled):not([aria-disabled=true]):active:not(:focus-visible){scale:var(--ui-press,.97)}
+:where(a.ui-row,.ui-row):active:not(:focus-visible){scale:.99}
+@media (hover:hover) and (pointer:fine){
+  .btn-ghost:hover{background:var(--raise-2)}
+}
+html[data-motion=less] :where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):active{scale:none}
+@media (prefers-reduced-motion:reduce){
+  :where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):active{scale:none}
+}
+
+/* ---------- submit states (SubmitButton in components/feedback/Submit.tsx) ----------
+   --ok green means "that worked" and nothing else. Busy keeps its colour, dims a little and
+   won't take another press. */
+.btn[data-state=busy]{opacity:.78;cursor:progress}
+.btn[data-state=done],.btn-line[data-state=done],.btn-ghost[data-state=done]{background:var(--ok);color:var(--on-ok);border-color:transparent;box-shadow:inset 0 -2px 0 var(--ok-edge)}
+.sb-done{display:inline-flex;align-items:center;gap:8px}
+/* the light version on small controls: a tick or a row that just worked */
+[data-done=true]{color:var(--ok-ink)}

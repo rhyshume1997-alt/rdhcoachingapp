@@ -252,7 +252,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       {proto}
       <div className="ci">
         <header className="ci-top">
-          <Link href={todayHref} className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>

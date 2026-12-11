@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
@@ -214,6 +215,7 @@ export function ProofAsks({ asks }: { asks: MyAsk[] }) {
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
+        <BackLink href="/app/account" label="Your account" />
         <div className="label accent">Proof</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>What Rhys can use</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>Rhys only uses your words or wins with a yes from you. Change your mind any time and Rhys stops using it.</p>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { I } from "@/components/client/icons";
+import { BackLink } from "@/components/ui/BackLink";
 import "./ui.css";
 
 /**
@@ -20,11 +21,7 @@ export function PageHeader({ back, eyebrow, title, lede, right }: {
 }) {
   return (
     <header className="ui-head">
-      {back && (
-        <Link href={back.href} className="ui-back">
-          <span aria-hidden className="ui-back-mark"><I.chevron size={16} /></span>{back.label}
-        </Link>
-      )}
+      {back && <BackLink href={back.href} label={back.label} />}
       <div className="ui-head-row">
         <div>
           {eyebrow && <div className="label">{eyebrow}</div>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
@@ -126,6 +127,7 @@ export function TeamWins({ feed, wins, liftingLab }: { feed: TeamItem[]; wins: M
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
+        <BackLink href="/app" label="Today" />
         <div className="label accent">Team</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Team wins</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>What other people Rhys coaches have hit in the last two weeks. No names. Only what they chose to put here.</p>

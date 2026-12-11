@@ -93,7 +93,7 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
     <ClientShell active="today" hideTabs live>
       <div className="ci">
         <header className="ci-top">
-          <Link href="/app" className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href="/app" className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">{saved === "saving" ? "Saving…" : saved === "error" ? "Couldn't save. Check your signal." : saved === "saved" ? "Saved. Come back to it any time." : sentBefore ? "Rhys has asked again. Your last answers are filled in." : "Saves as you go"}</div>

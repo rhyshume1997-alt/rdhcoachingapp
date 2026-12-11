@@ -104,6 +104,8 @@ async function layoutChecks(page: Page, phone: boolean) {
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return false;
+      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true })) return false;
+      if (el.closest("details:not([open])") && !el.closest("summary")) return false;
       const s = getComputedStyle(el);
       return s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0.05 && !el.closest("[aria-hidden=true],[inert]");
     };
@@ -253,7 +255,8 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
       const type = (e as HTMLButtonElement).type;
       return {
         name, tag: e.tagName, type, role: e.getAttribute("role") ?? "",
-        visible: r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && !e.closest("[aria-hidden=true],[inert]"),
+        visible: r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && !e.closest("[aria-hidden=true],[inert]")
+          && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !(e.closest("details:not([open])") && !e.closest("summary")),
         disabled: (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true",
         submit: !!form && e.tagName === "BUTTON" && type === "submit",
         inForm: !!form, external: !!e.closest("a[target=_blank]"), proto: !!e.closest(".proto-bar"),

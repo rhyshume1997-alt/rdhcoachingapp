@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "motion/react";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import "@/components/coach/coach.css";
 import { QuestionSections, SectionsPreview } from "@/components/coach/CoachSetup";
@@ -14,6 +13,7 @@ import { MAX_QUESTIONS } from "@/domain/coaching/plans";
 import type { IntakeState } from "@/server/live/questions";
 import { discardIntakeDraftAction, publishIntakeAction, saveIntakeDraftAction, setAskOnJoinAction } from "@/server/actions/questions";
 import { RhysRail } from "./RhysRail";
+import { BackLink } from "@/components/ui/BackLink";
 import "./questions.css";
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -105,7 +105,8 @@ export function IntakeEditor({ initial, counts }: { initial: IntakeState; counts
       <main className="main">
         <div className="mh">
           <div>
-            <div className="label"><Link href="/rhys/setup" style={{ color: "inherit" }}>Questions &amp; habits</Link></div>
+            <BackLink href="/rhys/setup" label="Questions & habits" className="mh-back" />
+            <div className="label">Setup</div>
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Initial Q&amp;A</h1>
             <div className="sub">What you ask every client once, when they start. You see the answers on their page. Nothing changes for anyone until you publish.</div>
           </div>

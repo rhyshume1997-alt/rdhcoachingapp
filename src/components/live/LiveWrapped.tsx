@@ -60,7 +60,7 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
       </div>
       <div className="hk-wr-top">
         <span className="label">{w.name} wrapped</span>
-        <Link href={next} className="hk-wr-close">Close</Link>
+        <Link href={next} className="hk-wr-close" data-back="">Close</Link>
       </div>
       <div className="hk-wr-stage" onPointerDown={onDown} onPointerUp={onUp}>
         {card !== "end" && (

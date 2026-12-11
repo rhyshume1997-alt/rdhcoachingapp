@@ -1,0 +1,6 @@
+/* The back link (BackLink.tsx) and the sheet close button (Dismiss.tsx). Tokens only. */
+.ui-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;padding:0 10px 0 2px;font-size:14px;font-weight:700;color:var(--ink);text-decoration:none;border-radius:var(--r-sm)}
+.ui-back-mark{display:inline-grid;color:var(--muted)}
+@media (hover:hover) and (pointer:fine){.ui-back:hover .ui-back-mark,.ui-back:hover{color:var(--accent-ink)}}
+.sheet-x{position:absolute;top:6px;right:6px;width:44px;height:44px;display:grid;place-items:center;border-radius:var(--r-sm);color:var(--muted);font-size:22px;line-height:1;z-index:2}
+@media (hover:hover) and (pointer:fine){.sheet-x:hover{color:var(--ink);background:var(--raise-2)}}
