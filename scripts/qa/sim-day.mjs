@@ -320,6 +320,8 @@ async function phaseBusiness() {
       await apply.locator(".ap-all input").check();
       await apply.getByRole("radio", { name: /Publish to each now/ }).check();
       await apply.getByRole("button", { name: /^Publish to \d+ client/ }).click();
+      // publishing to several clients asks first (qa/buttons)
+      await p.getByRole("alertdialog").getByRole("button", { name: /^Publish to \d+ client/ }).click();
       await p.getByRole("status").filter({ hasText: /Published to \d+ client/ }).waitFor({ timeout: 30_000 });
     }
   };
@@ -658,8 +660,9 @@ async function phaseBackfill() {
   for (const c of state.clients.filter((x) => x.group === "archived")) {
     await step(rp, "setup", `archive ${c.first}`, async () => {
       await rp.goto(`/rhys/clients/${c.id}`);
-      rp.once("dialog", (d) => void d.accept());
       await rp.getByLabel("Status").selectOption("archived");
+      // archiving asks first, in the app (qa/buttons)
+      await rp.getByRole("alertdialog").getByRole("button", { name: /^Archive / }).click();
       await rp.getByText("Saved.").first().waitFor();
     }, true);
   }

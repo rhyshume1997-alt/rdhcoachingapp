@@ -68,6 +68,10 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   const sub = useSubmitState();
   const busy = sub.busy;
   const dragged = useRef(false);
+  // after a booking or move the panel stays green for a moment, then goes. Tapping something
+  // else in that moment (Move, another time) wins: the timer mustn't wipe what they just chose.
+  const settle = useRef<number | undefined>(undefined);
+  const stopSettle = () => { window.clearTimeout(settle.current); settle.current = undefined; };
 
   const type = (moving ? types.find((t) => t.id === moving.typeId) : null) ?? types.find((t) => t.id === typeId) ?? types[0];
   const tab = live ? "today" : "coach";
@@ -112,7 +116,8 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
       ? { title: `Moved to ${short(picked.date)}, ${picked.start}`, body: `${coachName} knows. The old time's free again.` }
       : { title: `Booked: ${short(picked.date)}, ${picked.start}`, body: `${coachName} has it. Add it to your calendar below.` });
     // green for a moment, then the panel goes
-    window.setTimeout(() => { setPicked(null); setMoving(null); setError(null); }, submitTok.seeMs);
+    stopSettle();
+    settle.current = window.setTimeout(() => { settle.current = undefined; setPicked(null); setMoving(null); setError(null); }, submitTok.seeMs);
   };
 
   /** Undo a cancel: book the same time again, through the same rules (notice, weekly limit, overlaps). */
@@ -125,6 +130,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
 
   const startMove = (b: Booking) => {
     emit("selection");
+    stopSettle();
     setMoving(b); setTypeId(b.typeId); setPicked(null); setError(null); setConfirmCancel(null);
     // jump to the week the booking is in, so the next free times are right there
     const w = Math.max(0, Math.min(weeks - 1, Math.floor((Date.parse(`${b.date}T12:00:00Z`) - Date.parse(`${monday}T12:00:00Z`)) / (7 * 86_400_000))));
@@ -216,7 +222,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
                       const sel = picked?.date === d.date && picked.start === c.start;
                       return (
                         <button key={d.date} role="gridcell" className={`cal-c free${sel ? " sel" : ""}`} aria-label={label} aria-pressed={sel}
-                          onClick={() => { if (dragged.current) return; emit("selection"); setPicked({ date: d.date, start: c.start }); setError(null); }}>
+                          onClick={() => { if (dragged.current) return; emit("selection"); stopSettle(); setPicked({ date: d.date, start: c.start }); setError(null); }}>
                           {sel ? "✓" : ""}
                         </button>
                       );
