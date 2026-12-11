@@ -125,8 +125,8 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
         {f ? (
           <>
             <motion.div className="cp-facts" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.5) }}>
-              <div><div className="v num"><AnimatedNumber value={minutes} delay={d(0.55)} durationS={d(0.8) || 0.01} /></div><div className="k">minutes</div></div>
-              <div><div className="v num"><AnimatedNumber value={f.workingSets} delay={d(0.6)} durationS={d(0.8) || 0.01} /></div><div className="k">working sets</div></div>
+              <div><div className="v num"><AnimatedNumber value={minutes} delay={d(0.55)} durationS={d(0.8) || 0.01} /></div><div className="k">{minutes === 1 ? "minute" : "minutes"}</div></div>
+              <div><div className="v num"><AnimatedNumber value={f.workingSets} delay={d(0.6)} durationS={d(0.8) || 0.01} /></div><div className="k">{f.workingSets === 1 ? "working set" : "working sets"}</div></div>
               <div><div className="v num"><AnimatedNumber value={f.exercises} delay={d(0.65)} durationS={d(0.8) || 0.01} /></div><div className="k">{f.exercises === 1 ? "exercise" : "exercises"}</div></div>
             </motion.div>
 

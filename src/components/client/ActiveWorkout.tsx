@@ -430,8 +430,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   };
 
   const fin = useSubmitState();
+  // once it's finished, more taps (while the green shows, before the finish screen) do nothing
+  const finished = useRef(false);
   const finish = async () => {
-    if (!db || !session || fin.busy) return;
+    if (!db || !session || fin.busy || finished.current) return;
     if (!confirmFinish && workingDone < working.length) {
       setConfirmFinish(true);
       emit("selection");
@@ -439,7 +441,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       return;
     }
     emit("success");
-    const r = await fin.run(async () => { await finishSession(db, session.id); return { ok: true }; }).catch(() => null);
+    const r = await fin.run(async () => {
+      try { await finishSession(db, session.id); }
+      catch (e) {
+        // finished already (another tap, another tab): that's the outcome wanted, not an error
+        if (!/already finished/i.test(String((e as Error)?.message ?? e))) throw e;
+      }
+      finished.current = true;
+      return { ok: true };
+    });
     // green for a moment, then the finish screen
     if (r) window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
   };
@@ -544,7 +554,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="dock">
         <AnimatePresence>
           {toast && (
-            <motion.div key={toast.key} className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
+            <motion.div key={toast.key} className="wk-toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
               {toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>

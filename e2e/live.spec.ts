@@ -175,7 +175,9 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
 
   // finishing early asks once, then the finish screen says what today showed, from the sets logged
   await phone.locator(".wk-finish").click();
-  await phone.locator(".wk-finish").click();
+  // the confirming tap is a double tap: the second one is ignored, and nothing errors
+  await phone.locator(".wk-finish").click({ clickCount: 2 });
+  await expect(phone.getByText("That didn't go")).toHaveCount(0);
   await expect(phone).toHaveURL(/\/app\/workout\/done\?s=/);
   await expect(phone.getByRole("heading", { name: "Done." })).toBeVisible();
   await expect(phone.getByRole("region", { name: "What today showed" }).locator("li").first()).toBeVisible();
@@ -780,12 +782,21 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   if (await more.count()) await more.click();
   await expect(phone.getByText("Rhys has replied").first()).toBeVisible();
   await expect(phone.getByText("07:40, never on rest days")).toBeVisible();
+  // taps spread out, so one save is in flight while more come in: the last state always wins,
+  // and "Saving…" stays until it's on the server
   await phone.getByRole("button", { name: "Mon" }).click();
+  await phone.waitForTimeout(150);
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await phone.waitForTimeout(400);
   await phone.getByRole("button", { name: "Thu" }).click();
-  await expect(phone.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Saving…" })).toHaveCount(0, { timeout: 15_000 });
+  await expect(phone.getByRole("status").filter({ hasText: "Saved" }).last()).toBeVisible();
   await expect(phone.getByRole("switch", { name: "Check-in day" })).toBeDisabled();
   await phone.reload();
+  await expect(phone.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
   await expect(phone.getByRole("button", { name: "Thu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(phone.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "false");
   // Rhys's preview shows the days Sam picked
   await rhys.goto("/rhys/automations");
   await expect(rhys.getByText(/Trains Mon, Thu/)).toBeVisible();

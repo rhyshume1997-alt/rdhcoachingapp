@@ -17,7 +17,7 @@ import type { CheckinAnswer } from "@/lib/offline/db";
 import {
   addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, DAY_LONG, DAY_SHORT, daysLabel,
   diffCheckin, diffHabits, diffIsEmpty, EMPTY_CHECKIN, habitProblems, MAX_HABITS, moveItem, newId, publishCheckin, publishHabits,
-  PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, working,
+  PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, weekdayOf, working,
   type CheckinSection, type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
 } from "@/domain/coaching/plans";
 /** Sample numbers for the preview of prefilled questions (the real ones come from each client's week). */
@@ -582,13 +582,17 @@ function CheckinPreview({ t }: { t: CheckinTemplate }) {
   );
 }
 
-export function HabitsPreview({ hs }: { hs: HabitDef[] }) {
-  const today = 6; // the prototype's "today" is a Saturday
+/** Today's weekday in London, 1 = Monday. */
+const londonWeekday = () => weekdayOf(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }));
+
+export function HabitsPreview({ hs, weekday }: { hs: HabitDef[]; weekday?: number }) {
+  // the real day in London, so the preview matches what the client sees on Today
+  const today = weekday ?? londonWeekday();
   const shown = hs.filter((h) => h.days.length === 0 || h.days.includes(today));
   const hidden = hs.length - shown.length;
   return (
     <div className="cs-hp">
-      <div className="label" style={{ padding: "16px 16px 10px" }}>Daily habits · Saturday</div>
+      <div className="label" style={{ padding: "16px 16px 10px" }} suppressHydrationWarning>Daily habits · {DAY_LONG[today - 1]}</div>
       {shown.length === 0 && <p className="t-s muted" style={{ padding: "0 16px" }}>Nothing on today.</p>}
       {shown.map((h) => (
         <div key={h.id} className="cs-hp-row">

@@ -21,15 +21,33 @@ export function LiveReminders({ data, today }: { data: MyReminders; today: strin
   const [failed, setFailed] = useState(false);
   const first = useRef(true);
   useEffect(() => { void markRemindersReadAction(); }, []);
+  // Every tap saves straight away. Saves run one after another and only the newest state is sent
+  // once the one in flight is back, so the last word always wins; "Saved" only shows when the
+  // latest state is on the server, and "Saving…" shows until then.
+  const ver = useRef(0);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    const t = setTimeout(async () => {
-      const r = await saveReminderPrefsAction({ off, quiet, trainingDays: days });
+    const v = ++ver.current;
+    const prefs = { off, quiet, trainingDays: days };
+    setSaving(true);
+    chain.current = chain.current.then(async () => {
+      if (v !== ver.current) return; // a newer state is queued: save that instead
+      const r = await saveReminderPrefsAction(prefs).catch(() => ({ ok: false }));
+      if (v !== ver.current) return;
+      setSaving(false);
       setFailed(!r.ok);
       if (r.ok) toast({ title: "Saved", body: "Your reminders are set." });
-    }, 500);
-    return () => clearTimeout(t);
+    });
   }, [off, quiet, days, toast]);
+  // closing the page mid-save asks first, so a day tapped last isn't lost
+  useEffect(() => {
+    if (!saving) return;
+    const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [saving]);
   const items = data.sent.map((r) => ({ key: r.id, title: r.title, body: r.body, sentAt: r.at, via: VIA[r.channel] }));
   return (
     <RemindersView
@@ -38,7 +56,8 @@ export function LiveReminders({ data, today }: { data: MyReminders; today: strin
       onQuiet={(q) => { emit("selection"); setQuiet(q); }}
       trainingDays={days} onTrainingDays={(d) => { emit("selection"); setDays(d); }}
       back={{ href: "/app", label: "Today" }}
-      status={failed ? <p className="lv-err" role="alert">That didn&apos;t save. Check your signal and change it again.</p> : null}
+      status={saving ? <p className="t-xs muted" role="status" style={{ margin: 0 }}>Saving…</p>
+        : failed ? <p className="lv-err" role="alert">That didn&apos;t save. Check your signal and change it again.</p> : null}
       phone={<PhonePush ready={data.pushReady} vapidKey={data.vapidKey} />}
     />
   );
