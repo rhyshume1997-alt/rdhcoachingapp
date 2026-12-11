@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AddClient } from "@/components/live/RhysForms";
+import { ClientImport } from "@/components/live/ClientImport";
+import { londonDate } from "@/server/env";
 import { requireCoach } from "@/server/auth";
 import { listClients, loadSetup } from "@/server/live/coach";
 
@@ -27,6 +29,7 @@ export default async function Page() {
       <section className="lv-sec">
         <h2 className="d-s">Add a client</h2>
         <AddClient tiers={setup.tiers.map((t) => ({ id: t.id, name: t.name }))} />
+        <ClientImport tiers={setup.tiers.map((t) => ({ id: t.id, name: t.name }))} emails={current.map((c) => c.email ?? "").filter(Boolean)} today={londonDate()} />
       </section>
       <section className="lv-sec">
         {current.length === 0 && <p className="sub">No clients yet. Add one above, then send them their invite link.</p>}
