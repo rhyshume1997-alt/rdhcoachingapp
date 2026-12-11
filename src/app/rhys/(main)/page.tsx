@@ -1,60 +1,150 @@
 import Link from "next/link";
-import { AddClient } from "@/components/live/RhysForms";
+import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
-import { listClients, loadSetup } from "@/server/live/coach";
+import { todayBoard } from "@/server/live/today";
+import { RhysRecords } from "@/components/live/RhysRecords";
+import { proofSuggestionCount } from "@/server/live/proof";
+import { AtRisk, Patterns } from "@/components/live/Watch";
 
-export const metadata = { title: "Clients" };
-const ago = (iso: string | null) => {
-  if (!iso) return null;
-  const d = Math.floor((Date.now() - Date.parse(iso.length === 10 ? `${iso}T12:00:00Z` : iso)) / 86_400_000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+export const metadata = { title: "Today" };
+
+const ago = (iso: string) => {
+  const h = Math.floor((Date.now() - Date.parse(iso)) / 3_600_000);
+  if (h < 1) return "just now";
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
 };
+const longDate = (iso: string) => fmtDate(iso, "long");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** Rhys's first screen: who needs Rhys today, then what's booked and who's trained. */
 export default async function Page() {
   const s = await requireCoach();
-  const [clients, { setup }] = await Promise.all([listClients(s), loadSetup(s)]);
-  const current = clients.filter((c) => c.status !== "archived");
-  const archived = clients.filter((c) => c.status === "archived");
+  const [b, proof] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0)]);
+  const grouped = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
+    (m[a.clientId] ??= { id: a.clientId, name: a.name, lines: [] }).lines.push(a.text);
+    return m;
+  }, {}));
+  // someone at risk shows once: their nudges go under their At risk row
+  const atRisk = new Set(b.risk.map((r) => r.clientId));
+  const people = grouped.filter((p) => !atRisk.has(p.id));
+  const nudges = Object.fromEntries(grouped.filter((p) => atRisk.has(p.id)).map((p) => [p.id, p.lines]));
+  const needs = new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...people.map((x) => x.id), ...atRisk]).size;
+  const todays = b.bookings.filter((x) => x.date === b.today);
+  const tomorrows = b.bookings.filter((x) => x.date !== b.today);
+  const fresh = b.records.filter((r) => !r.reaction).length;
+  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length;
+
   return (
     <>
       <div className="mh">
         <div>
-          <div className="label">Your clients</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Clients</h1>
-          <div className="sub">{current.length} current. Waiting check-ins first.</div>
+          <div className="label">{longDate(b.today)}</div>
+          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Today</h1>
+          <div className="sub">{needs ? `${plural(needs, "person needs", "people need")} you.` : "Nobody needs you right now."}{todays.length ? ` ${plural(todays.length, "session")} booked.` : ""}</div>
         </div>
       </div>
-      <section className="lv-sec">
-        <h2 className="d-s">Add a client</h2>
-        <AddClient tiers={setup.tiers.map((t) => ({ id: t.id, name: t.name }))} />
-      </section>
-      <section className="lv-sec">
-        {current.length === 0 && <p className="sub">No clients yet. Add one above, then send them their invite link.</p>}
-        {current.map((c) => (
-          <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row">
-            <div>
-              <div className="t">{c.name} <span className="t-xs dim">{c.tierName ?? "No tier"}</span></div>
-              <div className="s">
-                {!c.joined ? "Hasn't joined yet" : [
-                  c.lastSession ? `Trained ${ago(c.lastSession)}` : "No sessions yet",
-                  `${c.sessions14} in 14 days`,
-                  c.lastCheckin ? `Check-in ${ago(c.lastCheckin)}` : null,
-                  !c.hasProgramme ? "No programme" : null,
-                  !c.hasTargets ? "No food targets" : null,
-                ].filter(Boolean).join(" · ")}
-              </div>
-            </div>
-            <div className="lv-acts">
-              {c.status === "paused" && <span className="lv-pill">Paused</span>}
-              {c.checkinWaiting > 0 && <span className="lv-pill hot">{c.checkinWaiting} check-in{c.checkinWaiting === 1 ? "" : "s"} waiting</span>}
-            </div>
-          </Link>
-        ))}
-      </section>
-      {archived.length > 0 && (
+
+      {nothing && (
         <section className="lv-sec">
-          <h2 className="d-s">Archived</h2>
-          {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row"><div className="t">{c.name}</div><span className="lv-pill">Archived</span></Link>)}
+          <p className="sub">All quiet. Check-ins, goals to agree and anyone who&apos;s gone quiet show up here.</p>
+          <p className="sub"><Link className="lv-link" href="/rhys/clients">See all your clients</Link></p>
+        </section>
+      )}
+
+      {b.checkins.length > 0 && (
+        <section className="lv-sec" aria-label="Check-ins to reply to">
+          <h2 className="d-s">Check-ins to reply to</h2>
+          {b.checkins.map((k) => (
+            <Link key={k.id} href={`/rhys/check-ins#ck-${k.id}`} className="lv-row">
+              <div><div className="t">{k.name}</div><div className="s">Sent {ago(k.submittedAt)}</div></div>
+              <span className="btn btn-line btn-sm">Reply</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {b.goals.length > 0 && (
+        <section className="lv-sec" aria-label="Goals to agree">
+          <h2 className="d-s">Goals to agree</h2>
+          {b.goals.map((g) => (
+            <Link key={g.id} href="/rhys/goals" className="lv-row">
+              <div><div className="t">{g.name}</div><div className="s">{g.title}</div></div>
+              <span className="btn btn-line btn-sm">Have a look</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      <AtRisk rows={b.risk} nudges={nudges} patterns={b.riskPatterns} />
+
+      {people.length > 0 && (
+        <section className="lv-sec" aria-label="Worth a message">
+          <h2 className="d-s">Worth a message</h2>
+          {people.map((p) => (
+            <Link key={p.id} href={`/rhys/clients/${p.id}`} className="lv-row">
+              <div><div className="t">{p.name}</div>{p.lines.map((l) => <div key={l} className="s">{l}</div>)}</div>
+              <span />
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {b.records.length > 0 && (
+        <section className="lv-sec" aria-label="New PRs">
+          <h2 className="d-s">New PRs</h2>
+          <p className="sub">{fresh ? `${plural(fresh, "PR")} from the last week. Tap 🔥 or Strong AF and they'll hear it from you. Nothing goes unless you tap.` : "You've reacted to every PR from the last week."}</p>
+          <RhysRecords records={b.records} today={b.today} />
+        </section>
+      )}
+
+      <Patterns rows={b.patterns} />
+
+      {b.past > 0 && (
+        <section className="lv-sec" aria-label="Past clients">
+          <Link href="/rhys/clients?past" className="lv-row">
+            <div><div className="t">Past clients</div><div className="s">{plural(b.past, "person", "people")} you could say hello to</div></div>
+            <span className="chip num">{b.past}</span>
+          </Link>
+        </section>
+      )}
+
+      {b.bookings.length > 0 && (
+        <section className="lv-sec" aria-label="Sessions">
+          <h2 className="d-s">Sessions</h2>
+          {[["Today", todays], ["Tomorrow", tomorrows]].map(([label, list]) => (list as typeof todays).length > 0 && (
+            <div key={label as string}>
+              <div className="label" style={{ margin: "14px 0 2px" }}>{label as string}</div>
+              {(list as typeof todays).map((x) => (
+                <Link key={x.id} href="/rhys/bookings" className="lv-row">
+                  <div><div className="t"><span className="num">{x.start}</span> · {x.name}</div><div className="s">{x.session} · {x.minutes} min</div></div>
+                  <span />
+                </Link>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {proof > 0 && (
+        <section className="lv-sec" aria-label="Proof">
+          <Link href="/rhys/proof" className="lv-row">
+            <div><div className="t">Proof</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
+            <span className="lv-pill hot">{proof}</span>
+          </Link>
+        </section>
+      )}
+
+      {b.trained.length > 0 && (
+        <section className="lv-sec" aria-label="Trained today">
+          <h2 className="d-s">Trained today</h2>
+          {b.trained.map((t) => (
+            <Link key={t.id} href={`/rhys/clients/${t.clientId}`} className="lv-row">
+              <div><div className="t">{t.name}</div><div className="s">{t.title}</div></div>
+              <span />
+            </Link>
+          ))}
         </section>
       )}
     </>

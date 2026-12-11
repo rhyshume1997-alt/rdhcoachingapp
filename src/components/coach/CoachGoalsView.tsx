@@ -10,15 +10,11 @@ import { ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { cardioWeek, KIND_LABEL, type CardioEntry } from "@/domain/engagement/cardio";
 import type { ClientGoal } from "@/domain/engagement/goals";
+import { goalDetail, goalLine } from "./goal-text";
 
-const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const KIND: Record<ClientGoal["kind"], string> = { lift: "Lift", consistency: "Turning up", event: "A date", other: "Something else" };
 
-export function goalDetail(g: ClientGoal) {
-  if (g.kind === "lift") return `${g.targetKg}kg × ${g.reps}${g.by ? ` by ${fmt(g.by)}` : ""}`;
-  if (g.kind === "consistency") return `${g.perWeek} planned sessions a week`;
-  return g.by ? `By ${fmt(g.by)}` : "";
-}
+export { goalDetail };
 
 export interface CardioRow { clientId: string; name: string; target: number; entries: CardioEntry[] }
 
@@ -48,6 +44,8 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
   const first = (id: string) => nameOf(id).split(" ")[0];
   const waiting = goals.filter((g) => g.status === "proposed");
   const agreed = goals.filter((g) => g.status !== "proposed");
+  const byClient = Object.entries(agreed.reduce<Record<string, ClientGoal[]>>((m, g) => ((m[g.clientId] ??= []).push(g), m), {}))
+    .sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)));
   const agree = async (g: ClientGoal) => {
     setBusy(g.id);
     const err = await onAgree(g, notes[g.id]?.trim() ?? "");
@@ -72,6 +70,25 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
           </div>
         ))}
 
+        <h2 className="label au-h" style={{ marginTop: 32 }}>Agreed · {agreed.length}</h2>
+        {agreed.length === 0 ? <p className="t-s muted">None yet.</p> : (
+          <ul className="cg-agreed">
+            {byClient.map(([clientId, gs]) => (
+              <li key={clientId}>
+                <b>{nameOf(clientId)}</b>
+                <ul>
+                  {gs.map((g) => (
+                    <li key={g.id}>
+                      <span>{goalLine(g)}{g.status === "rhys" && <span className="t-xs dim"> · set by you</span>}</span>
+                      {onArchive && <button className="cg-link" onClick={() => onArchive(g)} aria-label={`Take ${g.title} off ${first(g.clientId)}'s goals`}>Take it off</button>}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <h2 className="label au-h" style={{ marginTop: 32 }}>Extra cardio this week</h2>
         {cardio.length === 0 ? <p className="t-s muted">No active clients yet.</p> : (
           <table className="cg-table">
@@ -95,8 +112,8 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
       </div>
       <aside className="au-side">
         {side}
-        <section className="au-box" aria-label="How this works">
-          <div className="label">How this works</div>
+        <details className="au-box lv-disc" aria-label="How this works">
+          <summary><Chevron />How this works</summary>
           <ul className="au-rules">
             <li>Lift goals are mapped from the client&apos;s own sets at their own rate, never more than 1% a week.</li>
             <li>A date sooner than their rate is shown to them as a stretch, never promised.</li>
@@ -104,20 +121,10 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
             <li>Weight goals can&apos;t be set here. They stay on your roadmap.</li>
             <li>Extra cardio counts toward your number only up to it. Clients never get praised for more. Well over plan is flagged here, to you only.</li>
           </ul>
-        </section>
-        <section className="au-box" aria-label="Agreed goals">
-          <div className="label">Agreed</div>
-          {agreed.length === 0 ? <p className="t-s muted" style={{ margin: "10px 0 0" }}>None yet.</p> : (
-            <ul className="au-people">{agreed.map((g) => (
-              <li key={g.id}>
-                <b>{nameOf(g.clientId)}</b>
-                <span className="t-xs muted">{[g.title, g.kind === "lift" && g.title.includes(`${g.targetKg}kg`) ? "" : goalDetail(g), g.status === "rhys" ? "set by you" : ""].filter(Boolean).join(" · ")}</span>
-                {onArchive && <button className="cg-link" style={{ justifySelf: "start" }} onClick={() => onArchive(g)} aria-label={`Take ${g.title} off ${first(g.clientId)}'s goals`}>Take it off</button>}
-              </li>
-            ))}</ul>
-          )}
-        </section>
+        </details>
       </aside>
     </div>
   );
 }
+
+const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;

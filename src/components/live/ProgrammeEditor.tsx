@@ -1,15 +1,24 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
+import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
 import { blankProgramme, programmeProblems, SET_TYPES, workingSet, type ProgrammeBody, type ProgrammeExercise, type ProgrammeSet } from "@/domain/coaching/programme";
 import { FIT_ORDER } from "@/domain/training/time-fit";
 import { discardDraftAction, saveProgrammeAction } from "@/server/actions/coach";
+import { discardTemplateDraftAction, saveProgrammeTemplateAction } from "@/server/actions/templates";
 
 type Ex = { id: string; name: string; pattern: string };
 const PATTERN_LABEL: Record<string, string> = { push: "Push", pull: "Pull", legs: "Legs", hinge: "Hinge", delts: "Delts", arms: "Arms", core: "Core" };
+
+const Up = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 10 8 5.5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Down = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 6 8 10.5 12.5 6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Cross = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m4.5 4.5 7 7m0-7-7 7" strokeLinecap="round" /></svg>;
 
 const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
   const j = i + d;
@@ -23,17 +32,27 @@ const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
  * Rhys writes a client's programme here. Saving keeps a draft only Rhys sees; publishing makes it
  * a new version the client gets next time they open a workout. Sessions already logged keep
  * pointing at the version they answered.
+ *
+ * With `template`, the same editor writes one of Rhys's templates: the draft is the template's,
+ * and "publishing" saves it as the template's next version. No client sees it until Rhys applies it.
+ * `onChange` hands every edit to the page (the weekly sets panel beside it).
  */
-export function ProgrammeEditor({ clientId, clientName, library, initial, publishedVersion, hasDraft }: {
+export function ProgrammeEditor({ clientId, clientName, library, initial, publishedVersion, hasDraft, template, onChange }: {
   clientId: string; clientName: string; library: Ex[]; initial: ProgrammeBody | null; publishedVersion: number | null; hasDraft: boolean;
+  template?: { id: string }; onChange?: (p: ProgrammeBody) => void;
 }) {
   const router = useRouter();
   const { emit } = useFeedback();
+  const toast = useToast();
   const [p, setP] = useState<ProgrammeBody>(() => initial ?? blankProgramme());
+  const [ask, confirmNode] = useConfirm();
+  useEffect(() => { onChange?.(p); }, [p, onChange]);
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const phase = useActionPhase(pending, msg);
+  const [which, setWhich] = useState<"draft" | "publish">("publish");
   const known = useMemo(() => new Set(library.map((e) => e.id)), [library]);
   const problems = programmeProblems(p, (id) => known.has(id));
   const byPattern = useMemo(() => {
@@ -48,17 +67,28 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   const editS = (wi: number, ei: number, si: number, fn: (s: ProgrammeSet) => void) => editE(wi, ei, (e) => fn(e.sets[si]!));
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
-  const save = (publish: boolean) => start(async () => {
+  const save = (publish: boolean) => { setWhich(publish ? "publish" : "draft"); setMsg({}); start(async () => {
+    if (template) {
+      const t = await saveProgrammeTemplateAction(template.id, p, publish);
+      if (!t.ok) { emit("warning"); setMsg({ error: t.error }); return; }
+      setDirty(false);
+      setMsg({});
+      toast(!publish ? { title: "Draft saved", body: "Only you can see it." }
+        : t.unchanged ? { title: `Still v${t.version}`, body: "Nothing's changed since you last saved it." }
+        : { title: `Saved as v${t.version}`, body: "Clients get it when you apply it." });
+      router.refresh();
+      return;
+    }
     const r = await saveProgrammeAction(clientId, p, publish, note);
     if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
-    emit(publish ? "success" : "confirm");
     setDirty(false);
     setMsg({ ok: publish ? `Published as v${r.version}. ${clientName} gets it next time they open a workout.` : "Draft saved. Only you can see it." });
     router.refresh();
-  });
+  }); };
 
   return (
     <div>
+      {confirmNode}
       <div className="lv-card">
         <div className="lv-fields">
           <label>Programme name<input value={p.name} maxLength={80} onChange={(e) => edit((b) => ({ ...b, name: e.target.value }))} /></label>
@@ -67,7 +97,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
         <div className="lv-f" style={{ marginTop: 12 }}>When short on time, they can use:</div>
         <div className="lv-acts" style={{ marginTop: 6 }}>
           {FIT_ORDER.map((m) => (
-            <label key={m} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
+            <label key={m} className="lv-check">
               <input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={p.timeFit.allowed.includes(m)}
                 onChange={(e) => edit((b) => ({ ...b, timeFit: { ...b.timeFit, allowed: e.target.checked ? FIT_ORDER.filter((x) => x === m || b.timeFit.allowed.includes(x)) : b.timeFit.allowed.filter((x) => x !== m) } }))} />
               {METHOD_COPY[m].title}
@@ -82,9 +112,9 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
           <div className="pg-wh">
             <input aria-label="Workout name" placeholder={`Workout ${wi + 1}`} value={w.title} maxLength={60} onChange={(e) => editW(wi, (x) => { x.title = e.target.value; })} />
             <input aria-label="Subtitle" placeholder="Subtitle (optional)" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
-            <button className="lv-x" aria-label="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}>↑</button>
-            <button className="lv-x" aria-label="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}>↓</button>
-            <button className="lv-x" onClick={() => { if (confirm(`Remove ${w.title || `Workout ${wi + 1}`}?`)) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove</button>
+            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
+            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
+            <button className="lv-x" onClick={async () => { if (await ask({ title: `Remove ${w.title || `Workout ${wi + 1}`}?`, body: "It comes out of this draft. Nothing changes for the client until you publish.", yes: "Remove it", no: "Keep it" })) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove workout</button>
           </div>
           {w.exercises.map((e, ei) => (
             <div key={ei} className="pg-ex">
@@ -99,27 +129,30 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
                   <option value="">Solo</option>{["A", "B", "C", "D", "E", "F"].map((g) => <option key={g} value={g}>SS {g}</option>)}
                 </select>
                 <div className="lv-acts" style={{ gap: 0 }}>
-                  <button className="lv-x" aria-label="Move up" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, -1); })}>↑</button>
-                  <button className="lv-x" aria-label="Move down" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, 1); })}>↓</button>
+                  <button className="lv-ico" aria-label="Move up" title="Move up" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, -1); })}><Up /></button>
+                  <button className="lv-ico" aria-label="Move down" title="Move down" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, 1); })}><Down /></button>
                   <button className="lv-x" onClick={() => editW(wi, (x) => { x.exercises = x.exercises.filter((_, i) => i !== ei); })}>Remove</button>
                 </div>
               </div>
               <input style={{ marginTop: 6 }} placeholder="Note for them (optional): tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(ev) => editE(wi, ei, (x) => { x.note = ev.target.value || undefined; })} />
               <div className="pg-sets">
-                <div className="pg-set pg-hd"><span>#</span><span>Type</span><span>Reps from</span><span>to</span><span>RIR</span><span>Rest (s)</span><span>Drop %</span><span /></div>
+                <div className="pg-set pg-hd" aria-hidden><span>#</span><span>Type</span><span>Reps</span><span>RIR</span><span>Rest (s)</span><span>Drop %</span><span /></div>
                 {e.sets.map((s, si) => (
                   <div key={si} className="pg-set">
                     <span className="num dim">{si + 1}</span>
                     <select aria-label="Set type" value={s.type} onChange={(ev) => editS(wi, ei, si, (x) => { x.type = ev.target.value as ProgrammeSet["type"]; if (x.type !== "backoff") delete x.loadDropFromTop; })}>
                       {SET_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
-                    <input aria-label="Reps from" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
-                    <input aria-label="Reps to" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                    <span className="pg-reps">
+                      <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
+                      <span aria-hidden>–</span>
+                      <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                    </span>
                     <input aria-label="Reps in reserve" inputMode="decimal" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
                     <input aria-label="Rest seconds" inputMode="numeric" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })} />
                     <input aria-label="Drop from top set, percent" inputMode="numeric" disabled={s.type !== "backoff"} value={s.loadDropFromTop != null ? Math.round(-s.loadDropFromTop * 100) : ""}
                       onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.loadDropFromTop; else x.loadDropFromTop = -Math.abs(v) / 100; })} />
-                    <button className="lv-x" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}>Remove</button>
+                    <button className="lv-ico" aria-label={`Remove set ${si + 1}`} title="Remove set" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}><Cross /></button>
                   </div>
                 ))}
                 <div><button className="lv-x" onClick={() => editE(wi, ei, (x) => { x.sets.push(x.sets.length ? { ...x.sets[x.sets.length - 1]! } : workingSet()); })}>+ Add set</button></div>
@@ -133,13 +166,16 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
       ))}
       <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 
-      <div className="lv-card" style={{ marginTop: 20, position: "sticky", bottom: 10 }}>
-        {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>Before you publish: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
+      <div className="lv-card pg-savebar" style={{ marginTop: 20 }}>
+        {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>{template ? "Before you save a version" : "Before you publish"}: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
         <div className="lv-acts">
-          <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-          <button className="btn btn-line" disabled={pending || !dirty} onClick={() => save(false)}>Save draft</button>
-          <button className="btn btn-accent" disabled={pending || problems.length > 0} onClick={() => save(true)}>{publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</button>
-          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={() => start(async () => { await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); })}>Throw away draft</button>}
+          {!template && <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}
+          <SubmitButton type="button" className="btn btn-line" phase={which === "draft" ? phase : "idle"} disabled={which === "draft" && phase !== "idle" ? false : pending || !dirty} onClick={() => save(false)} busyLabel="Saving…" doneLabel="Saved">Save draft</SubmitButton>
+          <SubmitButton type="button" phase={which === "publish" ? phase : "idle"} disabled={which === "publish" && phase !== "idle" ? false : pending || problems.length > 0} onClick={() => save(true)} busyLabel={template ? "Saving…" : "Publishing…"} doneLabel={template ? "Saved" : "Published"}>{template ? `Save as v${(publishedVersion ?? 0) + 1}` : publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</SubmitButton>
+          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={async () => {
+            if (!(await ask({ title: "Throw away the draft?", body: "Everything since the last published version goes. This can't be undone.", yes: "Throw it away", no: "Keep the draft" }))) return;
+            start(async () => { if (template) await discardTemplateDraftAction(template.id); else await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); });
+          }}>Throw away draft</button>}
         </div>
         {msg.error && <p className="lv-msg err">{msg.error}</p>}
         {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}

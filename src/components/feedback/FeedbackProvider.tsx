@@ -49,6 +49,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const reduced = systemReduced || settings.reducedMotion;
   useEffect(() => {
     svc.current!.settings = { ...settings, reducedMotion: reduced };
+    // CSS reads this too: presses and shakes stop when "Less movement" is on
+    document.documentElement.dataset.motion = reduced ? "less" : "full";
   }, [settings, reduced]);
 
   const update = useCallback((p: Partial<FeedbackSettings>) => {
@@ -67,7 +69,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     () => ({
       emit: (k) => svc.current!.emit(k),
       celebrate: (c) => {
-        svc.current!.emit(c.level === 5 ? "major" : "achievement");
+        if (c.haptic !== false) svc.current!.emit(c.level === 5 ? "major" : "achievement");
         setCelebration({ ...c, key: Date.now() });
       },
       settings,

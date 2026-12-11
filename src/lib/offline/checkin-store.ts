@@ -61,7 +61,10 @@ export async function submitCheckin(db: RdhOfflineDB, id: string, required: stri
     }
     const done: OfflineCheckin = { ...c, status: "submitted", submittedAt: now(), updatedAt: now() };
     await db.checkins.put(done);
-    await db.outbox.add({ opId: uuid(), sessionId: `checkin:${c.id}`, kind: "checkin.submit", payload: { id: c.id, formId: c.formId, formVersion: c.formVersion, dueOn: c.dueOn, answers: c.answers, media: c.media }, createdAt: now(), attempts: 0, lastError: null });
+    // the questions this phone showed, so the server records what was really asked
+    const form = c.form as { sections?: { questions?: { id: string }[] }[] } | undefined;
+    const asked = form?.sections ? form.sections.flatMap((s) => (s.questions ?? []).map((q) => q.id)) : undefined;
+    await db.outbox.add({ opId: uuid(), sessionId: `checkin:${c.id}`, kind: "checkin.submit", payload: { id: c.id, formId: c.formId, formVersion: c.formVersion, dueOn: c.dueOn, answers: c.answers, media: c.media, ...(asked ? { asked } : {}) }, createdAt: now(), attempts: 0, lastError: null });
     return done;
   });
 }

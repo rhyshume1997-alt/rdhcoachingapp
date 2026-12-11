@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,11 +10,13 @@ import { I } from "./icons";
 import "./checkin.css";
 import { DrawnCheck, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { spring, ui } from "@/lib/motion/tokens";
 import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/offline/db";
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
 import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
 import { QuestionField } from "@/components/checkin/QuestionField";
+import { CountUp, LevelBar } from "@/components/client/game/Game";
+import { levelName, levelOf, POINTS } from "@/domain/engagement/game";
 
 const MAX_EDGE = 1600;
 
@@ -46,10 +50,16 @@ export interface CheckInFormProps {
   prefill: Partial<Record<string, number | null>>;
   todayHref: string;
   demo?: boolean;
+  /** check-ins sent before this one (live), for "That's check-in 12 sent". It only counts up. */
+  sentBefore?: number;
+  /** the client's points before sending (live), so the sent screen can add this check-in's */
+  points?: number;
 }
 
-export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false }: CheckInFormProps) {
-  const { emit } = useFeedback();
+export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false, sentBefore, points }: CheckInFormProps) {
+  const { emit, celebrate } = useFeedback();
+  // set by the send tap, so the points only play straight after sending, never on a revisit
+  const [gain, setGain] = useState<"none" | "sent" | "filled">("none");
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(ownerKey)), [ownerKey]);
   const [c, setC] = useState<OfflineCheckin | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -163,21 +173,32 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
   const missing = c ? missingRequired(c, REQUIRED) : REQUIRED;
   const answered = c ? questions.filter((q) => c.answers[q.id] != null && c.answers[q.id] !== "").length : 0;
 
+  const sub = useSubmitState();
   const send = async () => {
-    if (!db || !c) return;
+    if (!db || !c || sub.busy) return;
     if (missing.length) {
       setShowMissing(true);
       emit("warning");
+      sub.show(false);
       document.getElementById(`q-${missing[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    emit("success"); // inside the tap, before awaits
-    await flush();
+    // inside the tap, before awaits: a level up if this check-in's points tip them over
+    const levels = points != null && levelOf(points + POINTS.checkin).level > levelOf(points).level;
+    emit(levels ? "levelUp" : "success");
+    if (points != null) setGain("sent");
+    setError(null);
     try {
-      const done = await submitCheckin(db, c.id, REQUIRED);
+      const done = await sub.run(async () => { await flush(); return submitCheckin(db, c.id, REQUIRED); });
+      if (!done) return;
       latest.current = done;
-      setC(done);
-      window.scrollTo({ top: 0 });
+      // the button goes green for a moment, then the sent screen
+      window.setTimeout(() => {
+        setC(done);
+        window.scrollTo({ top: 0 });
+        // sent: a small burst and a thumbs-up. The tap already gave the haptic.
+        celebrate({ level: 4, moment: "checkIn", eyebrow: "Check-in sent", title: "Sent to Rhys", quiet: true, haptic: false });
+      }, submitTok.seeMs);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't send");
     }
@@ -206,12 +227,22 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       <ClientShell active="today" hideTabs>
         {proto}
         <div className="ci ci-done">
-          <motion.div className="ci-stamp" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
+          <motion.div className="ci-stamp" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
             <DrawnCheck done size={40} stroke={3.2} />
           </motion.div>
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
           <p className="t-s muted" style={{ margin: 0 }}>{demo ? <>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</> : <>Rhys will go through it and reply. You&apos;ll see the reply on Today.</>}</p>
+          {sentBefore != null && (
+            <p className="ci-tally">
+              {sentBefore === 0 ? "Your first check-in with Rhys." : <>That&apos;s check-in <b className="num">{sentBefore + 1}</b> sent to Rhys.</>}{" "}
+              Next one&apos;s due {new Date(Date.parse(`${dueOn}T12:00:00Z`) + 7 * 86_400_000).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}.
+            </p>
+          )}
+          {gain !== "none" && points != null && (
+            <GainOnSent points={points} filled={gain === "filled"} onArrive={() => setGain("filled")}
+              onLevelUp={(n) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false })} />
+          )}
           <div className="ci-sum">
             <div><b className="num">{answered}</b><span>{answered === 1 ? "answer" : "answers"}</span></div>
             <div><b className="num">{photos}</b><span>{photos === 1 ? "progress photo" : "progress photos"}</span></div>
@@ -229,7 +260,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       {proto}
       <div className="ci">
         <header className="ci-top">
-          <Link href={todayHref} className="icon-btn" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
@@ -281,7 +312,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           <div className="ci-extras">
             <AnimatePresence initial={false}>
               {c.media.filter((m) => m.slot === "extra").map((m) => (
-                <motion.div key={m.id} className="ci-extra" layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={spring.snap}>
+                <motion.div key={m.id} className="ci-extra" layout initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={spring.snap}>
                   {urls[m.id] && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={urls[m.id]} alt={m.caption || "Attached image"} />
@@ -307,10 +338,30 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
         <div className="t-xs muted" style={{ flex: 1 }}>
           {missing.length ? <>{missing.length} required left</> : <>Ready to send</>}
         </div>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} style={{ minWidth: 180 }}>
+        <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
           Send to Rhys <I.arrow />
-        </Pressable>
+        </SubmitButton>
       </div>
     </ClientShell>
+  );
+}
+
+/** This check-in's points: "+20" counts up, then the level bar fills. Plays once, straight after sending. */
+function GainOnSent({ points, filled, onArrive, onLevelUp }: { points: number; filled: boolean; onArrive: () => void; onLevelUp: (n: number) => void }) {
+  const arrive = useRef(onArrive);
+  arrive.current = onArrive;
+  useEffect(() => {
+    if (filled) return;
+    const t = setTimeout(() => arrive.current(), 900);
+    return () => clearTimeout(t);
+  }, [filled]);
+  return (
+    <div className="gm-gain" style={{ textAlign: "left", width: "100%" }} aria-label="Points">
+      <div className="gm-gain-top">
+        <span className="gm-gain-n"><CountUp value={POINTS.checkin} from={0} prefix="+" delay={0.3} /></span>
+        <span className="gm-gain-k">points for sending it</span>
+      </div>
+      <LevelBar points={filled ? points + POINTS.checkin : points} href="/app/badges" onLevelUp={onLevelUp} />
+    </div>
   );
 }

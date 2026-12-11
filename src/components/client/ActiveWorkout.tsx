@@ -1,5 +1,8 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +11,7 @@ import { I } from "./icons";
 import "./workout.css";
 import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { spring, tween, ui } from "@/lib/motion/tokens";
 import { destroyOfflineDB, openOfflineDB, type OfflineSession } from "@/lib/offline/db";
 import { completeSet, finishSession, resumeOrStartSession, uncompleteSet, upsertSet } from "@/lib/offline/workout-store";
 import { applyToBests, bestsFromHistory, detectRecords, headlineRecord, fmtKg } from "@/domain/training/records";
@@ -265,6 +268,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const { plans, planById, order: ORDER } = ctx;
   const byId = useMemo(() => Object.fromEntries(sets.map((s) => [s.id, s])), [sets]);
   const nextId = ORDER.find((id) => byId[id] && !byId[id]!.completedAt) ?? null;
+  // sets a tap has logged that aren't saved on the phone yet: quick taps on Log each take the
+  // next set, never the same one twice, and an earlier save landing can't un-tick a later one
+  const claimed = useRef(new Set<string>());
+  const nextUnclaimed = () => ORDER.find((id) => byId[id] && !byId[id]!.completedAt && !claimed.current.has(id)) ?? null;
   const working = sets.filter((s) => s.type !== "warmup");
   const workingDone = working.filter((s) => s.completedAt).length;
   const elapsed = session ? Math.floor((now - new Date(session.startedAt).getTime()) / 1000) : 0;
@@ -276,48 +283,57 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
   };
 
-  const logSet = async (id: string) => {
-    if (!db || !session) return;
+  const logSet = async (id: string | null) => {
+    if (!db || !session || !id) return;
     const s = byId[id];
-    if (!s || s.completedAt) return;
+    if (!s || s.completedAt || claimed.current.has(id)) return;
     const v = valuesOf(s, sets, ctx);
     if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load", buf: "" }); return; }
-    emit("setComplete"); // synchronous inside the tap, before any await
     const done: LoggedSet = { ...s, loadKg: v.loadKg, reps: v.reps, completedAt: new Date().toISOString() };
     const prev = session;
     const optimistic = { ...session, sets: session.sets.map((x) => (x.id === id ? done : x)) };
-    setSession(optimistic);
+    // personal records against history plus earlier sets today, worked out before saving so a PR's
+    // sound and buzz play inside the tap (records belong to the exercise actually done, so a swap
+    // starts from its own history)
+    const p = planById[s.exerciseId]!;
+    const ref = refOf(d, s, p);
+    let rec: ReturnType<typeof headlineRecord> = null;
+    if (s.type !== "warmup") {
+      const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
+      let bests = bestsFromHistory(d.history, ref);
+      for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
+      rec = headlineRecord(detectRecords(asDone(done), ref, bests));
+    }
+    emit(rec ? "record" : "setComplete"); // synchronous inside the tap, before any await
+    claimed.current.add(id);
+    // on top of whatever's newest, so a second quick tap doesn't undo the first on screen
+    setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? done : x)) } : optimistic));
     setKp(null);
     try {
       const saved = await completeSet(db, session.id, id, { loadKg: v.loadKg, reps: v.reps });
-      setSession(saved);
+      claimed.current.delete(id);
+      // keep any set another quick tap ticked that's still saving
+      setSession((cur) => (cur ? { ...saved, sets: saved.sets.map((x) => (claimed.current.has(x.id) ? (cur.sets.find((y) => y.id === x.id) ?? x) : x)) } : saved));
     } catch (e) {
-      setSession(prev);
+      claimed.current.delete(id);
+      setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? s : x)) } : prev));
       emit("warning");
       showToast(`Couldn't save that set: ${e instanceof Error ? e.message : "unknown error"}`);
       return;
     }
-    // personal records against history plus earlier sets today
-    const p = planById[s.exerciseId]!;
-    const ref = refOf(d, s, p);
-    if (s.type !== "warmup") {
-      // records belong to the exercise actually done, so a swap starts from its own history
-      const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
-      let bests = bestsFromHistory(d.history, ref);
-      for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
-      const rec = headlineRecord(detectRecords(asDone(done), ref, bests));
-      if (rec) {
-        const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
-        const next = { ...prSets, [id]: label };
-        setPrSets(next);
-        sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
-        celebrate({
-          level: 4,
-          eyebrow: `Personal record · ${label}`,
-          title: ref.name,
-          detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,
-        });
-      }
+    if (rec) {
+      const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
+      const next = { ...prSets, [id]: label };
+      setPrSets(next);
+      sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
+      celebrate({
+        level: 4,
+        moment: "pr",
+        eyebrow: `Personal record · ${label}`,
+        title: ref.name,
+        detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,
+        haptic: false, // the record kind already played in the tap
+      });
     }
     // rest: skip between superset partners
     const nextAfter = ORDER[ORDER.indexOf(id) + 1];
@@ -422,8 +438,11 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     setSession(saved);
   };
 
+  const fin = useSubmitState();
+  // once it's finished, more taps (while the green shows, before the finish screen) do nothing
+  const finished = useRef(false);
   const finish = async () => {
-    if (!db || !session) return;
+    if (!db || !session || fin.busy || finished.current) return;
     if (!confirmFinish && workingDone < working.length) {
       setConfirmFinish(true);
       emit("selection");
@@ -431,8 +450,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       return;
     }
     emit("success");
-    await finishSession(db, session.id);
-    router.push(d.paths.complete(session.id));
+    const r = await fin.run(async () => {
+      try { await finishSession(db, session.id); }
+      catch (e) {
+        // finished already (another tap, another tab): that's the outcome wanted, not an error
+        if (!/already finished/i.test(String((e as Error)?.message ?? e))) throw e;
+      }
+      finished.current = true;
+      return { ok: true };
+    });
+    // green for a moment, then the finish screen
+    if (r) window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
   };
 
   const reset = async () => {
@@ -449,11 +477,22 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const proto = (
     <>
       {d.demo && <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout/complete", label: "Completion (demo data) →" }, { href: "/client/check-in", label: "Check-in →" }, { href: "/coach", label: "Coach workspace →" }]} />}
-      <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
+      {d.demo && <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
         Reset demo workout
-      </button>
+      </button>}
     </>
   );
+
+  // Escape closes whichever sheet is open (the keypad keeps what was typed, like a tap outside)
+  const openSheet = kp ? "kp" : info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
+  useDismiss(!!openSheet, () => {
+    if (kp) { void commitField(kp.setId, kp.field, kp.buf); setKp(null); }
+    else if (info) setInfo(null);
+    else if (calcFor) setCalcFor(null);
+    else if (noteFor) setNoteFor(null);
+    else if (planSheet) setPlanSheet(false);
+    else if (swapFor) setSwapFor(null);
+  });
 
   if (setup) {
     return (
@@ -469,6 +508,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           onStart={startWith}
           onCancel={setup === "replan" ? () => setSetup(null) : () => router.push(d.paths.today)}
           startLabel={setup === "replan" ? "Use this version" : "Start workout"}
+          back={setup === "replan" ? undefined : { href: d.paths.today, label: "Today" }}
         />
       </ClientShell>
     );
@@ -483,7 +523,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="wk">
         <header className="wk-top">
           <div className="wk-top-row">
-            <Pressable className="icon-btn" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
+            <Pressable className="icon-btn" data-back="" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
               <I.close />
             </Pressable>
             <div className="wk-title">
@@ -497,9 +537,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 ) : null}
               </div>
             </div>
-            <Pressable className="wk-finish" onClick={finish} style={confirmFinish ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} feedback={null}>
+            <SubmitButton type="button" phase={fin.phase} className="wk-finish" haptic={null} onClick={() => void finish()} style={confirmFinish && fin.phase === "idle" ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} busyLabel="Finishing…" doneLabel="Finished">
               {confirmFinish ? `Finish? ${working.length - workingDone} left` : "Finish"}
-            </Pressable>
+            </SubmitButton>
           </div>
           <div className="wk-prog">
             <ProgressBar value={workingDone} max={working.length || 1} height={3} label="Working sets completed" />
@@ -524,7 +564,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="dock">
         <AnimatePresence>
           {toast && (
-            <motion.div key={toast.key} className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 8, x: "-50%" }} transition={spring.snap}>
+            <motion.div key={toast.key} className="wk-toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
               {toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>
@@ -562,17 +602,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               </div>
             </div>
             {nextVals.needsLoad ? (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)}>Add weight</Pressable>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())}>Add weight</Pressable>
             ) : (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
                 <DrawnCheck done size={20} stroke={3} /> Log set
               </Pressable>
             )}
           </div>
         ) : (
-          <Pressable className="btn btn-accent btn-lg btn-block" onClick={finish} feedback={null}>
+          <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
             Finish session <I.arrow />
-          </Pressable>
+          </SubmitButton>
         )}
       </div>
 
@@ -635,7 +675,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         </div>
         <ul className="ex-cues" aria-label={`How to do ${cur.name}`}>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ul>
         <div className="ex-tools">
-          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {!cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
+          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
           <button onClick={() => { emit("selection"); setCalcFor(p.ref.id); }}><I.calc size={15} /> Calc</button>
           <button onClick={() => { emit("selection"); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}><I.note size={15} /> {notes[cur.id] ? "Note" : "Add note"}</button>
           {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}><I.swap size={15} /> Swap</button>}
@@ -666,7 +706,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps", buf: "" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
                   {v.reps}
                 </button>
-                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
+                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
                 <Pressable className="tick" size="small" feedback={null} aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
                   <DrawnCheck done={done} size={20} stroke={3} />
                 </Pressable>
@@ -727,9 +767,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           role="dialog"
           aria-label="Enter set values"
           initial={{ y: "100%", x: "-50%" }}
-          animate={{ y: 0, x: "-50%" }}
-          exit={{ y: "100%", x: "-50%" }}
-          transition={spring.snap}
+          animate={{ y: 0, x: "-50%", transition: tween.sheet.in }}
+          exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0.05, bottom: 0.7 }}
@@ -777,9 +816,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return (
       <>
         <motion.div className="scrim" key={`${key}-scrim`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-        <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}
+        <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
           <div className="grab" />
+          <CloseX onClose={onClose} />
           <div className="info">{children}</div>
         </motion.div>
       </>
@@ -886,13 +926,14 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return (
       <>
         <motion.div className="scrim" key="iscrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfo(null)} />
-        <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}
+        <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) setInfo(null); }}>
           <div className="grab" />
+          <CloseX onClose={() => setInfo(null)} />
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
-            <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} />
+            <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} clip={cur.clip} />
             <div className="label">Cues</div>
             <ol>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ol>
             {slotSets.some((x) => !x.completedAt) && (
@@ -1043,7 +1084,7 @@ function loadingNote(ref: LibraryExercise) {
 
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} whileTap={{ scale: 0.93, backgroundColor: "var(--raise-3)" }} transition={spring.press} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
     </motion.button>
   );

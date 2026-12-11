@@ -20,6 +20,7 @@ import { useOnboarding, type OnboardingState } from "@/prototype/onboarding-stor
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
 import { useReminderPrefs } from "@/prototype/automations-store";
 import { PhoneNotifications } from "./Reminders";
+import { BackLink } from "@/components/ui/BackLink";
 
 const ME = DEMO_CLIENT_ID;
 
@@ -55,6 +56,7 @@ export function StartHere() {
   return (
     <ClientShell active="today" hideTabs>
       <ProtoBar items={[{ href: "/join/k7m2q9w4xh3p", label: "← The invite link" }, { href: "/client", label: "Today" }, { href: "/coach/onboarding", label: "Rhys sets it up →" }]} />
+      <BackLink href="/client" label="Today" />
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

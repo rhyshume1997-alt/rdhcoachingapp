@@ -45,6 +45,13 @@ test("top set at the suggested target registers a personal record", async ({ pag
   for (let i = 0; i < 3; i++) await log.click(); // two warm-ups then the top set (80 x 8 vs 80 x 7)
   await expect(page.locator(".pr-tag").first()).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Personal record" })).toBeVisible();
+  // both cannons and the fist-pump, over the workout without blocking it
+  const cele = page.locator('[data-celebration="pr"]');
+  await expect(cele).toHaveAttribute("data-size", "large");
+  await expect(cele.locator("canvas[data-cannons=both]")).toHaveCount(1);
+  await expect(cele.locator('.cele-mascot[data-clip="fistPump"]')).toHaveCount(1);
+  await log.click();
+  await expect(page.locator(".set.done")).toHaveCount(4);
 });
 
 test("works offline", async ({ page, context }) => {

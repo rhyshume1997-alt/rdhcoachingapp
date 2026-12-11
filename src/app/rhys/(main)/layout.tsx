@@ -1,13 +1,13 @@
 import { RhysRail } from "@/components/live/RhysRail";
 import { requireCoach } from "@/server/auth";
-import { listCheckins } from "@/server/live/coach";
+import { railCounts } from "@/server/live/today";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const s = await requireCoach();
-  const waiting = (await listCheckins(s, { waitingOnly: true, limit: 100 })).length;
+  const counts = await railCounts(s);
   return (
     <div className="cw lv">
-      <RhysRail waiting={waiting} />
+      <RhysRail counts={counts} />
       <main className="main">{children}</main>
     </div>
   );

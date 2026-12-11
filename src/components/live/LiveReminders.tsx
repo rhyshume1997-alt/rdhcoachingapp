@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { RemindersView } from "@/components/client/RemindersView";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { useToast } from "@/components/feedback/Toast";
 import type { ClientAutomationId } from "@/domain/coaching/automations";
 import type { MyReminders } from "@/server/live/reminders";
 import { markRemindersReadAction, saveReminderPrefsAction } from "@/server/actions/client";
@@ -16,26 +17,47 @@ export function LiveReminders({ data, today }: { data: MyReminders; today: strin
   const [off, setOff] = useState<ClientAutomationId[]>(data.prefs.off);
   const [quiet, setQuiet] = useState(data.prefs.quiet);
   const [days, setDays] = useState<number[]>(data.prefs.trainingDays);
-  const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const toast = useToast();
+  const [failed, setFailed] = useState(false);
   const first = useRef(true);
   useEffect(() => { void markRemindersReadAction(); }, []);
+  // Every tap saves straight away. Saves run one after another and only the newest state is sent
+  // once the one in flight is back, so the last word always wins; "Saved" only shows when the
+  // latest state is on the server, and "Saving…" shows until then.
+  const ver = useRef(0);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    setSaved("saving");
-    const t = setTimeout(async () => {
-      const r = await saveReminderPrefsAction({ off, quiet, trainingDays: days });
-      setSaved(r.ok ? "saved" : "error");
-    }, 500);
-    return () => clearTimeout(t);
-  }, [off, quiet, days]);
+    const v = ++ver.current;
+    const prefs = { off, quiet, trainingDays: days };
+    setSaving(true);
+    chain.current = chain.current.then(async () => {
+      if (v !== ver.current) return; // a newer state is queued: save that instead
+      const r = await saveReminderPrefsAction(prefs).catch(() => ({ ok: false }));
+      if (v !== ver.current) return;
+      setSaving(false);
+      setFailed(!r.ok);
+      if (r.ok) toast({ title: "Saved", body: "Your reminders are set." });
+    });
+  }, [off, quiet, days, toast]);
+  // closing the page mid-save asks first, so a day tapped last isn't lost
+  useEffect(() => {
+    if (!saving) return;
+    const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [saving]);
   const items = data.sent.map((r) => ({ key: r.id, title: r.title, body: r.body, sentAt: r.at, via: VIA[r.channel] }));
   return (
     <RemindersView
       today={today} items={items} ready autos={data.autos} off={off} quiet={quiet} listNote="Last 2 weeks"
       onToggle={(id, on) => { emit("selection"); setOff((xs) => (on ? xs.filter((x) => x !== id) : [...xs, id])); }}
-      onQuiet={setQuiet}
+      onQuiet={(q) => { emit("selection"); setQuiet(q); }}
       trainingDays={days} onTrainingDays={(d) => { emit("selection"); setDays(d); }}
-      status={<span className="t-xs dim" role="status">{saved === "saving" ? "Saving…" : saved === "saved" ? "Saved" : saved === "error" ? "Didn't save. Try again." : ""}</span>}
+      back={{ href: "/app", label: "Today" }}
+      status={saving ? <p className="t-xs muted" role="status" style={{ margin: 0 }}>Saving…</p>
+        : failed ? <p className="lv-err" role="alert">That didn&apos;t save. Check your signal and change it again.</p> : null}
       phone={<PhonePush ready={data.pushReady} vapidKey={data.vapidKey} />}
     />
   );
@@ -62,7 +84,7 @@ export function PhonePush({ ready, vapidKey, who = "client" }: { ready: boolean;
         <>
           <div className="rm-ol">On for this phone</div>
           <p className="t-s muted">{who === "rhys" ? "Your morning list comes as a notification." : "Reminders come as notifications. They show in the list below too."}</p>
-          <button className="st-later" disabled={busy} onClick={async () => { setBusy(true); await turnOffPush(); setState("off"); setBusy(false); }}>Turn off on this phone</button>
+          <button className="st-later" disabled={busy} onClick={async () => { setBusy(true); try { await turnOffPush(); setState("off"); } catch { setErr("Couldn't turn them off. Try again."); } finally { setBusy(false); } }}>Turn off on this phone</button>
         </>
       ) : state === "ios-browser" ? (
         <>

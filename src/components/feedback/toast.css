@@ -1,5 +1,8 @@
 .toast-wrap{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top,0px));z-index:80;display:grid;justify-items:center;pointer-events:none;padding:0 12px}
-.toast{pointer-events:auto;display:flex;gap:12px;align-items:flex-start;text-align:left;max-width:420px;width:100%;padding:12px 14px;border-radius:var(--r);background:var(--ink);color:var(--bg);box-shadow:var(--shadow)}
-.toast-tick{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-size:12px;font-weight:900}
+.toast{pointer-events:auto;display:flex;align-items:stretch;max-width:420px;width:100%;border-radius:var(--r);background:var(--ink);color:var(--bg);box-shadow:var(--shadow)}
+.toast-tick{flex:none;width:22px;height:22px;border-radius:50%;background:var(--ok);color:var(--on-ok);display:grid;place-items:center;font-size:12px;font-weight:900}
 .toast-t{display:block;font-weight:800;font-size:14.5px}
 .toast-b{display:block;font-size:13px;opacity:.82;margin-top:1px}
+.toast-main{flex:1;display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;color:inherit;background:none;border:0;font:inherit;cursor:pointer}
+.toast-act{flex:none;min-width:64px;min-height:44px;padding:0 16px;border:0;border-left:1px solid color-mix(in srgb,var(--bg) 22%,transparent);background:none;color:inherit;font:inherit;font-weight:800;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.toast-tick.problem{background:var(--attention);color:var(--bg)}

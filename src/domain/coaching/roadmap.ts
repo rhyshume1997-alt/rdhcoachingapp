@@ -112,7 +112,7 @@ export function assessAim(aim: Aim, weeks: WeekData[], ctx: { phase: Phase; toda
     case "steps": {
       const label = "Steps";
       const xs = last2.map((w) => w.stepsAvg).filter((x): x is number => x != null);
-      if (early || !xs.length) return res(label, "early", `Aim: ${fmt(aim.perDay)} a day`, "Your phone fills this in.");
+      if (early || !xs.length) return res(label, "early", `Aim: ${fmt(aim.perDay)} a day`, "Tick Steps on Today and it shows here.");
       const a = Math.round(avg(xs));
       const headline = `${fmt(a)} a day (aim ${fmt(aim.perDay)})`;
       if (a >= aim.perDay * 0.95) return res(label, "on", headline, "Nailed on.");

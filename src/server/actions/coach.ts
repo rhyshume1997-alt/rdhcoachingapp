@@ -3,22 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
+import type { ClientEventId } from "@/domain/coaching/automations";
 import type { CoachSetup } from "@/domain/coaching/plans";
+import type { ClientImportInput } from "@/domain/coaching/client-import";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
 import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
 import { appUrl, isLive } from "../env";
 import {
-  createClient, discardProgrammeDraft, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
+  createClient, discardProgrammeDraft, importClients, importExercises, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
+import { removeClip } from "../live/clips";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { saveRoadmap } from "../live/roadmap";
+import type { ReplyAttach } from "../live/review";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
 import type { ContentItem } from "@/domain/content/library";
 import { agreeGoal, archiveGoal, setCardioTarget, setGoal, type GoalInput } from "../live/goals";
 import { announcementReach, notifyEvent, saveAutomations } from "../live/reminders";
+import { reactToRecord } from "../live/game";
 
 const rhys = async () => {
   if (!isLive()) throw new Error("live mode only");
@@ -26,7 +31,7 @@ const rhys = async () => {
   return { userId: s.userId, role: "coach" as const };
 };
 /** Tell the client after the response has gone, so Rhys isn't kept waiting on push services. */
-const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Promise<string[]>), id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Record<string, string> = {}) =>
+const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Promise<string[]>), id: ClientEventId, ref: string, vars: Record<string, string> = {}) =>
   after(async () => {
     try { await notifyEvent(who, Array.isArray(ids) ? ids : await ids(), id, ref, vars); } catch (e) { console.error("notify failed", e instanceof Error ? e.message : e); }
   });
@@ -35,7 +40,7 @@ const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").slice(
 export async function createClientAction(_: { error?: string }, f: FormData): Promise<{ error?: string }> {
   const r = await createClient(await rhys(), { name: str(f, "name", 60), email: str(f, "email"), tierId: str(f, "tierId", 40) || null });
   if (!r.ok) return { error: r.error };
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   redirect(`/rhys/clients/${r.id}`);
 }
 
@@ -44,7 +49,7 @@ export async function updateClientAction(id: string, patch: { name?: string; ema
   const r = await updateClient(who, id, patch);
   if (r.ok && patch.status === "archived") await endClientSessions(who, id);
   revalidatePath(`/rhys/clients/${id}`);
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   return r;
 }
 
@@ -89,13 +94,14 @@ export async function saveTargetsAction(id: string, t: Targets, note: string) {
   return r;
 }
 
-export async function replyAction(checkinId: string, text: string, clientId: string) {
+export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach, loom?: string) {
   const who = await rhys();
-  const r = await replyToCheckin(who, checkinId, text);
+  // the notification stays data-free: what's attached (a Loom video too) is only ever read from the check-in itself
+  const r = await replyToCheckin(who, checkinId, text, attach, typeof loom === "string" ? loom.slice(0, 500) : undefined);
   if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");
-  revalidatePath("/rhys");
+  revalidatePath("/rhys", "layout");
   return r;
 }
 
@@ -107,6 +113,24 @@ export async function saveSetupAction(next: CoachSetup) {
 
 export async function saveExerciseAction(e: ExerciseInput) {
   const r = await saveExercise(await rhys(), e);
+  revalidatePath("/rhys/exercises");
+  return r;
+}
+
+export async function importClientsAction(list: ClientImportInput[]) {
+  const r = await importClients(await rhys(), list);
+  revalidatePath("/rhys", "layout");
+  return r;
+}
+
+export async function importExercisesAction(list: ExerciseInput[]) {
+  const r = await importExercises(await rhys(), list);
+  revalidatePath("/rhys/exercises");
+  return r;
+}
+
+export async function removeClipAction(exerciseId: string) {
+  const r = await removeClip(await rhys(), exerciseId);
   revalidatePath("/rhys/exercises");
   return r;
 }
@@ -165,15 +189,19 @@ export async function toggleBlockAction(date: string, from: string | null, to: s
 }
 
 export async function cancelBookingAction(id: string) {
-  const r = await coachCancelBooking(await rhys(), String(id));
+  const who = await rhys();
+  const r = await coachCancelBooking(who, String(id));
+  if (r.note) tell(who, [r.note.clientId], "booking_cancelled", `${id}`, { session: r.note.session, when: r.note.when });
   revalidatePath("/rhys/bookings");
-  return r;
+  return { ok: r.ok };
 }
 
 export async function agreeGoalAction(id: string, note: string) {
-  const r = await agreeGoal(await rhys(), String(id), String(note ?? "").slice(0, 400));
+  const who = await rhys();
+  const r = await agreeGoal(who, String(id), String(note ?? "").slice(0, 400));
+  if (r.ok) tell(who, [r.clientId], "goal_agreed", String(id));
   revalidatePath("/rhys/goals");
-  return r;
+  return r.ok ? { ok: true as const } : r;
 }
 
 export async function archiveGoalAction(id: string) {
@@ -183,9 +211,11 @@ export async function archiveGoalAction(id: string) {
 }
 
 export async function setGoalAction(clientId: string, goal: GoalInput & { note?: string | null }) {
-  const r = await setGoal(await rhys(), String(clientId), goal ?? {});
+  const who = await rhys();
+  const r = await setGoal(who, String(clientId), goal ?? {});
+  if (r.ok) tell(who, [String(clientId)], "goal_agreed", r.id);
   revalidatePath("/rhys/goals");
-  return r;
+  return r.ok ? { ok: true as const } : r;
 }
 
 export async function setCardioTargetAction(clientId: string, minutes: number) {
@@ -237,4 +267,13 @@ export async function saveAutomationsAction(autos: unknown) {
   const r = await saveAutomations(await rhys(), autos);
   revalidatePath("/rhys/automations");
   return r;
+}
+
+/** Rhys taps 🔥 or Strong AF on a client's new PR. The client hears from Rhys once, never automatically. */
+export async function reactToRecordAction(clientId: string, exerciseId: string, day: string, kind: string) {
+  const who = await rhys();
+  const r = await reactToRecord(who, { clientId, exerciseId, day, kind });
+  if (r.ok && r.fresh) tell(who, [r.clientId], "rhys_reacted", r.ref, { reaction: r.reaction });
+  revalidatePath("/rhys");
+  return r.ok ? { ok: true as const } : r;
 }

@@ -52,6 +52,11 @@ export function nextSessionMilestone(done: number): Milestone {
   return { label: `${target} sessions with RDH`, target, current: done, unit: "sessions" };
 }
 
+/** Is this session number one of the fixed milestones (10, 25, 50 … then every 100)? */
+export function isSessionMilestone(n: number): boolean {
+  return SESSIONS.includes(n) || (n > SESSIONS.at(-1)! && n % 100 === 0);
+}
+
 /** A target Rhys sets for a client, e.g. "Hack squat 150kg for 6". */
 export interface Goal { id: string; label: string; exerciseId?: string; targetKg?: number; reps?: number; note?: string }
 

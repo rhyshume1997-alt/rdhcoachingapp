@@ -54,6 +54,22 @@ describe("client reminders", () => {
     expect(r.map((x) => x.id)).not.toContain("habits_evening");
   });
 
+  it("what's already gone out today counts toward the two, all day", () => {
+    // check-in due Sunday, a session planned too, habits on: the tick runs at 08:00, 09:00 ... 20:00
+    const day = { [SUN]: "Lower 2" };
+    const base = jamie({ plan: day, habitsLeft: { [SUN]: 2 } });
+    const a = autos({ habits_evening: { on: true } });
+    const morning = remindersForDay(a, base, SUN);
+    expect(morning.map((x) => x.id)).toEqual(["session_morning", "checkin_day"]);
+    // both sent; then the check-in goes in at 19:30 and the 20:00 tick runs again
+    const evening = remindersForDay(a, { ...base, checkinsIn: [SUN], sentToday: ["session_morning", "checkin_day"] }, SUN);
+    expect(evening.map((x) => x.id)).not.toContain("habits_evening");
+    expect(evening.length).toBeLessThanOrEqual(2);
+    // only one gone out: there's room for one more, the most important
+    const one = remindersForDay(a, { ...base, checkinsIn: [SUN], sentToday: ["checkin_day"] }, SUN);
+    expect(one.map((x) => x.id)).toEqual(["session_morning"]);
+  });
+
   it("no training reminder once the session's logged", () => {
     expect(remindersForDay(autos(), jamie({ sessionsDone: [SAT] }), SAT).map((x) => x.id)).toEqual(["checkin_eve"]);
   });
@@ -113,6 +129,14 @@ describe("client reminders", () => {
     expect(e.title).toBe("Your meal plan's changed");
     expect(e.key).toBe("plan_changed:c1:mp_v3");
   });
+
+  it("a moved session is its own kind, with fixed words that never say when or what", () => {
+    const e = eventNotification(autos(), jamie(), "booking_moved", "b1:moved:1", { session: "PT session", when: "Tue 8 Dec, 07:00" })!;
+    expect(e.title).toBe("Session moved");
+    expect(e.body).toBe("Rhys has moved one of your sessions. The new time's in Book in the app.");
+    expect(`${e.title} ${e.body}`).not.toMatch(/PT|07:00|Tue/);
+    expect(e.key).toBe("booking_moved:c1:b1:moved:1");
+  });
 });
 
 describe("Rhys's wording checks", () => {
@@ -148,6 +172,7 @@ describe("Rhys's morning list", () => {
     expect(by("c3")).toContain("coach_phase_ending");
     expect(by("c12")).toEqual([]);
     expect(coachDigest(autos(), list)!.title).toBe("5 people need you today");
+    expect(coachDigest(autos(), list.filter((x) => x.clientId === "c2"))!.title).toBe("1 person needs you today");
     expect(coachDigest(autos(), [])).toBeNull();
   });
 });

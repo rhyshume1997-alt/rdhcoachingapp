@@ -1,0 +1,27 @@
+/* At risk, Patterns and Past clients on Rhys's side. Hairlines, no cards; blue only on actions. */
+.wt-lead{margin:-6px 0 8px;font-size:13px;color:var(--dim);max-width:65ch}
+.wt-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line-2)}
+.wt-main{min-width:0}
+.wt-name{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.wt-name a{font-weight:700;color:var(--ink);text-decoration:none}
+.wt-name a:hover{text-decoration:underline;text-underline-offset:3px}
+.wt-score{font-size:12px;font-weight:700;color:var(--attention);letter-spacing:.04em}
+.wt-meta{font-size:13px;color:var(--muted-2);margin-top:2px}
+.wt-why{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px;color:var(--ink);max-width:70ch}
+.wt-why li{padding-left:12px;box-shadow:inset 2px 0 0 var(--line-3)}
+.wt-also{font-size:13px;color:var(--muted-2);margin-top:6px;max-width:70ch}
+.wt-pat{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:2px;max-width:76ch}
+.wt-pat li{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--muted);padding:2px 0 2px 12px;box-shadow:inset 2px 0 0 var(--line-2)}
+.wt-pat li .btn{flex:none}
+.wt-row-p{grid-template-columns:minmax(0,1fr)}
+.wt-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;max-width:340px}
+.wb-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.lv .wb-note input{width:220px;min-height:34px}
+.wt-tabs{display:flex;margin-top:18px;border-bottom:1px solid var(--line)}
+.wt-tabs a{padding:10px 0;margin-right:22px;font-weight:800;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none}
+.wt-tabs a:hover{color:var(--ink)}
+.wt-tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+.wt-tabs .n{font-weight:600;color:var(--dim);margin-left:6px}
+@media (max-width:900px){.wt-row{grid-template-columns:1fr}.wt-acts{justify-content:flex-start;max-width:none}}
+/* touch: the name is the way into their page, so a full-size target on a phone */
+@media (pointer:coarse){.wt-name a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}}

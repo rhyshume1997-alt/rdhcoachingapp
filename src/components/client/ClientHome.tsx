@@ -142,7 +142,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
           <div>
             <div className="pl">{F.coachMessage.from} · {F.coachMessage.at}</div>
             <p>{F.coachMessage.body}</p>
-            <div className="act"><button>Reply</button><button>Voice note</button></div>
+            <div className="act"><Link href="/client/message">Reply</Link><Link href="/client/message">Voice note</Link></div>
           </div>
         </div>
       </section>
@@ -241,7 +241,7 @@ function StartButton({ label = "Start session" }: { label?: string }) {
   const { emit } = useFeedback();
   return (
     <Link href="/client/workout" style={{ textDecoration: "none" }} onClick={() => emit("confirm")}>
-      <motion.span className="btn btn-accent btn-lg btn-block" whileTap={{ scale: 0.975 }} transition={spring.press}>
+      <motion.span className="btn btn-accent btn-lg btn-block" data-press="motion" whileTap={{ scale: 0.975 }} transition={spring.press}>
         {label} <I.arrow />
       </motion.span>
     </Link>

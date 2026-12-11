@@ -1,24 +1,39 @@
-/* Bookings (coach). */
-.bkc-cols{grid-template-columns:minmax(0,1fr) 320px}
+/* Bookings (coach). Flat cells on hairlines; booked ones solid with a left rule. */
+.bkc-cols{display:grid;gap:18px;margin-top:8px}
 .bkc-nav{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px}
-.bkc-grid{display:grid;gap:4px}
-.bkc-dh{display:grid;gap:4px;justify-items:center;padding-bottom:6px;font-size:13px}
-.bkc-dayb{font-size:11px;font-weight:700;color:var(--accent-ink)}
-.bkc-t{font-size:12px;color:var(--muted-2);padding-top:12px}
-.bkc-c{min-height:52px;border-radius:var(--r-sm);font-size:12px;font-weight:700;display:grid;align-content:center;justify-items:center;gap:1px;padding:4px;text-align:center}
-.bkc-c.free{border:1px solid var(--line-3);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2);color:var(--muted)}
-.bkc-c.free:active{box-shadow:inset 0 2px 0 var(--line-2)}
-.bkc-c.blocked,.bkc-c.too_soon{border:1px dashed var(--line-3);background:var(--bg-2);color:var(--dim)}
-.bkc-c.taken{background:var(--accent-wash);border:1px solid var(--accent-wash-2);color:var(--ink)}
-.bkc-c.taken span{font-weight:500;font-size:11px;color:var(--muted)}
+.bkc-grid{display:grid;gap:0;border-top:1px solid var(--line-2);border-left:1px solid var(--line-2)}
+.bkc-grid>*{border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.bkc-dh{display:grid;gap:2px;justify-items:center;padding:6px 2px;font-size:13px;color:var(--muted)}
+.bkc-dh b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bkc-dh.today{box-shadow:inset 0 -2px 0 var(--accent)}
+.bkc-dh.today b{color:var(--accent-ink)}
+.bkc-dayb{position:relative;font-size:11px;font-weight:700;color:var(--muted)}
+.bkc-dayb::after{content:"";position:absolute;inset:-12px -4px}
+.bkc-dayb:hover{color:var(--ink)}
+.bkc-t{font-size:12px;color:var(--muted-2);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-variant-numeric:tabular-nums}
+.bkc-c{min-height:44px;text-overflow:ellipsis;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;text-align:center;overflow:hidden;white-space:nowrap}
+.bkc-c.free{background:transparent;color:transparent}
+.bkc-c.free:hover,.bkc-c.free:focus-visible{background:var(--raise);color:var(--muted);transition:background-color var(--m-micro) ease,color var(--m-micro) ease}
+.bkc-c.blocked,.bkc-c.too_soon{background:var(--bg-2);color:var(--dim);font-weight:600}
+.bkc-c.taken{background:var(--raise-3);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent);justify-content:flex-start;padding-left:8px}
+.bkc-c.taken b{overflow:hidden;text-overflow:ellipsis}
+.bkc-c.taken span{font-weight:500;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .bkc-c.past,.bkc-c.none{background:transparent}
-.bkc-c.past{border:1px solid var(--line-2)}
 .bkc-c[disabled]{cursor:default}
 .bkc-calls{margin-top:18px;display:grid;gap:4px}
+.bkc-settings{border-top:1px solid var(--line);padding-top:4px}
+.bkc-settings>summary{gap:10px}
+.bkc-set-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:18px;align-items:start;margin-top:8px}
 .bkc-type{padding:12px 0;border-top:1px solid var(--line-2)}
 .bkc-type:first-of-type{margin-top:8px}
-.bkc-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bkc-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 .bkc-nums input{width:100%}
 .bkc-hours{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center;margin:4px 0;font-size:13px;font-weight:700}
 .bkc-hours em{grid-column:2;font-style:normal;margin:0}
-@media (max-width:1180px){.bkc-cols{grid-template-columns:1fr}}
+@media (max-width:1180px){.bkc-set-cols{grid-template-columns:1fr}}
+.bkc-short{display:none}
+/* a phone's day columns are too narrow for "Greyed out" */
+@media (max-width:700px){ .bkc-long{display:none} .bkc-short{display:inline} }
+
+/* a phone: a narrower time column so each day cell is a full-size target */
+@media (max-width:460px){ .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }

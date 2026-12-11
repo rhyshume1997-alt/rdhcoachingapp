@@ -11,9 +11,10 @@
 .ci-scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
 .ci-scale button{height:44px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--raise);font-family:var(--display);font-size:20px;color:var(--muted);touch-action:manipulation}
 .ci-scale button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+@media (max-width:460px){ .ci-scale{grid-template-columns:repeat(5,1fr);gap:6px} }  /* two rows of five on a phone: every number is a full-size target */
 .ci-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted-2);margin-top:6px}
 .ci-choice{display:flex;flex-wrap:wrap;gap:6px}
-.ci-choice button{min-height:42px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-weight:600;font-size:14px}
+.ci-choice button{min-height:44px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-weight:600;font-size:14px}
 .ci-choice button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .ci-q textarea{width:100%;padding:12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:15px;line-height:1.45;resize:vertical}
 .ci-q input:focus,.ci-q textarea:focus,.ci-cap:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}

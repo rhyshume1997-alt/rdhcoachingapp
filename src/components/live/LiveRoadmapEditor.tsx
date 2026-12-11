@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { RoadmapEditorView, type LiftOption } from "@/components/coach/RoadmapEditorView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { roadmapProblems, type Roadmap } from "@/domain/coaching/roadmap";
@@ -15,7 +16,7 @@ export function LiveRoadmapEditor({ clientId, first, saved, lifts }: { clientId:
   const [draft, setDraft] = useState<Roadmap | null>(saved.roadmap);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const change = (r: Roadmap) => { setDraft(r); setDirty(true); setMsg({}); };
   const save = () => start(async () => {
     const r = await saveRoadmapAction(clientId, draft);

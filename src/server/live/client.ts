@@ -1,15 +1,19 @@
 import "server-only";
+import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuidFrom } from "../crypto";
 import { londonDate } from "../env";
 import { listExercises, loadTargets, readVersion, type LiveExercise, type Targets } from "./coach";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
-import { habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { checkinDueDates, habitsForDay, weekdayOf } from "@/domain/coaching/plans";
 import { fromDbSetType, toDbSetType } from "@/domain/coaching/programme";
 import type { ExercisePlan } from "@/domain/training/session-plan";
 import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
 import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
+import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
+import { habitsFor, readTweak } from "./questions";
+import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -29,10 +33,10 @@ export interface MyPlan {
   checkin: { versionId: string; version: number; body: CheckinTemplate } | null;
   habits: { versionId: string; version: number; body: HabitDef[] } | null;
 }
-async function myPlan(c: Tx): Promise<MyPlan> {
+/** The tier's check-in as published (the client's own questions are merged where it's asked), and their habits with their own changes on. */
+async function myPlan(c: Tx, clientId: string): Promise<MyPlan> {
   const ci = await one<{ id: string; version: number; body: CheckinTemplate }>(c, "select v.id, v.version, v.body from checkin_template_version v where v.status = 'published' and on_tier(v.tier_id)");
-  const hb = await one<{ id: string; version: number; body: HabitDef[] }>(c, "select v.id, v.version, v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
-  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: hb ? { versionId: hb.id, version: hb.version, body: hb.body } : null };
+  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: await habitsFor(c, clientId) };
 }
 
 /* ------------------------------ today ------------------------------ */
@@ -50,28 +54,47 @@ export interface Today {
   week: { date: string; trained: boolean }[];
   sessionsThisWeek: number;
   checkin: { state: CheckinState; dueOn: string | null; minutes: number };
-  reply: { dueOn: string; text: string; at: string } | null;
+  reply: { dueOn: string; text: string; at: string; extras: ReplyExtras | null } | null;
   targets: Targets | null;
-  foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null;
+  foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number | null } | null;
+}
+
+/** The workout after the last one finished, going round the programme in order. */
+async function nextWorkout(c: Tx, workouts: WorkoutSummary[]): Promise<WorkoutSummary | null> {
+  const last = await one<{ position: number | null; title: string }>(c, `
+    select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
+     where s.status = 'finished' order by s.started_at desc limit 1`);
+  return workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+}
+
+/** A session started in the last 18 hours and not finished: the one to carry on with. */
+async function activeSession(c: Tx) {
+  return one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
+}
+
+/** The Train tab: the programme, which workout is next, and which one is in progress. */
+export async function trainList(who: ClientWho) {
+  return asUser(who, async (c) => {
+    const workouts = await myWorkouts(c);
+    const [next, active] = [await nextWorkout(c, workouts), await activeSession(c)];
+    return { workouts, nextId: next?.id ?? null, activeTemplateId: active?.templateId ?? null };
+  });
 }
 
 export async function getToday(who: ClientWho): Promise<Today> {
   const today = londonDate();
   return asUser(who, async (c) => {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
     const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
       const l = logs.find((x) => x.habit_key === def.id);
       return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null };
     }) : [];
     const workouts = await myWorkouts(c);
-    const last = await one<{ position: number | null; title: string }>(c, `
-      select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
-       where s.status = 'finished' order by s.started_at desc limit 1`);
-    const next = workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+    const next = await nextWorkout(c, workouts);
     const doneToday = await one<{ id: string; title: string }>(c, "select id, title_snapshot title from workout_session where status = 'finished' and (started_at at time zone 'Europe/London')::date = $1 order by started_at desc limit 1", [today]);
-    const active = await one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
+    const active = await activeSession(c);
     const monday = mondayOf(today);
     const trainedDays = new Set((await all<{ d: string }>(c, "select distinct to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session where status = 'finished' and started_at >= ($1::date - 1)", [monday])).map((r) => r.d));
     const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(monday, i); return { date: d, trained: trainedDays.has(d) }; });
@@ -79,16 +102,16 @@ export async function getToday(who: ClientWho): Promise<Today> {
     if (plan.checkin) {
       const dueOn = addDays(monday, plan.checkin.body.dueDay - 1);
       const sent = await one(c, "select 1 from checkin where status = 'submitted' and due_on = $1", [dueOn]);
-      const qs = plan.checkin.body.sections.reduce((n, s) => n + s.questions.length, 0);
+      const qs = mergeForm(plan.checkin.body, await readTweak(c, who.clientId, "checkin")).sections.reduce((n, s) => n + s.questions.length, 0);
       checkin = { state: sent ? "sent" : today < dueOn ? "upcoming" : today === dueOn ? "due" : "late", dueOn, minutes: Math.max(3, Math.round(qs * 0.4 + plan.checkin.body.photos.slots.length * 0.5)) };
     }
-    const reply = await one<{ dueOn: string; text: string; at: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at from checkin where coach_reply is not null order by reviewed_at desc limit 1");
+    const reply = await one<{ dueOn: string; text: string; at: string; extras: ReplyExtras | null }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at, reply_extras extras from checkin where coach_reply is not null order by reviewed_at desc limit 1");
     const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
-    const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1", [today]);
+    const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null; kcal: number | null }>(c, "select protein_g, carbs_g, fat_g, coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day = $1", [today]);
     return {
       name: me.name, today, status: me.status, plan, habits, workouts, next, doneToday, active, week,
       sessionsThisWeek: week.filter((d) => d.trained).length, checkin, reply, targets,
-      foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g } : null,
+      foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g, kcal: food.kcal } : null,
     };
   });
 }
@@ -108,7 +131,7 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   if (value != null && !(Number.isFinite(value) && value >= 0 && value <= 100_000)) return { ok: false, error: "That number's out of range." };
   const today = londonDate();
   return asUser(who, async (c) => {
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     if (!plan.habits?.body.some((h) => h.id === habitKey)) return { ok: false, error: "That habit isn't on your plan any more." };
     await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
       on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
@@ -117,20 +140,106 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   });
 }
 
+/**
+ * "Copy the day's totals": one total for today that replaces anything logged bit by bit. It's stored
+ * as a 'total' entry, so the day total (nutrition_log) is always the sum of the entries.
+ */
 export async function logFood(who: ClientWho, v: { proteinG: number | null; carbsG: number | null; fatG: number | null }): Promise<{ ok: boolean; error?: string }> {
   for (const n of [v.proteinG, v.carbsG, v.fatG]) if (n != null && !(Number.isInteger(n) && n >= 0 && n <= 2000)) return { ok: false, error: "Use whole grams, 0 to 2000." };
   const today = londonDate();
   return asUser(who, async (c) => {
-    await c.query(`insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5)
-      on conflict (client_id, day) do update set protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, updated_at = now()`, [who.clientId, today, v.proteinG, v.carbsG, v.fatG]);
+    await c.query("delete from nutrition_entry where client_id = $1 and day = $2", [who.clientId, today]);
+    if ([v.proteinG, v.carbsG, v.fatG].some((n) => n != null)) {
+      const kcal = (v.proteinG ?? 0) * 4 + (v.carbsG ?? 0) * 4 + (v.fatG ?? 0) * 9;
+      await c.query("insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal) values (gen_random_uuid(), $1, $2, 'total', $3, $4, $5, $6)",
+        [who.clientId, today, v.proteinG, v.carbsG, v.fatG, kcal]);
+    } else {
+      await c.query("delete from nutrition_log where client_id = $1 and day = $2", [who.clientId, today]);
+    }
     return { ok: true };
+  });
+}
+
+export interface FoodDay { today: string; entries: FoodEntry[] }
+
+const ENTRY_COLS = `id, kind, protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", kcal, to_char(created_at at time zone 'Europe/London', 'HH24:MI') "at"`;
+
+/** Today's entries, oldest first. A day copied in before entries existed shows as one total. */
+export async function foodDay(who: ClientWho): Promise<FoodDay> {
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    const entries = await all<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where day = $1 order by created_at, id`, [today]);
+    if (entries.length === 0) {
+      const old = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1 and source <> 'entries'", [today]);
+      if (old && [old.protein_g, old.carbs_g, old.fat_g].some((n) => n != null)) {
+        const kcal = (old.protein_g ?? 0) * 4 + (old.carbs_g ?? 0) * 4 + (old.fat_g ?? 0) * 9;
+        entries.push({ id: "legacy", kind: "total", proteinG: old.protein_g, carbsG: old.carbs_g, fatG: old.fat_g, kcal, at: "" });
+      }
+    }
+    return { today, entries };
+  });
+}
+
+/**
+ * Add one entry to today. Calories for macros are worked out here (4/4/9), never taken from the phone.
+ * `id` is made on the phone, so a retried add (a lost reply, a double tap) gives back the entry it
+ * already made instead of adding a second one.
+ */
+export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  const kind = v?.kind === "kcal" ? "kcal" : "macros";
+  const problem = entryProblems({ ...v, kind });
+  if (problem) return { ok: false, error: problem };
+  if (v.id != null && !isUuid(v.id)) return { ok: false, error: "That didn't go through. Try again." };
+  const e = toEntry({ ...v, kind });
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    // one add at a time per client and day (the same lock the day-total trigger takes)
+    await c.query("select pg_advisory_xact_lock(hashtext('rdh.food'), hashtext($1::uuid::text || $2::date::text))", [who.clientId, today]);
+    if (v.id) {
+      const had = await one<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where id = $1 and client_id = $2`, [v.id, who.clientId]);
+      if (had) return { ok: true as const, entry: had };
+    }
+    // a day total copied in before entries existed becomes the first entry, so it isn't lost
+    await c.query(`insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+      select gen_random_uuid(), l.client_id, l.day, 'total', l.protein_g, l.carbs_g, l.fat_g, coalesce(l.protein_g,0)*4 + coalesce(l.carbs_g,0)*4 + coalesce(l.fat_g,0)*9
+        from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
+         and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
+         and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, today]);
+    const row = await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+      values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing returning ${ENTRY_COLS}`,
+      [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, v.id ?? null]);
+    // the id is someone else's (their own retry is caught above): refuse it rather than guess
+    if (!row) return { ok: false as const, error: "That didn't go through. Try again." };
+    return { ok: true as const, entry: row };
+  });
+}
+
+/** Undo: take an entry off today. Only today's, and only their own (RLS). */
+export async function removeFoodEntry(who: ClientWho, id: string): Promise<{ ok: boolean; error?: string }> {
+  const today = londonDate();
+  if (id === "legacy") return logFood(who, { proteinG: null, carbsG: null, fatG: null });
+  if (!isUuid(id)) return { ok: false, error: "That entry's gone." };
+  return asUser(who, async (c) => {
+    const r = await c.query("delete from nutrition_entry where id = $1 and client_id = $2 and day = $3", [id, who.clientId, today]);
+    return r.rowCount ? { ok: true } : { ok: false, error: "That entry's gone." };
+  });
+}
+
+/** Today so far, for Rhys's view of a client's targets. */
+export async function foodSoFar(who: Who, clientId: string, day = londonDate()) {
+  return asUser(who, async (c) => {
+    const entries = await all<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where client_id = $1 and day = $2`, [clientId, day]);
+    if (entries.length) return { entries: entries.length, ...eatenFrom(entries) };
+    const l = await one<{ p: number | null; c: number | null; f: number | null }>(c, "select protein_g p, carbs_g c, fat_g f from nutrition_log where client_id = $1 and day = $2", [clientId, day]);
+    if (!l) return null;
+    return { entries: 0, proteinG: l.p ?? 0, carbsG: l.c ?? 0, fatG: l.f ?? 0, kcal: (l.p ?? 0) * 4 + (l.c ?? 0) * 4 + (l.f ?? 0) * 9 };
   });
 }
 
 export async function foodWeek(who: ClientWho) {
   const today = londonDate();
-  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null }>(c,
-    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\" from nutrition_log where day > $1::date - 7 order by day", [today]));
+  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\", coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day > $1::date - 7 order by day", [today]));
 }
 
 /* ------------------------------ the workout screen ------------------------------ */
@@ -166,7 +275,7 @@ export async function getWorkoutData(who: ClientWho, templateId: string): Promis
       select l.exercise_id, l.session_id, to_char(s.started_at, 'YYYY-MM-DD') started, l.type::text type, l.load_kg::text, l.reps, l.rir::text,
              to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
         from logged_set l join workout_session s on s.id = l.session_id
-       where l.completed_at is not null and l.load_kg is not null and l.reps is not null
+       where s.status = 'finished' and l.completed_at is not null and l.load_kg is not null and l.reps is not null
        order by s.started_at desc, l.position limit 5000`);
     const history: LoggedSet[] = rows.map((r, i) => ({ id: `h${i}`, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type), loadKg: Number(r.load_kg), reps: r.reps, rir: r.rir != null ? Number(r.rir) : null, completedAt: r.completed_at }));
     const lastSession = new Map<string, { date: string; sets: PrevSet[]; all: PrevSet[] }>();
@@ -306,7 +415,7 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
 }
 
 async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
-  const p = payload as { id?: unknown; formId?: unknown; dueOn?: unknown; answers?: unknown; media?: unknown };
+  const p = payload as { id?: unknown; formId?: unknown; dueOn?: unknown; answers?: unknown; media?: unknown; asked?: unknown };
   if (!isUuid(p.id) || !isUuid(p.formId) || typeof p.dueOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueOn)) throw new SyncRefused("bad check-in");
   const answers = p.answers && typeof p.answers === "object" ? (p.answers as Record<string, unknown>) : {};
   const entries = Object.entries(answers);
@@ -317,10 +426,21 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
   }
   const media = Array.isArray(p.media) ? (p.media as { id?: unknown; slot?: unknown; caption?: unknown }[]) : [];
   if (media.length > 12 || media.some((m) => !isUuid(m.id))) throw new SyncRefused("bad photos");
-  const tpl = await one(c, "select 1 from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
+  const tpl = await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
   if (!tpl) throw new SyncRefused("that check-in isn't on your plan");
-  const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status) values ($1,$2,$3,$4,now(),$5,'submitted') on conflict do nothing`,
-    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(answers)]);
+  // only this week's (or the last one, just after it was due): never a made-up week
+  if (!checkinDueDates(londonDate(), tpl.body.dueDay).includes(p.dueOn)) throw new SyncRefused("That check-in's for a different week.");
+  // the client's own form: the tier's questions less any Rhys took away, plus any just for them,
+  // as the phone showed it. Only answers to those questions are kept, and the tweak goes with it.
+  const asked = Array.isArray(p.asked) && p.asked.length <= 80 && p.asked.every((x) => typeof x === "string" && x.length <= 60) ? (p.asked as string[]) : null;
+  const { merged, snapshot } = snapshotFor(tpl.body, await readTweak(c, who.clientId, "checkin"), asked);
+  const kept = cleanAnswers(merged, answers);
+  const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status, tweak) values ($1,$2,$3,$4,now(),$5,'submitted',$6) on conflict do nothing`,
+    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(kept), JSON.stringify(snapshot)]).catch((e: { code?: string }) => {
+      // Postgres's own check on the week (checkin_guard): refused for good, so the phone stops sending it
+      if (e.code === "23514") throw new SyncRefused("That check-in's for a different week.");
+      throw e;
+    });
   if (ins.rowCount === 0) {
     const same = await one(c, "select 1 from checkin where id = $1", [p.id]);
     if (!same) throw new SyncRefused("You've already sent a check-in for this week from another phone.");
@@ -336,8 +456,10 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
 export async function getCheckinContext(who: ClientWho) {
   const today = londonDate();
   return asUser(who, async (c) => {
-    const plan = await myPlan(c);
-    if (!plan.checkin) return null;
+    const tier = await myPlan(c, who.clientId);
+    if (!tier.checkin) return null;
+    // Rhys's questions for their tier, less any taken away for them, plus any just for them
+    const plan = { checkin: { ...tier.checkin, body: mergeForm(tier.checkin.body, await readTweak(c, who.clientId, "checkin")) } };
     const dueOn = addDays(mondayOf(today), plan.checkin.body.dueDay - 1);
     const sent = await one<{ id: string }>(c, "select id from checkin where status = 'submitted' and due_on = $1", [dueOn]);
     // numbers the app already knows, so they only have to check them
@@ -348,8 +470,8 @@ export async function getCheckinContext(who: ClientWho) {
 }
 
 export async function myCheckins(who: ClientWho) {
-  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null }>(c,
-    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\" from checkin where status = 'submitted' order by due_on desc limit 12"));
+  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null; extras: ReplyExtras | null }>(c,
+    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\", reply_extras extras from checkin where status = 'submitted' order by due_on desc limit 12"));
 }
 
 /* ------------------------------ progress ------------------------------ */
@@ -362,7 +484,7 @@ export async function myProgress(who: ClientWho) {
       with s as (
         select l.exercise_id, l.load_kg, l.reps, s.started_at, l.load_kg * (1 + l.reps / 30.0) e1rm
           from logged_set l join workout_session s on s.id = l.session_id
-         where l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0 and l.type not in ('warmup', 'restpause', 'cluster')
+         where s.status = 'finished' and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0 and l.type not in ('warmup', 'restpause', 'cluster')
       ), firsts as (select exercise_id, min(started_at) t0 from s group by exercise_id),
       early as (select distinct on (s.exercise_id) s.exercise_id, s.load_kg, s.reps, s.started_at from s join firsts f using (exercise_id)
                  where s.started_at < f.t0 + interval '14 days' order by s.exercise_id, s.e1rm desc),
@@ -381,8 +503,8 @@ export async function myProgress(who: ClientWho) {
 
 export const workoutsFor = (who: ClientWho) => asUser(who, myWorkouts);
 export async function recentSessions(who: ClientWho, limit = 10) {
-  return asUser(who, (c) => all<{ id: string; title: string; date: string; status: string; sets: number }>(c, `
-    select s.id, s.title_snapshot title, to_char(s.started_at at time zone 'Europe/London', 'YYYY-MM-DD') date, s.status::text status,
+  return asUser(who, (c) => all<{ id: string; title: string; date: string; status: string; sets: number; templateId: string | null }>(c, `
+    select s.id, s.title_snapshot title, s.workout_template_id "templateId", to_char(s.started_at at time zone 'Europe/London', 'YYYY-MM-DD') date, s.status::text status,
            (select count(*)::int from logged_set l where l.session_id = s.id and l.completed_at is not null) sets
       from workout_session s order by s.started_at desc limit $1`, [limit]));
 }

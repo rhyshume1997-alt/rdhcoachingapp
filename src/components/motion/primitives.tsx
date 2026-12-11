@@ -2,7 +2,7 @@
 
 import { motion, useMotionValue, useSpring, useTransform, animate, type HTMLMotionProps } from "motion/react";
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
-import { pressScale, spring } from "@/lib/motion/tokens";
+import { pressScale, spring, tween } from "@/lib/motion/tokens";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import type { FeedbackKind } from "@/lib/feedback/feedback";
 
@@ -25,8 +25,9 @@ export const Pressable = forwardRef<HTMLButtonElement, PressableProps>(function 
   return (
     <motion.button
       ref={ref}
+      data-press="motion"
       whileTap={{ scale: pressScale[size] }}
-      transition={spring.press}
+      transition={tween.micro.in}
       onPointerDown={(e) => {
         if (feedback) emit(feedback);
         onPointerDown?.(e);

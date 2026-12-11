@@ -36,6 +36,7 @@ test("a food swap keeps the numbers close, survives a reload, and can be undone"
   await page.reload();
   await expect(page.getByText("75g basmati rice, dry")).toBeVisible();
   await page.getByRole("button", { name: "Back to Rhys's plan" }).click();
+  await page.getByRole("button", { name: "Undo it" }).click();
   await expect(page.getByText("90g porridge oats, dry")).toBeVisible();
   await expect(page.getByText(/swap on training days/)).toHaveCount(0);
 });

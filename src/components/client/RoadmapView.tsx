@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { Empty, List, ListRow, PageHeader, backTo } from "@/components/client/ui/Ui";
 import type { ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import "./plans.css";
 import "./from-rhys.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ProgressBar } from "@/components/motion/primitives";
+import { RoadmapMapView } from "./game/RoadmapMapView";
+import type { RoadmapMap } from "@/domain/coaching/roadmap-map";
 import { endsOn, OVERALL_LABEL, PHASE_LABEL, phaseState, STATUS_LABEL, type AimResult, type Overall, type Phase, type Roadmap } from "@/domain/coaching/roadmap";
 
 export const fmtShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
@@ -23,25 +23,19 @@ export interface RoadmapViewProps {
   live?: boolean;
   progressHref: string;
   protoBar?: ReactNode;
+  /** the roadmap as a path to the goal (live) */
+  map?: RoadmapMap | null;
 }
 
 /** The client's roadmap: where they are, whether it's working, and what's next. */
-export function RoadmapView({ roadmap: r, current, week, results, overall: o, today, hydrated, live = false, progressHref, protoBar }: RoadmapViewProps) {
+export function RoadmapView({ roadmap: r, current, week, results, overall: o, today, hydrated, live = false, progressHref, protoBar, map }: RoadmapViewProps) {
   return (
     <ClientShell active="progress" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 18 }}>
-        <div className="label accent">Your roadmap</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{current ? current.title : "Your plan"}</h1>
-        {current && <div className="t-s muted" style={{ marginTop: 4 }}>{current.goal}</div>}
-      </section>
+      <PageHeader back={backTo("progress", !!live)} eyebrow="Your roadmap" title={current ? current.title : "Your plan"} lede={current?.goal} />
 
       {!hydrated ? <div style={{ minHeight: 420 }} /> : !r ? (
-        <section className="section"><p className="fr-empty">Rhys hasn&apos;t put your roadmap in yet. It&apos;ll show here once it&apos;s done.</p></section>
+        <section className="section"><Empty>Rhys hasn&apos;t put your roadmap in yet. It&apos;ll show here once it&apos;s done.</Empty></section>
       ) : (
         <>
           {current && (
@@ -55,10 +49,20 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
                 <p className="rm-why">{OVERALL_COPY[o]}</p>
               </div>
               <ul className="rm-aims" aria-label="How it's going">
-                {results.map((x) => <AimRow key={x.aim.id} r={x} />)}
+                {results.map((x) => <AimRow key={x.aim.id} r={x} early={o === "early"} />)}
               </ul>
               <p className="pg-how">Judged on your last two full weeks, so one off day doesn&apos;t change anything. Doing extra doesn&apos;t count for more.</p>
             </section>
+          )}
+
+          {map && map.areas.length > 0 && (
+            <>
+              <div className="sec-gap" />
+              <section className="section" aria-label="Your path">
+                <div className="sec-head"><span className="label">Your path</span></div>
+                <RoadmapMapView map={map} />
+              </section>
+            </>
           )}
 
           <div className="sec-gap" />
@@ -82,7 +86,7 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
             <p className="pg-how">Rhys plans the phases and moves them when life gets in the way. That&apos;s normal.</p>
           </section>
           <div className="sec-gap" />
-          <section className="section"><Link href={progressHref} className="row" style={{ textDecoration: "none" }}><div><div className="rt">Since you started</div><div className="rs">{live ? "Your lifts, then and now" : "Lifts then and now, Rhys's targets, milestones"}</div></div><span aria-hidden>›</span></Link></section>
+          <section className="section"><List><ListRow href={progressHref} title="Since you started" sub={live ? "Your lifts, then and now" : "Lifts then and now, Rhys's targets, milestones"} /></List></section>
         </>
       )}
       <div style={{ height: 32 }} />
@@ -97,12 +101,13 @@ const OVERALL_COPY = {
   early: "It's early in the phase. Give it a couple of weeks and this fills in.",
 } as const;
 
-function AimRow({ r }: { r: AimResult }) {
+/** While the whole phase is too early to judge, the aims just say what they are: no dots, no "too early" on each. */
+function AimRow({ r, early }: { r: AimResult; early: boolean }) {
   return (
-    <li className="rm-aim">
-      <span className={`rm-dot s-${r.status}`} aria-hidden />
+    <li className={`rm-aim${early ? " rm-aim-early" : ""}`}>
+      {!early && <span className={`rm-dot s-${r.status}`} aria-hidden />}
       <div>
-        <div className="rm-aim-top"><span className="rt">{r.label}</span><span className={`rm-st s-${r.status}`}>{STATUS_LABEL[r.status]}</span></div>
+        <div className="rm-aim-top"><span className="rt">{r.label}</span>{!early && <span className={`rm-st s-${r.status}`}>{STATUS_LABEL[r.status]}</span>}</div>
         <div className="rs num">{r.headline}</div>
         <div className="rm-detail">{r.detail}</div>
       </div>

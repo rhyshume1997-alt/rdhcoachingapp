@@ -15,6 +15,7 @@ import { estimateOneRepMax, fmtKg } from "@/domain/training/records";
 import { LIBRARY_LIST } from "@/prototype/library";
 import { LIFT_HISTORY } from "@/prototype/from-rhys";
 import { useContent } from "@/prototype/content-store";
+import { BackLink } from "@/components/ui/BackLink";
 
 const GROUPS = [
   { id: "legs", label: "Legs" }, { id: "hinge", label: "Hinge" }, { id: "push", label: "Push" }, { id: "pull", label: "Pull" },
@@ -35,6 +36,7 @@ export function ExercisesPage() {
   return (
     <ClientShell active="train">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/content?tab=demos", label: "Rhys adds demos →" }]} />
+      <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import "./coach.css";
 import "./setup.css";
 import "./updates.css";
@@ -26,10 +26,12 @@ export interface CoachLibraryViewProps {
   /** put it live, or take it down */
   onToggle: (item: ContentItem) => Promise<string | null>;
   flash: (text: string) => void;
+  /** live: draws the page header, with the Add button for its top-right slot */
+  head?: (add: ReactNode) => ReactNode;
 }
 
 /** Rhys's library: guides, videos and links, each aimed at tiers. Shared by demo and live. */
-export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash }: CoachLibraryViewProps) {
+export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash, head }: CoachLibraryViewProps) {
   const { emit } = useFeedback();
   const [draft, setDraft] = useState<ContentItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,12 +49,15 @@ export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash 
     flash(publish ? "Live in the library." : "Saved as a draft.");
   };
 
+  const addBtn = <button className={head ? "btn btn-accent" : "btn btn-accent t-xs"} onClick={() => setDraft(blank())}>Add something</button>;
   return (
+    <>
+    {head?.(addBtn)}
     <div className="au-cols">
       <div>
         <div className="cu-sec-head" style={{ marginTop: 22 }}>
           <h2 className="label">{items.length} {items.length === 1 ? "item" : "items"}</h2>
-          <button className="btn btn-accent t-xs" onClick={() => setDraft(blank())}>Add something</button>
+          {!head && addBtn}
         </div>
         {draft && (
           <div className="cu-compose" role="group" aria-label="Edit item">
@@ -91,16 +96,15 @@ export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash 
         <ul className="au-list" style={{ marginTop: 14 }}>
           {items.length === 0 && !draft && <p className="t-s muted">Nothing yet. Add a short read or a link to get clients started.</p>}
           {items.map((i) => (
-            <li key={i.id} className={`au-row${i.published ? "" : " off"}`}>
-              <div className="cg-goal" style={{ border: 0, padding: 0 }}>
-                <div className="h">
-                  <b>{i.title}</b>
-                  <span className="au-tag">{i.published ? "Live" : "Draft"}</span>
+            <li key={i.id} className="au-row">
+              <div className="lib-row">
+                <div>
+                  <div><b>{i.title}</b><span className={i.published ? "chip calm" : "chip"} style={{ marginLeft: 8 }}>{i.published ? "Live" : "Draft"}</span></div>
+                  <div className="t-s muted">{i.category} · {KINDS.find((k) => k.id === i.kind)?.label} · {i.tierIds.length ? i.tierIds.map(tierName).join(", ") : "Every tier"}</div>
                 </div>
-                <div className="t-s muted">{i.category} · {KINDS.find((k) => k.id === i.kind)?.label} · {i.tierIds.length ? i.tierIds.map(tierName).join(", ") : "Every tier"}</div>
-                <div className="cg-acts">
-                  <button className="btn btn-line t-xs" onClick={() => setDraft(i)}>Edit</button>
-                  <button className="btn btn-line t-xs" onClick={async () => { const err = await onToggle(i); flash(err ?? (i.published ? "Taken out of the library." : "Live in the library.")); }}>{i.published ? "Take down" : "Put live"}</button>
+                <div className="lib-acts">
+                  <button className="btn btn-line btn-sm" aria-label={`Edit ${i.title}`} onClick={() => setDraft(i)}>Edit</button>
+                  <button className="btn btn-line btn-sm" onClick={async () => { const err = await onToggle(i); flash(err ?? (i.published ? "Taken out of the library." : "Live in the library.")); }}>{i.published ? "Take down" : "Put live"}</button>
                 </div>
               </div>
             </li>
@@ -119,6 +123,7 @@ export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash 
         </section>
       </aside>
     </div>
+    </>
   );
 }
 

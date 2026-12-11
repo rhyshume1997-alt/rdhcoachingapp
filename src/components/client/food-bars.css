@@ -1,0 +1,36 @@
+/* Food "left" bars. Blue is what's still to eat; nothing red, nothing for eating less. */
+.fb{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.fb-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+.fb-k{font-size:13px;font-weight:700;color:var(--muted-2)}
+.fb-v{font-size:15px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.fb-track{position:relative;height:10px;border-radius:var(--r-xs);background:var(--raise-2);box-shadow:inset 0 0 0 1px var(--line-2);overflow:hidden}
+.fb-track i{position:absolute;inset:0;background:var(--accent);transform-origin:0 50%;transition:transform var(--ui-drain,340ms) var(--ui-ease-out,cubic-bezier(.23,1,.32,1))}
+.fb-row[data-nutrient=kcal] .fb-track{height:14px}
+.fb-row[data-nutrient=kcal] .fb-v{font-size:17px}
+.fb-on .fb-v{color:var(--accent-ink)}
+/* over: the bar stays empty, edged in apricot; the words stay plain */
+.fb-over .fb-track{box-shadow:inset 0 0 0 1.5px var(--warm)}
+.fb-over .fb-v{color:var(--muted)}
+.fb-over .fb-v::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warm);margin-right:7px;vertical-align:1px}
+.fb-compact{gap:10px}
+.fb-compact .fb-track{height:8px}
+.fb-compact .fb-row[data-nutrient=kcal] .fb-track{height:10px}
+.fb-compact .fb-v,.fb-compact .fb-row[data-nutrient=kcal] .fb-v{font-size:14px}
+.fb-compact .fb-top{margin-bottom:4px}
+
+/* the day type and the log */
+.fl-day{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.fl-add{margin-top:16px}
+.fl-list{list-style:none;margin:0;padding:0}
+.fl-list li{display:grid;grid-template-columns:44px 1fr auto auto;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}
+.fl-list .t{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.fl-list .m{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fl-list .k{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.fl-undo{min-height:44px;padding:0 6px;margin-right:-6px;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fl-copy summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.fl-copy[open] summary{margin-bottom:8px}
+.fl-sheet .seg{margin:12px 0 14px}
+.fl-sheet .lv-grid3{margin-bottom:10px}
+.fl-sum{font-size:14px;color:var(--muted);margin:0 0 14px;font-variant-numeric:tabular-nums}
+.fl-sum b{color:var(--ink)}
+.fl-dash{display:block;text-decoration:none;color:inherit}

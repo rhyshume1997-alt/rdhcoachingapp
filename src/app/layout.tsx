@@ -3,6 +3,7 @@ import "./globals.css";
 import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
 import { ToastProvider } from "@/components/feedback/Toast";
 import { THEME_COLORS, themeBootScript } from "@/lib/theme";
+import { motionCssVars, uiCssVars } from "@/lib/motion/tokens";
 
 export const metadata: Metadata = {
   title: { default: "RDH Coaching", template: "%s · RDH Coaching" },
@@ -29,7 +30,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* sets data-theme before first paint (no flash of the wrong theme) */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
-      <body>
+      {/* the motion tokens as CSS variables, so every stylesheet presses and fades alike */}
+      <body style={{ ...uiCssVars, ...motionCssVars }}>
         <FeedbackProvider><ToastProvider>{children}</ToastProvider></FeedbackProvider>
       </body>
     </html>

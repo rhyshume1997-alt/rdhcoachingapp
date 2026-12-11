@@ -1,5 +1,7 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import pg from "pg";
 import { makePng } from "./helpers";
 
 /**
@@ -27,6 +29,9 @@ let invite = "";
 let rhys: Page;
 let phone: Page;
 
+/** a made-up Loom video: the right shape, never fetched (requests to loom.com are blocked below) */
+const LOOM_ID = "0123456789abcdef0123456789abcdef";
+
 const mobile = async (browser: Browser) => (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
 
 test("Rhys sets up the account with an authenticator", async ({ browser }) => {
@@ -46,7 +51,8 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   await rhys.getByLabel("6-digit code").fill(totp(secret));
   await rhys.getByRole("button", { name: "Finish" }).click();
   await expect(rhys).toHaveURL(/\/rhys$/);
-  await expect(rhys.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await expect(rhys.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(rhys.getByText("Nobody needs you right now.")).toBeVisible();
   // demo screens are shut in live mode
   await rhys.goto("/coach");
   await expect(rhys).toHaveURL(/\/rhys$/);
@@ -54,12 +60,16 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
 
 test("Rhys adds a client, writes a programme and targets, and makes an invite", async () => {
   test.skip(!rhys);
+  await rhys.getByRole("link", { name: "Clients", exact: true }).click();
+  await expect(rhys.getByRole("heading", { name: "Clients" })).toBeVisible();
+  await rhys.getByRole("link", { name: "Add client" }).click();
   await rhys.getByLabel("First name").fill("Sam");
   await rhys.getByLabel("Email").fill("sam@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
-  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible();
+  // the redirect renders Sam's page, which can be slow on a loaded machine
+  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible({ timeout: 20_000 });
 
-  await rhys.getByRole("link", { name: "Write programme" }).click();
+  await rhys.getByRole("link", { name: "Programme", exact: true }).click();
   await rhys.getByRole("button", { name: "+ Add workout" }).click();
   await rhys.getByLabel("Workout name").fill("Upper A");
   for (let i = 0; i < 2; i++) {
@@ -78,6 +88,24 @@ test("Rhys adds a client, writes a programme and targets, and makes an invite", 
   await rhys.getByRole("button", { name: "Make invite link" }).click();
   invite = (await rhys.locator(".lv-copy").innerText()).trim();
   expect(invite).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
+});
+
+test("Rhys imports exercises from a spreadsheet; a clip that isn't a video is turned away", async () => {
+  test.skip(!rhys);
+  const back = rhys.url(); // the next test carries on from Sam's page
+  await rhys.goto("/rhys/exercises");
+  const csv = "Name,Pattern,Weight counted as,Cues,Demo link\ne.g. Example,legs,total,,\nSpreadsheet squat,legs,total,Sit down | Stand up,\nBad row,chest,total,,\n";
+  await rhys.locator('input[type="file"][accept*="csv"]').setInputFiles({ name: "exercises.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const panel = rhys.getByLabel("Spreadsheet preview");
+  await expect(panel).toContainText("1 to add");
+  await expect(panel).toContainText(/Pattern "chest"/);
+  await panel.getByRole("button", { name: "Save 1 exercise" }).click();
+  await expect(rhys.getByText("Done. 1 added, 0 updated.")).toBeVisible();
+
+  await rhys.getByRole("button", { name: "Edit Spreadsheet squat" }).click();
+  await rhys.locator('input[type="file"][accept="video/*"]').setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.from("this is not really a video at all") });
+  await expect(rhys.getByText(/isn't a video we can take/)).toBeVisible();
+  await rhys.goto(back);
 });
 
 test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
@@ -117,7 +145,7 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.locator(".set.done")).toHaveCount(3);
   await expect.poll(async () => {
     await rhys.reload();
-    return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
+    return rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]").count();
   }, { timeout: 20_000 }).toBe(3);
 
   // no signal in the gym: sets keep saving on the phone and go up when it's back
@@ -137,13 +165,72 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.locator(".set.done")).toHaveCount(5);
   await expect(phone.getByText(/No signal\. \d+ changes? saved on this phone/)).toBeVisible({ timeout: 10_000 });
   await rhys.reload();
-  await expect(rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr")).toHaveCount(3);
+  await expect(rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]")).toHaveCount(3);
   await phone.context().setOffline(false);
   await expect.poll(async () => {
     await rhys.reload();
-    return rhys.locator(".lv-card").filter({ hasText: "Upper A" }).locator("tr").count();
+    return rhys.locator(".lv-session").filter({ hasText: "Upper A" }).locator("[data-set]").count();
   }, { timeout: 30_000 }).toBe(5);
   await expect(phone.getByText(/No signal/)).toBeHidden();
+
+  // finishing early asks once, then the finish screen says what today showed, from the sets logged
+  await phone.locator(".wk-finish").click();
+  // the confirming tap is a double tap: the second one is ignored, and nothing errors
+  await phone.locator(".wk-finish").click({ clickCount: 2 });
+  await expect(phone.getByText("That didn't go")).toHaveCount(0);
+  await expect(phone).toHaveURL(/\/app\/workout\/done\?s=/);
+  await expect(phone.getByRole("heading", { name: "Done." })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "What today showed" }).locator("li").first()).toBeVisible();
+  await expect(phone.getByRole("region", { name: "What today showed" })).not.toContainText(/volume|bodyweight/i);
+  // a planned session earns its fixed points, and the first one unlocks a badge to turn over
+  await expect(phone.getByRole("region", { name: "Points" })).toContainText("+10");
+  await expect(phone.getByRole("region", { name: "Points" })).toContainText("A planned session done: +10.");
+  await expect(phone.getByRole("button", { name: "New badge. Tap to turn it over" }).first()).toBeVisible();
+  // the next target comes from Rhys's rep range and the weight Sam just lifted, never made up
+  await expect(phone.getByRole("region", { name: "Next time" })).toContainText(/Next session: \d+(\.\d+)?kg × \d+ on Incline Barbell Press/);
+  await phone.getByRole("link", { name: "Back to today" }).click();
+  await expect(phone).toHaveURL(/\/app$/);
+  // once the finish has synced, Today says so
+  await expect.poll(async () => { await phone.reload(); return phone.getByRole("heading", { name: "Done today" }).count(); }, { timeout: 30_000 }).toBe(1);
+  // the week fills toward what Rhys planned, never past it
+  await expect(phone.getByRole("region", { name: "This week" })).toContainText(/1 of \d planned sessions?/);
+  await expect(phone.getByRole("region", { name: "Progress" })).toContainText(/Level \d/);
+  // today is marked on the week strip, and Train says which workout comes next
+  await expect(phone.locator('.day[aria-current="date"]')).toHaveCount(1);
+  await phone.getByRole("link", { name: "Train", exact: true }).click();
+  await expect(phone.getByRole("link", { name: /^Next/ })).toHaveCount(1);
+  await expect(phone.getByRole("link", { name: "Today" }).first()).toBeVisible();
+});
+
+let samPage = "";
+
+test("Rhys changes Sam's check-in just for Sam: one question gone, one reworded, one added", async () => {
+  test.skip(!phone);
+  samPage = rhys.url();
+  const sec = rhys.getByRole("region", { name: "Their check-in" });
+  await sec.getByRole("button", { name: 'Hide "Sleep"' }).click();
+  await sec.getByRole("button", { name: 'Edit wording of "Energy"' }).click();
+  await sec.getByLabel("Question", { exact: true }).fill("Energy at work");
+  await sec.getByRole("button", { name: 'Edit wording of "Energy at work"' }).click();
+  await expect(sec.getByLabel("Question", { exact: true })).toHaveCount(0);
+  await sec.getByRole("button", { name: "+ Written" }).click();
+  await sec.getByLabel("Question", { exact: true }).fill("How's the new job going?");
+  const preview = sec.getByLabel("What Sam sees");
+  await expect(preview).toContainText("Energy at work");
+  await expect(preview).toContainText("How's the new job going?");
+  await expect(preview).not.toContainText("Sleep");
+  await sec.getByRole("button", { name: "Save Sam's check-in" }).click();
+  await expect(rhys.getByText("Sam's check-in saved")).toBeVisible();
+  await expect(sec.getByText("Changed for Sam")).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-their-checkin.png", fullPage: true });
+
+  // Sam's check-in is one normal form with Rhys's changes in it
+  await phone.goto("/app/check-in");
+  await expect(phone.getByRole("radiogroup").first()).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Energy at work" })).toBeVisible();
+  await expect(phone.getByText("How's the new job going?")).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Sleep" })).toHaveCount(0);
+  await expect(phone.getByText(/tailored|just for you|changed/i)).toHaveCount(0);
 });
 
 test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => {
@@ -161,23 +248,192 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
     if (!(await inp.inputValue())) await inp.fill((await inp.getAttribute("inputmode")) === "decimal" || (await inp.getAttribute("inputmode")) === "numeric" ? "80" : "Good week");
   }
   const front = phone.getByLabel("Add front photo");
-  if (await front.count()) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
+  const hasPhoto = (await front.count()) > 0;
+  if (hasPhoto) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
   await phone.getByRole("button", { name: /Send to Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  // a small burst from one cannon and the thumbs-up; it never takes taps, and a tap clears it
+  const cele = phone.locator('[data-celebration="checkIn"]');
+  await expect(cele).toHaveAttribute("data-size", "small");
+  await expect(cele.locator("canvas[data-cannons=one]")).toHaveCount(1);
+  await expect(cele.locator('.cele-mascot[data-clip="thumbsUp"] img')).toHaveJSProperty("complete", true);
+  expect(await cele.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  await phone.mouse.click(5, 5);
+  await expect(cele).toHaveCount(0);
+  await expect(phone.getByText(/Your first check-in with Rhys\. Next one's due/)).toBeVisible();
+  await expect(phone.getByText("points for sending it")).toBeVisible();
 
   await rhys.goto("/rhys/check-ins");
   await expect.poll(async () => { await rhys.reload(); return rhys.locator(".lv-card").count(); }, { timeout: 20_000 }).toBe(1);
-  if (await front.count()) {
-    const img = rhys.locator(".lv-photos img").first();
-    await expect(img).toBeVisible();
-    expect(await img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(100);
+  if (hasPhoto) {
+    // the photo uploads from the phone's outbox on its own, so it can land just after the answers
+    await expect.poll(async () => {
+      await rhys.reload();
+      const img = rhys.locator(".lv-photos img").first();
+      if (!(await img.count())) return 0;
+      return img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; });
+    }, { timeout: 20_000 }).toBeGreaterThan(100);
   }
+  // their last 4 weeks sit beside the reply, worked out from what they logged
+  await expect(rhys.getByRole("region", { name: "Sam's last 4 weeks" })).toContainText("Lifts gone up");
   await rhys.getByLabel("Reply").fill("Strong week, Sam. Keep it going.");
+  // a Loom link is checked as Rhys types
+  const loomBox = rhys.getByLabel("Loom video");
+  await loomBox.fill(`https://loom.com.evil.com/share/${LOOM_ID}`);
+  await expect(rhys.getByText("That's not a Loom share link.")).toBeVisible();
+  await expect(rhys.getByRole("button", { name: "Send reply" })).toBeDisabled();
+  await loomBox.fill(`https://www.loom.com/share/Week-1-check-in-${LOOM_ID}`);
+  await expect(rhys.getByText(/gets a tap-to-play video/)).toBeVisible();
+  await rhys.getByLabel("Add their numbers").check();
+  if (hasPhoto) {
+    await rhys.getByLabel("Add photos").check();
+    await expect(rhys.getByLabel("Photo", { exact: true })).toHaveValue("front");
+  }
   await rhys.getByRole("button", { name: "Send reply" }).click();
-  await expect(rhys.getByText("Sent.")).toBeVisible();
+  await expect(rhys.getByRole("status").filter({ hasText: "Reply sent" })).toBeVisible();
+  // it moves to Replied, folded to one line
+  await expect(rhys.getByRole("region", { name: "Replied" }).locator("details")).toHaveCount(1);
 
   await phone.goto("/app");
-  await expect(phone.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
+  const note = phone.getByRole("region", { name: "Rhys's reply" });
+  await expect(note.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
+  // what Rhys attached: Sam's own numbers and photo, and nobody else's
+  await expect(note.getByRole("region", { name: "Your numbers" })).toContainText("Check-ins on time: 1 of 1");
+  if (hasPhoto) {
+    const img = note.getByRole("img", { name: /front photo/ });
+    await expect(img).toBeVisible();
+    await expect.poll(() => img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; })).toBeGreaterThan(100);
+  }
+  await phone.goto("/app/check-in");
+  await expect(phone.getByText("Check-ins on time: 1 of 1")).toBeVisible();
+  // the reply is marked as having a video in Rhys's history
+  await rhys.goto("/rhys/check-ins");
+  await expect(rhys.getByRole("region", { name: "Replied" }).locator("summary").getByText("Video", { exact: true })).toBeVisible();
+});
+
+test("Sam sees Rhys's video, and nothing loads from Loom until Sam taps it", async () => {
+  test.skip(!phone);
+  const loomRequests: string[] = [];
+  const seen = (r: { url(): string }) => { if (/(^|\.)loom\.com$/.test(new URL(r.url()).hostname)) loomRequests.push(r.url()); };
+  phone.on("request", seen);
+  // never depend on loom.com: anything for it is stopped here, after it's been counted
+  await phone.route(/^https:\/\/([^/]+\.)?loom\.com\//, (route) => route.abort());
+  try {
+    await phone.goto("/app");
+    const note = phone.getByRole("region", { name: "Rhys's reply" });
+    const video = note.getByRole("region", { name: "Rhys's video" });
+    await expect(video.getByText("Rhys sent you a video")).toBeVisible();
+    await expect(video.locator("iframe")).toHaveCount(0);
+    await expect(video.getByRole("link", { name: "Open in Loom" })).toHaveAttribute("href", `https://www.loom.com/share/${LOOM_ID}`);
+    await phone.waitForLoadState("networkidle");
+    expect(loomRequests).toEqual([]);
+    await video.getByRole("button", { name: "Play Rhys's video" }).click();
+    const frame = video.locator("iframe");
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute("src", new RegExp(`^https://www\\.loom\\.com/embed/${LOOM_ID}\\?`));
+    await expect.poll(() => loomRequests.length).toBeGreaterThan(0);
+    // and on the check-in page too
+    await phone.goto("/app/check-in");
+    await expect(phone.getByText("Rhys sent you a video")).toBeVisible();
+    await expect(phone.locator("iframe")).toHaveCount(0);
+  } finally {
+    phone.off("request", seen);
+    await phone.unroute(/^https:\/\/([^/]+\.)?loom\.com\//);
+  }
+});
+
+test("Rhys reads Sam's check-in against the questions Sam was asked", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/check-ins");
+  // Rhys has replied, so since coach-ui it's folded under Replied: open it
+  const card = rhys.getByRole("region", { name: "Replied" }).locator(".ck").first();
+  await card.locator("summary").click();
+  await expect(card).toContainText("How's the new job going?");
+  await expect(card).toContainText("Energy at work");
+  await expect(card.locator("dt", { hasText: /^Sleep$/ })).toHaveCount(0);
+  await expect(card.locator("dt", { hasText: "How's the new job going?" }).locator("xpath=following-sibling::dd[1]")).toHaveText("Good week");
+});
+
+test("Rhys publishes a short Q&A and asks Sam; Sam answers it; Rhys reads it", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("link", { name: "Initial Q&A" }).click();
+  await expect(rhys.getByRole("heading", { name: "Initial Q&A" })).toBeVisible();
+  await rhys.getByRole("button", { name: "+ Add a section" }).click();
+  await rhys.getByLabel("Section title").fill("About you");
+  await rhys.getByRole("button", { name: "+ Written" }).click();
+  await rhys.getByLabel("Question", { exact: true }).fill("What do you want from coaching?");
+  await rhys.getByLabel("They have to answer this").check();
+  await rhys.getByRole("button", { name: "Publish" }).click();
+  await expect(rhys.getByText(/Live · v\d+/)).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-intake-editor.png" });
+
+  await rhys.goto(samPage);
+  const qa = rhys.getByRole("region", { name: "Initial Q&A" });
+  await expect(qa).toContainText("Sam hasn't been asked.");
+  await qa.getByRole("button", { name: "Ask Sam" }).click();
+  await expect(rhys.getByText("Asked Sam")).toBeVisible();
+
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /Answer Rhys's questions/ }).click();
+  await expect(phone.getByRole("heading", { name: "About you" })).toBeVisible();
+  await phone.getByLabel(/What do you want from coaching/).fill("Get stronger and stick at it");
+  await expect(phone.getByText("Saved. Come back to it any time.")).toBeVisible();
+  // leaving part-way keeps it
+  await phone.goto("/app/questions");
+  await expect(phone.getByLabel(/What do you want from coaching/)).toHaveValue("Get stronger and stick at it");
+  await phone.screenshot({ path: "test-results/live-intake-phone.png" });
+  await phone.getByRole("button", { name: /Send to Rhys/ }).click();
+  await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  await phone.goto("/app");
+  await expect(phone.getByRole("link", { name: /Answer Rhys's questions/ })).toHaveCount(0);
+
+  await rhys.reload();
+  const qa2 = rhys.getByRole("region", { name: "Initial Q&A" });
+  await expect(qa2).toContainText("What do you want from coaching?");
+  await expect(qa2).toContainText("Get stronger and stick at it");
+  await expect(qa2.getByRole("button", { name: "Ask again" })).toBeVisible();
+});
+
+test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", async () => {
+  test.skip(!samPage);
+  await rhys.goto(samPage);
+  const sec = rhys.getByRole("region", { name: "Their habits" });
+  await sec.getByRole("button", { name: 'Hide "Water"' }).click();
+  await sec.getByRole("button", { name: "+ Add a habit" }).click();
+  await sec.getByLabel("Habit 5", { exact: true }).fill("Knee rehab");
+  const preview = sec.getByLabel("Sam's habits");
+  await expect(preview).toContainText("Knee rehab");
+  await expect(preview).not.toContainText("Water");
+  await sec.getByRole("button", { name: "Save Sam's habits" }).click();
+  await expect(rhys.getByText("Sam's habits saved")).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-their-habits.png", fullPage: true });
+
+  await phone.goto("/app");
+  const habits = phone.getByRole("region", { name: "Daily habits" });
+  await expect(habits).toContainText("Knee rehab");
+  await expect(habits).toContainText("Weigh in");
+  await expect(habits).not.toContainText("Water");
+});
+
+test("Rhys copies a check-in to a second tier; it waits there as a draft", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("button", { name: "Copy this check-in to other tiers" }).click();
+  const dialog = rhys.getByRole("dialog", { name: "Copy check-in to other tiers" });
+  await dialog.getByRole("checkbox", { name: "The Standard" }).check();
+  await expect(dialog).toContainText("1 tier will change.");
+  await rhys.screenshot({ path: "test-results/live-copy-tiers.png" });
+  await dialog.getByRole("button", { name: "Copy to 1 tier" }).click();
+  await expect(dialog.getByRole("heading", { name: "Copied as drafts" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
+  // it's saved as a draft, not just on screen
+  await rhys.waitForTimeout(1500);
+  await rhys.reload();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
 });
 
 test("Rhys sends an announcement with a PDF and a win; Sam reads them", async () => {
@@ -196,7 +452,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
   await rhys.getByRole("button", { name: "Send", exact: true }).click();
   await expect(rhys.getByText(/Sent\. It's on their From Rhys page/)).toBeVisible();
 
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /Sam/ }).first().click();
   await rhys.getByLabel("Message").fill("Squat PR. Proper work, Sam.");
   await rhys.getByRole("button", { name: "Send win" }).click();
@@ -227,7 +483,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
 
 test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid", async () => {
   test.skip(!phone);
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /Sam/ }).first().click();
   await rhys.getByRole("link", { name: "Roadmap" }).click();
   await rhys.getByRole("button", { name: "Start a roadmap" }).click();
@@ -248,10 +504,10 @@ test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid"
   await expect(phone.getByText("Weight trend")).toHaveCount(0);
 });
 
-test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async () => {
+test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it, and Rhys sees the new time", async () => {
   test.skip(!phone);
   await rhys.goto("/rhys/bookings");
-  await expect(rhys.getByText(/Add a session type on the right/)).toBeVisible();
+  await expect(rhys.getByText(/Add a session type in Settings below/)).toBeVisible();
   await rhys.getByRole("button", { name: "+ Add a session type" }).click();
   await rhys.getByLabel("PT session: where").fill("The gym");
   await rhys.getByRole("button", { name: "Save session types" }).click();
@@ -261,13 +517,22 @@ test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async ()
     await rhys.getByLabel(`${d} hours`).press("Tab");
     await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   }
+  // typed hours never flick back while they save, and every day's save lands
+  await expect(rhys.getByText("Saving…")).toHaveCount(0, { timeout: 15_000 });
+  await rhys.reload();
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   await expect(rhys.getByRole("grid")).toBeVisible();
 
   await phone.goto("/app");
   await phone.getByRole("link", { name: /Book a session with Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Book with Rhys" })).toBeVisible();
-  const slot = phone.getByRole("button", { name: /, Free$/ }).first();
-  const when = (await slot.getAttribute("aria-label"))!.slice(0, 5);
+  // Rhys's week as a calendar. Next week is always far enough ahead, whatever the time of day.
+  await expect(phone.getByRole("grid", { name: /^Rhys's week/ })).toBeVisible();
+  await expect(phone.getByRole("gridcell", { name: /, Free$/ }).first()).toBeVisible();
+  await phone.getByRole("button", { name: "Week after" }).click();
+  await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
+  const slot = phone.getByRole("gridcell", { name: /, Free$/ }).first();
+  const when = (await slot.getAttribute("aria-label"))!.match(/(\d{2}:\d{2}) to/)![1]!;
   await slot.click();
   await phone.getByRole("button", { name: "Book it" }).click();
   await expect(phone.getByText(/^Booked: /)).toBeVisible();
@@ -275,14 +540,24 @@ test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async ()
   await phone.goto("/app");
   await expect(phone.getByText(new RegExp(`Next session: .*${when}`))).toBeVisible();
 
-  // Rhys sees who; it's this week or next
+  // Sam moves it: one step, to another free time that week
+  await phone.goto("/app/book");
+  await phone.getByRole("button", { name: /^Move PT session on / }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Pick a new time." })).toBeVisible();
+  await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("gridcell", { name: /, Moving$/ })).toHaveCount(1);
+  const target = phone.getByRole("gridcell", { name: /, Free$/ }).last();
+  const to = (await target.getAttribute("aria-label"))!.match(/^(\w+ \d+ \w+) (\d{2}:\d{2}) to/)!;
+  await target.click();
+  await phone.getByRole("button", { name: "Move it" }).click();
+  await expect(phone.getByText(/^Moved to /)).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Your bookings" })).toContainText(`${to[1]}, ${to[2]}`);
+
+  // Rhys sees who, at the new time, next week
   await expect.poll(async () => {
-    for (const w of [0, 1]) {
-      await rhys.goto(`/rhys/bookings?week=${w}`);
-      if (await rhys.getByRole("gridcell", { name: /^Sam, PT session/ }).count()) return true;
-    }
-    return false;
-  }, { timeout: 15_000 }).toBe(true);
+    await rhys.goto("/rhys/bookings?week=1");
+    return rhys.getByRole("gridcell", { name: new RegExp(`^Sam, PT session, ${to[1]} ${to[2]}`) }).count();
+  }, { timeout: 15_000 }).toBe(1);
 });
 
 test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it", async () => {
@@ -301,8 +576,38 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("status").filter({ hasText: "Logged. Rhys can see it." })).toBeVisible();
   await expect(phone.getByText("30 minutes left of the 60 Rhys planned.")).toBeVisible();
   await expect(phone.getByRole("region", { name: "Logged this week" })).toContainText("Run");
+  // removing asks first; Keep leaves it alone
+  await phone.getByRole("button", { name: /^Remove Run/ }).click();
+  await phone.getByRole("button", { name: "Keep" }).click();
+  await expect(phone.getByRole("region", { name: "Logged this week" })).toContainText("Run");
+  // every sub-page has a way back
+  await phone.getByRole("link", { name: "Train" }).first().click();
+  await expect(phone).toHaveURL(/\/app\/train$/);
+
+  // the badge cabinet: new ones turn over on a tap, locked ones say how to get them
+  await phone.goto("/app/badges");
+  await phone.getByRole("button", { name: "New badge. Tap to turn it over" }).first().click();
+  await expect(phone.getByRole("button", { name: /^(First session|First check-in), earned/ }).first()).toBeVisible();
+  await expect(phone.getByLabel(/^100 sessions, locked\. Get 100 planned sessions done\.$/)).toBeVisible();
+  await expect(phone.getByRole("list", { name: "How points work" })).toContainText("Extra ones don't add any.");
 
   await phone.goto("/app/progress");
+  await expect(phone.getByRole("region", { name: "Your level" })).toContainText(/Level \d/);
+  await expect(phone.getByText(/sessions? logged/)).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Personal records" })).toBeVisible();
+  // a PR can go out as a story image: just the lift, weight and reps
+  const share = phone.getByRole("button", { name: /^Share your .+ PR$/ }).first();
+  if (await share.count()) {
+    await share.click();
+    const sheet = phone.getByRole("dialog", { name: "Share your PR" });
+    await expect(sheet.getByRole("img", { name: / PR, / })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Share" })).toBeEnabled();
+    await sheet.getByRole("button", { name: "Not now" }).click();
+    await expect(sheet).toBeHidden();
+  }
+  // Sam started this month, so there's no last month to wrap yet
+  await phone.goto("/app/wrapped");
+  await expect(phone).toHaveURL(/\/app\/progress$/);
   await phone.getByRole("link", { name: /Your goals/ }).click();
   await expect(phone.getByRole("heading", { name: "Where you're heading" })).toBeVisible();
   await phone.getByRole("button", { name: "Add a goal" }).click();
@@ -316,6 +621,10 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("status").filter({ hasText: "Sent to Rhys" })).toBeVisible();
   await expect(phone.getByRole("region", { name: "Your goals" }).getByText("With Rhys", { exact: true })).toBeVisible();
 
+  // it's waiting on Rhys's Today
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Goals to agree" })).toContainText("Sam");
+
   await rhys.goto("/rhys/goals");
   await rhys.getByLabel(/^Note to Sam/).fill("Good one. Let's go.");
   await rhys.getByRole("button", { name: "Agree it" }).click();
@@ -326,6 +635,43 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   const yours = phone.getByRole("region", { name: "Your goals" });
   await expect(yours.getByText("Agreed with Rhys", { exact: true })).toBeVisible();
   await expect(yours).toContainText("Good one. Let's go.");
+
+  // Rhys sets a date to count down to; Sam sees the weeks left
+  await rhys.getByLabel("Kind").selectOption("event");
+  await rhys.getByLabel("What's the date for").fill("Holiday");
+  await rhys.getByLabel("When is it").fill(new Date(Date.now() + 70 * 86_400_000).toISOString().slice(0, 10));
+  await rhys.getByRole("button", { name: "Set goal" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Set. Sam sees it on their goals." })).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByText(/weeks to go/)).toBeVisible();
+});
+
+test("Sam adds an off-plan spin class: it shows as Off plan, nothing celebrates, and Rhys sees it", async () => {
+  test.skip(!phone);
+  await phone.goto("/app/train");
+  await phone.getByRole("button", { name: /^Add a session/ }).click();
+  const sheet = phone.getByRole("dialog", { name: "Add a session" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("radio", { name: "A class" }).click();
+  await sheet.getByLabel("What class?").fill("Spin");
+  await sheet.getByRole("radio", { name: "Effort 7 of 10" }).click();
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Added. Rhys can see it." })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  // nothing celebrates: no confetti, no reward card
+  await expect(phone.locator("canvas")).toHaveCount(0);
+  await expect(phone.getByRole("status").filter({ hasText: /record|streak|level|xp|nice one|well done/i })).toHaveCount(0);
+  const recent = phone.getByRole("region", { name: "Recent sessions" });
+  await expect(recent.getByText("A spin class")).toBeVisible();
+  await expect(recent.locator(".ui-row", { hasText: "A spin class" })).toContainText("Off plan");
+  // a class doesn't count toward Rhys's cardio number
+  await phone.goto("/app/cardio");
+  await expect(phone.getByText("30 minutes left of the 60 Rhys planned.")).toBeVisible();
+
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /Sam/ }).first().click();
+  await expect(rhys.getByRole("region", { name: "Off plan" })).toContainText("A spin class");
+  await expect(rhys.getByRole("region", { name: "Off plan" })).toContainText("effort 7/10");
 });
 
 test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", async () => {
@@ -350,7 +696,7 @@ test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", a
 
 test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like", async () => {
   test.skip(!phone);
-  await rhys.goto("/rhys");
+  await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /^Sam/ }).first().click();
   await rhys.getByRole("link", { name: "Meal plan" }).click();
   await expect(rhys.getByText(/No plan for Sam yet/)).toBeVisible();
@@ -371,11 +717,56 @@ test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like"
   await expect(phone.getByText("200g chicken, light meat, raw")).toHaveCount(0);
 });
 
+test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it back", async () => {
+  await phone.goto("/app/food");
+  const meter = (n: string) => phone.locator(`.fb-row[data-nutrient=${n}] .fb-track`);
+  const left = async (n: string) => Number(await meter(n).getAttribute("aria-valuenow"));
+  const kcal0 = await left("kcal"), protein0 = await left("protein");
+  expect(kcal0).toBeGreaterThan(1000);
+
+  await phone.getByRole("button", { name: "Add food" }).click();
+  const sheet = phone.getByRole("dialog", { name: "Add food" });
+  await sheet.getByLabel("Protein (g)").fill("30");
+  await sheet.getByLabel("Carbs (g)").fill("50");
+  await sheet.getByLabel("Fat (g)").fill("10");
+  await expect(sheet.getByText(/That's 410 kcal/)).toBeVisible();
+  // wait for the server action itself, so a slow server under load reads as slow, not as wrong
+  const action = () => phone.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"], { timeout: 30_000 });
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410), { timeout: 15_000 });
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
+  await expect(phone.locator(".fb-row[data-nutrient=kcal] .fb-v")).toHaveText(`${(kcal0 - 410).toLocaleString("en-GB")} kcal left`);
+
+  await phone.getByRole("button", { name: "Add food" }).click();
+  await sheet.getByRole("radio", { name: "Calories only" }).click();
+  await sheet.getByLabel("Calories").fill("250");
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660), { timeout: 15_000 });
+  // calories only leaves the macros alone
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
+  await expect(phone.getByRole("list", { name: "Logged today" }).getByRole("listitem")).toHaveCount(2);
+
+  // Rhys sees today so far on Sam's page
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  await expect(rhys.getByTestId("food-so-far")).toContainText("2 entries");
+
+  // undo, one at a time, refills the bars exactly
+  await phone.getByRole("button", { name: /^Undo 250 kcal/ }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
+  await phone.getByRole("button", { name: /^Undo 410 kcal/ }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0));
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0));
+  // and it's gone on the server too, once the undo has landed
+  await expect.poll(async () => { await phone.reload(); return left("kcal"); }).toBe(kcal0);
+});
+
 test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in the list", async ({ request }) => {
   test.skip(!phone);
   await rhys.goto("/rhys/automations");
-  await expect(rhys.getByRole("heading", { name: "Automations" })).toBeVisible();
-  await expect(rhys.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await expect(rhys.getByRole("heading", { name: "Reminders" })).toBeVisible();
+  await expect(rhys.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(rhys.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await rhys.getByRole("button", { name: "Edit Training day" }).click();
   await rhys.getByLabel("Training day: time").fill("07:40");
   await rhys.getByRole("button", { name: "Save", exact: true }).click();
@@ -390,14 +781,26 @@ test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in 
   await phone.goto("/app");
   await phone.getByRole("link", { name: /^Reminders/ }).click();
   await expect(phone.getByRole("heading", { name: "Nudges from Rhys" })).toBeVisible();
+  // the latest three show; the rest are a tap away
+  const more = phone.getByRole("button", { name: /^Show all \d+$/ });
+  if (await more.count()) await more.click();
   await expect(phone.getByText("Rhys has replied").first()).toBeVisible();
   await expect(phone.getByText("07:40, never on rest days")).toBeVisible();
+  // taps spread out, so one save is in flight while more come in: the last state always wins,
+  // and "Saving…" stays until it's on the server
   await phone.getByRole("button", { name: "Mon" }).click();
+  await phone.waitForTimeout(150);
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await phone.waitForTimeout(400);
   await phone.getByRole("button", { name: "Thu" }).click();
-  await expect(phone.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await phone.getByRole("button", { name: "Tue" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Saving…" })).toHaveCount(0, { timeout: 15_000 });
+  await expect(phone.getByRole("status").filter({ hasText: "Saved" }).last()).toBeVisible();
   await expect(phone.getByRole("switch", { name: "Check-in day" })).toBeDisabled();
   await phone.reload();
+  await expect(phone.getByRole("button", { name: "Mon" })).toHaveAttribute("aria-pressed", "true");
   await expect(phone.getByRole("button", { name: "Thu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(phone.getByRole("button", { name: "Tue" })).toHaveAttribute("aria-pressed", "false");
   // Rhys's preview shows the days Sam picked
   await rhys.goto("/rhys/automations");
   await expect(rhys.getByText(/Trains Mon, Thu/)).toBeVisible();
@@ -418,6 +821,7 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: auth });
   await phone.goto("/app/account");
+  await expect(phone.getByRole("radiogroup", { name: "Appearance" }).getByRole("radio", { name: "System" })).toBeVisible();
   await phone.getByRole("button", { name: "Set it up on this phone" }).click();
   await expect(phone.getByText("Done. Next time, sign in with Face ID or fingerprint.")).toBeVisible();
   await expect(phone.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);
@@ -435,8 +839,9 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await expect(other).toHaveURL(/\/app$/);
 
   // removed on Account: it doesn't sign anyone in any more
-  phone.once("dialog", (d) => void d.accept());
   await phone.getByRole("button", { name: /^Remove / }).click();
+  // the app asks first, in its own box
+  await phone.getByRole("alertdialog", { name: "Remove it?" }).getByRole("button", { name: "Remove it" }).click();
   await expect(phone.getByRole("status").filter({ hasText: "Removed." })).toBeVisible();
   const third = await mobile(browser);
   const cdp3 = await third.context().newCDPSession(third);
@@ -478,4 +883,329 @@ test("a sign-in code puts Sam on a second phone, once; other people's photos sta
   await expect(third.getByRole("heading", { name: "This link's no good." })).toBeVisible();
   await third.goto("/signin/link/nonsense");
   await expect(third.getByRole("heading", { name: "This link's no good." })).toBeVisible();
+});
+
+test("Rhys brings clients across from another app's spreadsheet; nobody's emailed", async () => {
+  test.skip(!rhys);
+  const back = rhys.url();
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: "Bring clients across" }).click();
+  const csv = [
+    "First name,Last name,Email,Phone,Package,Client since,Date of birth,Start kg,Current kg",
+    "Kit,Lane,kit.lane@example.test,07000 000002,Hybrid Coaching,2026-01-05,1990-04-01,90.5,85.2",
+    "Mo,Reyes,mo.reyes@example.test,,Online Coaching,24/08/2025,,13.6,13.2",
+    "Pat,Quinn,not-an-email,,,,,,",
+  ].join("\n");
+  await rhys.locator('input[type="file"][accept*="csv"]').setInputFiles({ name: "clients.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const panel = rhys.getByLabel("Clients to bring across");
+  await expect(panel).toContainText("2 to add");
+  await expect(panel).toContainText(/doesn't look like kg/);
+  await expect(panel).toContainText(/Pat Quinn/);
+  await expect(panel.getByLabel("Tier for Hybrid Coaching")).toBeVisible();
+  await panel.getByLabel("Bring Mo Reyes").uncheck();
+  await panel.getByRole("button", { name: "Add 1 client" }).click();
+  await expect(rhys.getByText(/Done\. 1 client added, with 2 weigh-ins/)).toBeVisible();
+  // called by their first name in the app (the full name is kept for Rhys)
+  await expect(rhys.getByRole("link", { name: /^Kit\b/ })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /^Mo\b/ })).toHaveCount(0);
+  await rhys.goto(back);
+});
+
+test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam says yes", async () => {
+  test.skip(!rhys || !phone);
+  // an older, lighter session, sent the way the phone sends one, so today's sets are a real PR
+  await rhys.goto("/rhys/clients");
+  const samPage = await rhys.getByRole("region", { name: "Your clients" }).getByRole("link", { name: /^Sam/ }).first().getAttribute("href");
+  await rhys.goto(`${samPage}/programme`);
+  const exerciseId = await rhys.getByLabel("Exercise").first().inputValue();
+  // Today shows "Done today" once Sam has trained, so the workout links are on Train
+  await phone.goto("/app/train");
+  const templateId = (await phone.locator('a[href^="/app/workout/"]').first().getAttribute("href"))!.split("/").pop()!;
+  const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const sid = randomUUID();
+  const sync = await phone.request.post("/api/sync", {
+    headers: { origin: new URL(phone.url()).origin },
+    data: {
+      op: { opId: randomUUID(), kind: "session.finish", sessionId: sid, payload: {} },
+      session: { id: sid, workoutId: templateId, prescriptionVersion: 1, title: "Upper A", status: "finished", startedAt: at, finishedAt: at, notes: "", rev: 1,
+        sets: [{ id: `${exerciseId}#0`, exerciseId, setIndex: 0, type: "straight", loadKg: 30, reps: 8, completedAt: at }] },
+    },
+  });
+  expect(sync.status()).toBe(200);
+
+  // Rhys: a count on Today, then the suggestion on Proof
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("link", { name: /Proof.*worth making/ })).toBeVisible();
+  await rhys.getByRole("link", { name: "Proof", exact: true }).click();
+  await expect(rhys.getByRole("heading", { name: "Proof", exact: true })).toBeVisible();
+  const bank = rhys.getByRole("region", { name: "Proof bank" });
+  await expect(bank.getByText(/Heaviest yet\. Was 30kg\./)).toBeVisible();
+  await rhys.getByLabel("Link", { exact: true }).fill("http://g.page/r/abc/review");
+  await rhys.getByRole("region", { name: "Google review link" }).getByRole("button", { name: "Save" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "https" })).toBeVisible();
+  await rhys.getByLabel("Link", { exact: true }).fill("https://g.page/r/abc/review");
+  await rhys.getByRole("region", { name: "Google review link" }).getByRole("button", { name: "Save" }).click();
+  await expect(rhys.getByText("Ask Sam for a Google review?")).toBeVisible();
+  const ask = rhys.locator(".pf-row").filter({ hasText: "Ask Sam for a few words?" });
+  await ask.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Asked" })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "Your asks" })).toContainText("Sam · A few words");
+
+  // Sam answers on the phone, with first-name consent
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /Rhys has asked you something/ }).click();
+  await expect(phone.getByRole("heading", { name: "What Rhys can use" })).toBeVisible();
+  await phone.getByLabel("What's changed since you started?").fill("I actually look forward to training now.");
+  await phone.getByRole("radio", { name: "5 stars" }).click();
+  await phone.getByRole("radio", { name: "Rhys can use this with my first name" }).click();
+  await phone.getByRole("button", { name: "Send to Rhys" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Sent to Rhys" })).toBeVisible();
+
+  await rhys.reload();
+  const ready = rhys.getByRole("region", { name: "Ready to use" });
+  await expect(ready).toContainText("I actually look forward to training now.");
+  await expect(ready).toContainText("with their first name");
+
+  // Rhys asks to use the PR; Sam says yes
+  await bank.getByRole("button", { name: "Ask to use this" }).first().click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Asked" })).toBeVisible();
+  await phone.goto("/app/proof");
+  await expect(phone.getByRole("heading", { name: "Can Rhys share this?" })).toBeVisible();
+  await expect(phone.locator(".pfc-win")).toContainText("Heaviest yet. Was 30kg.");
+  await phone.getByRole("radio", { name: "With your first name" }).click();
+  await phone.getByRole("button", { name: "Send answer" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Sent to Rhys" })).toBeVisible();
+
+  // the story graphic downloads as a 1080×1920 PNG
+  await rhys.reload();
+  const card = rhys.getByRole("article", { name: "Sam: win" });
+  await card.getByRole("button", { name: "Make story and caption" }).click();
+  await expect(card.getByRole("img", { name: /Story preview/ })).toBeVisible();
+  await expect(card.getByLabel("Caption, yours to edit")).toHaveValue(/Sam hit .* Heaviest yet\./);
+  const download = rhys.waitForEvent("download");
+  await card.getByRole("button", { name: "Download story" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("rdh-win-sam-light.png");
+  const png = await readFile(await file.path());
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+  await rhys.screenshot({ path: "test-results/live-proof.png", fullPage: true });
+
+  // Sam changes their mind about the words: they're off Rhys's list straight away
+  await phone.goto("/app/proof");
+  await phone.getByLabel("What Rhys can do with your words").selectOption({ label: "Just for Rhys" });
+  await expect(phone.getByRole("status").filter({ hasText: "Changed" })).toBeVisible();
+  await rhys.reload();
+  await expect(rhys.getByRole("region", { name: "Ready to use" })).not.toContainText("I actually look forward to training now.");
+  await expect(rhys.getByRole("region", { name: "Your asks" })).toContainText("Withdrawn");
+});
+
+test("Sam adds a PB to Team wins; Bo sees it with no name and no numbers; Rhys can hide it", async ({ browser }) => {
+  test.skip(!rhys || !phone);
+  // a second client, Bo
+  await rhys.goto("/rhys/clients");
+  // since coach-ui the form opens from the Add client link
+  await rhys.getByRole("link", { name: "Add client" }).click();
+  await rhys.getByLabel("First name").fill("Bo");
+  await rhys.getByLabel("Email").fill("bo@example.test");
+  await rhys.getByRole("button", { name: "Add client" }).click();
+  await expect(rhys.getByRole("heading", { name: "Bo" })).toBeVisible();
+  await rhys.getByRole("button", { name: "Make invite link" }).click();
+  const boInvite = (await rhys.locator(".lv-copy").innerText()).trim();
+  const bo = await mobile(browser);
+  await bo.goto(new URL(boInvite).pathname);
+  await bo.getByRole("button", { name: "Join" }).click();
+  await expect(bo).toHaveURL(/\/app\/welcome$/);
+
+  // Sam adds today's PR from Team wins, linked from Today
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /^Team wins/ }).click();
+  await expect(phone.getByRole("heading", { name: "Team wins" })).toBeVisible();
+  const win = phone.getByRole("article", { name: "Your win: Incline Barbell Press" }).first();
+  await win.getByRole("button", { name: "Add to Team wins" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Added to Team wins" })).toBeVisible();
+  await expect(win.getByText("In Team wins", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Recent team wins" })).toContainText("Yours");
+
+  // Bo sees it: no name, no numbers, not theirs
+  await bo.goto("/app/team");
+  const feed = bo.getByRole("region", { name: "Recent team wins" });
+  await expect(feed).toContainText("A client hit an incline barbell press PB today");
+  await expect(feed).not.toContainText("Sam");
+  await expect(feed).not.toContainText("kg");
+  await expect(feed).not.toContainText("Yours");
+
+  // Sam chooses to show the numbers
+  await win.getByLabel("Show the numbers in Team wins").check();
+  await expect(phone.getByRole("status").filter({ hasText: "Numbers showing" })).toBeVisible();
+  await bo.reload();
+  await expect(feed).toContainText("40kg × 8");
+  await expect(feed).not.toContainText("Sam");
+
+  // Lifting Lab is Sam's own tap, with the story and the lift
+  await win.getByRole("button", { name: "Share…" }).click();
+  await expect(win.getByRole("img", { name: /Story: New PR/ })).toBeVisible();
+  await expect(win.getByRole("button", { name: "Share to Lifting Lab" })).toBeVisible();
+  await expect(win).toContainText("New PB on incline barbell press: 40kg × 8.");
+
+  // Rhys sees who (they're his clients), and can hide it from everyone
+  await rhys.goto("/rhys/proof");
+  const team = rhys.getByRole("region", { name: "Team wins" });
+  await expect(team).toContainText("Sam · they added it");
+  await expect(rhys.getByRole("article", { name: "Sam: win" })).toBeVisible();
+  await team.getByRole("button", { name: "Hide" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Hidden" })).toBeVisible();
+  await bo.reload();
+  await expect(bo.getByText("Nothing in the last two weeks yet.")).toBeVisible();
+  await team.getByRole("button", { name: "Show" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Showing again" })).toBeVisible();
+  await bo.reload();
+  await expect(feed).toContainText("A client hit an incline barbell press PB today");
+});
+
+test("Rhys makes a programme template, publishes it to Sam, and Sam's Train screen shows it", async () => {
+  test.skip(!phone);
+  const back = rhys.url();
+  await rhys.goto("/rhys/templates");
+  await rhys.getByRole("link", { name: "New template" }).click();
+  await rhys.getByLabel("Name").fill("Hybrid – 4 day");
+  await rhys.getByRole("button", { name: "Make template" }).click();
+  await expect(rhys).toHaveURL(/\/rhys\/templates\/programme\//);
+  await rhys.getByRole("button", { name: "+ Add workout" }).click();
+  await rhys.getByLabel("Workout name").fill("Full body T");
+  await rhys.getByRole("button", { name: "+ Add exercise" }).click();
+  const sel = rhys.getByLabel("Exercise", { exact: true }).first();
+  const opts = await sel.locator("option").allInnerTexts();
+  await sel.selectOption({ label: opts.find((o) => /incline barbell press/i.test(o))! });
+  // the weekly sets panel counts it as it's written: 3 working sets for upper chest, so low
+  const sets = rhys.getByRole("complementary", { name: "Sets a week per muscle" });
+  await expect(sets.locator('tr[data-muscle="upper_chest"]')).toContainText(/Upper chest\s*3\s*Low/);
+  await expect(sets.locator('tr[data-muscle="triceps"]')).toContainText(/Triceps\s*1\.5\s*Low/);
+  await rhys.getByRole("button", { name: "Save as v1" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Saved as v1" })).toBeVisible();
+
+  await rhys.getByRole("link", { name: "Apply to clients" }).click();
+  const apply = rhys.getByRole("region", { name: "Apply to clients" });
+  await apply.getByLabel("Pick Sam").check();
+  // the preview says what happens to Sam before anything's saved
+  await expect(apply.getByRole("region", { name: "What happens" })).toContainText(/Replaces Programme, v\d+/);
+  await apply.getByRole("radio", { name: /Publish to each now/ }).check();
+  await apply.getByRole("button", { name: "Publish to 1 client" }).click();
+  // publishing to clients asks first, in the app
+  await rhys.getByRole("alertdialog", { name: "Publish to 1 client?" }).getByRole("button", { name: "Publish to 1 client" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Published to 1 client" })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "Who's on it" })).toContainText(/Sam\s*On v1/);
+
+  await phone.goto("/app/train");
+  await expect(phone.getByText("Full body T")).toBeVisible();
+  // Sam's programme remembers where it came from
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  await rhys.getByRole("link", { name: "Programme", exact: true }).click();
+  await expect(rhys.getByText("From Hybrid – 4 day, v1")).toBeVisible();
+  await rhys.goto(back);
+});
+
+test("Rhys archives a client; they're on Past clients with a hello ready, and Rhys can note it or hide them", async () => {
+  test.skip(!rhys);
+  await rhys.goto("/rhys/clients");
+  // brought across from the spreadsheet: Rhys sees the full name, Kit Lane
+  await rhys.getByRole("link", { name: /^Kit\b/ }).click();
+  await rhys.getByLabel("Status").selectOption("archived");
+  // a clear confirm first: Escape keeps them, the named button archives
+  const ask = rhys.getByRole("alertdialog", { name: "Archive Kit Lane?" });
+  await expect(ask).toBeVisible();
+  await rhys.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(rhys.getByLabel("Status")).not.toHaveValue("archived");
+  await rhys.getByLabel("Status").selectOption("archived");
+  await ask.getByRole("button", { name: "Archive Kit Lane" }).click();
+  await expect(rhys.getByText("Saved.")).toBeVisible();
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Past clients" })).toContainText("1 person you could say hello to");
+  await rhys.goto("/rhys/clients?past");
+  const list = rhys.getByRole("region", { name: "Past clients" });
+  await expect(list).toContainText(/^Kit/);
+  await expect(list).toContainText(/Archived .* · with you/);
+  const wa = list.getByRole("link", { name: "Message Kit on WhatsApp" });
+  const href = (await wa.getAttribute("href"))!;
+  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+  expect(decodeURIComponent(href.split("text=")[1]!)).toMatch(/^Hi Kit, it's Rhys\. [^\d]*$/);
+  await list.getByRole("button", { name: "Mark as contacted" }).click();
+  await list.getByLabel("Note about getting in touch with Kit").fill("Said maybe in January");
+  await list.getByRole("button", { name: "Save" }).click();
+  await expect(list).toContainText("Said maybe in January");
+  await list.getByRole("button", { name: "Not now" }).click();
+  await expect(list).not.toContainText(/^Kit/);
+});
+
+test("Today shows At risk and Patterns from real logs, and Rhys can say he's spoken to them", async () => {
+  // needs the database to set up weeks of history in one go
+  const url = process.env.LIVE_DATABASE_URL;
+  test.skip(!rhys || !url, "set LIVE_DATABASE_URL to run this");
+  const db = new pg.Client({ connectionString: url });
+  await db.connect();
+  try {
+    const sam = (await db.query("select id from client where preferred_name = 'Sam'")).rows[0].id as string;
+    // Sam's been with Rhys two months, hasn't opened the app for ten days, and walked less this month
+    await db.query("update client set started_on = current_date - 60, created_at = now() - interval '60 days', last_seen_at = now() - interval '10 days' where id = $1", [sam]);
+    await db.query("update client_invite set used_at = now() - interval '60 days' where client_id = $1 and used_at is not null", [sam]);
+    await db.query(`insert into body_metric (client_id, day, steps)
+      select $1, d::date, case when d >= current_date - 27 then 5000 else 9000 end
+        from generate_series(current_date - 50, current_date - 1, interval '1 day') d
+      on conflict (client_id, day) do update set steps = excluded.steps`, [sam]);
+  } finally {
+    await db.end();
+  }
+  await rhys.goto("/rhys");
+  const risk = rhys.getByRole("region", { name: "At risk" });
+  await expect(risk).toContainText("Sam");
+  await expect(risk).toContainText("Hasn't opened the app for 10 days.");
+  // Sam's patterns sit under the At risk row, not in a second list
+  await expect(risk).toContainText(/Steps are down \d+% on the 4 weeks before/);
+  await expect(rhys.getByRole("region", { name: "Patterns" })).toHaveCount(0);
+  const wa = risk.getByRole("link", { name: "Message Sam on WhatsApp" });
+  expect(await wa.getAttribute("href")).toBe(`https://wa.me/?text=${encodeURIComponent("Hi Sam, how's things?")}`);
+  await risk.getByRole("button", { name: "Spoke to Sam" }).click();
+  await expect(rhys.getByRole("status").filter({ hasText: "Sam's off At risk for 2 weeks." })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "At risk" })).toHaveCount(0);
+  // snoozed, so Sam's patterns show on their own; Got it hides one
+  const pats = rhys.getByRole("region", { name: "Patterns" });
+  await expect(pats).toContainText(/Steps are down/);
+  await pats.getByRole("button", { name: /^Got it: Steps are down/ }).click();
+  await expect(rhys.getByText(/Steps are down/)).toHaveCount(0);
+});
+
+test("Rhys opens Numbers: real counts from the app, a period switch, a tier price and an export", async () => {
+  test.skip(!rhys);
+  await rhys.goto("/rhys");
+  await rhys.getByRole("link", { name: "Numbers" }).click();
+  await expect(rhys).toHaveURL(/\/rhys\/insights$/);
+  await expect(rhys.getByRole("heading", { name: "Numbers", level: 1 })).toBeVisible();
+  // Sam joined and trains, so someone's active; Sam's check-in got a reply
+  const clients = rhys.getByRole("region", { name: "Clients" });
+  await expect(clients).toContainText(/Active now\s*[1-9]/);
+  await expect(rhys.getByRole("region", { name: "Check-ins" })).toContainText(/Your reply time\s*[\d.]+h\s*Median [\d.]+h, and 9 in 10 within [\d.]+h/);
+  await expect(rhys.getByRole("region", { name: "Proof and referrals" })).toContainText("Referrals aren't tracked in the app yet");
+  // charts carry their numbers as text too
+  await expect(rhys.getByRole("img", { name: /^New each month, .* Latest \d+ so far\./ })).toBeVisible();
+  // the period switch
+  await rhys.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "12 months" }).click();
+  await expect(rhys).toHaveURL(/p=12m/);
+  await expect(rhys.getByRole("link", { name: "12 months" })).toHaveAttribute("aria-current", "page");
+  // a tier price turns on the estimate, labelled as one
+  const money = rhys.getByRole("region", { name: "Money" });
+  await expect(money).toContainText("Estimate from your tier prices");
+  await money.getByRole("textbox").first().fill("120");
+  await money.getByRole("button", { name: "Save" }).first().click();
+  await expect(money.getByText("Saved.")).toBeVisible();
+  await rhys.reload();
+  await expect(rhys.getByRole("region", { name: "Money" })).toContainText(/A month, estimated\s*£[\d,]+/);
+  // the export is Rhys's: a spreadsheet of names and dates, no emails
+  const res = await rhys.request.get("/api/rhys/insights?table=clients");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toMatch(/text\/csv/);
+  const csv = await res.text();
+  expect(csv).toContain('"Sam"');
+  expect(csv).not.toMatch(/@/);
 });

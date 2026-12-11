@@ -1,0 +1,7 @@
+/* The app's own "are you sure?" (Confirm.tsx). Tokens only; works in both themes. */
+.cf-back{position:fixed;inset:0;z-index:90;background:var(--scrim);display:grid;place-items:center;padding:16px}
+.cf{position:relative;width:100%;max-width:420px;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);padding:22px 20px 18px;box-shadow:var(--shadow)}
+.cf-t{font-family:var(--display);font-size:28px;line-height:1;letter-spacing:.012em;text-transform:uppercase;margin:0 44px 10px 0}
+.cf-b{font-size:15px;line-height:1.5;color:var(--muted);margin:0 0 16px}
+.cf-b p{margin:0 0 8px}
+.cf-acts{display:flex;flex-wrap:wrap;gap:10px}

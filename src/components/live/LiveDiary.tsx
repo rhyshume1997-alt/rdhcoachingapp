@@ -1,40 +1,50 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { CoachBookingsView } from "@/components/coach/CoachBookingsView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import type { SessionType } from "@/domain/coaching/booking";
+import { addDays, weekdayOf, type SessionType } from "@/domain/coaching/booking";
 import { cancelBookingAction, saveHoursAction, saveTypesAction, toggleBlockAction } from "@/server/actions/coach";
+import { coachMoveBookingAction } from "@/server/actions/calendar";
 import type { Diary } from "@/server/live/booking";
+import type { TimeOff } from "@/server/live/calendar";
+import { DiaryBookingDrawer } from "./DiaryBookingDrawer";
+import { CalendarFeedBox, TimeOffBox } from "./RhysAvailability";
 
 const blank = (): SessionType => ({ id: `new_${Date.now().toString(36)}`, name: "PT session", minutes: 60, where: "", noticeHours: 12, cancelHours: 24, perWeek: 2, tierIds: [], on: true });
 
 /** Rhys's live diary. Greying out and hours save straight away; session types save with the button. */
-export function LiveDiary({ diary, week }: { diary: Diary; week: number }) {
+export function LiveDiary({ diary, week, timeOff, feedMadeAt }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [types, setTypes] = useState(diary.setup.types);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
+  const [open, setOpen] = useState<{ id: string; label: string } | null>(null);
   useEffect(() => { if (!dirty) setTypes(diary.setup.types); }, [diary.setup.types, dirty]);
   const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
+  const nameOf = (id?: string) => (id && diary.names[id]) || "Client";
 
   return (
     <div className="cs cu au bkc">
       <CoachBookingsView
         setup={{ ...diary.setup, types }} now={diary.now} hydrated week={week} editNames
         onWeek={(w) => router.push(`/rhys/bookings?week=${w}`)}
-        nameOf={(id) => (id && diary.names[id]) || "Client"}
+        nameOf={nameOf}
         onToggleBlock={(d, from, to) => run(() => toggleBlockAction(d, from, to))}
         onToggleDay={(d) => run(() => toggleBlockAction(d, null, null))}
         onPatchType={(id, p) => { setTypes((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t))); setDirty(true); setMsg({}); }}
-        onSaveHours={(weekday, hs) => run(async () => {
-          const r = await saveHoursAction(weekday, hs.map((h) => ({ from: h.from, to: h.to })));
-          if (!r.ok) setMsg({ error: r.error });
-        })}
-        onCancelBooking={(id, label) => { if (confirm(`Cancel ${label}? They'll see it's cancelled in the app.`)) run(() => cancelBookingAction(id)); }}
+        onSaveHours={(weekday, hs) => new Promise<void>((done) => run(async () => {
+          try {
+            const r = await saveHoursAction(weekday, hs.map((h) => ({ from: h.from, to: h.to })));
+            if (!r.ok) setMsg({ error: r.error });
+          } finally { done(); }
+        }))}
+        onCancelBooking={(id, label) => { emit("selection"); setOpen({ id, label }); }}
+        settingsExtra={<><TimeOffBox items={timeOff} today={diary.now.date} /><CalendarFeedBox madeAt={feedMadeAt} /></>}
         typesFooter={
           <div style={{ marginTop: 12 }}>
             <button className="cs-link" onClick={() => { setTypes((ts) => [...ts, blank()]); setDirty(true); }}>+ Add a session type</button>
@@ -50,6 +60,18 @@ export function LiveDiary({ diary, week }: { diary: Diary; week: number }) {
             </div>
           </div>
         }
+      />
+      <DiaryBookingDrawer
+        setup={diary.setup} now={diary.now} lastDay={addDays(addDays(diary.now.date, 1 - weekdayOf(diary.now.date)), 7 * week + 27)} bookingId={open?.id ?? null} label={open?.label ?? ""} nameOf={nameOf}
+        onClose={() => setOpen(null)}
+        onMove={async (id, date, startAt) => {
+          const r = await coachMoveBookingAction(id, date, startAt);
+          if (!r.ok) return r.error;
+          setOpen(null);
+          router.refresh();
+          return null;
+        }}
+        onCancel={async (id) => { await cancelBookingAction(id); setOpen(null); router.refresh(); }}
       />
     </div>
   );

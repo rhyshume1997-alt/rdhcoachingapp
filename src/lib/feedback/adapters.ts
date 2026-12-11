@@ -8,7 +8,11 @@ export const VIBRATION_PATTERNS: Record<FeedbackKind, number | number[]> = {
   setComplete: [14, 40, 22],
   habitComplete: [12, 36, 18],
   success: [18, 50, 18, 50, 36],
+  ringClosed: [14, 40, 14, 40, 48],
   achievement: [24, 60, 24, 60, 70],
+  record: [20, 50, 20, 50, 80],
+  levelUp: [16, 40, 16, 40, 16, 40, 90],
+  badge: [30, 70, 60],
   major: [30, 70, 30, 70, 30, 70, 110],
 };
 
@@ -50,7 +54,7 @@ export function createIOSSwitchTickAdapter(doc: Document | undefined = globalThi
   label.appendChild(probe);
   doc.body.appendChild(label);
 
-  const light = new Set<FeedbackKind>(["selection", "confirm", "setComplete", "habitComplete", "success", "achievement", "major"]);
+  const light = new Set<FeedbackKind>(["selection", "confirm", "setComplete", "habitComplete", "ringClosed", "success", "achievement", "record", "levelUp", "badge", "major"]);
   return {
     id: "ios-switch-tick",
     supports: (k) => light.has(k),
@@ -84,9 +88,13 @@ export function createNativeHapticsAdapter(h: CapacitorHapticsLike): FeedbackAda
           void h.impact({ style: "MEDIUM" });
           break;
         case "success":
+        case "ringClosed":
           void h.notification({ type: "SUCCESS" });
           break;
         case "achievement":
+        case "record":
+        case "levelUp":
+        case "badge":
         case "major":
           void h.impact({ style: "HEAVY" }).then(() => h.notification({ type: "SUCCESS" }));
           break;
@@ -111,7 +119,14 @@ export function createSoundAdapter(): FeedbackAdapter | null {
     setComplete: [660, 880],
     habitComplete: [587, 784],
     success: [523, 659, 784],
+    ringClosed: [587, 740, 880],
     achievement: [523, 659, 784, 1047],
+    // a PR: a quick climb that lands high
+    record: [659, 880, 1047, 1319],
+    // a level up: the major arpeggio, one step further
+    levelUp: [523, 659, 784, 1047, 1319],
+    // a badge turning over: two bright notes
+    badge: [880, 1175],
     major: [392, 523, 659, 784, 1047],
     warning: [330, 262],
   };

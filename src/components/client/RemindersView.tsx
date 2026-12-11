@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Empty, PageHeader } from "@/components/client/ui/Ui";
+import { useState, type ReactNode } from "react";
 import "./reminders.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { addDays, clientAutomations, META, type Automation, type ClientAutomationId } from "@/domain/coaching/automations";
 
 export const REMINDER_LABEL: Record<ClientAutomationId, string> = {
@@ -16,6 +15,11 @@ export const REMINDER_LABEL: Record<ClientAutomationId, string> = {
   rhys_replied: "Rhys replies to your check-in",
   from_rhys: "Rhys sends you something",
   plan_changed: "Your plan changes",
+  booking_cancelled: "Rhys cancels a session",
+  booking_moved: "Rhys moves a session",
+  goal_agreed: "Rhys agrees a goal",
+  rhys_reacted: "Rhys reacts to a PR",
+  rhys_asks: "Rhys asks you something",
 };
 const WHEN: Partial<Record<ClientAutomationId, (a: Automation) => string>> = {
   checkin_eve: (a) => `${a.time}, the evening before`,
@@ -47,9 +51,11 @@ export interface RemindersViewProps {
   listNote?: string;
   status?: ReactNode;
   top?: ReactNode;
+  back: { href: string; label: string };
 }
 
 export function RemindersView(p: RemindersViewProps) {
+  const [all, setAll] = useState(false);
   const when = (iso: string) => {
     const local = new Date(iso);
     const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(local);
@@ -61,39 +67,14 @@ export function RemindersView(p: RemindersViewProps) {
   return (
     <>
       {p.top}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 18 }}>
-        <div className="label accent">Reminders</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Nudges from Rhys</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Only when something&apos;s due. Never more than two a day, never at night.</p>
-      </section>
+      <PageHeader back={p.back} eyebrow="Reminders" title="Nudges from Rhys" lede="Only when something's due. Never more than two a day, never at night." />
 
       <section className="section" aria-label="On this phone">{p.phone}</section>
 
       <div className="sec-gap" />
-      <section className="section" aria-label="Sent to you">
-        <div className="sec-head"><span className="label">Sent to you</span><span className="t-xs dim">{p.listNote ?? "Last 3 days"}</span></div>
-        {!p.ready ? <div style={{ minHeight: 120 }} /> : p.items.length === 0 ? (
-          <p className="fr-empty">Nothing yet. They&apos;ll show here when something&apos;s due.</p>
-        ) : (
-          <ul className="rm-list">
-            {p.items.map((r) => (
-              <li key={r.key}>
-                <div className="rm-t">{r.title}</div>
-                <div className="rm-b">{r.body}</div>
-                <div className="t-xs dim">{when(r.sentAt)} · {r.via}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="sec-gap" />
       <section className="section" aria-label="What you get">
-        <div className="sec-head"><span className="label">What you get</span>{p.status}</div>
+        <div className="sec-head"><span className="label">What you get</span></div>
+        {p.status}
         <div className="rm-opts">
           {mine.map((a) => {
             const id = a.id as ClientAutomationId;
@@ -134,6 +115,28 @@ export function RemindersView(p: RemindersViewProps) {
             <label>To <input type="time" value={p.quiet.to} onChange={(e) => p.onQuiet({ ...p.quiet, to: e.target.value })} /></label>
           </div>
         </div>
+      </section>
+      <div className="sec-gap" />
+      <section className="section" aria-label="Sent to you">
+        <div className="sec-head"><span className="label">Sent to you</span><span className="t-xs dim">{p.listNote ?? "Last 3 days"}</span></div>
+        {!p.ready ? <div style={{ minHeight: 120 }} /> : p.items.length === 0 ? (
+          <Empty>Nothing yet. When something&apos;s due, it lands here and on your phone.</Empty>
+        ) : (
+          <>
+            <ul className="rm-list">
+              {(all ? p.items : p.items.slice(0, 3)).map((r) => (
+                <li key={r.key}>
+                  <div className="rm-t">{r.title}</div>
+                  <div className="rm-b">{r.body}</div>
+                  <div className="t-xs dim">{when(r.sentAt)} · {r.via}</div>
+                </li>
+              ))}
+            </ul>
+            {p.items.length > 3 && (
+              <button type="button" className="rm-more" aria-expanded={all} onClick={() => setAll((x) => !x)}>{all ? "Show fewer" : `Show all ${p.items.length}`}</button>
+            )}
+          </>
+        )}
       </section>
       <div className="sec-gap" />
     </>

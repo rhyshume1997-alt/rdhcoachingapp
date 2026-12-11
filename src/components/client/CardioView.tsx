@@ -1,14 +1,15 @@
 "use client";
 
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import "./extras.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { addDays, cardioProblems, cardioWeek, EFFORT_LABEL, KIND_LABEL, loggedText, weekOf, type CardioEntry, type CardioKind, type Effort } from "@/domain/engagement/cardio";
+import { addDays, CARDIO_KINDS, cardioProblems, cardioWeek, EFFORT_LABEL, isCardio, KIND_LABEL, loggedText, weekOf, type CardioEntry, type CardioKind, type Effort } from "@/domain/engagement/cardio";
+import { describeOffPlan } from "@/domain/engagement/off-plan";
 
 export type NewCardio = Omit<CardioEntry, "id" | "clientId">;
 
@@ -40,7 +41,9 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState({ isOk: (r) => !r });
+  const busy = sub.busy;
+  const [removing, setRemoving] = useState<string | null>(null);
   if (!hydrated) return <ClientShell active="train" live={live}><div style={{ minHeight: 600 }} /></ClientShell>;
 
   const fmtDay = (iso: string) => (iso === today ? "Today" : iso === addDays(today, -1) ? "Yesterday" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }));
@@ -54,13 +57,12 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
     if (busy) return;
     const distanceKm = km.trim() ? Number(km) : undefined;
     const probs = cardioProblems({ minutes, distanceKm, date }, today);
-    if (probs.length) { emit("warning"); setErrors(probs); return; }
+    if (probs.length) { emit("warning"); sub.show(false); setErrors(probs); return; }
     const entry: NewCardio = { date, kind, minutes, distanceKm, effort, note: note.trim() || undefined };
     const after = cardioWeek([...all, { ...entry, id: "new", clientId: me }], me, today, target);
     emit("confirm");
-    setBusy(true);
-    const err = await onLog(entry);
-    setBusy(false);
+    const err = await sub.run(() => onLog(entry).catch(() => "Check your signal and try again."));
+    if (err === undefined) return;
     if (err) { setErrors([err]); return; }
     toast({ title: loggedText(week, after), body: `${KIND_LABEL[kind]}, ${minutes} min${distanceKm ? `, ${distanceKm} km` : ""}` });
     setErrors([]); setNote(""); setKm("");
@@ -69,15 +71,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
   return (
     <ClientShell active="train" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 14 }}>
-        <div className="label accent">Cardio</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Log cardio</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>A walk, a run, a class. Anything outside your plan. Rhys sees it with your check-in.</p>
-      </section>
+      <PageHeader back={backTo("train", !!live)} eyebrow="Cardio" title="Log cardio" lede="A walk, a run, a swim. Anything outside your plan. Rhys sees it with your check-in." />
 
       <section className="section" aria-label="This week">
         <div className="xx-week">
@@ -97,7 +91,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
           <div className="xx-f">
             <span id="cd-kind">What</span>
             <div className="xx-chips" role="radiogroup" aria-labelledby="cd-kind">
-              {(Object.keys(KIND_LABEL) as CardioKind[]).map((k) => (
+              {CARDIO_KINDS.map((k) => (
                 <button key={k} className="xx-chip" role="radio" aria-checked={k === kind} onClick={() => { emit("selection"); setKind(k); }}>{KIND_LABEL[k]}</button>
               ))}
             </div>
@@ -120,7 +114,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
           </div>
           <div className="xx-f">
             <span id="cd-eff">How hard</span>
-            <div className="xx-chips" role="radiogroup" aria-labelledby="cd-eff">
+            <div className="xx-chips xx-stack" role="radiogroup" aria-labelledby="cd-eff">
               {(Object.keys(EFFORT_LABEL) as Effort[]).map((k) => (
                 <button key={k} className="xx-chip" role="radio" aria-checked={k === effort} onClick={() => { emit("selection"); setEffort(k); }}>{EFFORT_LABEL[k]}</button>
               ))}
@@ -128,27 +122,39 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
           </div>
           <label className="xx-f"><span>Note for Rhys</span><input placeholder="Optional, like 'spin class'" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} /></label>
           {errors.length > 0 && <div role="alert">{errors.map((e) => <p key={e} className="xx-err">{e}</p>)}</div>}
-          <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={save} disabled={busy}>{busy ? "Saving…" : "Log it"}</Pressable>
+          <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void save()} busyLabel="Saving…" doneLabel="Logged">Log it</SubmitButton>
         </div>
       </section>
 
       <div className="sec-gap" />
       <section className="section" aria-label="Logged this week">
         <div className="sec-head"><span className="label">Logged this week</span></div>
-        {mine.length === 0 ? <p className="fr-empty">Nothing yet this week.</p> : (
+        {mine.length === 0 ? <Empty>Nothing yet this week. Log a walk, run or class above and it shows here.</Empty> : (
           <ul className="xx-list">
             {mine.map((e) => (
               <li key={e.id}>
                 <div>
-                  <div className="t">{KIND_LABEL[e.kind]} · <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num"> · {e.distanceKm} km</span> : null}</div>
-                  <div className="s">{fmtDay(e.date)} · {EFFORT_LABEL[e.effort].split(",")[0]}{e.note ? ` · ${e.note}` : ""}</div>
+                  <div className="t">{isCardio(e.kind) ? KIND_LABEL[e.kind] : describeOffPlan(e).replace(/^./, (c) => c.toUpperCase())} · <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num"> · {e.distanceKm} km</span> : null}</div>
+                  <div className="s">{fmtDay(e.date)}{e.effort ? ` · ${EFFORT_LABEL[e.effort].split(",")[0]}` : e.rpe ? ` · effort ${e.rpe}/10` : ""}{isCardio(e.kind) ? "" : " · doesn't count toward cardio"}{e.note ? ` · ${e.note}` : ""}</div>
                 </div>
-                <button className="xx-link" onClick={async () => { const err = await onRemove(e); toast({ title: err ?? "Removed" }); }} aria-label={`Remove ${KIND_LABEL[e.kind]} on ${fmtDay(e.date)}`}>Remove</button>
+                {removing === e.id ? (
+                  <span className="xx-confirm">
+                    <button className="xx-link" onClick={() => setRemoving(null)}>Keep</button>
+                    <Pressable className="btn btn-line xx-yes" feedback={null} onClick={async () => {
+                      emit("confirm");
+                      setRemoving(null);
+                      const err = await onRemove(e);
+                      toast({ title: err ?? "Removed", body: err ? undefined : `${KIND_LABEL[e.kind]}, ${e.minutes} min on ${fmtDay(e.date)}` });
+                    }}>Yes, remove</Pressable>
+                  </span>
+                ) : (
+                  <button className="xx-link" onClick={() => setRemoving(e.id)} aria-label={`Remove ${KIND_LABEL[e.kind]} on ${fmtDay(e.date)}`}>Remove</button>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <p className="t-xs dim" style={{ marginTop: 10 }}>Your sessions and steps come from your plan. This is just for the extras.</p>
+        <p className="t-xs dim" style={{ marginTop: 10 }}>Your sessions and steps come from your plan. This is just for the extras. A class, sport or another gym session goes in Add a session on Train.</p>
       </section>
       <div className="sec-gap" />
     </ClientShell>

@@ -1,0 +1,26 @@
+/* Page header */
+.ui-head{padding:calc(6px + var(--safe-t)) 20px 14px}
+.ui-head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.ui-head .label{margin-bottom:6px}
+.ui-title{margin:0}
+.ui-lede{margin:10px 0 0;font-size:15px;line-height:1.5;color:var(--muted);max-width:36ch}
+.ui-head:not(:has(.ui-back)){padding-top:calc(16px + var(--safe-t))}
+
+/* Lists */
+.ui-list{border-top:1px solid var(--line)}
+.ui-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:64px;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--line-2);background:none;font:inherit;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer}
+.ui-row-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ui-row-eye{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ui-row-t{font-size:15.5px;font-weight:600}
+.ui-row-s{font-size:13px;color:var(--muted-2)}
+.ui-row-end{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:700}
+.ui-row-end svg{flex:none}
+.ui-row:active{background:var(--raise)}
+
+/* Empty states: what's missing and what happens next */
+.empty{padding:16px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.empty p{margin:0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+.empty-link{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-bottom:-10px;font-size:14px;font-weight:700;color:var(--accent-ink);text-decoration:none}
+.ui-go{color:var(--accent-ink);font-weight:800}
+.ui-row-static{cursor:default}
+.ui-row-static:active{background:none}

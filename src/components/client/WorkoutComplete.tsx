@@ -1,5 +1,8 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
+import { useToast } from "@/components/feedback/Toast";
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +22,8 @@ import { performedId, type LoggedSet } from "@/domain/training/types";
 import { LIBRARY } from "@/prototype/library";
 import * as F from "@/prototype/fixtures";
 import { DEMO_OWNER, demoFinishedSets } from "@/prototype/demo";
-import { sessionHighlights, type Highlight, type HighlightKind } from "@/domain/engagement/highlights";
+import { sessionHighlights, type Highlight } from "@/domain/engagement/highlights";
+import { HighlightList } from "./Highlights";
 import { position } from "@/domain/coaching/roadmap";
 import { GOALS, LIFT_HISTORY } from "@/prototype/from-rhys";
 import { useRoadmaps } from "@/prototype/plans-store";
@@ -83,7 +87,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     if (stats.prs.length === 0) return;
     const t = setTimeout(() => {
       const top = stats.prs[0]!;
-      celebrate({ level: 4, eyebrow: "Personal record", title: top.name, detail: prDetail(top.rec), quiet: true });
+      celebrate({ level: 4, moment: "pr", eyebrow: "Personal record", title: top.name, detail: prDetail(top.rec), quiet: true });
     }, reduced || skip ? 200 : 2100);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,6 +111,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     <ClientShell active="train" hideTabs>
       <ProtoBar items={[{ href: "/client?state=done", label: "← Today (done state)" }, { href: "/client/workout", label: "Active workout" }, { href: "/coach", label: "Coach workspace →" }]} />
       <div className="cp" onPointerDown={() => setSkip(true)}>
+        <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
@@ -156,18 +161,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
           </motion.section>
         )}
 
-        <section className="cp-hl" aria-label="What today showed">
-          <motion.div className="label" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(2.7) }}>What today showed</motion.div>
-          <ul>
-            {stats.highlights.map((h, i) => (
-              <motion.li key={`${h.kind}-${h.exerciseId ?? i}`} data-kind={h.kind} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(2.8 + i * 0.12) }}>
-                <span className="k">{KIND_LABEL[h.kind]}</span>
-                <div className="t">{h.title}</div>
-                <div className="s">{h.detail}</div>
-              </motion.li>
-            ))}
-          </ul>
-        </section>
+        <HighlightList items={stats.highlights} at={(x) => d(2.7 + x)} />
 
         <motion.section className="cp-rows" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(3.3) }}>
           <div className="cp-row">
@@ -195,10 +189,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
   );
 }
 
-const KIND_LABEL: Record<HighlightKind, string> = {
-  goal_hit: "Target hit", beat_last: "Beat last time", projection: "On course", since_start: "Since you started", held: "Held it",
-  near_best: "Close to your best", all_sets: "All in", short_day: "Short on time", week: "This week", turned_up: "Showed up",
-};
+
 
 /** Today's sets, grouped by the exercise actually done, against last time, Rhys's targets and the phase. */
 function buildHighlights(data: Loaded, prIds: string[], roadmap: Parameters<typeof position>[0] | undefined): Highlight[] {
@@ -241,20 +232,28 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
     volumeKg: inc.volume ? data.volumeKg : undefined, comparison: inc.volume ? data.comparison : undefined,
     prs: inc.prs ? data.prs : undefined, lines: inc.lines ? data.lines : undefined,
   };
+  useDismiss(true, onClose);
+  const toast = useToast();
   const save = async () => {
     setBusy(true);
     emit("confirm");
-    const blob = await renderShareCard(filtered);
-    const file = new File([blob], "rdh-session.png", { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); }
-    setBusy(false);
+    try {
+      const blob = await renderShareCard(filtered);
+      const file = new File([blob], "rdh-session.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => undefined);
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); }
+    } catch {
+      toast({ title: "Couldn't make the image", body: "Try again in a moment.", tone: "problem" });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <>
       <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} style={{ position: "fixed", inset: 0, background: "var(--scrim)", zIndex: 60 }} />
-      <motion.div className="share-sheet" role="dialog" aria-label="Share session" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
+      <motion.div className="share-sheet" role="dialog" aria-modal="true" aria-label="Share session" initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
         <div className="grab" />
+        <CloseX onClose={onClose} />
         <div className="share-prev">
           <div className="rc">
             <div className="rc-k">RDH Coaching · Training receipt</div>

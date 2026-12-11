@@ -48,6 +48,19 @@
   --attention-wash:rgba(196,105,62,.13);
   --calm:#43735A;
   --calm-wash:rgba(67,115,90,.12);
+  /* success: only for "that worked" (a submit that went through). Never for actions or decoration.
+     --on-ok on --ok is 5.4:1; --ok-ink (ticks and words on the page) is 5.2:1 on --bg */
+  --ok:#5E9E78;
+  --ok-edge:#477F5F;
+  --on-ok:#0D2016;
+  --ok-ink:#3F6F55;
+  /* weekly-sets marker, Rhys's side only. Always with a word, never colour alone (each ≥5:1 on --bg) */
+  --rag-red:#A8432F;
+  --rag-red-wash:rgba(168,67,47,.12);
+  --rag-amber:#8A5A00;
+  --rag-amber-wash:rgba(176,122,16,.14);
+  --rag-green:#3B6E4F;
+  --rag-green-wash:rgba(59,110,79,.12);
   --scrim:rgba(37,30,22,.38);
   --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
@@ -100,6 +113,16 @@
   --attention-wash:rgba(229,155,116,.13);
   --calm:#9DC4AE;
   --calm-wash:rgba(157,196,174,.12);
+  --ok:#7DB892;
+  --ok-edge:#5E987A;
+  --on-ok:#0D2016;
+  --ok-ink:#9DC4AE;
+  --rag-red:#EE9A86;
+  --rag-red-wash:rgba(238,154,134,.13);
+  --rag-amber:#E3BB6A;
+  --rag-amber-wash:rgba(227,187,106,.13);
+  --rag-green:#9DC9A9;
+  --rag-green-wash:rgba(157,201,169,.12);
   --scrim:rgba(0,0,0,.55);
   --stage:#121110;
   --logo-filter:brightness(0) invert(1) opacity(.95);
@@ -113,6 +136,8 @@ html{accent-color:var(--accent)}
 body{font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
+/* controls never wait for a double-tap zoom: two quick taps are two taps, each handled (or ignored) by the button */
+button,a,[role=button],label{touch-action:manipulation}
 a{color:inherit}
 img,svg{display:block;max-width:100%}
 ::selection{background:var(--accent);color:var(--on-accent)}
@@ -136,7 +161,7 @@ input,textarea{caret-color:var(--accent-ink)}
 .accent{color:var(--accent-ink)}
 
 /* ---------- buttons ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:var(--r-sm);font-weight:700;font-size:15.5px;letter-spacing:.005em;user-select:none;-webkit-user-select:none;touch-action:manipulation;will-change:transform;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:var(--r-sm);font-weight:700;font-size:15.5px;letter-spacing:.005em;text-decoration:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;will-change:transform;white-space:nowrap}
 /* Buttons look like buttons: a solid 2px bottom edge in a deeper shade (no gradients, no glow).
    Pressing takes the edge away and Pressable settles the button, so it feels pushed in. */
 .btn-accent{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
@@ -149,7 +174,13 @@ input,textarea{caret-color:var(--accent-ink)}
 .btn-ghost:hover{color:var(--ink)}
 .btn-lg{min-height:var(--tap-lg);font-size:17px;padding:0 24px}
 .btn-block{width:100%}
-.btn[disabled]{opacity:.45;pointer-events:none}
+/* desktop row actions (Rhys's lists): smaller, same look */
+.btn-sm{position:relative;min-height:34px;padding:0 12px;font-size:13.5px;gap:6px}
+.btn-sm::after{content:"";position:absolute;inset:-5px 0}  /* 44px hit area */
+/* disabled reads as off, not as a faded version of the colour */
+.btn[disabled]{background:var(--raise-2);color:var(--dim);box-shadow:none;opacity:1;pointer-events:none}
+.btn-line[disabled]{border-color:var(--line)}
+.btn-ghost[disabled]{background:none}
 
 .chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:var(--r-xs);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line)}
 .chip.accent{border-color:transparent;background:var(--accent-wash);color:var(--accent-ink)}
@@ -173,3 +204,56 @@ input,textarea{caret-color:var(--accent-ink)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.001ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
 }
+
+/* ---------- press feel: every control reacts on pointer down ----------
+   Values from src/lib/motion/tokens.ts (set on <body> by the root layout). `scale` composes with
+   any transform a component already has. Keyboard presses don't animate (:focus-visible), and
+   reduced motion or the app's "Less movement" switch (html[data-motion=less]) turn it off.
+   Pressable (motion) handles its own press, so it's left out here. */
+:where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):not([data-press=motion]){
+  transition:scale var(--ui-micro,120ms) var(--ui-ease-out,ease-out),background-color var(--ui-micro,120ms) ease,color var(--ui-micro,120ms) ease,border-color var(--ui-micro,120ms) ease,box-shadow var(--ui-micro,120ms) ease;
+}
+:where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):not([data-press=motion]):not(:disabled):not([aria-disabled=true]):active:not(:focus-visible){scale:var(--ui-press,.97)}
+:where(a.ui-row,.ui-row):active:not(:focus-visible){scale:.99}
+@media (hover:hover) and (pointer:fine){
+  .btn-ghost:hover{background:var(--raise-2)}
+}
+html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour only, whatever the area rule says */
+@media (prefers-reduced-motion:reduce){
+  *:active{scale:none !important}
+}
+
+/* ---------- submit states (SubmitButton in components/feedback/Submit.tsx) ----------
+   --ok green means "that worked" and nothing else. Busy keeps its colour, dims a little and
+   won't take another press. */
+[data-submit][data-state=busy]{opacity:.78;cursor:progress}
+[data-submit][data-state=done]{background:var(--ok);color:var(--on-ok);border-color:transparent;box-shadow:inset 0 -2px 0 var(--ok-edge)}
+.sb-done{display:inline-flex;align-items:center;gap:8px}
+/* the light version on small controls: a tick or a row that just worked */
+[data-done=true]{color:var(--ok-ink)}
+
+/* ---------- touch: nothing you can press is under 44px tall on a phone ---------- */
+@media (pointer:coarse){
+  :where(.nav-i,.lv-x,.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn,.filter,.cs-addq button,.acts button,.cs-acts button,.sw,.cs-tierbtn){min-height:44px !important}
+  :where(.lv,.cs,.cp,.app) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select){min-height:44px !important}
+  :where(.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn){display:inline-flex;align-items:center}
+  :where(.cs-acts button){min-width:44px !important}
+  /* every button, the theme switch, and tick-box rows: the whole row is the target */
+  :where(.btn:not(.btn-sm),.seg button){min-height:44px !important}
+  :where(.lv-check,.cu-pick,.cs-check,.au-email,.gm-lv-link){min-height:44px !important}
+  :where(.sw,.cg-link){min-width:44px !important}
+  :where(.cs-q-label,.fd-days button,.cs-habit-kind .seg button){min-height:44px !important}
+  :where(.cs-days){flex-wrap:wrap;gap:4px}
+  :where(.cs-days button){width:44px !important;height:44px !important}
+  /* the demo coach screens */
+  :where(.search-hint,.kb,.cl-item,.cu-seg button){min-height:44px !important}
+  :where(.stepper button){min-width:44px !important;min-height:44px !important}
+  /* any field on a phone, wherever it sits */
+  :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]):not([type=color]),select){min-height:44px}
+}
+/* not-found and error pages: plain words and a way back */
+.oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--bg);color:var(--ink)}
+.oops .label{margin-top:28px}
+.oops h1{margin:0}
+.oops p{margin:0 0 10px}
+.oops-acts{display:flex;flex-wrap:wrap;gap:10px}

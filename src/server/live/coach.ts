@@ -4,7 +4,15 @@ import { isUuid, uuid } from "../crypto";
 import { fromDbSetType, programmeProblems, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
 import type { CheckinTemplate, CoachSetup, HabitDef, TierPlan, Versioned } from "@/domain/coaching/plans";
 import type { LibraryExercise } from "@/domain/training/swaps";
+import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise-input";
+import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
+import { buildReplyExtras, type ReplyAttach } from "./review";
+import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
+import { LOOM_ERROR, parseLoomUrl } from "@/domain/coaching/loom";
+import { firstNameOf, importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
+import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
+import { pruneTierTweaks } from "./questions";
 
 /**
  * Everything Rhys reads and writes. Every function runs through asUser(coach), so RLS only ever
@@ -13,21 +21,29 @@ import { londonDate } from "../env";
 
 export type ClientStatus = "invited" | "onboarding" | "active" | "paused" | "archived";
 export interface ClientRow {
-  id: string; name: string; email: string | null; status: ClientStatus; tierId: string | null; tierName: string | null;
+  id: string; name: string;
+  /** what Rhys sees: the full name from an import, else the first name (name stays the first name) */
+  fullName: string;
+  email: string | null; status: ClientStatus; tierId: string | null; tierName: string | null;
   joined: boolean; lastSeen: string | null; lastSession: string | null; sessions14: number;
   checkinWaiting: number; lastCheckin: string | null; hasProgramme: boolean; hasTargets: boolean;
+  /** sessions a week Rhys has planned: training days from the targets, else the programme's workouts (max 7) */
+  plannedWeek: number;
 }
 
 export async function listClients(coach: Who): Promise<ClientRow[]> {
   return asUser(coach, (c) => all<ClientRow>(c, `
-    select cl.id, cl.preferred_name name, cl.email, cl.status::text status, cl.tier_id "tierId", t.name "tierName",
+    select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.email, cl.status::text status, cl.tier_id "tierId", t.name "tierName",
            cl.user_id is not null joined, to_char(cl.last_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "lastSeen",
-           (select to_char(max(s.started_at), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id) "lastSession",
+           (select to_char(max((coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
            (select count(*)::int from workout_session s where s.client_id = cl.id and s.status = 'finished' and s.started_at > now() - interval '14 days') "sessions14",
            (select count(*)::int from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) "checkinWaiting",
            (select to_char(max(k.submitted_at), 'YYYY-MM-DD') from checkin k where k.client_id = cl.id and k.status = 'submitted') "lastCheckin",
            exists (select 1 from programme p join programme_version v on v.programme_id = p.id and v.status = 'published' where p.client_id = cl.id and p.active) "hasProgramme",
-           exists (select 1 from nutrition_target_version v where v.client_id = cl.id and v.status = 'published') "hasTargets"
+           exists (select 1 from nutrition_target_version v where v.client_id = cl.id and v.status = 'published') "hasTargets",
+           least(7, coalesce(
+             nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = cl.id and d.day_type = 'training' limit 1), 0),
+             (select count(*)::int from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published' join programme p on p.id = v.programme_id and p.active where p.client_id = cl.id)))::int "plannedWeek"
       from client cl left join coaching_tier t on t.id = cl.tier_id
      order by (cl.status = 'archived'), (select count(*) from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) desc, cl.preferred_name`));
 }
@@ -44,6 +60,51 @@ export async function createClient(coach: Who, input: { name: string; email: str
     const id = uuid();
     await c.query("insert into client (id, coach_id, preferred_name, email, tier_id, status) values ($1,$2,$3,$4,$5,'invited')", [id, coach.userId, name, email, input.tierId]);
     return { ok: true, id };
+  });
+}
+
+/**
+ * Clients brought across from another app, all or none. Each one hasn't joined yet and hears
+ * nothing until Rhys sends their invite. Weights go in through import_weight(), which only takes
+ * kg for one of Rhys's clients who hasn't joined.
+ */
+export async function importClients(coach: Who, list: ClientImportInput[]): Promise<{ ok: true; added: number; weights: number } | { ok: false; error: string }> {
+  if (coach.role !== "coach") return { ok: false, error: "Only Rhys can add clients." };
+  if (!Array.isArray(list) || !list.length) return { ok: false, error: "Nothing to add." };
+  if (list.length > MAX_CLIENT_IMPORT) return { ok: false, error: `Up to ${MAX_CLIENT_IMPORT} at a time.` };
+  const today = londonDate();
+  const emails = new Set<string>();
+  for (const x of list) {
+    const bad = importInputProblem(x, today);
+    if (bad) return { ok: false, error: bad };
+    const e = x.email.trim().toLowerCase();
+    if (emails.has(e)) return { ok: false, error: `${e} is in there twice.` };
+    emails.add(e);
+  }
+  return asUser(coach, async (c) => {
+    const tiers = new Set((await all<{ id: string }>(c, "select id from coaching_tier where archived_at is null")).map((t) => t.id));
+    let added = 0, weights = 0;
+    for (const x of list) {
+      const email = x.email.trim().toLowerCase();
+      if (x.tierId && !tiers.has(x.tierId)) throw new ImportRefused(`${x.name}: pick a tier.`);
+      if (await one(c, "select 1 from client where email = $1 and status <> 'archived'", [email])) throw new ImportRefused(`${x.name} (${email}) is already one of your clients.`);
+      const id = uuid();
+      // the app calls them by their first name; the full name from the sheet is kept for Rhys
+      const name = x.name.trim().replace(/\s+/g, " ");
+      await c.query("insert into client (id, coach_id, preferred_name, full_name, email, tier_id, status, started_on, date_of_birth) values ($1,$2,$3,$4,$5,$6,'invited',$7,$8)",
+        [id, coach.userId, x.first?.trim() || firstNameOf(name), name, email, x.tierId, x.startedOn, x.dob]);
+      added++;
+      const put = async (d: string, kg: number) => {
+        const r = await one<{ ok: boolean }>(c, "select import_weight($1, $2::date, $3) ok", [id, d, kg]);
+        if (r?.ok) weights++;
+      };
+      if (x.startKg != null && x.startedOn) await put(x.startedOn, x.startKg);
+      if (x.currentKg != null) await put(today, x.currentKg);
+    }
+    return { ok: true as const, added, weights };
+  }).catch((err) => {
+    if (err instanceof ImportRefused) return { ok: false as const, error: err.message };
+    throw err;
   });
 }
 
@@ -79,8 +140,8 @@ export async function updateClient(coach: Who, id: string, patch: { name?: strin
 
 export async function getClient(coach: Who, id: string) {
   if (!isUuid(id)) return null;
-  return asUser(coach, (c) => one<{ id: string; name: string; email: string | null; status: ClientStatus; tierId: string | null; joined: boolean; startedOn: string | null; inviteLive: boolean; inviteExpires: string | null }>(c, `
-    select cl.id, cl.preferred_name name, cl.email, cl.status::text status, cl.tier_id "tierId", cl.user_id is not null joined, to_char(cl.started_on, 'YYYY-MM-DD') "startedOn",
+  return asUser(coach, (c) => one<{ id: string; name: string; fullName: string; email: string | null; status: ClientStatus; tierId: string | null; joined: boolean; startedOn: string | null; inviteLive: boolean; inviteExpires: string | null }>(c, `
+    select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.email, cl.status::text status, cl.tier_id "tierId", cl.user_id is not null joined, to_char(cl.started_on, 'YYYY-MM-DD') "startedOn",
            exists (select 1 from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null and i.expires_at > now()) "inviteLive",
            (select to_char(max(i.expires_at), 'YYYY-MM-DD') from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null) "inviteExpires"
       from client cl where cl.id = $1`, [id]));
@@ -96,11 +157,15 @@ export interface LiveExercise extends LibraryExercise { archived: boolean }
 
 const EX_COLS = `id, name, loading::text loading, bodyweight_fraction::float "bodyweightFraction", count_both_sides "countBothSides", coalesce(movement, 'other') movement,
   primary_muscles "primary", secondary_muscles "secondary", coalesce(kit, 'other') kit, coalesce(equipment, '') equipment, default_increment_kg::float "incrementKg",
-  cues, coalesce(movement_pattern, 'arms') pattern, is_compound compound, allowed_techniques techniques, demo_url, demo_label, archived_at is not null archived`;
+  cues, coalesce(movement_pattern, 'arms') pattern, is_compound compound, allowed_techniques techniques, demo_url, demo_label, demo_media_id, archived_at is not null archived`;
 
 export function rowToExercise(r: Record<string, unknown>): LiveExercise {
-  const { demo_url, demo_label, bodyweightFraction, ...rest } = r as Record<string, unknown> & { demo_url: string | null; demo_label: string | null; bodyweightFraction: number | null };
-  return { ...(rest as unknown as LiveExercise), ...(bodyweightFraction != null ? { bodyweightFraction } : {}), ...(demo_url ? { demo: { url: demo_url, label: demo_label ?? "Demo" } } : {}) };
+  const { demo_url, demo_label, demo_media_id, bodyweightFraction, ...rest } = r as Record<string, unknown> & { demo_url: string | null; demo_label: string | null; demo_media_id: string | null; bodyweightFraction: number | null };
+  return {
+    ...(rest as unknown as LiveExercise), ...(bodyweightFraction != null ? { bodyweightFraction } : {}),
+    ...(demo_url ? { demo: { url: demo_url, label: demo_label ?? "Demo" } } : {}),
+    ...(demo_media_id ? { clip: `/api/clips/${demo_media_id}` } : {}),
+  };
 }
 
 export async function listExercises(who: Who, c?: Tx): Promise<LiveExercise[]> {
@@ -108,30 +173,48 @@ export async function listExercises(who: Who, c?: Tx): Promise<LiveExercise[]> {
   return c ? run(c) : asUser(who, run);
 }
 
-export interface ExerciseInput {
-  id?: string; name: string; equipment: string; loading: LibraryExercise["loading"]; movement: string; primary: string[]; secondary: string[];
-  kit: string; incrementKg: number; cues: string[]; pattern: LibraryExercise["pattern"]; compound: boolean; techniques: ("rest_pause" | "cluster")[];
-  demoUrl: string; archived?: boolean;
-}
-const LOADINGS = ["bilateral_total", "per_hand_pair", "unilateral_per_side", "bodyweight", "assisted", "plate_loaded_per_side"];
-const PATTERNS = ["push", "pull", "legs", "hinge", "delts", "arms", "core"];
-
-export function exerciseProblems(e: ExerciseInput): string[] {
-  const out: string[] = [];
-  if (!e.name.trim() || e.name.length > 80) out.push("Give it a name.");
-  if (!LOADINGS.includes(e.loading)) out.push("Pick how the weight is counted.");
-  if (!PATTERNS.includes(e.pattern)) out.push("Pick a pattern.");
-  if (!(e.incrementKg > 0 && e.incrementKg <= 20)) out.push("The smallest jump should be 0.5 to 20kg.");
-  if (e.cues.length > 6 || e.cues.some((x) => x.length > 120)) out.push("Up to 6 cues, each one short.");
-  if (e.demoUrl && !/^https:\/\/[^\s]+$/.test(e.demoUrl)) out.push("Demo links must start with https://");
-  if (e.techniques.some((t) => t !== "rest_pause" && t !== "cluster")) out.push("Unknown technique.");
-  return out;
-}
+export type { ExerciseInput } from "@/domain/training/exercise-input";
+export { exerciseProblems } from "@/domain/training/exercise-input";
 
 export async function saveExercise(coach: Who, e: ExerciseInput): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const bad = exerciseProblems(e);
   if (bad.length) return { ok: false, error: bad[0]! };
+  return asUser(coach, (c) => writeExercise(c, coach, e));
+}
+
+/**
+ * Saves a checked spreadsheet in one go: every row or none. Each row goes through the same
+ * checks as the form, so a file can't sneak in anything the form would refuse.
+ */
+export async function importExercises(coach: Who, list: ExerciseInput[]): Promise<{ ok: true; added: number; updated: number } | { ok: false; error: string }> {
+  if (coach.role !== "coach") return { ok: false, error: "Only Rhys can add exercises." };
+  if (!Array.isArray(list) || !list.length) return { ok: false, error: "Nothing to add." };
+  if (list.length > MAX_IMPORT_ROWS) return { ok: false, error: `Up to ${MAX_IMPORT_ROWS} at a time.` };
+  const names = new Set<string>();
+  for (const e of list) {
+    const bad = exerciseProblems(e);
+    if (bad.length) return { ok: false, error: `${e.name || "A row"}: ${bad[0]}` };
+    const k = e.name.trim().toLowerCase();
+    if (names.has(k)) return { ok: false, error: `${e.name} is in there twice.` };
+    names.add(k);
+  }
   return asUser(coach, async (c) => {
+    let added = 0, updated = 0;
+    for (const e of list) {
+      const r = await writeExercise(c, coach, e);
+      if (!r.ok) throw new ImportRefused(`${e.name}: ${r.error}`);
+      if (e.id) updated++; else added++;
+    }
+    return { ok: true as const, added, updated };
+  }).catch((err) => {
+    if (err instanceof ImportRefused) return { ok: false as const, error: err.message };
+    throw err;
+  });
+}
+class ImportRefused extends Error {}
+
+async function writeExercise(c: Tx, coach: Who, e: ExerciseInput): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  {
     const dup = await one(c, "select 1 from exercise where coach_id = $1 and lower(name) = lower($2) and id <> coalesce($3::uuid, '00000000-0000-0000-0000-000000000000')", [coach.userId, e.name.trim(), e.id && isUuid(e.id) ? e.id : null]);
     if (dup) return { ok: false, error: "There's already an exercise with that name." };
     const vals = [e.name.trim(), e.equipment.trim().slice(0, 40), e.loading, e.movement.trim().slice(0, 40) || "other", e.primary.slice(0, 6), e.secondary.slice(0, 6), e.kit.trim().slice(0, 40) || "other",
@@ -148,7 +231,7 @@ export async function saveExercise(coach: Who, e: ExerciseInput): Promise<{ ok: 
     await c.query(`insert into exercise (id, coach_id, name, equipment, loading, movement, primary_muscles, secondary_muscles, kit, default_increment_kg, cues, movement_pattern, is_compound, allowed_techniques, demo_url, demo_label, source)
       values ($1,$2,$3,$4,$5::loading_convention,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, case when $15::text is null then null else 'Demo' end, 'rdh')`, [id, coach.userId, ...vals]);
     return { ok: true, id };
-  });
+  }
 }
 
 /* ------------------------------ programmes ------------------------------ */
@@ -197,7 +280,16 @@ export async function loadProgramme(who: Who, clientId: string, c?: Tx): Promise
 /** Saves Rhys's edit. publish=false keeps it as the one draft; publish=true makes it the live version. */
 export async function saveProgramme(coach: Who, clientId: string, body: ProgrammeBody, publish: boolean, note = ""): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
   if (!isUuid(clientId)) return { ok: false, error: "No such client." };
-  return asUser(coach, async (c) => {
+  return asUser(coach, (c) => writeProgramme(c, coach, clientId, body, publish, note, "carry"));
+}
+
+/**
+ * The write itself, in the caller's transaction. `source` is the template version it came from, or
+ * "carry" for Rhys's own edit: that keeps where the version being edited came from, so a template
+ * programme changed by hand still says which template it started as.
+ */
+export async function writeProgramme(c: Tx, coach: Who, clientId: string, body: ProgrammeBody, publish: boolean, note: string, source: string | null | "carry"): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
+  {
     if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return { ok: false, error: "No such client." };
     const known = new Set((await all<{ id: string }>(c, "select id from exercise where archived_at is null")).map((r) => r.id));
     const bad = programmeProblems(body, (id) => known.has(id));
@@ -210,14 +302,16 @@ export async function saveProgramme(coach: Who, clientId: string, body: Programm
     } else {
       await c.query("update programme set name = $2, time_fit = $3 where id = $1", [p.id, body.name.trim().slice(0, 80) || "Programme", JSON.stringify(body.timeFit)]);
     }
+    const src = source !== "carry" ? source
+      : (await one<{ s: string | null }>(c, "select source_template_version_id s from programme_version where programme_id = $1 and status in ('draft', 'published') order by (status = 'draft') desc limit 1", [p.id]))?.s ?? null;
     // the one draft is replaced wholesale
     const oldDraft = await one<{ id: string }>(c, "select id from programme_version where programme_id = $1 and status = 'draft'", [p.id]);
     if (oldDraft) await deleteVersion(c, oldDraft.id);
     const next = (await one<{ v: number }>(c, "select coalesce(max(version), 0) + 1 v from programme_version where programme_id = $1", [p.id]))!.v;
     const vid = uuid();
     if (publish) await c.query("update programme_version set status = 'superseded' where programme_id = $1 and status = 'published'", [p.id]);
-    await c.query("insert into programme_version (id, programme_id, client_id, version, status, change_note, created_by, published_at) values ($1,$2,$3,$4,$5::version_status,$6,$7, case when $5 = 'published' then now() end)",
-      [vid, p.id, clientId, next, publish ? "published" : "draft", note.slice(0, 200) || null, coach.userId]);
+    await c.query("insert into programme_version (id, programme_id, client_id, version, status, change_note, created_by, published_at, source_template_version_id) values ($1,$2,$3,$4,$5::version_status,$6,$7, case when $5 = 'published' then now() end, $8)",
+      [vid, p.id, clientId, next, publish ? "published" : "draft", note.slice(0, 200) || null, coach.userId, src]);
     for (const [wi, w] of body.workouts.entries()) {
       const wid = uuid();
       await c.query("insert into workout_template (id, programme_version_id, client_id, position, title, subtitle) values ($1,$2,$3,$4,$5,$6)", [wid, vid, clientId, wi, w.title.trim().slice(0, 60) || `Workout ${wi + 1}`, w.subtitle?.trim().slice(0, 60) || null]);
@@ -233,7 +327,7 @@ export async function saveProgramme(coach: Who, clientId: string, body: Programm
     }
     await audit(c, coach, clientId, publish ? "programme.publish" : "programme.draft", `v${next}`);
     return { ok: true, version: publish ? next : null };
-  });
+  }
 }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(n) || lo)));
 
@@ -285,46 +379,92 @@ export async function saveTargets(coach: Who, clientId: string, t: Targets, note
   const bad = targetProblems(t);
   if (bad.length) return { ok: false, error: bad[0]! };
   if (!isUuid(clientId)) return { ok: false, error: "No such client." };
-  return asUser(coach, async (c) => {
+  return asUser(coach, (c) => writeTargets(c, coach, clientId, t, note, true, "carry"));
+}
+
+/**
+ * The targets write, in the caller's transaction. publish=false keeps them as the one draft (from a
+ * template; clients never see a draft). `source` works as in writeProgramme. Check targetProblems first.
+ */
+export async function writeTargets(c: Tx, coach: Who, clientId: string, t: Targets, note: string, publish: boolean, source: string | null | "carry"): Promise<{ ok: true } | { ok: false; error: string }> {
+  {
     if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return { ok: false, error: "No such client." };
+    const src = source !== "carry" ? source
+      : (await one<{ s: string | null }>(c, "select source_template_version_id s from nutrition_target_version where client_id = $1 and status = 'published'", [clientId]))?.s ?? null;
+    if (!publish) await dropTargetDraft(c, clientId);
     const next = (await one<{ v: number }>(c, "select coalesce(max(version), 0) + 1 v from nutrition_target_version where client_id = $1", [clientId]))!.v;
-    await c.query("update nutrition_target_version set status = 'superseded' where client_id = $1 and status = 'published'", [clientId]);
+    if (publish) await c.query("update nutrition_target_version set status = 'superseded' where client_id = $1 and status = 'published'", [clientId]);
     const vid = uuid();
-    await c.query("insert into nutrition_target_version (id, client_id, version, status, effective_from, change_note, created_by) values ($1,$2,$3,'published',$4,$5,$6)", [vid, clientId, next, londonDate(), note.slice(0, 200) || null, coach.userId]);
+    await c.query("insert into nutrition_target_version (id, client_id, version, status, effective_from, change_note, created_by, source_template_version_id) values ($1,$2,$3,$4::version_status,$5,$6,$7,$8)",
+      [vid, clientId, next, publish ? "published" : "draft", londonDate(), note.slice(0, 200) || null, coach.userId, src]);
     for (const [k, d] of Object.entries(t) as [string, DayTargets][]) {
       await c.query("insert into nutrition_day_target (version_id, client_id, day_type, days_per_week, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5,$6,$7)", [vid, clientId, k, d.daysPerWeek, d.proteinG, d.carbsG, d.fatG]);
     }
-    await audit(c, coach, clientId, "targets.publish", `v${next}`);
+    await audit(c, coach, clientId, publish ? "targets.publish" : "targets.draft", `v${next}`);
     return { ok: true };
-  });
+  }
+}
+
+export async function dropTargetDraft(c: Tx, clientId: string) {
+  const old = await one<{ id: string }>(c, "select id from nutrition_target_version where client_id = $1 and status = 'draft'", [clientId]);
+  if (!old) return;
+  await c.query("delete from nutrition_day_target where version_id = $1", [old.id]);
+  await c.query("delete from nutrition_target_version where id = $1 and status = 'draft'", [old.id]);
 }
 
 /* ------------------------------ check-ins ------------------------------ */
 
 export interface CheckinRow {
-  id: string; clientId: string; clientName: string; dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
+  id: string; clientId: string; clientName: string;
+  /** what Rhys sees: the full name from an import, else the first name (clientName stays the first name) */
+  clientFullName: string;
+  dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
   reply: string | null; reviewedAt: string | null; photos: { id: string; slot: string; caption: string | null }[];
+  /** the client's previous submitted check-in, for the change in number answers */
+  prevDueOn: string | null; prevAnswers: Record<string, unknown> | null;
+  /** what Rhys attached to his reply, as sent */
+  extras: ReplyExtras | null;
 }
 
+/** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
 export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number } = {}): Promise<CheckinRow[]> {
-  return asUser(coach, (c) => all<CheckinRow>(c, `
-    select k.id, k.client_id "clientId", cl.preferred_name "clientName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
-           to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.coach_reply reply,
+  const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null }>(c, `
+    select k.id, k.client_id "clientId", cl.preferred_name "clientName", coalesce(cl.full_name, cl.preferred_name) "clientFullName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
+           to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
            to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
-                       from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos
+                       from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos,
+           to_char(prev.due_on, 'YYYY-MM-DD') "prevDueOn", prev.answers "prevAnswers", k.reply_extras extras
       from checkin k join client cl on cl.id = k.client_id join checkin_template_version v on v.id = k.template_version_id
+      left join lateral (select p.due_on, p.answers from checkin p where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by p.due_on desc limit 1) prev on true
      where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and (not $2 or k.coach_reply is null)
      order by (k.coach_reply is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50]));
+  return rows.map(({ tweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak) }));
 }
 
-export async function replyToCheckin(coach: Who, checkinId: string, reply: string): Promise<{ ok: boolean; error?: string }> {
+/**
+ * `attach` and `loom` replace what's attached; leave both out to keep what's there (editing a sent
+ * reply). A reply needs words, a Loom video, or both. The Loom link is checked here and again by
+ * Postgres, and only its embed URL is kept.
+ */
+export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string): Promise<{ ok: boolean; error?: string }> {
   const r = reply.trim();
-  if (!r) return { ok: false, error: "Write a reply first." };
+  const video = loom?.trim() ? parseLoomUrl(loom) : null;
+  if (loom?.trim() && !video) return { ok: false, error: LOOM_ERROR };
   if (r.length > 4000) return { ok: false, error: "That's a long one. Keep it under 4,000 characters." };
   if (!isUuid(checkinId)) return { ok: false, error: "No such check-in." };
+  const fresh = attach !== undefined || loom !== undefined;
   return asUser(coach, async (c) => {
-    const row = await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r]);
+    if (!r && !video) {
+      // editing a sent video-only reply can leave the words empty
+      const had = fresh ? null : await one(c, "select 1 from checkin where id = $1 and reply_extras ? 'loom'", [checkinId]);
+      if (!had) return { ok: false, error: "Write a reply or add a Loom video first." };
+    }
+    const built = attach ? await buildReplyExtras(c, checkinId, attach) : null;
+    const extras = fresh ? (video ? { ...built, loom: video.embed } : built) : undefined;
+    const row = extras === undefined
+      ? await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r])
+      : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' returning client_id", [checkinId, r, extras]);
     if (!row) return { ok: false, error: "No such check-in." };
     await audit(c, coach, row.client_id, "checkin.reply");
     return { ok: true };
@@ -401,8 +541,8 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
     for (const [oldId, plan] of Object.entries(next.plans ?? {})) {
       const tierId = idMap[oldId];
       if (!tierId) continue;
-      await syncVersioned(c, "checkin_template_version", tierId, plan.checkin, validTemplate);
-      await syncVersioned(c, "habit_plan_version", tierId, plan.habits, validHabits);
+      if (await syncVersioned(c, "checkin_template_version", tierId, plan.checkin, validTemplate)) await pruneTierTweaks(c, "checkin", tierId, plan.checkin.published!.body);
+      if (await syncVersioned(c, "habit_plan_version", tierId, plan.habits, validHabits)) await pruneTierTweaks(c, "habits", tierId, plan.habits.published!.body);
     }
     for (const [clientId, oldTier] of Object.entries(next.clientTier ?? {})) {
       const tierId = idMap[oldTier];
@@ -412,9 +552,12 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
   });
 }
 
-async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean) {
+/** Returns true when a new version went live. */
+async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean): Promise<boolean> {
   const live = await one<{ version: number }>(c, `select version from ${table} where tier_id = $1 and status = 'published'`, [tierId]);
+  let published = false;
   if (v.published && valid(v.published.body) && v.published.version > (live?.version ?? 0)) {
+    published = true;
     await c.query(`update ${table} set status = 'superseded' where tier_id = $1 and status = 'published'`, [tierId]);
     await c.query(`delete from ${table} where tier_id = $1 and status = 'draft'`, [tierId]);
     const next = (await one<{ v: number }>(c, `select coalesce(max(version), 0) + 1 v from ${table} where tier_id = $1`, [tierId]))!.v;
@@ -425,6 +568,7 @@ async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habi
     const next = (await one<{ v: number }>(c, `select coalesce(max(version), 0) + 1 v from ${table} where tier_id = $1`, [tierId]))!.v;
     await c.query(`insert into ${table} (id, tier_id, version, status, body) values ($1,$2,$3,'draft',$4)`, [uuid(), tierId, next, JSON.stringify(v.draft)]);
   }
+  return published;
 }
 
 function validTemplate(b: unknown): boolean {

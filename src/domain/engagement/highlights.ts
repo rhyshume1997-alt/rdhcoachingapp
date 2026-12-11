@@ -1,6 +1,7 @@
 import { estimateOneRepMax, fmtKg } from "../training/records";
 import type { LoggedSet } from "../training/types";
-import { daysBetween, strengthSinceStart, type Goal, type LiftHistory, type LiftPoint } from "./progress";
+import { newGoalStep } from "./motivation";
+import { daysBetween, isSessionMilestone, strengthSinceStart, type Goal, type LiftHistory, type LiftPoint } from "./progress";
 
 /**
  * What today showed. A short list of true, good things about the session that's just finished,
@@ -16,7 +17,7 @@ import { daysBetween, strengthSinceStart, type Goal, type LiftHistory, type Lift
  */
 
 export type HighlightKind =
-  | "goal_hit" | "beat_last" | "projection" | "since_start" | "held" | "near_best" | "all_sets" | "short_day" | "week" | "turned_up";
+  | "goal_hit" | "goal_step" | "milestone" | "beat_last" | "projection" | "since_start" | "held" | "near_best" | "all_sets" | "short_day" | "week" | "turned_up";
 
 export interface Highlight { kind: HighlightKind; title: string; detail: string; exerciseId?: string }
 
@@ -49,6 +50,10 @@ export interface HighlightInput {
   week?: { planned: number; done: number } | null;
   /** exercises that set a record today: they get the PR section, so no "beat last time" for them */
   prExerciseIds?: string[];
+  /** which session this is, counting every finished one, for the fixed 10, 25, 50 … milestones */
+  sessionNumber?: number;
+  /** when they started with Rhys */
+  startedOn?: string | null;
 }
 
 const SKIP = new Set(["warmup", "restpause", "cluster", "drop"]);
@@ -78,6 +83,21 @@ export function sessionHighlights(input: HighlightInput): Highlight[] {
     if (!hitBefore && p.loadKg >= g.targetKg && p.reps >= (g.reps ?? 1)) {
       out.push({ kind: "goal_hit", exerciseId: g.exerciseId, title: `You hit Rhys's target: ${g.label}`, detail: `${setText(p.loadKg, p.reps)} today. Rhys will set the next one.` });
     }
+  }
+
+  // a fixed step on the way to one of Rhys's targets, passed for the first time today
+  for (const g of input.goals) {
+    if (!g.exerciseId || !g.targetKg || out.some((h) => h.exerciseId === g.exerciseId)) continue;
+    const p = todayBest.get(g.exerciseId);
+    if (!p) continue;
+    const step = newGoalStep(input.lifts[g.exerciseId]?.points ?? [], p, g.targetKg, g.reps ?? 1);
+    if (step) out.push({ kind: "goal_step", exerciseId: g.exerciseId, title: `${step.label} to ${g.label}`, detail: `${setText(p.loadKg, p.reps)} today is as strong as ${setText(step.loadKg, step.reps)}.` });
+  }
+
+  // the 10th, 25th, 50th … session
+  if (input.sessionNumber && isSessionMilestone(input.sessionNumber)) {
+    const n = input.sessionNumber;
+    out.push({ kind: "milestone", title: `Session ${n} with RDH`, detail: `That's ${n} sessions logged${input.startedOn ? ` since ${monthYear(input.startedOn)}` : ""}. Each one counted.` });
   }
 
   // beat or held last time, set by set
@@ -144,11 +164,12 @@ export function sessionHighlights(input: HighlightInput): Highlight[] {
       .map((ex) => {
         const p = todayBest.get(ex.id);
         const pts = input.lifts[ex.id]?.points.filter((x) => x.reps <= 12) ?? [];
-        if (!p || !pts.length) return null;
+        // a lift that set a record today (or beat its best) is a PR, never "close to your best"
+        if (!p || !pts.length || prs.has(ex.id)) return null;
         const best = Math.max(...pts.map((x) => e1(x.loadKg, x.reps)));
         return { ex, p, pct: e1(p.loadKg, p.reps) / best };
       })
-      .filter((x): x is NonNullable<typeof x> => !!x && x.pct >= 0.9)
+      .filter((x): x is NonNullable<typeof x> => !!x && x.pct >= 0.9 && x.pct < 1)
       .sort((a, b) => b.pct - a.pct)[0];
     if (near) {
       out.push({ kind: "near_best", exerciseId: near.ex.id, title: `${near.ex.name}: ${Math.round(near.pct * 100)}% of your best`, detail: `${setText(near.p.loadKg, near.p.reps)}. Not every day's a PR day, and you were still right up there.` });

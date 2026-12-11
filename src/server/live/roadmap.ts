@@ -4,12 +4,14 @@ import {
   type Aim, type AimResult, type Overall, type Phase, type PhaseKind, type Roadmap,
 } from "@/domain/coaching/roadmap";
 import { phaseWeeks, type RoadmapFacts } from "@/domain/coaching/roadmap-weeks";
-import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import { roadmapMap, type RoadmapMap } from "@/domain/coaching/roadmap-map";
+import type { CheckinTemplate } from "@/domain/coaching/plans";
 import type { LiftHistory } from "@/domain/engagement/progress";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
 import { loadTargets } from "./coach";
+import { habitsFor } from "./questions";
 
 /**
  * Roadmaps, live. Rhys plans the phases and what "on track" means; the status is worked out from
@@ -67,7 +69,7 @@ async function facts(who: Who, c: Tx, clientId: string, from: string, today: str
     if (r.s != null) steps[r.d] = r.s;
   }
   // a steps habit Rhys set up counts too, on days the phone didn't send a number
-  const habits = await one<{ body: HabitDef[] }>(c, "select v.body from habit_plan_version v join client cl on cl.tier_id = v.tier_id where cl.id = $1 and v.status = 'published'", [clientId]);
+  const habits = await habitsFor(c, clientId);
   const stepKeys = (habits?.body ?? []).filter((h) => h.kind === "target" && /step/i.test(`${h.unit ?? ""} ${h.label}`)).map((h) => h.id);
   if (stepKeys.length) {
     for (const r of await all<{ d: string; v: number }>(c,
@@ -94,18 +96,29 @@ async function facts(who: Who, c: Tx, clientId: string, from: string, today: str
 async function lifts(c: Tx, clientId: string, aims: Aim[]): Promise<Record<string, LiftHistory>> {
   const ids = aims.flatMap((a) => (a.kind === "lift" ? [a.exerciseId] : []));
   if (!ids.length) return {};
-  const rows = await all<{ exercise_id: string; d: string; load: number; reps: number }>(c, `
+  const rows = (await all<{ exercise_id: string; d: string; load: number; reps: number }>(c, `
     select l.exercise_id, to_char((s.started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d, l.load_kg::float8 load, l.reps
       from logged_set l join workout_session s on s.id = l.session_id
-     where l.client_id = $1 and l.exercise_id = any($2) and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
+     where l.client_id = $1 and l.exercise_id = any($2) and s.status = 'finished' and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
        and l.type not in ('warmup', 'restpause', 'cluster')
-     order by s.started_at limit 5000`, [clientId, ids]);
+     order by s.started_at desc limit 5000`, [clientId, ids])).reverse(); // the newest 5000, oldest first
   const out: Record<string, LiftHistory> = {};
   for (const a of aims) if (a.kind === "lift") out[a.exerciseId] = { exerciseId: a.exerciseId, name: a.name, points: rows.filter((r) => r.exercise_id === a.exerciseId).map((r) => ({ date: r.d, loadKg: r.load, reps: r.reps })) };
   return out;
 }
 
-export interface RoadmapStatus { roadmap: Roadmap | null; today: string; current: Phase | null; week: number; results: AimResult[]; overall: Overall }
+export interface RoadmapStatus { roadmap: Roadmap | null; today: string; current: Phase | null; week: number; results: AimResult[]; overall: Overall; map?: RoadmapMap | null }
+
+/** The whole roadmap as a path, every started phase's finished weeks built from logs. */
+async function mapOf(who: Who, c: Tx, clientId: string, r: Roadmap, today: string): Promise<RoadmapMap> {
+  const started = r.phases.filter((p) => p.startsOn <= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const weeks: Record<string, ReturnType<typeof phaseWeeks>> = {};
+  if (started.length) {
+    const f = await facts(who, c, clientId, started[0]!.startsOn, today);
+    for (const p of started) weeks[p.id] = phaseWeeks(p, today, f);
+  }
+  return roadmapMap(r, today, weeks);
+}
 
 async function status(who: Who, c: Tx, clientId: string, forClient: boolean): Promise<RoadmapStatus> {
   const today = londonDate();
@@ -113,10 +126,11 @@ async function status(who: Who, c: Tx, clientId: string, forClient: boolean): Pr
   if (!roadmap) return { roadmap: null, today, current: null, week: 0, results: [], overall: "early" };
   const pos = position(roadmap, today);
   const current = pos.state === "in" ? pos.phase : null;
-  if (!current) return { roadmap, today, current: null, week: 0, results: [], overall: "early" };
+  const map = forClient ? await mapOf(who, c, clientId, roadmap, today) : null;
+  if (!current) return { roadmap, today, current: null, week: 0, results: [], overall: "early", map };
   const weeks = phaseWeeks(current, today, await facts(who, c, clientId, current.startsOn, today));
   const results = assessPhase(current, weeks, { today, lifts: await lifts(c, clientId, current.aims), showWeight: roadmap.showWeight, forClient });
-  return { roadmap, today, current, week: pos.week, results, overall: overall(results) };
+  return { roadmap, today, current, week: pos.week, results, overall: overall(results), map };
 }
 
 /** The client's own roadmap. RLS has already dropped the weight aim if Rhys hid it. */

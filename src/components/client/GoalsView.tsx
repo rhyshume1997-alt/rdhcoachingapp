@@ -1,18 +1,20 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import { GoalChart } from "./GoalChart";
 import "./extras.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { Pressable, ProgressBar } from "@/components/motion/primitives";
+import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { spring } from "@/lib/motion/tokens";
+import { tween, ui } from "@/lib/motion/tokens";
 import { goalProblems, liftAnalogy, mapConsistencyGoal, mapEventGoal, mapLiftGoal, type ClientGoal, type GoalKind, type PhaseSpan } from "@/domain/engagement/goals";
 import { strengthSinceStart, type LiftHistory } from "@/domain/engagement/progress";
+import { goalSteps } from "@/domain/engagement/motivation";
 import { fmtKg } from "@/domain/training/records";
 
 export type NewGoal = Omit<ClientGoal, "id" | "clientId" | "status" | "createdAt" | "rhysNote">;
@@ -66,34 +68,26 @@ export function GoalsView({ today, rhys, mine, lifts, plannedPerWeek, phases, hy
     <GoalsCtx.Provider value={{ today, lifts, plannedPerWeek, phases }}>
     <ClientShell active="progress" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
-      <section className="section" style={{ paddingBottom: 14 }}>
-        <div className="label accent">Goals</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Where you&apos;re heading</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you.</p>
-      </section>
+      <PageHeader back={backTo("progress", !!live)} eyebrow="Goals" title="Where you're heading" lede="Each one is mapped from your own sets, at a rate you can keep up. Rhys agrees them with you." />
 
       <section className="section" aria-label="Rhys's targets">
         <div className="sec-head"><span className="label">From Rhys</span></div>
         {rhys.map((g) => <GoalCard key={g.id} g={g} />)}
-        {rhys.length === 0 && <p className="fr-empty">Rhys hasn&apos;t set you a target yet.</p>}
+        {rhys.length === 0 && <Empty>Rhys hasn&apos;t set you a target yet. When there is one, you&apos;ll see the route to it here.</Empty>}
       </section>
 
       <div className="sec-gap" />
       <section className="section" aria-label="Your goals">
         <div className="sec-head"><span className="label">Yours</span></div>
         {mine.map((g) => <GoalCard key={g.id} g={g} onRemove={g.status === "proposed" ? async () => { const err = await onWithdraw(g); toast({ title: err ?? "Taken back" }); } : undefined} />)}
-        {mine.length === 0 && <p className="fr-empty">Nothing of your own yet.</p>}
+        {mine.length === 0 && <Empty>Nothing of your own yet. Suggest one below and Rhys will agree it with you.</Empty>}
         <AnimatePresence initial={false}>
           {adding ? (
-            <motion.div key="f" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.snap} style={{ marginTop: 12 }}>
+            <motion.div key="f" initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, transition: tween.popover.out }} style={{ marginTop: 12, transformOrigin: "top center" }}>
               <AddGoal onPropose={onPropose} onDone={() => setAdding(false)} />
             </motion.div>
           ) : (
-            <motion.div key="b" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ marginTop: 12 }}>
+            <motion.div key="b" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.micro.in }} style={{ marginTop: 12 }}>
               <button className="btn btn-line" style={{ width: "100%" }} onClick={() => setAdding(true)}>Add a goal</button>
             </motion.div>
           )}
@@ -140,13 +134,25 @@ function LiftBody({ g }: { g: ClientGoal }) {
   const since = strengthSinceStart(h, TODAY);
   const analogy = since ? liftAnalogy(since.changeKg) : null;
   const pct = Math.round(m.journey * 100);
+  const steps = goalSteps(h.points, g.targetKg, g.reps);
   return (
     <>
       <div className="gl-pct">
-        <span className="n num">{m.hit ? "Done" : `${pct}%`}</span>
+        <span className={`n num${m.hit || pct >= 90 ? " near" : ""}`}>{m.hit ? "Done" : `${pct}%`}</span>
         <span className="k">{m.hit ? "You've hit it. Rhys will set the next one." : "of the way there from where you started"}</span>
       </div>
       {!m.hit && <ProgressBar value={m.journey} max={1} label={`${g.title}: ${pct}% of the way`} />}
+      {!m.hit && steps.length > 0 && (
+        <ol className="gl-ticks" aria-label="Steps on the way">
+          {steps.map((x) => (
+            <li key={x.pct} className={x.passed ? "on" : ""}>
+              <span className="bx"><DrawnCheck done={!!x.passed} size={14} stroke={3} /></span>
+              <span><span className="t">{x.label}</span><span className="num"> · {fmtKg(x.loadKg)} × {x.reps}</span></span>
+              <span className="w">{x.passed ? `Passed ${fmtShort(x.passed.date)}` : "To come"}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <GoalChart points={h.points} targetKg={g.targetKg} reps={g.reps} map={m} today={TODAY} label={g.title} />
       {analogy && <p className="gl-note">{analogy}</p>}
       {!m.hit && (
@@ -207,7 +213,8 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
   const [perWeek, setPerWeek] = useState(Math.min(planned, 4));
   const [by, setBy] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState({ isOk: (r) => !r });
+  const busy = sub.busy;
   const pickLift = (id: string) => { setExerciseId(id); const n = nextStep(id); setKg(n.kg); setReps(n.reps); };
   const draft = { kind, title: kind === "lift" ? `${lifts.find((l) => l.exerciseId === exerciseId)?.name ?? "Lift"} ${kg}kg for ${reps}` : title.trim(), exerciseId: kind === "lift" ? exerciseId || undefined : undefined, targetKg: kind === "lift" ? Number(kg) : undefined, reps: kind === "lift" ? Number(reps) : undefined, perWeek: kind === "consistency" ? perWeek : undefined, by: by || undefined };
   const preview = kind === "lift" && draft.targetKg && draft.reps ? mapLiftGoal(all[exerciseId]?.points ?? [], draft.targetKg, draft.reps, TODAY, draft.by) : null;
@@ -215,17 +222,17 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
 
   const send = async () => {
     if (busy) return;
-    if (kind === "lift" && !lifts.length) { setErrors(["Log a few sets first, then pick the lift here."]); return; }
+    if (kind === "lift" && !lifts.length) { sub.show(false); setErrors(["Log a few sets first, then pick the lift here."]); return; }
     const probs = goalProblems(draft, TODAY);
-    if (probs.length) { emit("warning"); setErrors(probs); return; }
+    if (probs.length) { emit("warning"); sub.show(false); setErrors(probs); return; }
     const g: NewGoal = { ...draft, perWeek: cons ? cons.perWeek : draft.perWeek, why: why.trim() || undefined };
-    setBusy(true);
-    const err = await onPropose(g);
-    setBusy(false);
-    if (err) { emit("warning"); setErrors([err]); return; }
-    emit("success");
+    emit("confirm");
+    const err = await sub.run(() => onPropose(g).catch(() => "Check your signal and try again."));
+    if (err === undefined) return;
+    if (err) { setErrors([err]); return; }
     toast({ title: "Sent to Rhys", body: "It's on your goals now. Rhys will agree it or tweak it with you." });
-    onDone();
+    // let the green "Sent" be seen before the form goes
+    window.setTimeout(onDone, submitTok.seeMs);
   };
 
   return (
@@ -263,7 +270,7 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
       {cons && !cons.ok && <div className="gl-stretch" aria-live="polite">{cons.text}</div>}
       {errors.length > 0 && <div role="alert">{errors.map((e) => <p key={e} className="xx-err">{e}</p>)}</div>}
       <div className="st-go" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} disabled={busy}>{busy ? "Sending…" : "Send to Rhys"}</Pressable>
+        <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void send()} busyLabel="Sending…" doneLabel="Sent">Send to Rhys</SubmitButton>
         <button className="xx-link" onClick={onDone}>Cancel</button>
       </div>
     </div>

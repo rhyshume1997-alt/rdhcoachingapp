@@ -5,7 +5,7 @@ import { applyTheme, THEME_KEY, type ThemePref } from "@/lib/theme";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 
 const ORDER: ThemePref[] = ["system", "light", "dark"];
-const LABEL: Record<ThemePref, string> = { system: "Auto", light: "Light", dark: "Dark" };
+const LABEL: Record<ThemePref, string> = { system: "System", light: "Light", dark: "Dark" };
 
 export function useTheme() {
   const [pref, setPref] = useState<ThemePref>("system");
@@ -25,7 +25,7 @@ export function useTheme() {
   return { pref, set };
 }
 
-/** Compact segmented control: Auto / Light / Dark. */
+/** Segmented control: System / Light / Dark (or one button that cycles, when compact). */
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { pref, set } = useTheme();
   const { emit } = useFeedback();

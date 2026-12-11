@@ -29,3 +29,5 @@
 .ci-sum>div+div{border-left:1px solid var(--line-2)}
 .ci-sum b{font-family:var(--display);font-size:40px;line-height:1;font-weight:400}
 .ci-sum span{font-size:12px;color:var(--muted-2)}
+.ci-tally{margin:14px 0 0;font-size:15px;font-weight:600;line-height:1.45}
+.ci-tally b{font-family:var(--display);font-size:24px;font-weight:400;color:var(--accent-ink);line-height:1}

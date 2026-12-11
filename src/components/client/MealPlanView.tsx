@@ -1,15 +1,16 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
+import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ClientShell } from "./ClientShell";
 import "./plans.css";
 import "./workout.css";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
+import { useToast } from "@/components/feedback/Toast";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring } from "@/lib/motion/tokens";
+import { tween } from "@/lib/motion/tokens";
 import { compareToTarget, dayTotals, diffText, foodSwaps, itemMacros, mealTotals, roundMacros, swapKey, withSwaps, type Food, type MealItem, type MealPlanBody } from "@/domain/nutrition/meal-plans";
 import type { DayTypeTarget } from "@/domain/nutrition/macros";
 
@@ -37,6 +38,8 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   const [dayType, setDayType] = useState(targets[0]?.id ?? "training");
   const [swapping, setSwapping] = useState<{ key: string; item: MealItem } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const toast = useToast();
   const target = targets.find((t) => t.id === dayType);
   const base = plan?.body.days.find((d) => d.dayType === dayType);
   const day = base ? withSwaps(base, mySwaps) : null;
@@ -44,16 +47,12 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   const swapsToday = Object.keys(mySwaps).filter((k) => k.startsWith(`${dayType}:`)).length;
   const setSwap = async (key: string, item: MealItem | null) => { const err = await onSwap(key, item); setError(err); };
 
+  useDismiss(!!swapping, () => setSwapping(null));
   return (
     <ClientShell active="food" live={live}>
       {protoBar}
-      <header className="app-top">
-        <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
-      </header>
+      <PageHeader back={backTo("food", !!live)} eyebrow="Food" title="Your meal plan" />
       <section className="section">
-        <div className="label accent">Food</div>
-        <h1 className="d-xl" style={{ margin: "8px 0 14px" }}>Your meal plan</h1>
         <div className="fd-days" role="radiogroup" aria-label="Day">
           {targets.map((t) => (
             <button key={t.id} role="radio" aria-checked={dayType === t.id} onClick={() => { setDayType(t.id); emit("selection"); }}>{t.label}</button>
@@ -62,7 +61,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
       </section>
 
       {!hydrated ? <div style={{ minHeight: 480 }} /> : !plan || !day ? (
-        <section className="section"><p className="fr-empty" style={{ marginTop: 14 }}>Rhys hasn&apos;t set a meal plan for you. Your numbers are on Today: hit those however suits you.</p></section>
+        <section className="section"><Empty>Rhys hasn&apos;t set a meal plan for you. Your numbers are on Today: hit those however suits you.</Empty></section>
       ) : (
         <>
           <section className="section" aria-label="Plan against your numbers">
@@ -112,7 +111,18 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
             {swapsToday > 0 && (
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
                 <span className="t-xs muted">{swapsToday} swap{swapsToday === 1 ? "" : "s"} on {(target?.label ?? "this day").toLowerCase()}s. Rhys can see them.</span>
-                <button className="btn btn-ghost t-xs" onClick={async () => { emit("confirm"); for (const k of Object.keys(mySwaps).filter((x) => x.startsWith(`${dayType}:`))) await setSwap(k, null); }}>Back to Rhys&apos;s plan</button>
+                {resetting ? (
+                  <span className="xx-confirm">
+                    <button className="xx-link" onClick={() => setResetting(false)}>Keep them</button>
+                    <Pressable className="btn btn-line xx-yes" feedback={null} onClick={async () => {
+                      emit("confirm");
+                      setResetting(false);
+                      const n = swapsToday;
+                      for (const k of Object.keys(mySwaps).filter((x) => x.startsWith(`${dayType}:`))) await setSwap(k, null);
+                      toast({ title: "Back to Rhys's plan", body: `${n} swap${n === 1 ? "" : "s"} undone on ${(target?.label ?? "this day").toLowerCase()}s.` });
+                    }}>Undo {swapsToday === 1 ? "it" : `all ${swapsToday}`}</Pressable>
+                  </span>
+                ) : <button className="xx-link" onClick={() => setResetting(true)}>Back to Rhys&apos;s plan</button>}
               </div>
             )}
             <p className="fd-src">Numbers per 100g from {COFID_ATTRIBUTION} Anything marked &quot;label&quot; is from the packet.</p>
@@ -128,9 +138,10 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
           const isSwapped = !!mySwaps[swapping.key];
           return (
             <>
-              <motion.div className="scrim" key="fscrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSwapping(null)} />
-              <motion.div className="sheet" key="fsheet" role="dialog" aria-label={`Swap ${from.name}`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%" }} exit={{ y: "100%", x: "-50%" }} transition={spring.snap}>
+              <motion.div className="scrim" key="fscrim" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tween.sheet.in }} exit={{ opacity: 0, transition: tween.sheet.out }} onClick={() => setSwapping(null)} />
+              <motion.div className="sheet" key="fsheet" role="dialog" aria-modal="true" aria-label={`Swap ${from.name}`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}>
                 <div className="grab" />
+                <CloseX onClose={() => setSwapping(null)} />
                 <div className="info">
                   <div className="label">Swap {swapping.item.grams}g {from.name.toLowerCase()}</div>
                   <p className="t-s muted" style={{ margin: "6px 0 0" }}>Amounts are worked out so the {from.group === "veg" ? "portion" : "main macro"} stays the same. What else changes is shown.</p>

@@ -1,18 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { BookView } from "@/components/client/BookView";
+import { BookCalendarView } from "@/components/client/BookCalendarView";
 import { bookAction, cancelMyBookingAction } from "@/server/actions/client";
-import type { MyBooking } from "@/server/live/booking";
+import { moveBookingAction } from "@/server/actions/calendar";
+import type { MyCalendar } from "@/server/live/calendar";
 
-/** The live booking screen. Postgres decides; the screen just asks and shows the answer. */
-export function LiveBook({ data, me }: { data: MyBooking; me: string }) {
+/** The live booking calendar. Postgres decides; the screen just asks and shows the answer. */
+export function LiveBook({ data, me }: { data: MyCalendar; me: string }) {
   const router = useRouter();
   return (
-    <BookView
-      setup={data.setup} me={me} now={data.now} hydrated coachName={data.coachName} live
+    <BookCalendarView
+      setup={data.setup} me={me} now={data.now} monday={data.monday} weeks={data.weeks} trainingDays={data.trainingDays} coachName={data.coachName} whatsapp={data.whatsapp} live
       onBook={async (type, day, start) => {
         const r = await bookAction(type.id, day, start);
+        router.refresh();
+        return r.ok ? null : r.error;
+      }}
+      onMove={async (b, day, start) => {
+        const r = await moveBookingAction(b.id, day, start);
         router.refresh();
         return r.ok ? null : r.error;
       }}

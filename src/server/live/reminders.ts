@@ -1,14 +1,15 @@
 import "server-only";
 import {
-  addDays, coachAlerts, coachDigest, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
-  remindersForDay, weekdayOf, automationProblems,
-  type Automation, type AutomationId, type ClientAutomationId, type ClientFacts, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
+  addDays, coachAlerts, coachDigest, coachEventNotification, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
+  remindersForDay, weekdayOf, automationProblems, SCHEDULED_CLIENT_KINDS,
+  type Automation, type AutomationId, type ClientAutomationId, type ClientEventId, type ClientFacts, type CoachEvent, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
-import { habitsForDay, type CheckinTemplate, type HabitDef } from "@/domain/coaching/plans";
+import { habitsForDay, type CheckinTemplate } from "@/domain/coaching/plans";
 import type { ProgrammeWorkout } from "@/domain/coaching/programme";
 import { estimateSeconds, type FitExercise } from "@/domain/training/time-fit";
 import { all, asLogin, asUser, one, type Tx, type Who } from "../db";
 import { loadProgramme, loadTargets } from "./coach";
+import { habitsFor } from "./questions";
 import { isUuid } from "../crypto";
 import { appUrl, londonDate } from "../env";
 import { emailConfigured, reminderEmail, sendEmail } from "../email";
@@ -123,7 +124,7 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     const prefs = await readPrefs(c, cl.id);
     const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cl.id]))?.p);
     const ci = cl.tier_id ? await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where tier_id = $1 and status = 'published'", [cl.tier_id]) : null;
-    const hb = cl.tier_id ? await one<{ body: HabitDef[] }>(c, "select body from habit_plan_version where tier_id = $1 and status = 'published'", [cl.tier_id]) : null;
+    const hb = cl.tier_id ? await habitsFor(c, cl.id) : null;
     const checkinsIn = (await all<{ d: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') d from checkin where client_id = $1 and status = 'submitted' and due_on >= $2", [cl.id, since])).map((r) => r.d);
     const sessionsDone = (await all<{ d: string }>(c, `select distinct to_char((started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d from workout_session where client_id = $1 and status = 'finished' and started_at >= $2::date - 1 order by 1`, [cl.id, since])).map((r) => r.d);
     const lastEver = (await one<{ d: string | null }>(c, `select to_char(max((started_at at time zone '${TZ}')::date), 'YYYY-MM-DD') d from workout_session where client_id = $1 and status = 'finished'`, [cl.id]))?.d ?? undefined;
@@ -168,6 +169,10 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     const curI = phases.findIndex((p) => p.starts <= today && addDays(p.starts, p.weeks * 7 - 1) >= today);
     const cur = curI >= 0 ? phases[curI]! : null;
 
+    // scheduled reminders already recorded for them today (the key ends in the date): they count toward the cap
+    const sentToday = (await all<{ kind: string }>(c, "select distinct kind from notification where client_id = $1 and kind = any($2::text[]) and right(dedupe_key, 10) = $3",
+      [cl.id, [...SCHEDULED_CLIENT_KINDS], today])).map((r) => r.kind);
+
     const status: ClientFacts["status"] = cl.status === "paused" ? "paused" : "active";
     const first = cl.name.trim().split(/\s+/)[0] ?? cl.name;
     out.push({
@@ -176,7 +181,7 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
         id: cl.id, first, status, joined: Boolean(cl.user_id),
         prefs: { off: prefs.off, quiet: prefs.quiet, push },
         checkinDay: ci?.body.dueDay ?? 0, checkinMinutes: ci ? checkinMinutes(ci.body) : 0,
-        checkinsIn, plan, sessionMinutes, sessionsDone, habitsLeft,
+        checkinsIn, plan, sessionMinutes, sessionsDone, habitsLeft, sentToday,
       },
       coach: {
         id: cl.id, name: cl.name, status, checkinDay: ci?.body.dueDay ?? 0, checkinsIn,
@@ -187,6 +192,44 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     });
   }
   return out;
+}
+
+/**
+ * Only what Rhys's morning list needs (CoachFacts), for all his clients in a few queries rather than
+ * readFacts()'s dozen per client. Worked out the same way as the `coach` part of readFacts().
+ */
+async function readCoachFacts(c: Tx, today: string): Promise<CoachFacts[]> {
+  const rows = await all<{
+    id: string; name: string; status: string; joined: boolean; dueDay: number | null; checkinsIn: string[]; lastSession: string | null;
+    sent: string | null; used: string | null; phases: { title: string; starts: string; weeks: number }[];
+  }>(c, `
+    select cl.id, cl.preferred_name name, cl.status::text status, cl.user_id is not null joined,
+           (select (v.body->>'dueDay')::int from checkin_template_version v where v.tier_id = cl.tier_id and v.status = 'published') "dueDay",
+           array(select to_char(k.due_on, 'YYYY-MM-DD') from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.due_on >= $1) "checkinsIn",
+           (select to_char(max((s.started_at at time zone '${TZ}')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
+           i.sent, i.used,
+           coalesce((select json_agg(json_build_object('title', p.title, 'starts', to_char(p.starts_on, 'YYYY-MM-DD'), 'weeks', p.weeks) order by p.starts_on)
+                       from roadmap_phase p where p.client_id = cl.id), '[]') phases
+      from client cl
+      left join lateral (select to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') sent, to_char(used_at, 'YYYY-MM-DD') used
+                           from client_invite where client_id = cl.id order by created_at desc limit 1) i on true
+     where cl.status <> 'archived' order by cl.preferred_name`, [addDays(today, -21)]);
+  return rows.map((cl) => {
+    const curI = cl.phases.findIndex((p) => p.starts <= today && addDays(p.starts, p.weeks * 7 - 1) >= today);
+    const cur = curI >= 0 ? cl.phases[curI]! : null;
+    const status: CoachFacts["status"] = cl.status === "paused" ? "paused" : "active";
+    return {
+      id: cl.id, name: cl.name, status, checkinDay: cl.dueDay ?? 0, checkinsIn: cl.checkinsIn,
+      ...(cl.lastSession ? { lastSession: cl.lastSession } : {}),
+      ...(cl.sent ? { invite: { sentAt: cl.sent, ...(cl.used || cl.joined ? { acceptedAt: cl.used ?? today } : {}) } } : cl.joined ? { invite: { sentAt: today, acceptedAt: today } } : {}),
+      ...(cur ? { phase: { name: cur.title, end: addDays(cur.starts, cur.weeks * 7 - 1), ...(cl.phases[curI + 1] ? { next: cl.phases[curI + 1]!.title } : {}) } } : {}),
+    };
+  });
+}
+
+/** Rhys's morning list inside a transaction he already has open. */
+export async function morningAlerts(c: Tx, coach: Who, today = londonDate()): Promise<CoachAlert[]> {
+  return coachAlerts(effectiveAutomations(await readAutos(c, coach.userId)), await readCoachFacts(c, today), today);
 }
 
 /** For Rhys's page: settings, each client's facts (for the week preview) and this morning's list. */
@@ -203,7 +246,7 @@ export async function automationBoard(coach: Who): Promise<{ autos: Automation[]
 /** Rhys's morning list, for the client list page. */
 export async function morningList(coach: Who): Promise<CoachAlert[]> {
   const today = londonDate();
-  return asUser(coach, async (c) => coachAlerts(effectiveAutomations(await readAutos(c, coach.userId)), (await readFacts(c, coach, today)).map((f) => f.coach), today));
+  return asUser(coach, (c) => morningAlerts(c, coach, today));
 }
 
 /* ------------------------------ sending ------------------------------ */
@@ -233,7 +276,8 @@ async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<
 const URL_FOR: Partial<Record<AutomationId, string>> = {
   checkin_eve: "/app/check-in", checkin_day: "/app/check-in", checkin_late: "/app/check-in",
   session_morning: "/app/train", habits_evening: "/app", rhys_replied: "/app/check-in", from_rhys: "/app/updates", plan_changed: "/app",
-  coach_digest: "/rhys",
+  booking_cancelled: "/app/book", booking_moved: "/app/book", goal_agreed: "/app/goals", rhys_reacted: "/app/progress", rhys_asks: "/app/proof",
+  coach_digest: "/rhys", coach_booking: "/rhys/bookings", coach_goal_proposed: "/rhys/goals", coach_proof: "/rhys/proof",
 };
 
 /**
@@ -295,7 +339,9 @@ export async function runTick(now = new Date()): Promise<{ coaches: number; sent
  * Something Rhys did reached a client: a reply, an announcement, a file, a win or a plan change.
  * Not capped, but in their quiet hours it only goes in the list (no buzz, no email).
  */
-export async function notifyEvent(coach: Who, clientIds: string[], id: "rhys_replied" | "from_rhys" | "plan_changed", ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date()): Promise<number> {
+export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEventId, ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date(),
+  /** fixed words in place of Rhys's (a session moved goes under the same switch as a cancelled one) */
+  words?: { title: string; body: string }): Promise<number> {
   const ids = [...new Set(clientIds.filter(isUuid))];
   if (!ids.length) return 0;
   const time = londonTime(now);
@@ -310,8 +356,9 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: "rhys_rep
       const prefs = await readPrefs(c, cid);
       const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cid]))?.p);
       const facts: ClientFacts = { id: cid, first: cl.name.split(/\s+/)[0] ?? cl.name, status: cl.status === "paused" ? "paused" : "active", joined: Boolean(cl.user_id), prefs: { off: prefs.off, quiet: prefs.quiet, push }, checkinDay: 0, checkinMinutes: 0, checkinsIn: [], plan: {}, sessionMinutes: 0, sessionsDone: [] };
-      const n = eventNotification(autos, facts, id, `${ref}:${date}`, vars);
-      if (!n) continue;
+      const e = eventNotification(autos, facts, id, `${ref}:${date}`, vars);
+      if (!e) continue;
+      const n = words ? { ...e, title: words.title, body: words.body } : e;
       const quiet = inQuietHours(time, prefs.quiet);
       const channel = quiet ? "inbox" : n.channel;
       const row = await one<{ id: string | null }>(c, "select record_notification($1, $2, $3, $4, $5, $6) id", [cid, id, n.key, n.title, n.body, channel]);
@@ -321,6 +368,29 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: "rhys_rep
   });
   for (const { d, emailIfNoPush } of todo) await deliver(coach, d, emailIfNoPush);
   return todo.length;
+}
+
+/**
+ * Something a client did that Rhys wants to hear about straight away: a booking, a cancellation or a
+ * goal suggestion. It's sent as Rhys, since only the coach role writes notifications, and only after
+ * checking the client really is one of Rhys's. In Rhys's quiet hours it only goes in the list.
+ */
+export async function notifyCoach(coachUserId: string, clientId: string, event: CoachEvent, ref: string, now = new Date()): Promise<boolean> {
+  if (!isUuid(coachUserId) || !isUuid(clientId)) return false;
+  const coach: Who = { userId: coachUserId, role: "coach" };
+  const d = await asUser(coach, async (c) => {
+    if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return null;
+    const n = coachEventNotification(effectiveAutomations(await readAutos(c, coachUserId)), event);
+    if (!n) return null;
+    const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coachUserId]));
+    const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
+    const key = `${n.id}:${clientId}:${ref}`;
+    const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
+    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: n.id === "coach_intake_answered" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
+  });
+  if (!d) return false;
+  await deliver(coach, d, false);
+  return true;
 }
 
 /** Which of Rhys's clients an announcement reaches (everyone, their tier, or them by name). */
@@ -390,4 +460,9 @@ export async function savePushSubscription(who: Who, sub: { endpoint: unknown; k
 
 export async function removePushSubscription(who: Who, endpoint: string): Promise<void> {
   await asUser(who, (c) => c.query("delete from push_subscription where endpoint = $1 and user_id = $2", [endpoint, who.userId]));
+}
+
+/** The days the client said they train (1 Monday to 7 Sunday), for marking rest days on Today. Empty if they haven't said. */
+export async function myTrainingDays(who: Me): Promise<number[]> {
+  return asUser(who, async (c) => (await readPrefs(c, who.clientId)).trainingDays);
 }

@@ -1,15 +1,19 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { audienceLabel, fmtBytes, looksLikePdf, MAX_PDF_BYTES, type Audience, type Win } from "@/domain/coaching/broadcasts";
+import { fmtDate } from "@/lib/dates";
+import "@/components/coach/updates.css";
 import { removeFileAction, sendAnnouncementAction, sendWinAction, takeDownAnnouncementAction } from "@/server/actions/coach";
 import type { SentAnnouncement, SentFile } from "@/server/live/from-rhys";
 
 type Named = { id: string; name: string };
 type ClientLite = Named & { tierId: string | null };
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+const day = (iso: string) => fmtDate(iso);
 
 /** Everyone, some tiers, or some clients. Clients never see who else got something. */
 function AudiencePicker({ value, onChange, tiers, clients, withAnnouncementOnly = false }: {
@@ -43,8 +47,9 @@ function AudiencePicker({ value, onChange, tiers, clients, withAnnouncementOnly 
 
 export function LiveUpdates({ announcements, files, tiers, clients }: { announcements: SentAnnouncement[]; files: SentFile[]; tiers: Named[]; clients: ClientLite[] }) {
   const router = useRouter();
+  const [ask, confirmNode] = useConfirm();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const tierName = (id: string) => tiers.find((t) => t.id === id)?.name ?? "a tier";
   const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "a client";
 
@@ -66,6 +71,8 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
 
   // file
   const input = useRef<HTMLInputElement>(null);
+  const filesSec = useRef<HTMLElement>(null);
+  const [picked, setPicked] = useState("");
   const [fTitle, setFTitle] = useState("");
   const [fNote, setFNote] = useState("");
   const [fAud, setFAud] = useState<Audience | "announcement">("announcement");
@@ -87,7 +94,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
       const j = (await r.json().catch(() => ({}))) as { error?: string; id?: string };
       if (!r.ok) { emit("warning"); setFMsg({ error: j.error ?? "Couldn't upload that. Try again." }); return; }
       emit("success");
-      setFTitle(""); setFNote(""); if (input.current) input.current.value = "";
+      setFTitle(""); setFNote(""); setPicked(""); if (input.current) input.current.value = "";
       setFMsg({ ok: fAud === "announcement" ? "Uploaded. Attach it to an announcement above." : "Uploaded. It's in their files now." });
       if (fAud === "announcement" && j.id) setFileId(j.id);
       router.refresh();
@@ -98,9 +105,10 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
 
   return (
     <>
+      {confirmNode}
       <section className="lv-sec">
         <h2 className="d-s">Send an announcement</h2>
-        <div className="lv-card">
+        <div className="lv-card lv-narrow">
           <div className="lv-fields" style={{ gridTemplateColumns: "1fr" }}>
             <label>Title<input value={title} maxLength={80} onChange={(e) => { setTitle(e.target.value); setMsg({}); }} placeholder="Christmas opening hours" /></label>
             <label>Message<textarea rows={6} value={body} maxLength={2000} onChange={(e) => { setBody(e.target.value); setMsg({}); }} placeholder="Write it like you'd say it." /></label>
@@ -109,14 +117,19 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
           <AudiencePicker value={aud} onChange={(a) => { setAud(a); setMsg({}); }} tiers={tiers} clients={clients} />
           <div className="lv-acts" style={{ marginTop: 12 }}>
             <label className="lv-check"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Pin to the top of their Today until they&apos;ve read it</label>
-            {files.length > 0 && (
-              <label className="lv-check">Attach
-                <select value={fileId} onChange={(e) => setFileId(e.target.value)} aria-label="Attach a file">
-                  <option value="">No file</option>
-                  {files.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
-                </select>
-              </label>
-            )}
+            <label className="lv-check">Attach
+              <select value={fileId} aria-label="Attach a file" onChange={(e) => {
+                if (e.target.value !== "__upload") { setFileId(e.target.value); return; }
+                // upload one first: jump to Files, set up for this announcement
+                setFAud("announcement");
+                filesSec.current?.scrollIntoView({ block: "start" });
+                filesSec.current?.querySelector<HTMLInputElement>("input[type=file]")?.focus({ preventScroll: true });
+              }}>
+                <option value="">No file</option>
+                {files.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
+                <option value="__upload">Upload a PDF…</option>
+              </select>
+            </label>
           </div>
           <div className="lv-acts" style={{ marginTop: 12 }}>
             <button className="btn btn-accent" disabled={pending || !title.trim() || !body.trim()} onClick={send}>{pending ? "Sending…" : "Send"}</button>
@@ -139,17 +152,24 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
             {a.fileId && <p className="t-xs dim" style={{ margin: "0 0 8px" }}>With {files.find((f) => f.id === a.fileId)?.title ?? "a file that's since been removed"}</p>}
             <div className="lv-acts" style={{ justifyContent: "space-between" }}>
               <span className="t-xs dim num">Read by {a.read} of {a.reached}</span>
-              <button className="lv-x" disabled={pending} onClick={() => { if (confirm(`Take down "${a.title}"? It disappears from their app straight away.`)) start(async () => { await takeDownAnnouncementAction(a.id); router.refresh(); }); }}>Take down</button>
+              <button className="lv-x" disabled={pending} onClick={async () => { if (await ask({ title: "Take it down?", body: `"${a.title}" disappears from their app straight away.`, yes: "Take it down", no: "Leave it up" })) start(async () => { await takeDownAnnouncementAction(a.id); router.refresh(); }); }}>Take down</button>
             </div>
           </div>
         ))}
       </section>
 
-      <section className="lv-sec">
+      <section className="lv-sec" ref={filesSec} style={{ scrollMarginTop: 20 }}>
         <h2 className="d-s">Files</h2>
-        <div className="lv-card">
+        <div className="lv-card lv-narrow">
+          <div className="lv-f" style={{ marginBottom: 6 }}>PDF</div>
+          <div className="lv-acts" style={{ marginBottom: 12 }}>
+            <label className="btn btn-line cu-upload">
+              {picked ? "Choose another" : "Choose a PDF"}
+              <input ref={input} type="file" accept="application/pdf,.pdf" aria-label="PDF" onChange={(e) => { const f = e.target.files?.[0]; setPicked(f?.name ?? ""); if (f && !fTitle) setFTitle(f.name.replace(/\.pdf$/i, "").slice(0, 80)); setFMsg({}); }} />
+            </label>
+            <span className="t-s muted">{picked || "Nothing chosen yet."}</span>
+          </div>
           <div className="lv-fields">
-            <label>PDF<input ref={input} type="file" accept="application/pdf,.pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f && !fTitle) setFTitle(f.name.replace(/\.pdf$/i, "").slice(0, 80)); setFMsg({}); }} /></label>
             <label>Name clients see<input value={fTitle} maxLength={80} onChange={(e) => setFTitle(e.target.value)} placeholder="Eating out guide" /></label>
             <label>Note (optional)<input value={fNote} maxLength={140} onChange={(e) => setFNote(e.target.value)} placeholder="Read before the holidays" /></label>
           </div>
@@ -170,7 +190,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
             </div>
             <div className="lv-acts" style={{ marginTop: 8 }}>
               <a className="lv-x" href={`/api/files/${f.id}`} target="_blank" rel="noopener">Open</a>
-              <button className="lv-x" disabled={pending} onClick={() => { if (confirm(`Remove "${f.title}"? Clients can't open it any more.`)) start(async () => { await removeFileAction(f.id); router.refresh(); }); }}>Remove</button>
+              <button className="lv-x" disabled={pending} onClick={async () => { if (await ask({ title: "Remove this file?", body: `Clients can't open "${f.title}" any more.`, yes: "Remove it", no: "Keep it" })) start(async () => { await removeFileAction(f.id); router.refresh(); }); }}>Remove</button>
             </div>
           </div>
         ))}
@@ -190,7 +210,7 @@ const WIN_KINDS = [
 export function WinBox({ clientId, name, wins }: { clientId: string; name: string; wins: Win[] }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState("pr");
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
@@ -203,7 +223,7 @@ export function WinBox({ clientId, name, wins }: { clientId: string; name: strin
     router.refresh();
   });
   return (
-    <div className="lv-card">
+    <div className="lv-card lv-narrow">
       <div className="lv-fields" style={{ gridTemplateColumns: "200px 1fr" }}>
         <label>For<select value={kind} onChange={(e) => setKind(e.target.value)}>{WIN_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></label>
         <label>Message<textarea rows={2} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder={`Proper work ${name}. That's a PR.`} /></label>
