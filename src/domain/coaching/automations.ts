@@ -22,11 +22,11 @@
 export type ClientAutomationId =
   | "checkin_eve" | "checkin_day" | "checkin_late"
   | "session_morning" | "habits_evening" | "onboarding_nudge"
-  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
+  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
   | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
-export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
+export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
 
 export type When = "scheduled" | "event";
@@ -84,6 +84,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   from_rhys: { audience: "client", when: "event", name: "You've sent them something", rule: "When an announcement, file or win reaches them", placeholders: ["first"], priority: 0 },
   plan_changed: { audience: "client", when: "event", name: "Their plan's changed", rule: "When you publish a new programme, meal plan or roadmap for them", placeholders: ["first", "what"], priority: 0 },
   booking_cancelled: { audience: "client", when: "event", name: "You've cancelled their session", rule: "As soon as you cancel a booking of theirs", placeholders: ["first", "session", "when"], priority: 0 },
+  booking_moved: { audience: "client", when: "event", name: "You've moved their session", rule: "As soon as you move a booking of theirs. The words never say when", placeholders: ["first"], priority: 0 },
   goal_agreed: { audience: "client", when: "event", name: "A goal's agreed", rule: "When you agree a goal they suggested, or set one for them", placeholders: ["first"], priority: 0 },
   rhys_reacted: { audience: "client", when: "event", name: "You've reacted to a PR", rule: "When you tap 🔥 or Strong AF on one of their PRs. Only ever when you tap", placeholders: ["first", "reaction"], priority: 0 },
   rhys_asks: { audience: "client", when: "event", name: "You've asked them something", rule: "When you ask for a few words, a Google review or to use a win", placeholders: ["first"], priority: 0 },
@@ -112,6 +113,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "from_rhys", on: true, title: "New from Rhys", body: "Open the app to have a look.", emailIfNoPush: false },
   { id: "plan_changed", on: true, title: "Your {what}'s changed", body: "Have a look before your next session.", emailIfNoPush: true },
   { id: "booking_cancelled", on: true, title: "Session cancelled", body: "Rhys has had to cancel {session} on {when}. Book another time in the app.", emailIfNoPush: true },
+  { id: "booking_moved", on: true, title: "Session moved", body: "Rhys has moved one of your sessions. The new time's in Book in the app.", emailIfNoPush: true },
   { id: "goal_agreed", on: true, title: "Goal's in", body: "Rhys has agreed a goal with you. It's on your Goals page.", emailIfNoPush: false },
   { id: "rhys_reacted", on: true, title: "{reaction} from Rhys", body: "Rhys has seen your new PR.", emailIfNoPush: false },
   { id: "rhys_asks", on: true, title: "Rhys has a quick ask", body: "Have a look when you've a minute. It's on your Today screen.", emailIfNoPush: false },

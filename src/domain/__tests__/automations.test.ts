@@ -129,6 +129,14 @@ describe("client reminders", () => {
     expect(e.title).toBe("Your meal plan's changed");
     expect(e.key).toBe("plan_changed:c1:mp_v3");
   });
+
+  it("a moved session is its own kind, with fixed words that never say when or what", () => {
+    const e = eventNotification(autos(), jamie(), "booking_moved", "b1:moved:1", { session: "PT session", when: "Tue 8 Dec, 07:00" })!;
+    expect(e.title).toBe("Session moved");
+    expect(e.body).toBe("Rhys has moved one of your sessions. The new time's in Book in the app.");
+    expect(`${e.title} ${e.body}`).not.toMatch(/PT|07:00|Tue/);
+    expect(e.key).toBe("booking_moved:c1:b1:moved:1");
+  });
 });
 
 describe("Rhys's wording checks", () => {

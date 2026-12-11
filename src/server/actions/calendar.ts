@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { kindFor, offPlanProblems, type OffPlanInput } from "@/domain/engagement/off-plan";
-import { shortWhen } from "@/domain/coaching/calendar";
 import { appUrl, isLive, londonDate } from "../env";
 import { calendarFeedMadeAt, newCalendarFeed, requireClient, requireCoach, stopCalendarFeed } from "../auth";
 import { addTimeOff, coachMoveBooking, moveMyBooking, removeTimeOff, type TimeOffInput } from "../live/calendar";
@@ -60,9 +59,8 @@ export async function coachMoveBookingAction(id: string, date: string, start: st
   const who = await rhys();
   const r = await coachMoveBooking(who, String(id), String(date), String(start));
   if (r.ok) {
-    const to = shortWhen(String(date), String(start));
-    later(() => notifyEvent(who, [r.clientId], "booking_cancelled", `${id}:moved:${r.moves}`, { session: r.session, when: r.when }, new Date(),
-      { title: `Rhys has moved your session to ${to}`.slice(0, 60), body: `${r.session}, ${r.when}. It's in Book in the app.` }));
+    // its own kind, with fixed words: never the time, the session or anything about them
+    later(() => notifyEvent(who, [r.clientId], "booking_moved", `${id}:moved:${r.moves}`));
   }
   revalidatePath("/rhys/bookings");
   return r.ok ? { ok: true as const } : r;
