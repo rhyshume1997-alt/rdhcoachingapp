@@ -10,6 +10,8 @@ import type { ExercisePlan } from "@/domain/training/session-plan";
 import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
 import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
+import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
+import { habitsFor, readTweak } from "./questions";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -29,10 +31,10 @@ export interface MyPlan {
   checkin: { versionId: string; version: number; body: CheckinTemplate } | null;
   habits: { versionId: string; version: number; body: HabitDef[] } | null;
 }
-async function myPlan(c: Tx): Promise<MyPlan> {
+/** The tier's check-in as published (the client's own questions are merged where it's asked), and their habits with their own changes on. */
+async function myPlan(c: Tx, clientId: string): Promise<MyPlan> {
   const ci = await one<{ id: string; version: number; body: CheckinTemplate }>(c, "select v.id, v.version, v.body from checkin_template_version v where v.status = 'published' and on_tier(v.tier_id)");
-  const hb = await one<{ id: string; version: number; body: HabitDef[] }>(c, "select v.id, v.version, v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
-  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: hb ? { versionId: hb.id, version: hb.version, body: hb.body } : null };
+  return { checkin: ci ? { versionId: ci.id, version: ci.version, body: ci.body } : null, habits: await habitsFor(c, clientId) };
 }
 
 /* ------------------------------ today ------------------------------ */
@@ -81,7 +83,7 @@ export async function getToday(who: ClientWho): Promise<Today> {
   const today = londonDate();
   return asUser(who, async (c) => {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
     const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
       const l = logs.find((x) => x.habit_key === def.id);
@@ -98,7 +100,7 @@ export async function getToday(who: ClientWho): Promise<Today> {
     if (plan.checkin) {
       const dueOn = addDays(monday, plan.checkin.body.dueDay - 1);
       const sent = await one(c, "select 1 from checkin where status = 'submitted' and due_on = $1", [dueOn]);
-      const qs = plan.checkin.body.sections.reduce((n, s) => n + s.questions.length, 0);
+      const qs = mergeForm(plan.checkin.body, await readTweak(c, who.clientId, "checkin")).sections.reduce((n, s) => n + s.questions.length, 0);
       checkin = { state: sent ? "sent" : today < dueOn ? "upcoming" : today === dueOn ? "due" : "late", dueOn, minutes: Math.max(3, Math.round(qs * 0.4 + plan.checkin.body.photos.slots.length * 0.5)) };
     }
     const reply = await one<{ dueOn: string; text: string; at: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at from checkin where coach_reply is not null order by reviewed_at desc limit 1");
@@ -127,7 +129,7 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   if (value != null && !(Number.isFinite(value) && value >= 0 && value <= 100_000)) return { ok: false, error: "That number's out of range." };
   const today = londonDate();
   return asUser(who, async (c) => {
-    const plan = await myPlan(c);
+    const plan = await myPlan(c, who.clientId);
     if (!plan.habits?.body.some((h) => h.id === habitKey)) return { ok: false, error: "That habit isn't on your plan any more." };
     await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
       on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
@@ -325,7 +327,7 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
 }
 
 async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
-  const p = payload as { id?: unknown; formId?: unknown; dueOn?: unknown; answers?: unknown; media?: unknown };
+  const p = payload as { id?: unknown; formId?: unknown; dueOn?: unknown; answers?: unknown; media?: unknown; asked?: unknown };
   if (!isUuid(p.id) || !isUuid(p.formId) || typeof p.dueOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.dueOn)) throw new SyncRefused("bad check-in");
   const answers = p.answers && typeof p.answers === "object" ? (p.answers as Record<string, unknown>) : {};
   const entries = Object.entries(answers);
@@ -336,10 +338,15 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
   }
   const media = Array.isArray(p.media) ? (p.media as { id?: unknown; slot?: unknown; caption?: unknown }[]) : [];
   if (media.length > 12 || media.some((m) => !isUuid(m.id))) throw new SyncRefused("bad photos");
-  const tpl = await one(c, "select 1 from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
+  const tpl = await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
   if (!tpl) throw new SyncRefused("that check-in isn't on your plan");
-  const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status) values ($1,$2,$3,$4,now(),$5,'submitted') on conflict do nothing`,
-    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(answers)]);
+  // the client's own form: the tier's questions less any Rhys took away, plus any just for them,
+  // as the phone showed it. Only answers to those questions are kept, and the tweak goes with it.
+  const asked = Array.isArray(p.asked) && p.asked.length <= 80 && p.asked.every((x) => typeof x === "string" && x.length <= 60) ? (p.asked as string[]) : null;
+  const { merged, snapshot } = snapshotFor(tpl.body, await readTweak(c, who.clientId, "checkin"), asked);
+  const kept = cleanAnswers(merged, answers);
+  const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status, tweak) values ($1,$2,$3,$4,now(),$5,'submitted',$6) on conflict do nothing`,
+    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(kept), JSON.stringify(snapshot)]);
   if (ins.rowCount === 0) {
     const same = await one(c, "select 1 from checkin where id = $1", [p.id]);
     if (!same) throw new SyncRefused("You've already sent a check-in for this week from another phone.");
@@ -355,8 +362,10 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
 export async function getCheckinContext(who: ClientWho) {
   const today = londonDate();
   return asUser(who, async (c) => {
-    const plan = await myPlan(c);
-    if (!plan.checkin) return null;
+    const tier = await myPlan(c, who.clientId);
+    if (!tier.checkin) return null;
+    // Rhys's questions for their tier, less any taken away for them, plus any just for them
+    const plan = { checkin: { ...tier.checkin, body: mergeForm(tier.checkin.body, await readTweak(c, who.clientId, "checkin")) } };
     const dueOn = addDays(mondayOf(today), plan.checkin.body.dueDay - 1);
     const sent = await one<{ id: string }>(c, "select id from checkin where status = 'submitted' and due_on = $1", [dueOn]);
     // numbers the app already knows, so they only have to check them

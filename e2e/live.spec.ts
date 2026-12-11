@@ -193,6 +193,37 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.getByRole("link", { name: "Today" }).first()).toBeVisible();
 });
 
+let samPage = "";
+
+test("Rhys changes Sam's check-in just for Sam: one question gone, one reworded, one added", async () => {
+  test.skip(!phone);
+  samPage = rhys.url();
+  const sec = rhys.getByRole("region", { name: "Their check-in" });
+  await sec.getByRole("button", { name: 'Hide "Sleep"' }).click();
+  await sec.getByRole("button", { name: 'Edit wording of "Energy"' }).click();
+  await sec.getByLabel("Question", { exact: true }).fill("Energy at work");
+  await sec.getByRole("button", { name: 'Edit wording of "Energy at work"' }).click();
+  await expect(sec.getByLabel("Question", { exact: true })).toHaveCount(0);
+  await sec.getByRole("button", { name: "+ Written" }).click();
+  await sec.getByLabel("Question", { exact: true }).fill("How's the new job going?");
+  const preview = sec.getByLabel("What Sam sees");
+  await expect(preview).toContainText("Energy at work");
+  await expect(preview).toContainText("How's the new job going?");
+  await expect(preview).not.toContainText("Sleep");
+  await sec.getByRole("button", { name: "Save Sam's check-in" }).click();
+  await expect(rhys.getByText("Sam's check-in saved")).toBeVisible();
+  await expect(sec.getByText("Changed for Sam")).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-their-checkin.png", fullPage: true });
+
+  // Sam's check-in is one normal form with Rhys's changes in it
+  await phone.goto("/app/check-in");
+  await expect(phone.getByRole("radiogroup").first()).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Energy at work" })).toBeVisible();
+  await expect(phone.getByText("How's the new job going?")).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Sleep" })).toHaveCount(0);
+  await expect(phone.getByText(/tailored|just for you|changed/i)).toHaveCount(0);
+});
+
 test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => {
   test.skip(!phone);
   await phone.goto("/app/check-in");
@@ -235,6 +266,98 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
 
   await phone.goto("/app");
   await expect(phone.getByText("Strong week, Sam. Keep it going.")).toBeVisible();
+});
+
+test("Rhys reads Sam's check-in against the questions Sam was asked", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/check-ins");
+  const card = rhys.locator(".lv-card").first();
+  await expect(card).toContainText("How's the new job going?");
+  await expect(card).toContainText("Energy at work");
+  await expect(card.locator("dt", { hasText: /^Sleep$/ })).toHaveCount(0);
+  await expect(card.locator("dt", { hasText: "How's the new job going?" }).locator("xpath=following-sibling::dd[1]")).toHaveText("Good week");
+});
+
+test("Rhys publishes a short Q&A and asks Sam; Sam answers it; Rhys reads it", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("link", { name: "Initial Q&A" }).click();
+  await expect(rhys.getByRole("heading", { name: "Initial Q&A" })).toBeVisible();
+  await rhys.getByRole("button", { name: "+ Add a section" }).click();
+  await rhys.getByLabel("Section title").fill("About you");
+  await rhys.getByRole("button", { name: "+ Written" }).click();
+  await rhys.getByLabel("Question", { exact: true }).fill("What do you want from coaching?");
+  await rhys.getByLabel("They have to answer this").check();
+  await rhys.getByRole("button", { name: "Publish" }).click();
+  await expect(rhys.getByText(/Live · v\d+/)).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-intake-editor.png" });
+
+  await rhys.goto(samPage);
+  const qa = rhys.getByRole("region", { name: "Initial Q&A" });
+  await expect(qa).toContainText("Sam hasn't been asked.");
+  await qa.getByRole("button", { name: "Ask Sam" }).click();
+  await expect(rhys.getByText("Asked Sam")).toBeVisible();
+
+  await phone.goto("/app");
+  await phone.getByRole("link", { name: /Answer Rhys's questions/ }).click();
+  await expect(phone.getByRole("heading", { name: "About you" })).toBeVisible();
+  await phone.getByLabel(/What do you want from coaching/).fill("Get stronger and stick at it");
+  await expect(phone.getByText("Saved. Come back to it any time.")).toBeVisible();
+  // leaving part-way keeps it
+  await phone.goto("/app/questions");
+  await expect(phone.getByLabel(/What do you want from coaching/)).toHaveValue("Get stronger and stick at it");
+  await phone.screenshot({ path: "test-results/live-intake-phone.png" });
+  await phone.getByRole("button", { name: /Send to Rhys/ }).click();
+  await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  await phone.goto("/app");
+  await expect(phone.getByRole("link", { name: /Answer Rhys's questions/ })).toHaveCount(0);
+
+  await rhys.reload();
+  const qa2 = rhys.getByRole("region", { name: "Initial Q&A" });
+  await expect(qa2).toContainText("What do you want from coaching?");
+  await expect(qa2).toContainText("Get stronger and stick at it");
+  await expect(qa2.getByRole("button", { name: "Ask again" })).toBeVisible();
+});
+
+test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", async () => {
+  test.skip(!samPage);
+  await rhys.goto(samPage);
+  const sec = rhys.getByRole("region", { name: "Their habits" });
+  await sec.getByRole("button", { name: 'Hide "Water"' }).click();
+  await sec.getByRole("button", { name: "+ Add a habit" }).click();
+  await sec.getByLabel("Habit 5", { exact: true }).fill("Knee rehab");
+  const preview = sec.getByLabel("Sam's habits");
+  await expect(preview).toContainText("Knee rehab");
+  await expect(preview).not.toContainText("Water");
+  await sec.getByRole("button", { name: "Save Sam's habits" }).click();
+  await expect(rhys.getByText("Sam's habits saved")).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-their-habits.png", fullPage: true });
+
+  await phone.goto("/app");
+  const habits = phone.getByRole("region", { name: "Daily habits" });
+  await expect(habits).toContainText("Knee rehab");
+  await expect(habits).toContainText("Weigh in");
+  await expect(habits).not.toContainText("Water");
+});
+
+test("Rhys copies a check-in to a second tier; it waits there as a draft", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("button", { name: "Copy this check-in to other tiers" }).click();
+  const dialog = rhys.getByRole("dialog", { name: "Copy check-in to other tiers" });
+  await dialog.getByRole("checkbox", { name: "The Standard" }).check();
+  await expect(dialog).toContainText("1 tier will change.");
+  await rhys.screenshot({ path: "test-results/live-copy-tiers.png" });
+  await dialog.getByRole("button", { name: "Copy to 1 tier" }).click();
+  await expect(dialog.getByRole("heading", { name: "Copied as drafts" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
+  // it's saved as a draft, not just on screen
+  await rhys.waitForTimeout(1500);
+  await rhys.reload();
+  await rhys.getByRole("tab", { name: /The Standard/ }).click();
+  await expect(rhys.getByText("Not published.")).toBeVisible();
 });
 
 test("Rhys sends an announcement with a PDF and a win; Sam reads them", async () => {

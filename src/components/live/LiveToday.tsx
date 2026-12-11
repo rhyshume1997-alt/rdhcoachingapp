@@ -15,13 +15,14 @@ import type { MyGame } from "@/server/live/game";
 import { HabitRing, LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
 import { habitTick, levelName, POINTS } from "@/domain/engagement/game";
 import { setHabitAction } from "@/server/actions/client";
+import { IntakeTodayRow } from "./IntakeTodayRow";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [] }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[] }) {
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -110,6 +111,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
           </section>
         </>
       )}
+
+      {intake && <IntakeTodayRow />}
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">

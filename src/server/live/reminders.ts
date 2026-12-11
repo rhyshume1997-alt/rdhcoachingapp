@@ -4,11 +4,12 @@ import {
   remindersForDay, weekdayOf, automationProblems,
   type Automation, type AutomationId, type ClientAutomationId, type ClientEventId, type ClientFacts, type CoachEvent, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
-import { habitsForDay, type CheckinTemplate, type HabitDef } from "@/domain/coaching/plans";
+import { habitsForDay, type CheckinTemplate } from "@/domain/coaching/plans";
 import type { ProgrammeWorkout } from "@/domain/coaching/programme";
 import { estimateSeconds, type FitExercise } from "@/domain/training/time-fit";
 import { all, asLogin, asUser, one, type Tx, type Who } from "../db";
 import { loadProgramme, loadTargets } from "./coach";
+import { habitsFor } from "./questions";
 import { isUuid } from "../crypto";
 import { appUrl, londonDate } from "../env";
 import { emailConfigured, reminderEmail, sendEmail } from "../email";
@@ -123,7 +124,7 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     const prefs = await readPrefs(c, cl.id);
     const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cl.id]))?.p);
     const ci = cl.tier_id ? await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where tier_id = $1 and status = 'published'", [cl.tier_id]) : null;
-    const hb = cl.tier_id ? await one<{ body: HabitDef[] }>(c, "select body from habit_plan_version where tier_id = $1 and status = 'published'", [cl.tier_id]) : null;
+    const hb = cl.tier_id ? await habitsFor(c, cl.id) : null;
     const checkinsIn = (await all<{ d: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') d from checkin where client_id = $1 and status = 'submitted' and due_on >= $2", [cl.id, since])).map((r) => r.d);
     const sessionsDone = (await all<{ d: string }>(c, `select distinct to_char((started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d from workout_session where client_id = $1 and status = 'finished' and started_at >= $2::date - 1 order by 1`, [cl.id, since])).map((r) => r.d);
     const lastEver = (await one<{ d: string | null }>(c, `select to_char(max((started_at at time zone '${TZ}')::date), 'YYYY-MM-DD') d from workout_session where client_id = $1 and status = 'finished'`, [cl.id]))?.d ?? undefined;
@@ -340,7 +341,7 @@ export async function notifyCoach(coachUserId: string, clientId: string, event: 
     const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
     const key = `${n.id}:${clientId}:${ref}`;
     const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
-    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
+    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: n.id === "coach_intake_answered" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
   });
   if (!d) return false;
   await deliver(coach, d, false);

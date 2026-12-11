@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckinView } from "@/components/live/CheckinView";
+import { ClientQuestions } from "@/components/live/ClientQuestions";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
 import { winsFor } from "@/server/live/from-rhys";
@@ -54,6 +55,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </section>
 
       <section className="lv-sec"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
+
+      <ClientQuestions clientId={c.id} name={c.name} />
 
       <section className="lv-sec">
         <h2 className="d-s">Check-ins</h2>

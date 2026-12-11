@@ -6,6 +6,7 @@ import "./coach.css";
 import "@/components/client/checkin.css";
 import "./setup.css";
 import { CoachRail } from "./CoachRail";
+import { CopyToTiers } from "./CopyToTiers";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { QuestionField } from "@/components/checkin/QuestionField";
@@ -15,7 +16,7 @@ import {
   addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, DAY_LONG, DAY_SHORT, daysLabel,
   diffCheckin, diffHabits, diffIsEmpty, EMPTY_CHECKIN, habitProblems, MAX_HABITS, moveItem, newId, publishCheckin, publishHabits,
   PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, working,
-  type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
+  type CheckinSection, type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
 } from "@/domain/coaching/plans";
 /** Sample numbers for the preview of prefilled questions (the real ones come from each client's week). */
 const PREVIEW_WEEK = { weight_avg: 82.1, steps_avg: 8740 } as const;
@@ -38,6 +39,10 @@ export interface LiveSetupProps {
   names: Record<string, string>;
   save: (s: Setup) => Promise<{ ok: true; idMap: Record<string, string> } | { ok: false; error: string }>;
   rail: ReactNode;
+  /** more for the page header, e.g. a link to the Initial Q&A */
+  extra?: ReactNode;
+  /** how many clients on these tiers have their own changes that wouldn't be on this version */
+  staleCount?: (kind: Tab, tierIds: string[], body: unknown) => Promise<number>;
 }
 
 function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) => void, remap: (m: Record<string, string>) => void) {
@@ -147,6 +152,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             <div className="sub">What each tier gets asked every week and ticks off every day. Nothing changes for a client until you publish.</div>
           </div>
           {!live && <button className="btn btn-ghost t-xs" onClick={() => { demo?.reset(); flash("Demo setup reset"); }}>Reset demo</button>}
+          {live?.extra}
         </div>
 
         <Tiers setup={setup} current={tier.id} onPick={(id) => { setTierId(id); setOpenQ(null); emit("selection"); }} adding={adding} setAdding={setAdding}
@@ -188,6 +194,8 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             <span>Nothing written yet.</span>
           )}
         </div>
+
+        <CopyToTiers kind={tab} setup={setup} fromTier={tier.id} update={update} flash={flash} staleCount={live?.staleCount} />
 
         {tab === "checkin" ? (
           <CheckinEditor t={ck} edit={editCk} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
@@ -304,14 +312,6 @@ function ClientList({ ids, setup, tierId, onMove }: { ids: string[]; setup: Setu
 function CheckinEditor({ t, edit, openQ, setOpenQ, emit }: {
   t: CheckinTemplate; edit: (fn: (t: CheckinTemplate) => CheckinTemplate) => void; openQ: string | null; setOpenQ: (id: string | null) => void; emit: (k: "selection" | "confirm") => void;
 }) {
-  const setQ = (si: number, qi: number, q: Question) => edit((x) => { x.sections[si]!.questions[qi] = q; return x; });
-  const addQ = (si: number, kind: QuestionKind) => {
-    const q = blankQuestion(kind);
-    edit((x) => { x.sections[si]!.questions.push(q); return x; });
-    setOpenQ(q.id);
-    emit("confirm");
-  };
-  let n = 0;
   return (
     <div className="cs-editor">
       <div className="cs-row2">
@@ -323,56 +323,7 @@ function CheckinEditor({ t, edit, openQ, setOpenQ, emit }: {
         </label>
       </div>
 
-      {t.sections.map((s, si) => (
-        <section key={s.id} className="cs-sec">
-          <div className="cs-sec-head">
-            <input className="cs-sec-title" value={s.title} placeholder="Section title" aria-label="Section title" onChange={(e) => edit((x) => { x.sections[si]!.title = e.target.value; return x; })} />
-            <div className="cs-acts">
-              <button onClick={() => edit((x) => ({ ...x, sections: moveItem(x.sections, si, si - 1) }))} disabled={si === 0} aria-label={`Move ${s.title} up`}>↑</button>
-              <button onClick={() => edit((x) => ({ ...x, sections: moveItem(x.sections, si, si + 1) }))} disabled={si === t.sections.length - 1} aria-label={`Move ${s.title} down`}>↓</button>
-              <button onClick={() => edit((x) => ({ ...x, sections: x.sections.filter((_, i) => i !== si) }))} aria-label={`Delete section ${s.title}`}>Delete</button>
-            </div>
-          </div>
-          <input className="cs-sec-intro" value={s.intro ?? ""} placeholder="A line under the title (optional)" aria-label="Section intro" onChange={(e) => edit((x) => { x.sections[si]!.intro = e.target.value; return x; })} />
-
-          <ol className="cs-qs">
-            {s.questions.map((q, qi) => {
-              n += 1;
-              const open = openQ === q.id;
-              return (
-                <li key={q.id} className={`cs-q ${open ? "open" : ""}`}>
-                  <div className="cs-q-row">
-                    <span className="cs-n num">{n}</span>
-                    <button className="cs-q-label" onClick={() => { setOpenQ(open ? null : q.id); emit("selection"); }} aria-expanded={open}>
-                      {q.label || <span className="dim">Untitled question</span>}
-                    </button>
-                    <span className="cs-tag">{KIND_LABEL[q.kind]}</span>
-                    {q.required && <span className="cs-tag req">Must answer</span>}
-                    <div className="cs-acts">
-                      <button onClick={() => edit((x) => { x.sections[si]!.questions = moveItem(x.sections[si]!.questions, qi, qi - 1); return x; })} disabled={qi === 0} aria-label={`Move "${q.label}" up`}>↑</button>
-                      <button onClick={() => edit((x) => { x.sections[si]!.questions = moveItem(x.sections[si]!.questions, qi, qi + 1); return x; })} disabled={qi === s.questions.length - 1} aria-label={`Move "${q.label}" down`}>↓</button>
-                      <button onClick={() => edit((x) => { x.sections[si]!.questions.splice(qi, 1); return x; })} aria-label={`Delete "${q.label}"`}>✕</button>
-                    </div>
-                  </div>
-                  <AnimatePresence initial={false}>
-                    {open && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring.snap} style={{ overflow: "hidden" }}>
-                        <QuestionEditor q={q} onChange={(nq) => setQ(si, qi, nq)} />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="cs-addq">
-            <span className="t-xs muted">Add a question:</span>
-            {KINDS.map((k) => <button key={k} onClick={() => addQ(si, k)}>+ {KIND_LABEL[k]}</button>)}
-          </div>
-        </section>
-      ))}
-
-      <button className="cs-addsec" onClick={() => { edit((x) => ({ ...x, sections: [...x.sections, { id: newId("s"), title: "", questions: [] }] })); emit("confirm"); }}>+ Add a section</button>
+      <QuestionSections sections={t.sections} edit={(fn) => edit((x) => ({ ...x, sections: fn(x.sections) }))} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
 
       <section className="cs-sec">
         <div className="cs-sec-head"><span className="cs-sec-title static">Photos</span></div>
@@ -396,7 +347,83 @@ function CheckinEditor({ t, edit, openQ, setOpenQ, emit }: {
   );
 }
 
-function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Question) => void }) {
+/**
+ * Sections of questions, as Rhys edits them. The tier check-in, the Initial Q&A and the questions
+ * just for one client all use this, so they work the same. `single` is one fixed section (no
+ * moving, deleting or adding sections); `start` numbers the questions on from an earlier list.
+ */
+export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single = false, start = 0, maxQuestions }: {
+  sections: CheckinSection[]; edit: (fn: (s: CheckinSection[]) => CheckinSection[]) => void; openQ: string | null; setOpenQ: (id: string | null) => void;
+  emit: (k: "selection" | "confirm") => void; single?: boolean; start?: number; maxQuestions?: number;
+}) {
+  const setQ = (si: number, qi: number, q: Question) => edit((x) => { x[si]!.questions[qi] = q; return x; });
+  const addQ = (si: number, kind: QuestionKind) => {
+    const q = blankQuestion(kind);
+    edit((x) => { x[si]!.questions.push(q); return x; });
+    setOpenQ(q.id);
+    emit("confirm");
+  };
+  const full = maxQuestions != null && sections.reduce((n, s) => n + s.questions.length, 0) >= maxQuestions;
+  let n = start;
+  return (
+    <>
+      {sections.map((s, si) => (
+        <section key={s.id} className="cs-sec">
+          <div className="cs-sec-head">
+            <input className="cs-sec-title" value={s.title} placeholder="Section title" aria-label="Section title" onChange={(e) => edit((x) => { x[si]!.title = e.target.value; return x; })} />
+            {!single && (
+              <div className="cs-acts">
+                <button onClick={() => edit((x) => moveItem(x, si, si - 1))} disabled={si === 0} aria-label={`Move ${s.title} up`}>↑</button>
+                <button onClick={() => edit((x) => moveItem(x, si, si + 1))} disabled={si === sections.length - 1} aria-label={`Move ${s.title} down`}>↓</button>
+                <button onClick={() => edit((x) => x.filter((_, i) => i !== si))} aria-label={`Delete section ${s.title}`}>Delete</button>
+              </div>
+            )}
+          </div>
+          <input className="cs-sec-intro" value={s.intro ?? ""} placeholder="A line under the title (optional)" aria-label="Section intro" onChange={(e) => edit((x) => { x[si]!.intro = e.target.value; return x; })} />
+
+          <ol className="cs-qs">
+            {s.questions.map((q, qi) => {
+              n += 1;
+              const open = openQ === q.id;
+              return (
+                <li key={q.id} className={`cs-q ${open ? "open" : ""}`}>
+                  <div className="cs-q-row">
+                    <span className="cs-n num">{n}</span>
+                    <button className="cs-q-label" onClick={() => { setOpenQ(open ? null : q.id); emit("selection"); }} aria-expanded={open}>
+                      {q.label || <span className="dim">Untitled question</span>}
+                    </button>
+                    <span className="cs-tag">{KIND_LABEL[q.kind]}</span>
+                    {q.required && <span className="cs-tag req">Must answer</span>}
+                    <div className="cs-acts">
+                      <button onClick={() => edit((x) => { x[si]!.questions = moveItem(x[si]!.questions, qi, qi - 1); return x; })} disabled={qi === 0} aria-label={`Move "${q.label}" up`}>↑</button>
+                      <button onClick={() => edit((x) => { x[si]!.questions = moveItem(x[si]!.questions, qi, qi + 1); return x; })} disabled={qi === s.questions.length - 1} aria-label={`Move "${q.label}" down`}>↓</button>
+                      <button onClick={() => edit((x) => { x[si]!.questions.splice(qi, 1); return x; })} aria-label={`Delete "${q.label}"`}>✕</button>
+                    </div>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring.snap} style={{ overflow: "hidden" }}>
+                        <QuestionEditor q={q} onChange={(nq) => setQ(si, qi, nq)} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="cs-addq">
+            <span className="t-xs muted">Add a question:</span>
+            {KINDS.map((k) => <button key={k} disabled={full} onClick={() => addQ(si, k)}>+ {KIND_LABEL[k]}</button>)}
+          </div>
+        </section>
+      ))}
+
+      {!single && <button className="cs-addsec" onClick={() => { edit((x) => [...x, { id: newId("s"), title: "", questions: [] }]); emit("confirm"); }}>+ Add a section</button>}
+    </>
+  );
+}
+
+export function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Question) => void }) {
   const set = (patch: Partial<Question>) => onChange({ ...q, ...patch });
   return (
     <div className="cs-qe">
@@ -449,17 +476,24 @@ function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Question) 
 
 /* ------------------------------ habits editor ------------------------------ */
 
-function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: HabitDef[]) => HabitDef[]) => void; emit: (k: "selection" | "confirm") => void }) {
+export function HabitsEditor({ hs, edit, emit, max = MAX_HABITS, start = 0, intro }: {
+  hs: HabitDef[]; edit: (fn: (h: HabitDef[]) => HabitDef[]) => void; emit: (k: "selection" | "confirm") => void;
+  /** how many this list can hold (fewer when it sits under someone's tier habits) */
+  max?: number;
+  /** numbering starts after this many */
+  start?: number;
+  intro?: ReactNode;
+}) {
   const set = (i: number, patch: Partial<HabitDef>) => edit((x) => x.map((h, j) => (j === i ? { ...h, ...patch } : h)));
   return (
     <div className="cs-editor">
-      <p className="t-s muted" style={{ margin: "0 0 14px" }}>These show on their Today screen. Pick the days each one counts. On days it doesn&apos;t, it isn&apos;t shown and can&apos;t be missed.</p>
+      {intro ?? <p className="t-s muted" style={{ margin: "0 0 14px" }}>These show on their Today screen. Pick the days each one counts. On days it doesn&apos;t, it isn&apos;t shown and can&apos;t be missed.</p>}
       <ol className="cs-habits">
         {hs.map((h, i) => (
           <li key={h.id} className="cs-habit">
             <div className="cs-habit-main">
-              <input className="cs-habit-label" value={h.label} placeholder="What should they do?" aria-label={`Habit ${i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
-              <input className="cs-habit-detail" value={h.detail ?? ""} placeholder="Detail (optional), e.g. 5g, any time" aria-label={`Detail for habit ${i + 1}`} onChange={(e) => set(i, { detail: e.target.value })} />
+              <input className="cs-habit-label" value={h.label} placeholder="What should they do?" aria-label={`Habit ${start + i + 1}`} onChange={(e) => set(i, { label: e.target.value })} />
+              <input className="cs-habit-detail" value={h.detail ?? ""} placeholder="Detail (optional), e.g. 5g, any time" aria-label={`Detail for habit ${start + i + 1}`} onChange={(e) => set(i, { detail: e.target.value })} />
             </div>
             <div className="cs-acts">
               <button onClick={() => edit((x) => moveItem(x, i, i - 1))} disabled={i === 0} aria-label={`Move "${h.label}" up`}>↑</button>
@@ -497,32 +531,41 @@ function HabitsEditor({ hs, edit, emit }: { hs: HabitDef[]; edit: (fn: (h: Habit
           </li>
         ))}
       </ol>
-      <button className="cs-addsec" disabled={hs.length >= MAX_HABITS} onClick={() => { edit((x) => [...x, blankHabit()]); emit("confirm"); }}>+ Add a habit</button>
+      <button className="cs-addsec" disabled={hs.length >= max} onClick={() => { edit((x) => [...x, blankHabit()]); emit("confirm"); }}>+ Add a habit</button>
     </div>
   );
 }
 
 /* ------------------------------ previews + diff ------------------------------ */
 
-function CheckinPreview({ t }: { t: CheckinTemplate }) {
+/** The questions as the client sees them, to tap around in. Nothing is saved from here. */
+export function SectionsPreview({ sections, idPrefix = "pv-" }: { sections: CheckinSection[]; idPrefix?: string }) {
   const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>(() => {
     const a: Record<string, CheckinAnswer> = {};
-    for (const q of t.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) a[q.id] = PREVIEW_WEEK[q.prefillFrom];
+    for (const q of sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom) a[q.id] = PREVIEW_WEEK[q.prefillFrom];
     return a;
   });
   return (
-    <div className="ci cs-ci">
-      <div className="cs-ci-top"><div className="d-s">{t.title || "Check-in"}</div><div className="t-xs muted">Due {DAY_LONG[t.dueDay - 1]}</div></div>
-      {t.sections.length === 0 && <p className="t-s muted" style={{ padding: 20 }}>No questions yet.</p>}
-      {t.sections.map((s) => (
+    <>
+      {sections.length === 0 && <p className="t-s muted" style={{ padding: 20 }}>No questions yet.</p>}
+      {sections.map((s) => (
         <section key={s.id} className="ci-sec">
           <h2 className="ci-h">{s.title || "Untitled section"}</h2>
           {s.intro && <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>{s.intro}</p>}
           {s.questions.map((q) => (
-            <QuestionField key={q.id} idPrefix="pv-" q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
+            <QuestionField key={q.id} idPrefix={idPrefix} q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
           ))}
         </section>
       ))}
+    </>
+  );
+}
+
+function CheckinPreview({ t }: { t: CheckinTemplate }) {
+  return (
+    <div className="ci cs-ci">
+      <div className="cs-ci-top"><div className="d-s">{t.title || "Check-in"}</div><div className="t-xs muted">Due {DAY_LONG[t.dueDay - 1]}</div></div>
+      <SectionsPreview sections={t.sections} />
       {(t.photos.slots.length > 0 || t.photos.extras > 0) && (
         <section className="ci-sec">
           <h2 className="ci-h">Photos</h2>
@@ -535,7 +578,7 @@ function CheckinPreview({ t }: { t: CheckinTemplate }) {
   );
 }
 
-function HabitsPreview({ hs }: { hs: HabitDef[] }) {
+export function HabitsPreview({ hs }: { hs: HabitDef[] }) {
   const today = 6; // the prototype's "today" is a Saturday
   const shown = hs.filter((h) => h.days.length === 0 || h.days.includes(today));
   const hidden = hs.length - shown.length;
@@ -558,7 +601,7 @@ function HabitsPreview({ hs }: { hs: HabitDef[] }) {
   );
 }
 
-function DiffList({ d }: { d: Diff }) {
+export function DiffList({ d }: { d: Diff }) {
   if (diffIsEmpty(d)) return <p className="t-s muted" style={{ margin: 0 }}>Only the wording around the questions changed (titles, order or photos).</p>;
   const rows: [string, string[], string][] = [["Added", d.added, "add"], ["Changed", d.changed, "chg"], ["Removed", d.removed, "rem"]];
   return (
