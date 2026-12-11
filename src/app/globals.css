@@ -239,3 +239,9 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
   :where(.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn){display:inline-flex;align-items:center}
   :where(.cs-acts button){min-width:44px !important}
 }
+/* not-found and error pages: plain words and a way back */
+.oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--bg);color:var(--ink)}
+.oops .label{margin-top:28px}
+.oops h1{margin:0}
+.oops p{margin:0 0 10px}
+.oops-acts{display:flex;flex-wrap:wrap;gap:10px}

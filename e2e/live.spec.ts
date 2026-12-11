@@ -517,6 +517,10 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
     await rhys.getByLabel(`${d} hours`).press("Tab");
     await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   }
+  // typed hours never flick back while they save, and every day's save lands
+  await expect(rhys.getByText("Saving…")).toHaveCount(0, { timeout: 15_000 });
+  await rhys.reload();
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
   await expect(rhys.getByRole("grid")).toBeVisible();
 
   await phone.goto("/app");
