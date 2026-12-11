@@ -57,6 +57,8 @@ export const ui = {
   toast: 0.3,
   /** Wrapped cards moving across */
   card: 0.32,
+  /** a food bar draining or refilling */
+  drain: 0.34,
   /** exits as a share of their enter */
   exitRatio: 0.8,
   /** where things enter from, and how far a press goes */
@@ -86,6 +88,7 @@ export const uiCssVars = {
   "--ui-micro": `${ui.micro * 1000}ms`,
   "--ui-popover": `${ui.popover * 1000}ms`,
   "--ui-sheet": `${ui.sheet * 1000}ms`,
+  "--ui-drain": `${ui.drain * 1000}ms`,
   "--ui-ease-out": bez(curve.out),
   "--ui-ease-in-out": bez(curve.inOut),
   "--ui-ease": bez(curve.ease),

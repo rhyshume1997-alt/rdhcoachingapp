@@ -185,7 +185,7 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect.poll(async () => { await phone.reload(); return phone.getByRole("heading", { name: "Done today" }).count(); }, { timeout: 30_000 }).toBe(1);
   // the week fills toward what Rhys planned, never past it
   await expect(phone.getByRole("region", { name: "This week" })).toContainText(/1 of \d planned sessions?/);
-  await expect(phone.getByRole("region", { name: "Your level" })).toContainText(/Level \d/);
+  await expect(phone.getByRole("region", { name: "Progress" })).toContainText(/Level \d/);
   // today is marked on the week strip, and Train says which workout comes next
   await expect(phone.locator('.day[aria-current="date"]')).toHaveCount(1);
   await phone.getByRole("link", { name: "Train", exact: true }).click();
@@ -469,6 +469,48 @@ test("Rhys builds and publishes Sam's meal plan; Sam swaps a food like for like"
   await phone.getByRole("dialog").locator(".fd-opt").first().click();
   await expect(phone.getByText(/1 swap on training days\. Rhys can see them\./)).toBeVisible();
   await expect(phone.getByText("200g chicken, light meat, raw")).toHaveCount(0);
+});
+
+test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it back", async () => {
+  await phone.goto("/app/food");
+  const meter = (n: string) => phone.locator(`.fb-row[data-nutrient=${n}] .fb-track`);
+  const left = async (n: string) => Number(await meter(n).getAttribute("aria-valuenow"));
+  const kcal0 = await left("kcal"), protein0 = await left("protein");
+  expect(kcal0).toBeGreaterThan(1000);
+
+  await phone.getByRole("button", { name: "Add food" }).click();
+  const sheet = phone.getByRole("dialog", { name: "Add food" });
+  await sheet.getByLabel("Protein (g)").fill("30");
+  await sheet.getByLabel("Carbs (g)").fill("50");
+  await sheet.getByLabel("Fat (g)").fill("10");
+  await expect(sheet.getByText(/That's 410 kcal/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
+  await expect(phone.locator(".fb-row[data-nutrient=kcal] .fb-v")).toHaveText(`${(kcal0 - 410).toLocaleString("en-GB")} kcal left`);
+
+  await phone.getByRole("button", { name: "Add food" }).click();
+  await sheet.getByRole("radio", { name: "Calories only" }).click();
+  await sheet.getByLabel("Calories").fill("250");
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660));
+  // calories only leaves the macros alone
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
+  await expect(phone.getByRole("list", { name: "Logged today" }).getByRole("listitem")).toHaveCount(2);
+
+  // Rhys sees today so far on Sam's page
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  await expect(rhys.getByTestId("food-so-far")).toContainText("2 entries");
+
+  // undo, one at a time, refills the bars exactly
+  await phone.getByRole("button", { name: /^Undo 250 kcal/ }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
+  await phone.getByRole("button", { name: /^Undo 410 kcal/ }).click();
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0));
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0));
+  // and it's gone on the server too, once the undo has landed
+  await expect.poll(async () => { await phone.reload(); return left("kcal"); }).toBe(kcal0);
 });
 
 test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in the list", async ({ request }) => {

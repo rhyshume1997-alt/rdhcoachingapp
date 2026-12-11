@@ -7,7 +7,7 @@ import { agreedLiftGoals, plannedPerWeek } from "./goals";
 import { habitsForDay, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
 import { fromDbSetType } from "@/domain/coaching/programme";
 import {
-  addDays, mondayOf, recentRecords, recordEvents, weekFill, weekRecap, weeksOnPlan,
+  addDays, mondayOf, recentRecords, recordEvents, recordText, weekFill, weekRecap, weeksOnPlan,
   type DatedSet, type RecentRecords, type WeekFill, type WeekRecap,
 } from "@/domain/engagement/motivation";
 import type { Goal } from "@/domain/engagement/progress";
@@ -66,7 +66,7 @@ async function habitDays(c: Tx, from: string, to: string): Promise<string[]> {
   return out;
 }
 
-export interface Motivation { planned: number; week: WeekFill; weeksOnPlan: number; recap: WeekRecap | null }
+export interface Motivation { planned: number; week: WeekFill; weeksOnPlan: number; recap: WeekRecap | null; lastRecord: { name: string; text: string; date: string } | null }
 
 /** For Today: this week filling up, weeks on plan, and last week's recap (Monday to Wednesday). */
 export async function myMotivation(who: Me): Promise<Motivation> {
@@ -76,17 +76,21 @@ export async function myMotivation(who: Me): Promise<Motivation> {
     const days = await trainedDays(c);
     const started = await startedOn(c, who.clientId);
     let recap: WeekRecap | null = null;
+    const sets = await workingSets(c);
+    const exRefs = await refs(who, c);
+    // the latest real record, from logged sets, for the one progress line on Today
+    const last = recordEvents(sets, exRefs).sort((x, y) => x.date.localeCompare(y.date)).at(-1) ?? null;
+    const lastRecord = last ? { name: last.name, text: recordText(last.record), date: last.date } : null;
     if (weekdayOf(today) <= 3 && planned > 0) {
       const from = addDays(mondayOf(today), -7);
-      const sets = await workingSets(c);
       const sent = (await all<{ d: string }>(c, "select to_char(due_on, 'YYYY-MM-DD') d from checkin where status = 'submitted' and due_on between $1 and $2", [from, addDays(from, 6)])).map((r) => r.d);
       recap = weekRecap({
         today, startedOn: started, planned, trainedDays: days, checkinsSent: sent,
-        records: recordEvents(sets.filter((s) => s.date <= addDays(from, 6)), await refs(who, c)),
+        records: recordEvents(sets.filter((s) => s.date <= addDays(from, 6)), exRefs),
         habitDays: await habitDays(c, from, addDays(from, 6)),
       });
     }
-    return { planned, week: weekFill(days, today, planned), weeksOnPlan: weeksOnPlan(days, started, today, planned), recap };
+    return { planned, week: weekFill(days, today, planned), weeksOnPlan: weeksOnPlan(days, started, today, planned), recap, lastRecord };
   });
 }
 

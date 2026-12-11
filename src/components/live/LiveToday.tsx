@@ -15,9 +15,11 @@ import type { MyGame } from "@/server/live/game";
 import { HabitRing, LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
 import { habitTick, levelName, POINTS } from "@/domain/engagement/game";
 import { setHabitAction } from "@/server/actions/client";
+import { FoodBars } from "@/components/client/FoodBars";
+import { dayTypeFor } from "@/domain/nutrition/food-left";
+import { weekdayOf } from "@/domain/coaching/plans";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const kcal = (d: { proteinG: number; carbsG: number; fatG: number }) => d.proteinG * 4 + d.carbsG * 4 + d.fatG * 9;
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
@@ -62,6 +64,16 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
   const levelUp = useCallback((n: number) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
   const done = habits.filter((h) => h.done).length;
   const w = t.active ?? t.next;
+  // a rest day is one they didn't pick as a training day (only once they've picked some)
+  const restToday = !t.active && !t.doneToday && trainingDays.length > 0 && !trainingDays.includes(weekdayOf(t.today));
+  const foodDay = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays, trainedToday: !!(t.doneToday || t.active) }) : null;
+  const eaten = { kcal: t.foodToday?.kcal ?? 0, proteinG: t.foodToday?.proteinG ?? 0, carbsG: t.foodToday?.carbsG ?? 0, fatG: t.foodToday?.fatG ?? 0 };
+  /*
+   * Today is the dashboard, in this order: 1 today's workout, 2 food left, 3 check-in and Rhys's
+   * reply, 4 habits, 5 one line of progress, 6 what Rhys has asked or sent. Each card links to its
+   * home tab; nothing here repeats a full section. Slots for mounts from other branches are marked
+   * "slot:" below so they land in the right place when merged.
+   */
   return (
     <ClientShell active="today" live>
       <header className="app-top">
@@ -77,12 +89,21 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
 
       {t.status === "paused" && <div className="section"><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
 
+      {/* 1. today's workout, or a rest day */}
       <section className="hero" aria-label="Today's session">
         <div className="label">{longDate(t.today)}</div>
         {t.doneToday && !t.active ? (
           <>
             <h1 className="d-xxl hero-title">Done today</h1>
             <div className="hero-sub">{t.doneToday.title} is logged. Rhys can see it.</div>
+          </>
+        ) : restToday && w ? (
+          <>
+            <h1 className="d-xxl hero-title">Rest day</h1>
+            <div className="hero-sub">Rest is part of the plan. Next up is {w.title}.</div>
+            <div className="hero-foot" style={{ marginTop: 16 }}>
+              <Link className="btn btn-line btn-lg btn-block" href={`/app/workout/${t.next!.id}`} style={{ textDecoration: "none" }}>Start {w.title}</Link>
+            </div>
           </>
         ) : w ? (
           <>
@@ -102,15 +123,6 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         )}
       </section>
 
-      {news && (
-        <>
-          <div className="sec-gap" />
-          <section className="section" aria-label="New from Rhys">
-            <List><ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "From Rhys · pinned" : "New from Rhys"} title={news.title} /></List>
-          </section>
-        </>
-      )}
-
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
         {m && m.planned > 0 ? (
@@ -127,7 +139,6 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         <div className="week">
           {t.week.map((d, i) => {
             const isToday = d.date === t.today;
-            // a rest day is one they didn't pick as a training day (only once they've picked some)
             const rest = !d.trained && trainingDays.length > 0 && !trainingDays.includes(i + 1);
             return (
               <div key={d.date} className={`day${d.trained ? " done" : ""}${isToday ? " today" : ""}${rest ? " rest" : ""}`} aria-current={isToday ? "date" : undefined}>
@@ -142,35 +153,45 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         )}
       </section>
 
-      {m?.recap && (
+      {/* 2. food left today: the two bars that matter most, through to Food */}
+      {t.targets && foodDay && (
         <>
           <div className="sec-gap" />
-          <section className="section" aria-label="Last week">
-            <div className="paper-note lv-recap">
-              <div className="pr" />
-              <div>
-                <div className="pl">{m.recap.title} · {shortDate(m.recap.from)} to {shortDate(m.recap.to)}</div>
-                <dl>
-                  {m.recap.lines.map((l) => <div key={l.k}><dt>{l.k}</dt><dd className="num">{l.v}</dd></div>)}
-                </dl>
-              </div>
-            </div>
+          <section className="section" aria-label="Food today">
+            <div className="sec-head"><span className="label">Food today · {foodDay === "training" ? "training day" : "rest day"}</span><Link href="/app/food">Add food</Link></div>
+            <Link href="/app/food" className="fl-dash" aria-label="Food: see and add what you've eaten">
+              <FoodBars target={t.targets[foodDay]} eaten={eaten} only={["kcal", "protein"]} compact />
+            </Link>
           </section>
         </>
       )}
 
-      {g && (
+      {/* 3. the check-in, and Rhys's reply right under it */}
+      {(t.checkin.state !== "none" || t.reply) && (
         <>
           <div className="sec-gap" />
-          <section className="section" aria-label="Your level">
-            <LevelBar ref={bar} points={points} href="/app/badges" onLevelUp={levelUp}
-              extra={fresh > 0 ? <span className="gm-chip">{fresh} new {fresh === 1 ? "badge" : "badges"}</span> : null} />
-            <p className="t-xs dim" style={{ margin: "8px 0 0" }}>{g.today > 0 ? <><b className="num">{g.today}</b> points today. </> : null}Points for planned sessions, check-ins and habits. Never for doing extra.</p>
-            {wrapped && <WrappedLink name={wrapped} />}
+          <section className="section" aria-label="Check-in">
+            <List>
+              {t.checkin.state !== "none" && (
+                <ListRow href="/app/check-in" title="Weekly check-in"
+                  sub={t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."} />
+              )}
+              {t.reply && (
+                <div className="paper-note lv-reply" role="note" aria-label="Rhys's reply">
+                  <div className="pr" />
+                  <div>
+                    <div className="pl">Rhys · your check-in</div>
+                    <p style={{ whiteSpace: "pre-wrap" }}>{t.reply.text}</p>
+                    {/* slot: ReplyExtras (Rhys's Loom video and links) sits here, inside the reply */}
+                  </div>
+                </div>
+              )}
+            </List>
           </section>
         </>
       )}
 
+      {/* 4. habits to tick (slot: per-client habits feed this same list) */}
       {habits.length > 0 && (
         <>
           <div className="sec-gap" />
@@ -199,22 +220,49 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       )}
       <PointsFlights flights={flights} onLand={land} />
 
-      <div className="sec-gap" />
-      <section className="section" aria-label="Check-in and more">
-        <List>
-          {t.checkin.state !== "none" && (
-            <ListRow href="/app/check-in" title="Weekly check-in"
-              sub={t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."} />
-          )}
-          {t.reply && (
-            <div className="paper-note lv-reply" role="note" aria-label="Rhys's reply">
+      {/* 5. one line of progress: the level, and the latest real record */}
+      {(g || m?.lastRecord) && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Progress">
+            {g && (
+              <LevelBar ref={bar} points={points} href="/app/badges" onLevelUp={levelUp}
+                extra={fresh > 0 ? <span className="gm-chip">{fresh} new {fresh === 1 ? "badge" : "badges"}</span> : null} />
+            )}
+            {g && g.today > 0 && <p className="t-xs dim" style={{ margin: "8px 0 0" }}><b className="num">{g.today}</b> points today. Never for doing extra.</p>}
+            <List>
+              {m?.lastRecord && <ListRow href="/app/progress" eyebrow={`Latest PR · ${shortDate(m.lastRecord.date)}`} title={m.lastRecord.name} sub={m.lastRecord.text} />}
+              {/* slot: the Team wins link sits here, after the latest PR */}
+            </List>
+            {wrapped && <WrappedLink name={wrapped} />}
+          </section>
+        </>
+      )}
+
+      {m?.recap && (
+        <>
+          <div className="sec-gap" />
+          <section className="section" aria-label="Last week">
+            <div className="paper-note lv-recap">
               <div className="pr" />
               <div>
-                <div className="pl">Rhys · your check-in</div>
-                <p style={{ whiteSpace: "pre-wrap" }}>{t.reply.text}</p>
+                <div className="pl">{m.recap.title} · {shortDate(m.recap.from)} to {shortDate(m.recap.to)}</div>
+                <dl>
+                  {m.recap.lines.map((l) => <div key={l.k}><dt>{l.k}</dt><dd className="num">{l.v}</dd></div>)}
+                </dl>
               </div>
             </div>
-          )}
+          </section>
+        </>
+      )}
+
+      {/* 6. anything Rhys has asked or sent */}
+      <div className="sec-gap" />
+      <section className="section" aria-label="From Rhys">
+        {/* slot: the Proof ask card goes first here, above the list */}
+        <List>
+          {news && <ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "From Rhys · pinned" : "New from Rhys"} title={news.title} />}
+          {/* slot: the intake Q&A row goes here, after anything new from Rhys */}
           {booking && (booking.next || booking.bookable) && (
             <ListRow href="/app/book"
               title={booking.next ? `Next session: ${new Date(`${booking.next.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${booking.next.start}` : "Book a session with Rhys"}
@@ -224,30 +272,6 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
           <ListRow href="/app/library" title="Library" sub="Rhys's guides and videos" />
         </List>
       </section>
-
-      {t.targets && (
-        <>
-          <div className="sec-gap" />
-          <section className="section" aria-label="Food targets">
-            <div className="sec-head"><span className="label">Food targets</span><Link href="/app/food">Log today</Link></div>
-            {(["training", "rest"] as const).map((k) => {
-              const d = t.targets![k];
-              if (!d.daysPerWeek) return null;
-              return (
-                <div key={k} style={{ marginBottom: 10 }}>
-                  <div className="t-xs dim" style={{ marginBottom: 6 }}>{k === "training" ? "Training days" : "Rest days"}</div>
-                  <div className="facts">
-                    <div><div className="v num">{kcal(d).toLocaleString("en-GB")}</div><div className="k">kcal</div></div>
-                    <div><div className="v num">{d.proteinG}<small>g</small></div><div className="k">Protein</div></div>
-                    <div><div className="v num">{d.carbsG}<small>g</small></div><div className="k">Carbs</div></div>
-                    <div><div className="v num">{d.fatG}<small>g</small></div><div className="k">Fat</div></div>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        </>
-      )}
       <div className="sec-gap" />
     </ClientShell>
   );

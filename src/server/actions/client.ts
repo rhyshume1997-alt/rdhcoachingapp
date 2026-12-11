@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireClient } from "../auth";
 import { isLive } from "../env";
-import { logFood, setHabit } from "../live/client";
+import { addFoodEntry, logFood, removeFoodEntry, setHabit } from "../live/client";
+import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
@@ -35,6 +36,23 @@ export async function logFoodAction(_: { error?: string; ok?: boolean }, f: Form
   revalidatePath("/app/food");
   revalidatePath("/app");
   return r.ok ? { ok: true } : { error: r.error };
+}
+
+/** Add what they've just eaten: macros in grams, or calories only. */
+export async function addFoodAction(v: { kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  const num = (x: unknown) => (x == null || x === "" ? null : Number(x));
+  const r = await addFoodEntry(await me(), { kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
+  revalidatePath("/app");
+  revalidatePath("/app/food");
+  return r;
+}
+
+/** Undo an entry from today. */
+export async function removeFoodAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await removeFoodEntry(await me(), String(id));
+  revalidatePath("/app");
+  revalidatePath("/app/food");
+  return r;
 }
 
 /** Opening an announcement, or seeing a win, counts as reading it. Rhys sees counts, not names. */
