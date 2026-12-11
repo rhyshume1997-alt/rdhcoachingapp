@@ -45,6 +45,7 @@ What is still taken from **rdhcoaching.com** (repo `rhyshume1997-alt/rdhcoaching
 | Warm support `--warm` / `--sand` | apricot `#E3A57E` / `#D9C7A7` | `#E8AE88` / `#CDB894` |
 | Paper `--paper` / `--paper-ink` / `--paper-accent` | `#FFFDF9` / `#22201C` / `#365C9E` | `#F3EDE3` / `#1F1C18` / `#345A9B` |
 | Status `--attention` (soft clay, never alarm red) / `--calm` | `#A84F2A` / `#43735A` | `#E59B74` / `#9DC4AE` |
+| Success `--ok` / `--on-ok` / `--ok-edge` / `--ok-ink` (only for "that worked") | `#5E9E78` / `#0D2016` / `#477F5F` / `#3F6F55` | `#7DB892` / `#0D2016` / `#5E987A` / `#9DC4AE` |
 | Scrim `--scrim`, desktop stage `--stage` | warm 38% / `#E9E1D4` | black 55% / `#121110` |
 
 Lines are `--line`, `--line-2` and `--line-3` (ink at 7–24%). The rest is shared by both themes:
@@ -99,6 +100,10 @@ Every text pair meets WCAG AA (4.5:1) in both themes.
 
 ### Buttons and confirmations
 - Buttons should look pressable. `btn-accent` has a darker bottom edge (`--accent-edge`) that moves to the top when pressed; `btn-line` does the same with a hairline. No shadows beyond that, no gradients.
+- Every send, save, book, log and publish is a `SubmitButton` (`components/feedback/Submit.tsx`). Pressed: scale 0.97 and a buzz inside the tap. Busy: says so ("Saving…") and ignores more taps. Worked: the whole button turns `--ok` green with a tick and a past-tense word ("Sent", "Saved", "Booked", "Logged") for about a second, then settles. Failed: one small sideways shake, the reason in words, and everything typed stays. Less movement keeps the colour and tick and drops the shake. `--ok` means "that worked" and nothing else: never decoration, never progress, never praise for volume. Small controls (a habit tick, a set row) get the light version, `data-done` on the element (`--ok-ink`).
+- Nothing gets stuck. Server actions go through `useSafeTransition()`, `safeAction()` or `SubmitButton`'s `run()`, so a throw or a 500 ends the busy state with "That didn't go" and keeps the input.
+- Things that are easy to put back get Undo on their toast (food, cancelling a booking, taking a win off Team wins, Rhys's Spoke to them / Got it / Not now, a client's habits or questions). Undo goes back through the same server action and RLS, never around them. Bigger or one-way things ask first with `useConfirm()` (`components/ui/Confirm.tsx`), an in-app dialog with plain words on both buttons. Never `window.confirm`.
+- Every sub-page has a back link (`BackLink`, `components/ui/BackLink.tsx`). Every sheet and modal closes three ways: the × (`CloseX`), Escape (`useDismiss`) and a tap on the backdrop.
 - After something's done, a toast (`useToast()`) slides up with a short title and one line, and goes after a few seconds. It never blocks input and tapping dismisses it. Use it for things the person did (booked, logged, sent), not for marketing.
 
 ## Motion system (implemented in `src/lib/motion/tokens.ts`)
@@ -118,7 +123,7 @@ Every text pair meets WCAG AA (4.5:1) in both themes.
 | `settle` | Progress bars, counters | 210 / 30 / 1 |
 | `reward` | A single overshoot, then still | 420 / 15 / 0.7 |
 
-Press scale depends on control size: 0.92 small, 0.96 medium, 0.975 large. Big buttons move less so they do not feel mushy.
+Press scale is 0.97 everywhere (`ui.press`), using the CSS `scale` property so it never stacks with a motion `whileTap`; `Pressable` still lets very large targets move a touch less. Presses from the keyboard don't move. Less movement and reduced motion turn the scale off.
 
 ### Levels
 | Level | Example | Visual | Haptic (where available) |
@@ -169,7 +174,8 @@ Write it the way Rhys talks to clients in email: plain, short, British, a bit dr
 
 ## Component inventory (prototype)
 - **Buttons:** `btn-accent`, `btn-line`, `btn-ghost`, sizes `lg` and `block`
-- **Feedback:** `ToastProvider` / `useToast()` (done-it confirmations)
+- **Feedback:** `ToastProvider` / `useToast()` (done-it confirmations, Undo, `tone: "problem"`), `SubmitButton` / `useSubmitState` / `useActionPhase` / `useDoneFlash`, `useSafeTransition` / `safeAction`
+- **Navigation:** `BackLink`, `useConfirm()`, `CloseX` and `useDismiss()`
 - **Charts:** `GoalChart` (real sets, target, projection)
 - **Chips:** accent, solid, attention, calm
 - **Theme:** `ThemeToggle` (compact icon button or System/Light/Dark segmented control)

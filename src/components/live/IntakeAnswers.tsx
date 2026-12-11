@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/Confirm";
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,7 +29,10 @@ export function IntakeAnswers({ clientId, name, intake }: { clientId: string; na
     return <div className="lv-card"><p className="lv-msg" style={{ margin: 0 }}>You haven&apos;t published your Q&amp;A yet. <Link href="/rhys/setup/intake">Write it</Link> and you can ask {first} to fill it in.</p></div>;
   }
 
-  const ask = () => {
+  const [askFirst, confirmNode] = useConfirm();
+  const ask = async () => {
+    // asking again opens the Q&A back up on their Today: check first
+    if (status === "done" && !(await askFirst({ title: `Ask ${first} again?`, body: `It goes back on ${first}'s Today with what they sent filled in, until they send it again.`, yes: `Ask ${first} again`, no: "Not now" }))) return;
     emit("confirm");
     setError(null);
     start(async () => {
@@ -46,11 +50,12 @@ export function IntakeAnswers({ clientId, name, intake }: { clientId: string; na
 
   return (
     <div className="lv-card">
+      {confirmNode}
       <div className="qa-head">
         <span className="lv-msg" style={{ margin: 0 }}>{line}</span>
         <div className="lv-acts">
           {(status === "done" || status === "not_asked") && (
-            <Pressable className="btn btn-accent" feedback={null} onClick={ask} disabled={pending}>{status === "done" ? "Ask again" : `Ask ${first}`}</Pressable>
+            <Pressable className="btn btn-accent" feedback={null} onClick={() => void ask()} disabled={pending}>{status === "done" ? "Ask again" : `Ask ${first}`}</Pressable>
           )}
           <button className="btn btn-line" onClick={() => { setEditing((x) => !x); emit("selection"); }} aria-expanded={editing}>{editing ? "Done changing questions" : `Change ${first}'s questions`}</button>
         </div>

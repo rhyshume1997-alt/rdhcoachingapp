@@ -106,7 +106,7 @@ export const SubmitButton = forwardRef<HTMLButtonElement, Props>(function Submit
   const busy = phase === "busy";
   // a form's pending flag only arrives on the next render, so a quick double tap could get two
   // presses in before it: anything within GUARD_MS of the last accepted press is ignored
-  const last = useRef(0);
+  const last = useRef(-Infinity); // performance.now() starts at 0 on each page load
   return (
     <motion.button
       ref={ref}
@@ -122,7 +122,9 @@ export const SubmitButton = forwardRef<HTMLButtonElement, Props>(function Submit
       onClick={(e) => {
         // a second tap while it's going: do nothing (and don't submit the form again)
         const now = performance.now();
-        if (busy || now - last.current < GUARD_MS) { e.preventDefault(); return; }
+        // (form submits only: a button that runs its own request is guarded by run(), and some
+        // buttons, like Finish, want a quick second tap to confirm)
+        if (busy || (type === "submit" && now - last.current < GUARD_MS)) { e.preventDefault(); return; }
         last.current = now;
         if (haptic) emit(haptic);
         onClick?.(e);

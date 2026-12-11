@@ -1,6 +1,6 @@
 "use client";
 
-import { safeAction, useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
@@ -70,7 +70,7 @@ function AttachPicker({ o, value, onChange }: { o: AttachOptions; value: ReplyAt
 }
 
 export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) {
-  const [s, act, pending] = useActionState(safeAction(createClientAction), {});
+  const [s, act, pending] = useActionState(createClientAction, {});
   const phase = useActionPhase(pending, s);
   return (
     <form onSubmit={keepForm(act)} className="lv-card lv-narrow lv-panel" aria-label="Add a client">

@@ -28,7 +28,9 @@ export function useSafeTransition(): [boolean, (fn: () => Promise<unknown> | voi
 
 /**
  * The same for a useActionState form: a thrown action comes back as an error on the form (so the
- * button settles and what was typed stays) instead of the error page. Redirects still go through.
+ * button settles and what was typed stays) instead of the error page. Not for actions that end in
+ * redirect() (sign-in, setup, adding a client): give those to useActionState as they are, so Next
+ * runs the redirect itself.
  */
 export function safeAction<S, P>(fn: (state: Awaited<S>, payload: P) => S | Promise<S>, error = "That didn't go. Check your signal and try again.") {
   return async (state: Awaited<S>, payload: P): Promise<S> => {

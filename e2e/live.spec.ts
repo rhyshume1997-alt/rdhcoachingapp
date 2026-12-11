@@ -66,7 +66,8 @@ test("Rhys adds a client, writes a programme and targets, and makes an invite", 
   await rhys.getByLabel("First name").fill("Sam");
   await rhys.getByLabel("Email").fill("sam@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
-  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible();
+  // the redirect renders Sam's page, which can be slow on a loaded machine
+  await expect(rhys.getByRole("heading", { name: "Sam" })).toBeVisible({ timeout: 20_000 });
 
   await rhys.getByRole("link", { name: "Programme", exact: true }).click();
   await rhys.getByRole("button", { name: "+ Add workout" }).click();
@@ -1074,6 +1075,8 @@ test("Rhys makes a programme template, publishes it to Sam, and Sam's Train scre
   await expect(apply.getByRole("region", { name: "What happens" })).toContainText(/Replaces Programme, v\d+/);
   await apply.getByRole("radio", { name: /Publish to each now/ }).check();
   await apply.getByRole("button", { name: "Publish to 1 client" }).click();
+  // publishing to clients asks first, in the app
+  await rhys.getByRole("alertdialog", { name: "Publish to 1 client?" }).getByRole("button", { name: "Publish to 1 client" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Published to 1 client" })).toBeVisible();
   await expect(rhys.getByRole("region", { name: "Who's on it" })).toContainText(/Sam\s*On v1/);
 
