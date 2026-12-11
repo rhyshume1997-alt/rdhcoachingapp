@@ -21,3 +21,7 @@ deploy/homelab/backups/
 # local live mode (npm run dev:live)
 .next-live/
 .local-media/
+
+# the button sweep's reports and screenshots (e2e/sweep.spec.ts)
+sweep-report/
+.next-e2e/
