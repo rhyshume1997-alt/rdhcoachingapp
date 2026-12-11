@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PhoneNav } from "@/components/ui/PhoneNav";
+import { I } from "@/components/client/icons";
 
 type Page = "today" | "setup" | "library" | "updates" | "plans" | "onboarding" | "automations" | "bookings" | "goals" | "content" | "business" | "integrations";
 
@@ -27,8 +29,17 @@ const ITEMS: { label: string; href?: string; page?: Page; count?: string; hot?: 
   { label: "Connections", href: "/coach/integrations", page: "integrations" },
 ];
 
+/** on a phone, the four along the bottom (the rest are under More) */
+const PHONE_MAIN: Partial<Record<Page, (p: { size?: number }) => React.ReactNode>> = { today: I.today, bookings: I.clock, goals: I.progress, setup: I.note };
+
 export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {
+  const phone = (it: (typeof ITEMS)[number]) => ({ label: it.label, href: it.href ?? "", current: it.page === current, off: !it.href });
   return (
+    <>
+    <PhoneNav label="Coach navigation"
+      main={ITEMS.filter((it) => it.page && PHONE_MAIN[it.page]).map((it) => ({ ...phone(it), icon: PHONE_MAIN[it.page!]! }))}
+      groups={[{ items: ITEMS.map(phone) }]}
+      footer={<ThemeToggle />} />
     <aside className="rail" aria-label="Coach navigation">
       <div className="brand"><Wordmark height={24} /></div>
       {ITEMS.map((it) =>
@@ -46,5 +57,6 @@ export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () 
       <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
       {onSearch && <button className="search-hint" onClick={onSearch}>Search or jump to… <span className="kbd">⌘K</span></button>}
     </aside>
+    </>
   );
 }

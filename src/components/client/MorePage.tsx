@@ -6,6 +6,7 @@ import "./extras.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { BackLink } from "@/components/ui/BackLink";
+import { ColourPicker } from "@/components/theme/ColourPicker";
 
 export const MORE: { href: string; title: string; sub: string; group: "coaching" | "you" | "account" }[] = [
   { href: "/client/book", title: "Book a session", sub: "See Rhys's free slots", group: "coaching" },
@@ -53,6 +54,11 @@ export function MorePage() {
           </div>
         </section>
       ))}
+      <section className="section" aria-label="Colour and theme" style={{ paddingBottom: 18 }}>
+        <div className="sec-head"><span className="label">Colour and theme</span></div>
+        {/* the demo keeps it on this phone only; the live app saves it to the account */}
+        <ColourPicker mode="settings" />
+      </section>
       <div style={{ height: 24 }} />
     </ClientShell>
   );

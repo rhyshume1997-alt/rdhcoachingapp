@@ -21,9 +21,11 @@ export default async function Page() {
   const [p, r, g, reacted, h] = await together(who, () => Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who), myProgressHooks(who)]));
   const earned = g.badges.filter((b) => b.earnedOn).length;
   return (
-    <ClientShell active="progress" live>
+    <ClientShell active="progress" live wide>
       <PageHeader title="Progress" />
-      <section className="section" aria-label="Your level">
+      {/* on a laptop: your lifts and your records side by side, under the level */}
+      <div className="dk-grid">
+      <section className="section dk-span" aria-label="Your level">
         <LevelBar points={g.level.points} href="/app/badges" />
         <div style={{ marginTop: 14 }}><List><ListRow href="/app/badges" title="Badges" sub={<><span className="num">{earned} of {g.badges.length}</span> earned. See how points and badges work</>} /></List></div>
         {h.wrapped && <WrappedLink name={h.wrapped.name} />}
@@ -71,12 +73,13 @@ export default async function Page() {
         {r.records.count > 0 && <p className="t-xs dim">From your logged sets. Warm-ups and technique sets don&apos;t count, and a first go at a lift has nothing to beat yet.</p>}
       </section>
       <div className="sec-gap" />
-      <section className="section">
+      <section className="section dk-span">
         <List>
           <ListRow href="/app/roadmap" title="Your roadmap" sub="The phases Rhys has planned, and whether this one's on track" />
           <ListRow href="/app/goals" title="Your goals" sub="Rhys's targets and your own, mapped from your sets" />
         </List>
       </section>
+      </div>
     </ClientShell>
   );
 }

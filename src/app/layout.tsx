@@ -4,6 +4,8 @@ import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
 import { ToastProvider } from "@/components/feedback/Toast";
 import { THEME_COLORS, themeBootScript } from "@/lib/theme";
 import { motionCssVars, uiCssVars } from "@/lib/motion/tokens";
+import { accentCss } from "@/lib/accents";
+import { prefForPage } from "@/server/live/prefs";
 
 export const metadata: Metadata = {
   title: { default: "RDH Coaching", template: "%s · RDH Coaching" },
@@ -23,10 +25,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // live: the person's stored colour and light/dark go on <html> from the first byte (no flash).
+  // Null in the demo and when nobody's signed in.
+  const pref = await prefForPage();
   return (
-    <html lang="en-GB" suppressHydrationWarning>
+    <html lang="en-GB" suppressHydrationWarning data-accent={pref?.accent} data-theme-pref={pref?.theme}>
       <head>
+        {/* the accent choices (src/lib/accents.ts): only the accent tokens change */}
+        <style dangerouslySetInnerHTML={{ __html: accentCss() }} />
         {/* sets data-theme before first paint (no flash of the wrong theme) */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>

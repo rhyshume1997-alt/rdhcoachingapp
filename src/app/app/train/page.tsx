@@ -20,8 +20,10 @@ export default async function Page() {
   const history = mergeHistory(recent.map((r) => ({ id: r.id, date: r.date, title: r.title, sub: r.status === "active" ? "in progress" : "", offPlan: false, finished: r.status === "finished" })), offPlan).slice(0, 16);
   const byId = new Map(recent.map((r) => [r.id, r]));
   return (
-    <ClientShell active="train" live>
+    <ClientShell active="train" live wide>
       <PageHeader title="Train" />
+      {/* on a laptop: the programme beside the extras, recent sessions under both */}
+      <div className="dk-grid">
       <section className="section" aria-label="Your workouts">
         <div className="sec-head"><span className="label">Your programme</span></div>
         {workouts.length === 0 ? <Empty>Rhys hasn&apos;t published your programme yet. It&apos;ll show up here as soon as it&apos;s ready.</Empty> : (
@@ -45,7 +47,7 @@ export default async function Page() {
         <List><ListRow href="/app/cardio" title="Log cardio" sub="A walk, a run, a swim. Against Rhys's number for the week" /></List>
       </section>
       <div className="sec-gap" />
-      <section className="section" aria-label="Recent sessions">
+      <section className="section dk-span" aria-label="Recent sessions">
         <div className="sec-head"><span className="label">Recent</span></div>
         {history.length === 0 ? <Empty>Nothing logged yet. Start a workout above and it shows up here.</Empty> : (
           <div className="ui-list">
@@ -67,6 +69,7 @@ export default async function Page() {
           </div>
         )}
       </section>
+      </div>
       <div className="sec-gap" />
     </ClientShell>
   );

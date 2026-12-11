@@ -6,7 +6,9 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 /**
  * The button sweep: visits every route under the role's prefix (found from src/app/**\/page.tsx),
  * presses every button, tab, toggle, select and form on it with safe synthetic input, and records
- * what goes wrong. Runs on a phone (390px) and a laptop (1280px), in light and dark.
+ * what goes wrong. Runs on a phone (390px) and a laptop (1280px), in light and dark, and for
+ * clients on a bigger laptop (1440px) too; on the client side it checks the tabs are along the
+ * bottom on a phone and a side nav from 1024px up.
  *
  * Live:  SWEEP_BASE=http://localhost:3211 \
  *          npx playwright test --project sweep          (seed first: scripts/qa/seed-sweep.mjs)
@@ -56,7 +58,7 @@ const patternOf = (path: string, patterns: string[]) => {
 const ROLES = MODE === "live"
   ? [
       // the rail's own pages are roots; everything under them needs a back link
-      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume", "/rhys/insights"] },
+      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume", "/rhys/insights", "/rhys/settings"] },
       { role: "client", prefix: "/app", token: "sam", tabRoots: ["/app", "/app/train", "/app/food", "/app/progress", "/app/check-in"] },
     ]
   : [
@@ -67,6 +69,8 @@ const ROLES = MODE === "live"
 const VIEWS = [
   { name: "phone", width: 390, height: 844, mobile: true },
   { name: "laptop", width: 1280, height: 800, mobile: false },
+  // a bigger laptop: the client side only (the coach side is laptop-first and checked at 1280)
+  { name: "wide", width: 1440, height: 900, mobile: false },
 ];
 const THEMES = ["light", "dark"] as const;
 
@@ -215,7 +219,7 @@ async function hasWayOut(page: Page) {
   });
 }
 async function hasRail(page: Page) {
-  return page.evaluate(() => { const r = document.querySelector(".rail,.tabbar"); return !!r && r.getBoundingClientRect().width > 0; });
+  return page.evaluate(() => [...document.querySelectorAll(".rail,.tabbar,.pn-bar")].some((r) => r.getBoundingClientRect().width > 0));
 }
 
 /** Tab through the page: focus must keep moving, and never sit stuck outside a dialog. */
@@ -291,7 +295,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
         disabled: (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true",
         submit: !!form && e.tagName === "BUTTON" && type === "submit",
         inForm: !!form, external: !!e.closest("a[target=_blank]"), proto: !!e.closest(".proto-bar,.proto-reset"), // demo scaffolding: reset reloads the page
-        chrome: !!e.closest(".rail,.tabbar,.app-top,.cs-rail"),
+        chrome: !!e.closest(".rail,.tabbar,.app-top,.cs-rail,.pn-bar,.pn-sheet"),
       };
     }).catch(() => null);
     if (!info || !info.visible || info.disabled || info.proto) continue;
@@ -471,6 +475,20 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
       const back = await page.evaluate(() => { const v = (el: Element | null) => !!el && el.getBoundingClientRect().width > 0; return v(document.querySelector("[data-back],.ui-back,.back-link")); });
       if (!back) push({ kind: "no-back", detail: "sub-page with no back arrow" });
     } else if (!(await hasWayOut(page)) && !(await hasRail(page))) push({ kind: "dead-end", detail: "no tab bar, rail or back link" });
+    // the client's nav: the tabs along the bottom on a phone, a side nav from 1024px up
+    if (role.role === "client" && isRoot) {
+      const nav = await page.evaluate(() => {
+        const n = document.querySelector(".app .tabbar");
+        if (!n) return null;
+        const r = n.getBoundingClientRect();
+        return { left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height, vw: document.documentElement.clientWidth, vh: innerHeight };
+      });
+      const side = view.width >= 1024;
+      const at = nav ? `${Math.round(nav.width)}×${Math.round(nav.height)} at ${Math.round(nav.left)},${Math.round(nav.top)}` : "";
+      if (!nav) push({ kind: "nav", detail: "no tabs or side nav" });
+      else if (side && !(nav.left <= 0.5 && nav.top <= 0.5 && nav.height >= nav.vh - 1 && nav.width < 320)) push({ kind: "nav", detail: `expected a side nav at ${view.width}px; it's ${at}` });
+      else if (!side && !(Math.abs(nav.bottom - nav.vh) <= 1 && nav.width >= Math.min(nav.vw, 430) - 1 && nav.height < 120)) push({ kind: "nav", detail: `expected the tabs along the bottom at ${view.width}px; they're ${at}` });
+    }
 
     for (const f of await layoutChecks(page, view.mobile)) push(f);
     // and again at the end of the page, where fixed bars sit over the last things
@@ -506,7 +524,7 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
 
 test.describe.configure({ mode: "parallel" });
 for (const role of ROLES) {
-  for (const view of VIEWS) {
+  for (const view of VIEWS.filter((v) => v.name !== "wide" || role.role === "client")) {
     for (const theme of THEMES) {
       test(`sweep ${MODE} ${role.role} ${view.name} ${theme}`, async ({ browser }) => {
         test.skip(!BASE, "set SWEEP_BASE to a running server");

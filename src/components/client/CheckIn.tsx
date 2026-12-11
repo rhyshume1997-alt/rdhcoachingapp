@@ -224,7 +224,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
     const photos = c.media.filter((m) => m.slot !== "extra").length;
     const extras = c.media.filter((m) => m.slot === "extra").length;
     return (
-      <ClientShell active="today" hideTabs>
+      <ClientShell active="today" hideTabs read>
         {proto}
         <div className="ci ci-done">
           <motion.div className="ci-stamp" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
@@ -256,7 +256,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
   }
 
   return (
-    <ClientShell active="today" hideTabs>
+    <ClientShell active="today" hideTabs read>
       {proto}
       <div className="ci">
         <header className="ci-top">

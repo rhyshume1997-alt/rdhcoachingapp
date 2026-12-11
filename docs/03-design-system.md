@@ -31,6 +31,13 @@ What is still taken from **rdhcoaching.com** (repo `rhyshume1997-alt/rdhcoaching
 - `applyTheme` also updates `<meta name="theme-color">` so the iOS and Android status bars match.
 - Components never hard-code colours. They use the tokens below. The share card is the only exception: it is rendered to a PNG with its own fixed light palette, so a shared image looks the same whatever theme the sender uses.
 
+### Colour choice (`src/lib/accents.ts`)
+- Everyone picks their own accent: **Soft blue** (default), **Teal**, **Sea**, **Slate**, **Rose**. Only the accent tokens change (`--accent`, `--accent-hi`, `--accent-edge`, `--accent-ink`, `--on-accent`, `--accent-wash`, `--accent-wash-2`, `--paper-accent`). Success green, RAG, `--warm`, paper and ink never do.
+- Left out on purpose: purple; gold or amber (never black and gold, and too close to RAG amber); green (reads as `--ok`); coral and orange (too close to RAG red and `--attention`). A unit test keeps every accent at least 25° of hue away from those.
+- Every accent × theme passes WCAG AA, checked in `src/lib/__tests__/accents.test.ts`: 4.5:1 for text (on-accent on the fill, accent-ink on every surface and on the wash, paper-accent on paper) and 3:1 for graphics (accent-edge on the page).
+- Live: stored per person in `user_pref` (RLS: your own row only, Rhys included) and put on `<html data-accent data-theme-pref>` by the root layout, so the first paint is right on every device. Demo: localStorage only (`rdh:accent:v1`).
+- Share cards, story PNGs, Lifting Lab images and the logo are always RDH brand blue.
+
 ## Tokens (implemented in `src/app/globals.css`)
 
 | Group | Light | Dark |
@@ -80,6 +87,15 @@ Every text pair meets WCAG AA (4.5:1) in both themes.
 - The 5-tab bar sits at the bottom (Today, Train, Food, Progress, Messages).
 - The primary action for the moment is always within thumb reach.
 - On the home screen, today's session and its start button must be above the fold on a 390×844 phone. An e2e test checks this.
+
+### Client (tablet and laptop, `src/components/client/layout.css`)
+- One component tree for every size: CSS only, no user-agent sniffing.
+- 768–1023px: the tabs stay at the bottom, the page is one column up to 720px.
+- 1024px and up: the tabs become a side nav (232px) with the extra places (Book, From Rhys, Goals, Library, Reminders, Account) under a hairline. Pages that opt in with `wide` get up to 1180px and two columns of cards (`.dash`, `.dk-grid`, `.fl-grid`); the rest stay at 760px.
+- The workout and the welcome steps stay one focused column. The check-in uses `read`: 640px at most.
+
+### Coach on a phone (820px and under)
+- The rail gives way to `PhoneNav` (`src/components/ui/PhoneNav.tsx`): four places along the bottom and More, which opens a sheet with every page, the theme switch and sign out.
 
 ### Coach (desktop)
 - Three columns:

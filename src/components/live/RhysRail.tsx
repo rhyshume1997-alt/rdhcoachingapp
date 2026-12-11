@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PhoneNav } from "@/components/ui/PhoneNav";
+import { I } from "@/components/client/icons";
 import { signOutAction } from "@/server/actions/auth";
 import { turnOffPush } from "./push-client";
 
@@ -28,7 +30,12 @@ const SETUP: Item[] = [
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
   { label: "Weekly sets", href: "/rhys/volume" },
+  { label: "Settings", href: "/rhys/settings" },
 ];
+/** on a phone, the four along the bottom (the rest are under More) */
+const PHONE_MAIN: Record<string, (p: { size?: number }) => React.ReactNode> = {
+  "/rhys": I.today, "/rhys/clients": I.people, "/rhys/check-ins": I.note, "/rhys/bookings": I.clock,
+};
 
 const WHAT: Record<Count, (n: number) => string> = {
   today: (n) => `${n} ${n === 1 ? "person needs" : "people need"} you`,
@@ -36,6 +43,11 @@ const WHAT: Record<Count, (n: number) => string> = {
   goals: (n) => `${n} waiting for a yes`,
 };
 
+/**
+ * Rhys's navigation. On a laptop: the rail down the left. On a phone (820px and under): the four
+ * main places and More along the bottom, with every page, the theme switch and sign out in More's
+ * sheet. Both are in the page; CSS shows the one that fits, so nothing flashes.
+ */
 export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }) {
   const path = usePathname();
   const current = (href: string) => (href === "/rhys" ? path === "/rhys" : path.startsWith(href));
@@ -47,15 +59,26 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
       </Link>
     );
   };
+  const phone = (it: Item) => {
+    const n = it.count ? counts?.[it.count] ?? 0 : 0;
+    return { label: it.label, href: it.href, current: current(it.href), count: n, countLabel: n > 0 ? WHAT[it.count!](n) : undefined };
+  };
+  const signOut = <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}><button className="nav-i" style={{ width: "100%" }}>Sign out</button></form>;
   return (
-    <aside className="rail" aria-label="Coach navigation">
-      <div className="brand"><Wordmark height={24} /></div>
-      {DAILY.map(link)}
-      <hr className="rail-div" />
-      {SETUP.map(link)}
-      <div className="sp" />
-      <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
-      <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}><button className="nav-i" style={{ width: "100%" }}>Sign out</button></form>
-    </aside>
+    <>
+      <aside className="rail" aria-label="Coach navigation">
+        <div className="brand"><Wordmark height={24} /></div>
+        {DAILY.map(link)}
+        <hr className="rail-div" />
+        {SETUP.map(link)}
+        <div className="sp" />
+        <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
+        {signOut}
+      </aside>
+      <PhoneNav label="Coach navigation"
+        main={DAILY.filter((d) => PHONE_MAIN[d.href]).map((d) => ({ ...phone(d), icon: PHONE_MAIN[d.href]! }))}
+        groups={[{ label: "Day to day", items: DAILY.map(phone) }, { label: "Setup", items: SETUP.map(phone) }]}
+        footer={<><ThemeToggle />{signOut}</>} />
+    </>
   );
 }

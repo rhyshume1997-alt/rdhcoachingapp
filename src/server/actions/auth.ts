@@ -58,7 +58,8 @@ export async function setupFinishAction(_: FormState, f: FormData): Promise<Form
   liveOnly();
   const r = await setupFinish(str(f, "token", 200), str(f, "code", 12).replace(/\s/g, ""), seedCoach);
   if (!r.ok) return { error: r.error, step: 2, qr: str(f, "qr", 20_000), secret: str(f, "secret", 80), token: str(f, "token", 200) };
-  redirect("/rhys");
+  // once, straight after setup: pick a colour (or skip), then Today
+  redirect("/rhys/colour");
 }
 
 export async function acceptInviteAction(_: FormState, f: FormData): Promise<FormState> {

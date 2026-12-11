@@ -41,9 +41,7 @@
 .lv-x:hover{color:var(--ink)}
 @media (max-width:820px){
   .cw.lv{grid-template-columns:1fr}
-  .cw.lv .rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:10px}
-  .cw.lv .rail .brand{padding:6px 8px;width:100%}
-  .cw.lv .rail .sp{display:none}
+  .cw.lv .rail{display:none}  /* the phone nav (PhoneNav) takes over: four places and More along the bottom */
   .lv .main{padding:18px 16px 60px}
   .pg-set{grid-template-columns:20px 1fr 130px 32px;row-gap:4px}
   .pg-set.pg-hd span:nth-child(n+4){display:none}

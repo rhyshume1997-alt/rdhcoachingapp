@@ -82,7 +82,9 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
   };
 
   return (
-    <>
+    // on a laptop the bars and the add button sit beside what's been logged (layout.css)
+    <div className="fl-grid">
+      <div className="fl-main">
       <div className="fl-day">
         {canSwitchDay(targets) ? (
           <div className="seg" role="radiogroup" aria-label="Today's targets">
@@ -94,9 +96,10 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
       </div>
       <FoodBars target={target} eaten={eaten} />
       <Pressable className="btn btn-accent btn-lg btn-block fl-add" feedback="selection" onClick={() => setOpen(true)}>Add food</Pressable>
+      </div>
 
       {entries.length > 0 && (
-        <>
+        <div className="fl-side">
           <div className="sec-head" style={{ marginTop: 22 }}><span className="label">Logged today</span><span className="t-xs dim num">{fmt(eaten.kcal)} kcal</span></div>
           <ul className="fl-list" aria-label="Logged today">
             {entries.map((e) => (
@@ -108,11 +111,11 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
 
       <AddSheet open={open} onClose={() => setOpen(false)} onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }} />
-    </>
+    </div>
   );
 }
 

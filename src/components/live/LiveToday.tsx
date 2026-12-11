@@ -78,7 +78,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
    * Team wins after the latest PR, the Proof ask above the From Rhys list, the intake Q&A after news.
    */
   return (
-    <ClientShell active="today" live>
+    <ClientShell active="today" live wide>
       <header className="app-top">
         <Wordmark height={22} />
         <div className="right">
@@ -92,6 +92,10 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
 
       {t.status === "paused" && <div className="section"><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
 
+      {/* on a laptop: two columns of cards, the session and the week first (layout.css); on a phone
+          the same order, one under the other */}
+      <div className="dash">
+      <div className="dash-col">
       {/* 1. today's workout, or a rest day */}
       <section className="hero" aria-label="Today's session">
         <div className="label">{longDate(t.today)}</div>
@@ -194,6 +198,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         </>
       )}
 
+      </div>
+      <div className="dash-col">
       {/* 4. habits to tick: the tier's habits with Rhys's changes for this client already applied (getToday) */}
       {habits.length > 0 && (
         <>
@@ -278,6 +284,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
           <ListRow href="/app/library" title="Library" sub="Rhys's guides and videos" />
         </List>
       </section>
+      </div>
+      </div>
       <div className="sec-gap" />
     </ClientShell>
   );

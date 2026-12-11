@@ -77,7 +77,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   const tab = live ? "today" : "coach";
   if (!type) {
     return (
-      <ClientShell active={tab} live={live}>
+      <ClientShell active={tab} live={live} wide>
         {protoBar}
         <section className="section"><div className="label accent">Book a session</div><h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1></section>
         <section className="section"><p className="fr-empty">{coachName} hasn&apos;t opened any sessions for booking yet.</p></section>
@@ -139,7 +139,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   };
 
   return (
-    <ClientShell active={tab} live={live}>
+    <ClientShell active={tab} live={live} wide>
       {protoBar}
       <header className="app-top">
         <Wordmark height={20} />

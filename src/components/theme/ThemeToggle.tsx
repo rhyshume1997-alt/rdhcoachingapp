@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { applyTheme, THEME_KEY, type ThemePref } from "@/lib/theme";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { usePrefSaver } from "./PrefSaver";
 
 const ORDER: ThemePref[] = ["system", "light", "dark"];
 const LABEL: Record<ThemePref, string> = { system: "System", light: "Light", dark: "Dark" };
 
 export function useTheme() {
   const [pref, setPref] = useState<ThemePref>("system");
+  const save = usePrefSaver();
   useEffect(() => {
     const saved = (localStorage.getItem(THEME_KEY) as ThemePref | null) ?? "system";
     setPref(saved);
@@ -21,6 +23,8 @@ export function useTheme() {
     setPref(p);
     try { localStorage.setItem(THEME_KEY, p); } catch { /* private mode */ }
     applyTheme(p);
+    // live: it follows them to their other devices (the demo keeps it on this phone)
+    void save?.({ theme: p }).catch(() => {});
   };
   return { pref, set };
 }
