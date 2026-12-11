@@ -55,7 +55,7 @@ Lines are `--line`, `--line-2` and `--line-3` (ink at 7–24%). The rest is shar
 | Type | `.d-xxl 96`, `.d-xl 64`, `.d-l 44`, `.d-m 32`, `.d-s 24` (Bebas, uppercase); `.label` (11px, 0.16em tracking); body Supreme 16 / line height 1.5 |
 | Radius | `--r-xs 3`, `--r-sm 5`, `--r 7`, `--r-lg 12` |
 | Space | 4-point scale `--s1`…`--s9` |
-| Touch | `--tap 48px`, `--tap-lg 56px`; primary workout actions use 56–64px; check-in scale buttons are 44px tall |
+| Touch | `--tap 48px`, `--tap-lg 56px`; primary workout actions use 56–64px; check-in scale buttons are 44px tall (two rows of five on a phone). On a touch screen nothing you can press is under 44px (the `pointer:coarse` block in `globals.css`; tick boxes count their whole label); with a mouse the floor is 24px (WCAG 2.5.8). Controls use `touch-action:manipulation`, so two quick taps are two taps, never a zoom. The sweep (`e2e/sweep.spec.ts`) checks both |
 
 **Why two accent tokens:** a soft blue light enough to feel calm as a button fill is too light for small text on oat. `--accent` is for fills (with `--on-accent` text), `--accent-ink` is for text, icons and rules on the page.
 
