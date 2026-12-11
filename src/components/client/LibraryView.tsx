@@ -42,7 +42,7 @@ export function LibraryView({ items: mine, hydrated, live = false, protoBar }: L
         </div>
       </section>
       <section className="section" aria-label="Items">
-        {!hydrated ? null : mine.length === 0 ? <Empty>Nothing here yet. Rhys adds guides and videos over time, and they&apos;ll show up here.</Empty> : shown.length === 0 ? <Empty>Nothing matches that. Try another word, or pick All.</Empty> : (
+        {!hydrated ? null : mine.length === 0 ? <Empty drawing="books">Nothing here yet. Rhys adds guides and videos over time, and they&apos;ll show up here.</Empty> : shown.length === 0 ? <Empty>Nothing matches that. Try another word, or pick All.</Empty> : (
           <ul className="xx-list">
             {shown.map((i) => (
               <li key={i.id} style={{ display: "block" }}>

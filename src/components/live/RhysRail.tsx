@@ -19,13 +19,13 @@ type Item = { label: string; href: string; icon: NavIcon; count?: Count; also?: 
 const MAIN: Item[] = [
   { label: "Today", href: "/rhys", tour: "rhys-today", icon: I.today, count: "today" },
   { label: "Clients", href: "/rhys/clients", tour: "rhys-clients", icon: I.people },
-  { label: "Check-ins", href: "/rhys/check-ins", tour: "rhys-checkins", icon: I.note, count: "checkins" },
-  { label: "Bookings", href: "/rhys/bookings", tour: "rhys-bookings", icon: I.clock },
-  { label: "Goals", href: "/rhys/goals", icon: I.target, count: "goals" },
+  { label: "Check-ins", href: "/rhys/check-ins", tour: "rhys-checkins", icon: I.inbox, count: "checkins" },
+  { label: "Bookings", href: "/rhys/bookings", tour: "rhys-bookings", icon: I.calClock },
+  { label: "Goals", href: "/rhys/goals", icon: I.flag, count: "goals" },
   { label: "Numbers", href: "/rhys/insights", icon: I.bars },
-  { label: "Set up", href: "/rhys/set-up", tour: "rhys-setup", icon: I.sliders, also: SETUP_PAGES.map((p) => p.href) },
+  { label: "Set up", href: "/rhys/set-up", tour: "rhys-setup", icon: I.wrench, also: SETUP_PAGES.map((p) => p.href) },
 ];
-const SETTINGS: Item = { label: "Settings", href: "/rhys/settings", icon: I.gear };
+const SETTINGS: Item = { label: "Settings", href: "/rhys/settings", icon: I.sliders };
 /** on a phone, the four along the bottom; the rest are in More's sheet */
 const PHONE_BAR = ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings"];
 

@@ -12,6 +12,7 @@ import "./reminders.css";
 import "./onboarding.css";
 import "./calendar.css";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { Drawing } from "@/components/brand/Drawing";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -80,7 +81,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
       <ClientShell active={tab} live={live} wide>
         {protoBar}
         <section className="section"><div className="label accent">Book a session</div><h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1></section>
-        <section className="section"><p className="fr-empty">{coachName} hasn&apos;t opened any sessions for booking yet.</p></section>
+        <section className="section"><div className="fr-empty-drawn"><Drawing name="calendar" size={96} /><p className="fr-empty">{coachName} hasn&apos;t opened any sessions for booking yet.</p></div></section>
       </ClientShell>
     );
   }
@@ -262,7 +263,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
       <div className="sec-gap" />
       <section className="section" aria-label="Your bookings">
         <div className="sec-head"><span className="label">Your bookings</span></div>
-        {mine.length === 0 ? <p className="fr-empty">Nothing booked yet.</p> : (
+        {mine.length === 0 ? <div className="fr-empty-drawn"><Drawing name="calendar" size={80} /><p className="fr-empty">Nothing booked yet.</p></div> : (
           <ul className="rm-list">
             {mine.map((b) => {
               const t = s.types.find((x) => x.id === b.typeId);

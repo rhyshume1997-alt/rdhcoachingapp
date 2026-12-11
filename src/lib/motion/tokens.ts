@@ -73,6 +73,8 @@ export const ui = {
   /** where things enter from, and how far a press goes */
   enterScale: 0.95,
   press: 0.97,
+  /** an icon in a nav tab, rail link or Set up tile, pressed: a touch deeper than the control around it */
+  iconPress: 0.88,
   // the same numbers under the names Rhys's desktop screens use (coach-ui and the calendar)
   panel: 0.2,
   drawer: 0.26,
@@ -125,6 +127,7 @@ export const uiCssVars = {
   "--ui-ease-in-out": bez(curve.inOut),
   "--ui-ease": bez(curve.ease),
   "--ui-press": `${ui.press}`,
+  "--ui-icon-press": `${ui.iconPress}`,
   "--ui-enter": `${ui.enterScale}`,
   "--ui-done": `${submit.doneMs}ms`,
 } as Record<string, string>;

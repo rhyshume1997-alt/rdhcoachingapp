@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { Drawing } from "@/components/brand/Drawing";
 
 /**
  * When a page fails to load: say so, offer to try again, and always a way back to the start.
@@ -11,6 +12,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
   return (
     <main className="oops">
       <Wordmark height={26} />
+      <Drawing name="trainers" size={96} className="oops-drawing" />
       <div className="label">Didn&apos;t load</div>
       <h1 className="d-l">That didn&apos;t load</h1>
       <p className="t-s muted">Nothing you did. Check your signal and try again.</p>

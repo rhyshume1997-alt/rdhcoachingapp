@@ -39,7 +39,7 @@ export default async function Page() {
         </div>
         {r.planned > 0 && <p className="t-xs dim" style={{ marginTop: 0 }}>A week on plan is {r.planned} planned {r.planned === 1 ? "session" : "sessions"} done. Rest days count as on plan, and a quiet week never takes one away.</p>}
         {p.lifts.length === 0 ? (
-          <Empty link={{ href: "/app/train", label: "Go to Train" }}>Log your sessions and your best sets show here.</Empty>
+          <Empty drawing="kettlebell" link={{ href: "/app/train", label: "Go to Train" }}>Log your sessions and your best sets show here.</Empty>
         ) : (<>
           <table className="lv-tab">
             <thead><tr><th>Lift</th><th className="r">First weeks</th><th className="r">Last 4 weeks</th></tr></thead>

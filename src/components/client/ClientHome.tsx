@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { Drawing } from "@/components/brand/Drawing";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -295,6 +296,7 @@ function TrainingHero() {
 function DoneHero() {
   return (
     <section className="hero" aria-label="Session complete" data-tour="today">
+      <Drawing name="notebook" size={80} className="hero-drawing" />
       <div className="label accent">Session complete · 10:42</div>
       <motion.h1 className="d-xl hero-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>Upper 3. Done.</motion.h1>
       <div className="hero-sub">Two PRs. That's the week finished on plan.</div>

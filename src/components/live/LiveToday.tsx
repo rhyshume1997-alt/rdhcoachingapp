@@ -5,6 +5,7 @@ import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
 import { useCallback, useOptimistic, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
+import { Drawing } from "@/components/brand/Drawing";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -100,6 +101,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       <div className="dash-col">
       {/* 1. today's workout, or a rest day */}
       <section className="hero" aria-label="Today's session" data-tour="today">
+        {t.doneToday && !t.active && <Drawing name="notebook" size={80} className="hero-drawing" />}
         <div className="label">{longDate(t.today)}</div>
         {t.doneToday && !t.active ? (
           <>

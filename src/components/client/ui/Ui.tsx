@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { I } from "@/components/client/icons";
 import { BackLink } from "@/components/ui/BackLink";
+import { Drawing, type DrawingName } from "@/components/brand/Drawing";
 import "./ui.css";
 
 /**
@@ -9,7 +10,8 @@ import "./ui.css";
  * - PageHeader: one title size, a plain eyebrow (blue is for action or earned only), and on
  *   sub-pages a 44px "‹ Parent" link back.
  * - List and ListRow: rows share one hairline between them and always end with the chevron.
- * - Empty: what's missing, what happens next, and where to go.
+ * - Empty: what's missing, what happens next, and where to go. On the screens that are wholly
+ *   empty it can carry a line drawing above the words (`drawing`).
  */
 
 export function PageHeader({ back, eyebrow, title, lede, right }: {
@@ -65,9 +67,10 @@ export function ListRow({ href, title, sub, eyebrow, trailing, onClick, icon: Ic
   return <button type="button" className={cls} onClick={onClick}>{body}</button>;
 }
 
-export function Empty({ children, link }: { children: ReactNode; link?: { href: string; label: string } }) {
+export function Empty({ children, link, drawing }: { children: ReactNode; link?: { href: string; label: string }; drawing?: DrawingName }) {
   return (
-    <div className="empty">
+    <div className="empty" data-drawn={drawing ? "" : undefined}>
+      {drawing && <Drawing name={drawing} size={96} />}
       <p>{children}</p>
       {link && <Link href={link.href} className="empty-link">{link.label} <I.chevron size={14} /></Link>}
     </div>

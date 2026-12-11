@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
+import { Drawing } from "@/components/brand/Drawing";
 import { HighlightList } from "@/components/client/Highlights";
 import { AnimatedNumber, DrawnCheck } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -118,6 +119,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
     <ClientShell active="train" hideTabs live>
       <div className="cp" onPointerDown={skipAll}>
         <BackLink href="/app/train" label="Train" />
+        <Drawing name="barbell" size={64} className="cp-drawing" />
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {s?.title ?? "Done"}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>Done.</motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />

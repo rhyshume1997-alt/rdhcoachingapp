@@ -87,3 +87,6 @@
 }
 /* touch: the period switch is 44px tall on a phone */
 @media (pointer:coarse){.ins-per a{min-height:44px}}
+.ins-empty{display:flex;align-items:center;gap:20px;margin:8px 0 28px;padding:18px 0;border-block:1px solid var(--line-2)}
+.ins-empty .drawing{margin:0}
+.ins-empty p{margin:0;color:var(--muted);max-width:44ch}

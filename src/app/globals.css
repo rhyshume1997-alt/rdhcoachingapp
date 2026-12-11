@@ -129,9 +129,24 @@
   color-scheme:dark;
 }
 
+/* ---------- the page: paper grain ----------
+   A faint seamless tile (public/look, made by scripts/look-assets.mjs) over --bg: dark specks on the
+   oat, light specks on the charcoal, about 1% on average and never more than 8% on one pixel, so
+   text contrast doesn't move. Surfaces that are "the page" use var(--page) instead of var(--bg);
+   cards, rows and paper stay flat. Off on the workout logging screen (nothing extra loads there),
+   with Less movement or the phone's reduce-motion setting (the plainer app), and with more contrast. */
+:root{
+  --grain:url(/look/grain-light.webp);
+  --grain-size:256px;
+  --page:var(--grain) 0 0/var(--grain-size) repeat var(--bg);
+}
+:root[data-theme="dark"]{--grain:url(/look/grain-dark.webp)}
+:root:is(:has(.wk-top),:has([data-plain-page]),[data-motion=less]){--grain:none}
+@media (prefers-contrast:more),(prefers-reduced-motion:reduce){:root{--grain:none !important}}
+
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;background:var(--bg);color:var(--ink);transition:background-color .2s var(--ease),color .2s var(--ease)}
+html,body{margin:0;background:var(--page);color:var(--ink);transition:background-color .2s var(--ease),color .2s var(--ease)}
 html{accent-color:var(--accent)}
 body{font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -252,8 +267,38 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
   :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]):not([type=color]),select){min-height:44px}
 }
 /* not-found and error pages: plain words and a way back */
-.oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--bg);color:var(--ink)}
+.oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--page);color:var(--ink)}
 .oops .label{margin-top:28px}
 .oops h1{margin:0}
 .oops p{margin:0 0 10px}
 .oops-acts{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- icons (components/client/icons.tsx) ----------
+   Outline by default. The current place gets the accent and a light fill on its `ic-f` shapes.
+   Pressing a nav tab, a rail link or a Set up tile sinks its icon a little (motion tokens, CSS only):
+   it moves only while the finger is down, and not at all with Less movement or reduced motion. */
+.ic-f{fill:currentColor;fill-opacity:0}
+:is(.pn-tab[aria-current],.pn-tab[data-on],.pn-link[aria-current],.nav-i[aria-current],.tab[aria-current=page]) svg.ic{color:var(--accent-ink)}
+:is(.pn-tab[aria-current],.pn-tab[data-on],.pn-link[aria-current],.nav-i[aria-current],.tab[aria-current=page]) .ic-f{fill-opacity:.2}
+@media (max-width:1023px){
+  .tab[data-on] svg.ic{color:var(--accent-ink)}
+  .tab[data-on] .ic-f{fill-opacity:.2}
+}
+:is(.tab,.pn-tab,.pn-link,.nav-i,.su-tile,.ui-row) svg.ic{transition:scale var(--ui-micro,120ms) var(--ui-ease-out,ease-out)}
+:is(.tab,.pn-tab,.pn-link,.nav-i,.su-tile,.ui-row):active:not(:focus-visible):not([aria-disabled=true]) svg.ic{scale:var(--ui-icon-press,.88)}
+html[data-motion=less] :active svg.ic{scale:none}
+@media (prefers-reduced-motion:reduce){:active svg.ic{scale:none}}
+
+/* ---------- line drawings (components/brand/Drawing.tsx) ----------
+   A mask in --ink, so it flips with the theme. Fixed sizes, centred above the words it sits with. */
+.drawing{display:block;flex:none;width:var(--dw-w);height:var(--dw-h);max-width:100%;background-color:var(--ink);opacity:.86;
+  -webkit-mask:var(--dw-src) center/contain no-repeat;mask:var(--dw-src) center/contain no-repeat}
+.drawing[data-tone=muted]{background-color:var(--muted)}
+/* an empty list with a drawing over its words: centred, hairline above */
+.fr-empty-drawn{display:grid;justify-items:center;gap:12px;padding:20px 0 6px;border-top:1px solid var(--line);text-align:center}
+.fr-empty-drawn p{margin:0;padding:0 0 10px;border:0;font-size:14.5px;line-height:1.5;color:var(--muted);max-width:36ch}
+.hero-drawing{margin:4px 0 16px}
+.cp-drawing{margin:10px 0 14px}
+.oops .oops-drawing{margin:28px 0 -14px}
+.st-drawing{margin:0 0 16px}
+.mh-drawing{margin:0}

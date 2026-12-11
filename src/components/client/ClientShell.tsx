@@ -15,7 +15,7 @@ const tabs = [
   { id: "train", label: "Train", href: "/client/workout", icon: I.train },
   { id: "food", label: "Food", href: "/client/food", icon: I.food },
   { id: "progress", label: "Progress", href: "/client/progress", icon: I.progress },
-  { id: "more", label: "More", href: "/client/more", icon: I.menu },
+  { id: "more", label: "More", href: "/client/more", icon: I.more },
 ] as const;
 
 /** The live app's tabs: the four places people go every day, and More for the rest. */
@@ -24,7 +24,7 @@ const liveTabs = [
   { id: "train", label: "Train", href: "/app/train", icon: I.train },
   { id: "food", label: "Food", href: "/app/food", icon: I.food },
   { id: "progress", label: "Progress", href: "/app/progress", icon: I.progress },
-  { id: "more", label: "More", href: "/app/more", icon: I.menu },
+  { id: "more", label: "More", href: "/app/more", icon: I.more },
 ] as const;
 
 export type ClientTab = (typeof tabs)[number]["id"];

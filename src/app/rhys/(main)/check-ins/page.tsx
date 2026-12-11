@@ -4,6 +4,7 @@ import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
 import { checkinReviews } from "@/server/live/review";
 import { together } from "@/server/db";
+import { Drawing } from "@/components/brand/Drawing";
 
 export const metadata = { title: "Check-ins" };
 
@@ -21,7 +22,7 @@ export default async function Page() {
       <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Ctrl + Enter sends and takes you to the next one.` : "Nothing waiting for a reply."} />
       <section className="lv-sec" aria-label="Waiting">
         <h2 className="d-s">Waiting</h2>
-        {waiting.length === 0 && <p className="sub">All replied.</p>}
+        {waiting.length === 0 && <><Drawing name="envelope" size={96} /><p className="sub">All replied.</p></>}
         {waiting.map((r) => <CheckinView key={r.id} c={r} showName review={reviews.get(r.id)} />)}
       </section>
       {replied.length > 0 && (

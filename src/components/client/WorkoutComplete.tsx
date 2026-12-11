@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import { ObjectIllustration } from "./illustrations";
+import { Drawing } from "@/components/brand/Drawing";
 import { renderShareCard, type ShareCardData } from "./share-card";
 import "./complete.css";
 import { AnimatedNumber, Pressable, Ring } from "@/components/motion/primitives";
@@ -113,6 +114,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
       <div className="cp" onPointerDown={() => setSkip(true)}>
         <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
+        <Drawing name="barbell" size={64} className="cp-drawing" />
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
           Done.

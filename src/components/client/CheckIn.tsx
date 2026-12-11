@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import "./checkin.css";
+import { Drawing } from "@/components/brand/Drawing";
 import { DrawnCheck, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring, ui } from "@/lib/motion/tokens";
@@ -227,6 +228,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       <ClientShell active="today" hideTabs read>
         {proto}
         <div className="ci ci-done">
+          <Drawing name="envelope" size={80} className="ci-drawing" />
           <motion.div className="ci-stamp" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
             <DrawnCheck done size={40} stroke={3.2} />
           </motion.div>
@@ -268,6 +270,8 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           <div className="ci-count num" aria-label={`${answered} of ${questions.length} answered`}>{answered}/{questions.length}</div>
         </header>
         <div className="ci-prog"><motion.div animate={{ scaleX: answered / questions.length }} transition={spring.settle} /></div>
+        {/* the start of the form: a clipboard over the first section */}
+        <Drawing name="clipboard" size={80} className="ci-drawing ci-intro" />
 
         {form.sections.map((sec) => (
           <section key={sec.id} className="ci-sec">

@@ -9,6 +9,7 @@ import { DemoPlayer } from "./DemoPlayer";
 import "./onboarding.css";
 import "./workout.css";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { Drawing } from "@/components/brand/Drawing";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -64,6 +65,7 @@ export function StartHere() {
       {!hydrated ? <div style={{ minHeight: 600 }} /> : (
         <>
           <section className="st-head">
+            <Drawing name="trainers" size={96} className="st-drawing" />
             <div className="label accent">Start here</div>
             <h1 className="d-xl">{st.finished ? `You're set, ${name}.` : `Hi ${name}.`}</h1>
             <p className="st-sub">{st.finished ? "That's everything. Rhys can see you're in." : "A few quick things and you're ready. One at a time, no rush. You can't break anything."}</p>

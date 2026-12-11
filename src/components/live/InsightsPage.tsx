@@ -6,6 +6,7 @@ import { TierPrices } from "./TierPrices";
 import { fmtDate } from "@/lib/dates";
 import { line, money, monthsOf, PERIOD_LABEL, PERIOD_WORDS, PERIODS, type Period } from "@/domain/business/insights";
 import type { Insights } from "@/server/live/insights";
+import { Drawing } from "@/components/brand/Drawing";
 import "./insights.css";
 
 /**
@@ -53,6 +54,8 @@ export function InsightsPage({ d }: { d: Insights }) {
     : (d.churn.avgNow == null ? null : `Churn's averaged ${d.churn.avgNow}% a month over the last ${d.churn.months} months`);
   const prWords = r.prs.monthsN === 1 ? "last month" : `in the last ${r.prs.monthsN} full months`;
   const est = d.money.estimate;
+  // nobody on the books yet, now or at the start: the page says so once, above the empty tiles
+  const empty = c.active + c.paused + c.invited === 0 && c.onBooksAtStart === 0 && c.now.left === 0;
 
   return (
     <div className="ins">
@@ -68,6 +71,13 @@ export function InsightsPage({ d }: { d: Insights }) {
           </nav>
         }
       />
+
+      {empty && (
+        <div className="ins-empty">
+          <Drawing name="kettlebell" size={96} />
+          <p>No numbers yet. They fill in as clients join and log their sessions.</p>
+        </div>
+      )}
 
       {/* ---------- clients and growth ---------- */}
       <Section id="ins-clients" title="Clients">

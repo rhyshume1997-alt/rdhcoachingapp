@@ -26,7 +26,7 @@ export default async function Page() {
       <ClientShell active="more" live>
         <PageHeader back={{ href: "/app/more", label: "More" }} title="Check-in" />
         <section className="section">
-          <Empty>{!ctx ? "Rhys hasn't set your check-in yet. It'll show up here when it's ready." : `This week's is sent. The next one opens on ${dayMonth(addDays(mondayOf(ctx.dueOn), 7))}.`}</Empty>
+          <Empty drawing={ctx ? "envelope" : "clipboard"}>{!ctx ? "Rhys hasn't set your check-in yet. It'll show up here when it's ready." : `This week's is sent. The next one opens on ${dayMonth(addDays(mondayOf(ctx.dueOn), 7))}.`}</Empty>
           <div style={{ height: 16 }} />
           {ctx && sent > 0 && <p className="ci-tally" style={{ marginTop: 0, marginBottom: 16 }}><b className="num">{sent}</b> {sent === 1 ? "check-in" : "check-ins"} sent to Rhys so far.</p>}
           {past.map((c) => (
