@@ -131,4 +131,12 @@
   .cs-row2,.cs-qe,.cs-habit-main{grid-template-columns:minmax(0,1fr)}
   .cs-qe{padding-left:14px}
   .cs .mh{flex-wrap:wrap}
+  /* the tier's name and blurb stack; action buttons wrap instead of pushing the page wide */
+  .cs-tier-head{flex-wrap:wrap}
+  .cs .cs-tier-name{width:100%}
+  .cs .cs-tier-blurb{flex:1 1 100%;min-width:0}
+  .cs-acts{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+  /* a client's page tabs scroll sideways instead of squashing to two lines */
+  .cs-tabs{overflow-x:auto;scrollbar-width:none}
+  .cs-tabs a,.cs-tabs button{flex:none;white-space:nowrap}
 }

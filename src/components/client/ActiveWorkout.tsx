@@ -468,9 +468,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const proto = (
     <>
       {d.demo && <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/workout/complete", label: "Completion (demo data) →" }, { href: "/client/check-in", label: "Check-in →" }, { href: "/coach", label: "Coach workspace →" }]} />}
-      <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
+      {d.demo && <button onClick={reset} className="proto-reset" style={{ position: "fixed", left: 12, bottom: 12, zIndex: 100, fontSize: 12, color: "var(--dim)", border: "1px solid var(--line)", padding: "7px 10px", borderRadius: 4 }}>
         Reset demo workout
-      </button>
+      </button>}
     </>
   );
 
@@ -499,6 +499,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           onStart={startWith}
           onCancel={setup === "replan" ? () => setSetup(null) : () => router.push(d.paths.today)}
           startLabel={setup === "replan" ? "Use this version" : "Start workout"}
+          back={setup === "replan" ? undefined : { href: d.paths.today, label: "Today" }}
         />
       </ClientShell>
     );

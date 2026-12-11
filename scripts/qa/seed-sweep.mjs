@@ -99,6 +99,14 @@ if (have.n === 0) {
   }
 }
 
+// a food targets template, so /rhys/templates/food/[id] is linked from somewhere (synthetic)
+if (!(await one("select id from target_template limit 1").catch(() => null))) {
+  const tid = randomUUID();
+  const body = { training: { proteinG: 160, carbsG: 250, fatG: 70, daysPerWeek: 4 }, rest: { proteinG: 160, carbsG: 180, fatG: 70, daysPerWeek: 3 } };
+  await db.query("insert into target_template (id, coach_id, name, note) values ($1,$2,'Sweep targets','synthetic')", [tid, rhys.id]);
+  await db.query("insert into target_template_version (id, template_id, coach_id, version, body) values ($1,$2,$3,1,$4)", [randomUUID(), tid, rhys.id, JSON.stringify(body)]);
+}
+
 // ids for the dynamic routes
 const programmeTemplate = await one("select id from programme_template order by created_at limit 1").catch(() => null);
 const out = { base: BASE, cookieName, tokens, ids: { sam: sam.id, bo: bo.id, ash: ash.id, programmeTemplate: programmeTemplate?.id ?? null } };

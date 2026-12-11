@@ -238,6 +238,15 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
   :where(.lv,.cs,.cp,.app) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select){min-height:44px !important}
   :where(.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn){display:inline-flex;align-items:center}
   :where(.cs-acts button){min-width:44px !important}
+  /* every button, the theme switch, and tick-box rows: the whole row is the target */
+  :where(.btn:not(.btn-sm),.seg button){min-height:44px !important}
+  :where(.lv-check,.cu-pick,.cs-check,.gm-lv-link){min-height:44px}
+  :where(.sw,.cg-link){min-width:44px !important}
+  :where(.cs-q-label,.fd-days button,.cs-habit-kind .seg button){min-height:44px !important}
+  :where(.cs-days){flex-wrap:wrap;gap:4px}
+  :where(.cs-days button){width:44px !important;height:44px !important}
+  /* any field on a phone, wherever it sits */
+  :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]):not([type=color]),select){min-height:44px}
 }
 /* not-found and error pages: plain words and a way back */
 .oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--bg);color:var(--ink)}

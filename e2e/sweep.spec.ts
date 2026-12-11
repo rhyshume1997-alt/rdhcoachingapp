@@ -137,13 +137,21 @@ async function layoutChecks(page: Page, phone: boolean) {
       }
     }
     // hit areas
-    const MIN = 44;
+    // 44px on a phone (fingers); 24px with a mouse, the WCAG 2.5.8 floor
+    const MIN = phone ? 44 : 24;
     const ctrls = [...document.querySelectorAll("a[href],button,select,input:not([type=hidden]),textarea,summary,[role=button],[role=tab],[role=radio],[role=switch],[role=checkbox]")];
     for (const el of ctrls) {
       if (!visible(el) || (el as HTMLElement).closest(".proto-bar")) continue;
+      // Rhys's previews of a client screen (.cs-phone) copy that screen at a smaller size; the
+      // client's own screen is what gets checked, in the client sweep
+      if ((el as HTMLElement).closest(".cs-phone")) continue;
       let r = el.getBoundingClientRect();
       const inp = el as HTMLInputElement;
-      if ((inp.type === "checkbox" || inp.type === "radio") && el.closest("label")) r = el.closest("label")!.getBoundingClientRect();
+      // a tick box or switch is pressed through its label too (wrapping it, or for= its id)
+      if (inp.type === "checkbox" || inp.type === "radio") {
+        const lab = [...(inp.labels ?? [])].map((l) => l.getBoundingClientRect()).sort((a, b) => b.height - a.height)[0];
+        if (lab && lab.height > r.height) r = lab;
+      }
       // a ::before/::after that stretches the hit area counts
       let w = r.width, h = r.height;
       for (const pse of ["::after", "::before"]) {
@@ -155,7 +163,10 @@ async function layoutChecks(page: Page, phone: boolean) {
         }
       }
       // inline links inside running text are exempt (WCAG 2.5.8)
-      if (el.tagName === "A" && getComputedStyle(el).display === "inline" && el.parentElement && /^(P|LI|SPAN|SMALL|DD|TD)$/.test(el.parentElement.tagName)) continue;
+      // (a text-style button inside a sentence counts as a link here)
+      const inText = (el.tagName === "A" && getComputedStyle(el).display === "inline") || (!phone && el.classList.contains("lv-link"));
+      if (inText && el.parentElement
+        && (/^(P|LI|SPAN|SMALL|DD|TD)$/.test(el.parentElement.tagName) || (el.parentElement.textContent ?? "").length > (el.textContent ?? "").length + 30)) continue;
       // day cells in a week grid can be a little narrower: 7 columns have to fit a phone, and the
       // gaps between them keep each one clear (the spacing exception in WCAG 2.5.8)
       if (w >= 38 && h >= MIN - 0.5 && el.closest("[role=grid]")) continue;
@@ -172,7 +183,11 @@ async function layoutChecks(page: Page, phone: boolean) {
       const top = document.elementFromPoint(x, y);
       if (!top || el.contains(top) || top.contains(el) || el.closest("label")?.contains(top) || top.closest("label")?.contains(el)) continue;
       // fixed bars cover what scrolls under them; that's only a problem at the end of the page
-      if (getComputedStyle(top).position === "fixed" || top.closest(".tabbar,.toast-wrap,.live-sync,[role=status]")) continue;
+      // (sticky save bars too: they ride over the editor on purpose, and the bottom-of-page check
+      // below still catches anything they'd hide for good)
+      let pinned = false;
+      for (let e: Element | null = top; e && e !== document.body; e = e.parentElement) { const pos = getComputedStyle(e).position; if (pos === "fixed" || pos === "sticky") { pinned = true; break; } }
+      if (pinned || top.closest(".tabbar,.toast-wrap,.live-sync,[role=status]")) continue;
       out.push({ kind: "covered", detail: `${desc(el)} is under ${desc(top)}` });
     }
     void phone;

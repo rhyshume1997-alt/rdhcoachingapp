@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { I } from "./icons";
@@ -27,7 +28,7 @@ export interface TimeChoice {
  * Everything is computed on the device from the prescription; nothing changes until Start.
  */
 export function TimeFitPanel({
-  base, allowed, minMinutes, title, subtitle, initial, onStart, onCancel, startLabel = "Start workout",
+  base, allowed, minMinutes, title, subtitle, initial, onStart, onCancel, startLabel = "Start workout", back,
 }: {
   base: FitExercise[];
   allowed: FitMethod[];
@@ -37,6 +38,8 @@ export function TimeFitPanel({
   initial?: { minutes: number | null; methods: FitMethod[] };
   onStart: (c: TimeChoice) => void;
   onCancel?: () => void;
+  /** the way back before starting: "‹ Today" at the top */
+  back?: { href: string; label: string };
   startLabel?: string;
 }) {
   const { emit } = useFeedback();
@@ -59,6 +62,7 @@ export function TimeFitPanel({
 
   return (
     <div className="tf">
+      {back && <BackLink href={back.href} label={back.label} />}
       <div className="tf-head">
         <div className="label accent">Before you start</div>
         <h1 className="d-l" style={{ margin: "6px 0 6px" }}>{title} · {subtitle}</h1>

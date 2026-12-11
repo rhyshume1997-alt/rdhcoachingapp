@@ -4,6 +4,7 @@ import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { BackLink } from "@/components/ui/BackLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { I } from "@/components/client/icons";
@@ -133,6 +134,7 @@ export function IntakeSent({ form, answers, submittedAt }: { form: IntakeBody; a
     <ClientShell active="today" hideTabs live>
       {/* Sending revalidates the page, so this can replace the form's own "Sent to Rhys" screen
           straight away: same heading either way, with the form's name above it */}
+      <BackLink href="/app" label="Today" />
       <header className="app-top"><div><div className="label">{form.title}</div><h1 className="d-l" style={{ margin: "4px 0 0" }}>Sent to Rhys</h1></div></header>
       <section className="section">
         <p className="lv-empty" style={{ paddingBottom: 0 }}>Sent to Rhys{submittedAt ? ` on ${new Date(submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" })}` : ""}. If Rhys wants anything updated, it&apos;ll show on Today.</p>

@@ -59,6 +59,7 @@
   .cp-aim{grid-template-columns:minmax(0,1fr) 44px}
   .cp-aim-v{grid-column:1/-1;grid-row:2}
   .cp-meal-head{grid-template-columns:minmax(0,1fr) 96px}
+.cp-meal-head .cs-acts{grid-column:1/-1;justify-content:flex-end}
   .cp-item{grid-template-columns:110px minmax(0,1fr) 44px;padding:6px 0}
   .cp-item>select{grid-column:1/-1}
   .cp-src{order:5;grid-column:1/-1}
