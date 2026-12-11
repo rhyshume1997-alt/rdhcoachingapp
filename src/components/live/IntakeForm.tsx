@@ -127,7 +127,9 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
 export function IntakeSent({ form, answers, submittedAt }: { form: IntakeBody; answers: Record<string, CheckinAnswer>; submittedAt: string | null }) {
   return (
     <ClientShell active="today" hideTabs live>
-      <header className="app-top"><h1 className="d-l" style={{ margin: 0 }}>{form.title}</h1></header>
+      {/* Sending revalidates the page, so this can replace the form's own "Sent to Rhys" screen
+          straight away: same heading either way, with the form's name above it */}
+      <header className="app-top"><div><div className="label">{form.title}</div><h1 className="d-l" style={{ margin: "4px 0 0" }}>Sent to Rhys</h1></div></header>
       <section className="section">
         <p className="lv-empty" style={{ paddingBottom: 0 }}>Sent to Rhys{submittedAt ? ` on ${new Date(submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" })}` : ""}. If Rhys wants anything updated, it&apos;ll show on Today.</p>
         <div className="paper-note iq-done" style={{ marginTop: 14 }}>

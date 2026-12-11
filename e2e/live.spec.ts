@@ -342,7 +342,9 @@ test("Sam sees Rhys's video, and nothing loads from Loom until Sam taps it", asy
 test("Rhys reads Sam's check-in against the questions Sam was asked", async () => {
   test.skip(!samPage);
   await rhys.goto("/rhys/check-ins");
-  const card = rhys.locator(".lv-card").first();
+  // Rhys has replied, so since coach-ui it's folded under Replied: open it
+  const card = rhys.getByRole("region", { name: "Replied" }).locator(".ck").first();
+  await card.locator("summary").click();
   await expect(card).toContainText("How's the new job going?");
   await expect(card).toContainText("Energy at work");
   await expect(card.locator("dt", { hasText: /^Sleep$/ })).toHaveCount(0);
@@ -893,10 +895,11 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   test.skip(!rhys || !phone);
   // an older, lighter session, sent the way the phone sends one, so today's sets are a real PR
   await rhys.goto("/rhys/clients");
-  const samPage = await rhys.locator("a.lv-row").filter({ hasText: /^Sam/ }).first().getAttribute("href");
+  const samPage = await rhys.getByRole("region", { name: "Your clients" }).getByRole("link", { name: /^Sam/ }).first().getAttribute("href");
   await rhys.goto(`${samPage}/programme`);
   const exerciseId = await rhys.getByLabel("Exercise").first().inputValue();
-  await phone.goto("/app");
+  // Today shows "Done today" once Sam has trained, so the workout links are on Train
+  await phone.goto("/app/train");
   const templateId = (await phone.locator('a[href^="/app/workout/"]').first().getAttribute("href"))!.split("/").pop()!;
   const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const sid = randomUUID();
@@ -981,6 +984,8 @@ test("Sam adds a PB to Team wins; Bo sees it with no name and no numbers; Rhys c
   test.skip(!rhys || !phone);
   // a second client, Bo
   await rhys.goto("/rhys/clients");
+  // since coach-ui the form opens from the Add client link
+  await rhys.getByRole("link", { name: "Add client" }).click();
   await rhys.getByLabel("First name").fill("Bo");
   await rhys.getByLabel("Email").fill("bo@example.test");
   await rhys.getByRole("button", { name: "Add client" }).click();
