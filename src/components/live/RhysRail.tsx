@@ -17,6 +17,7 @@ const DAILY: Item[] = [
   { label: "Check-ins", href: "/rhys/check-ins", count: "checkins" },
   { label: "Bookings", href: "/rhys/bookings" },
   { label: "Goals & cardio", href: "/rhys/goals", count: "goals" },
+  { label: "Numbers", href: "/rhys/insights" },
 ];
 const SETUP: Item[] = [
   { label: "Templates", href: "/rhys/templates" },
