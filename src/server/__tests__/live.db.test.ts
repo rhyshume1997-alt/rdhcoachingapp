@@ -1841,6 +1841,119 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await vol.loggedWeeks({ userId: B.userId, role: "client" }, ids.a!)).toMatchObject({ sets: [] });
   });
 
+  it("keeps Loom replies, At risk, Patterns and Past clients to Rhys and the right client", async () => {
+    const rd = await import("../live/radar");
+    const wbk = await import("../live/winback");
+    const td = await import("../live/today");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const nobody = { userId: crypto.uuid(), role: "coach" as const };
+    const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await su.connect();
+    try {
+      /* ---- Loom replies ---- */
+      const kb = (await db.asUser(rhys, (c) => db.one<{ id: string }>(c, "select id from checkin where client_id = $1 and status = 'submitted' order by due_on desc limit 1", [ids.b])))!.id;
+      const vid = "0281766fa2d04bb788eaf19e65135184";
+      for (const bad of [`http://www.loom.com/share/${vid}`, `https://loom.com.evil.com/share/${vid}`, `https://www.loom.com/share/nope`, "https://www.youtube.com/watch?v=abcdefghijk"]) {
+        expect(await coach.replyToCheckin(rhys, kb, "", undefined, bad)).toMatchObject({ ok: false, error: expect.stringMatching(/Loom/) });
+      }
+      expect((await coach.replyToCheckin(rhys, kb, "  ")).ok).toBe(false);
+      // a video on its own is a reply; only the embed URL is kept
+      expect(await coach.replyToCheckin(rhys, kb, "", undefined, `https://www.loom.com/share/Week-6-${vid}?sid=x`)).toEqual({ ok: true });
+      const embed = `https://www.loom.com/embed/${vid}`;
+      expect((await client.getToday(B)).reply).toMatchObject({ text: "", extras: { loom: embed } });
+      expect((await client.myCheckins(B)).find((x) => x.id === kb)).toMatchObject({ reply: "", extras: { loom: embed } });
+      expect((await coach.listCheckins(rhys, { clientId: ids.b! })).find((x) => x.id === kb)?.extras?.loom).toBe(embed);
+      // it still counts as replied
+      expect((await coach.listCheckins(rhys, { clientId: ids.b!, waitingOnly: true })).map((x) => x.id)).not.toContain(kb);
+      // editing the words keeps the video; Alex never sees Bo's
+      expect((await coach.replyToCheckin(rhys, kb, "Watch this one.")).ok).toBe(true);
+      expect((await client.getToday(B)).reply).toMatchObject({ text: "Watch this one.", extras: { loom: embed } });
+      expect(JSON.stringify(await client.myCheckins(A))).not.toContain(vid);
+      expect(await db.asUser(A, (c) => db.one(c, "select 1 from checkin where id = $1", [kb]))).toBeNull();
+      // Postgres refuses a bad link or an empty reply, whatever the server does; Bo can't write one
+      await expect(db.asUser(rhys, (c) => c.query(`update checkin set reply_extras = '{"loom":"https://evil.example/embed/${vid}"}' where id = $1`, [kb]))).rejects.toThrow(/checkin_reply_loom/);
+      await expect(db.asUser(rhys, (c) => c.query("update checkin set coach_reply = '', reply_extras = null where id = $1", [kb]))).rejects.toThrow(/checkin_reply_something/);
+      await expect(db.asUser(B, (c) => c.query(`update checkin set reply_extras = '{"loom":"${embed}"}' where id = $1`, [kb]))).rejects.toThrow();
+
+      /* ---- At risk ---- */
+      // Alex has been with Rhys for two months and hasn't opened the app for ten days
+      await su.query("update client set started_on = current_date - 60, created_at = now() - interval '60 days', last_seen_at = now() - interval '10 days' where id = $1", [ids.a]);
+      await su.query("update client_invite set used_at = now() - interval '60 days' where client_id = $1 and used_at is not null", [ids.a]);
+      const w = await rd.watchBoard(rhys);
+      const alex = w.risk.find((r) => r.clientId === ids.a);
+      expect(alex?.signals.map((s) => s.id)).toContain("app");
+      expect(alex?.signals.find((s) => s.id === "app")?.text).toBe("Hasn't opened the app for 10 days.");
+      // Bo joined this week: too soon to judge
+      expect(w.risk.find((r) => r.clientId === ids.b)).toBeUndefined();
+      // the reads go through RLS: someone who isn't Rhys gets nothing, and a client gets nothing
+      expect(await rd.watchBoard(nobody)).toEqual({ risk: [], patterns: [] });
+      expect(await rd.watchBoard(A)).toEqual({ risk: [], patterns: [] });
+      expect(await db.asUser(nobody, (c) => db.all(c, "select id from client"))).toEqual([]);
+      // Today lists them and counts them on the rail
+      const board = await td.todayBoard(rhys);
+      expect(board.risk.map((r) => r.clientId)).toContain(ids.a);
+      expect(td.peopleWhoNeedYou({ checkins: [], goals: [], alerts: [], risk: board.risk })).toBeGreaterThanOrEqual(1);
+
+      // "Spoke to them": off the list for 14 days; only the snooze is stored, and only Rhys sees it
+      expect(await rd.snoozeRisk(nobody, ids.a!)).toEqual({ ok: false });
+      expect(await rd.snoozeRisk(rhys, ids.a!)).toEqual({ ok: true });
+      expect((await rd.watchBoard(rhys)).risk.find((r) => r.clientId === ids.a)).toBeUndefined();
+      const snooze = await db.asUser(rhys, (c) => db.all<{ until: string }>(c, "select to_char(until, 'YYYY-MM-DD') until from radar_snooze where client_id = $1", [ids.a]));
+      expect(snooze).toHaveLength(1);
+      expect(await db.asUser(A, (c) => db.all(c, "select * from radar_snooze"))).toEqual([]);
+      await expect(db.asUser(A, (c) => c.query("insert into radar_snooze (client_id, coach_id, until) values ($1, $2, current_date)", [ids.a, rhys.userId]))).rejects.toThrow();
+      await expect(db.asUser(A, (c) => c.query("delete from radar_snooze").then((r) => r.rowCount))).resolves.toBe(0);
+      // a client cancelling stamps the time in Postgres; Rhys's cancellations from earlier have it too
+      expect((await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from booking where status = 'cancelled' and cancelled_at is null")))?.n).toBe(0);
+
+      /* ---- Patterns ---- */
+      expect(await rd.dismissPattern(rhys, ids.a!, "drop:energy")).toEqual({ ok: true });
+      expect(await rd.dismissPattern(rhys, ids.a!, "drop:energy; select 1")).toEqual({ ok: false });
+      expect(await rd.dismissPattern(nobody, ids.a!, "steps:down")).toEqual({ ok: false });
+      expect(await db.asUser(A, (c) => db.all(c, "select * from pattern_dismissal"))).toEqual([]);
+      expect(await db.asUser(B, (c) => db.all(c, "select * from pattern_dismissal"))).toEqual([]);
+      await expect(db.asUser(A, (c) => c.query("insert into pattern_dismissal (client_id, coach_id, pattern_key, until) values ($1, $2, 'steps:down', current_date)", [ids.a, rhys.userId]))).rejects.toThrow();
+
+      /* ---- Past clients ---- */
+      const { setup } = await coach.loadSetup(rhys);
+      const pat = await coach.createClient(rhys, { name: "Pat Moss", email: "pat.moss@example.test", tierId: setup.tiers[0]!.id });
+      if (!pat.ok) throw new Error(pat.error);
+      expect((await coach.updateClient(rhys, pat.id, { status: "paused" })).ok).toBe(true);
+      expect((await su.query("select paused_at is not null p from client where id = $1", [pat.id])).rows[0].p).toBe(true);
+      // paused this week: not yet; paused 40 days ago: on the list
+      expect((await wbk.pastClients(rhys)).map((r) => r.name)).not.toContain("Pat Moss");
+      await su.query("update client set paused_at = now() - interval '40 days' where id = $1", [pat.id]);
+      const list = await wbk.pastClients(rhys);
+      expect(list.find((r) => r.clientId === pat.id)).toMatchObject({ why: "paused", wins: [], lastContact: null });
+      // the archived ones from the spreadsheet are there too
+      expect(list.map((r) => r.name)).toEqual(expect.arrayContaining(["Kit Lane", "Mo Reyes"]));
+      expect((await td.todayBoard(rhys)).past).toBe(list.length);
+
+      const kit = list.find((r) => r.name === "Kit Lane")!.clientId;
+      const mo = list.find((r) => r.name === "Mo Reyes")!.clientId;
+      expect((await wbk.markContacted(rhys, kit, "x".repeat(141))).ok).toBe(false);
+      expect(await wbk.markContacted(rhys, kit, "Said maybe in January")).toEqual({ ok: true });
+      expect(await wbk.hidePast(rhys, mo)).toEqual({ ok: true });
+      const after = await wbk.pastClients(rhys);
+      expect(after.find((r) => r.clientId === kit)?.lastContact?.note).toBe("Said maybe in January");
+      expect(after.find((r) => r.clientId === mo)).toBeUndefined();
+      // only Rhys: not a client, not anyone else
+      expect(await wbk.pastClients(A)).toEqual([]);
+      expect(await wbk.pastClients(nobody)).toEqual([]);
+      expect(await wbk.markContacted(nobody, kit, "hi")).toMatchObject({ ok: false });
+      expect(await db.asUser(A, (c) => db.all(c, "select * from winback_note"))).toEqual([]);
+      await expect(db.asUser(A, (c) => c.query("insert into winback_note (client_id, coach_id, note) values ($1, $2, 'x')", [ids.a, rhys.userId]))).rejects.toThrow();
+      await db.asUser(rhys, (c) => c.query("update client set status = 'archived', archived_at = now() where id = $1", [pat.id]));
+      // rows about Bo, for the sweep below: Bo must never see them
+      expect((await rd.snoozeRisk(rhys, ids.b!)).ok).toBe(true);
+      expect((await rd.dismissPattern(rhys, ids.b!, "steps:down")).ok).toBe(true);
+      expect((await wbk.markContacted(rhys, ids.b!, "Chatted at the gym")).ok).toBe(true);
+    } finally {
+      await su.end();
+    }
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -1870,6 +1983,13 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity) and c.relname <> 'schema_migration'`));
     expect(open).toEqual([]);
+    // Rhys-only tables: a client never sees a row, not even one about themselves
+    for (const t of ["radar_snooze", "pattern_dismissal", "winback_note"]) {
+      const n = await db.asUser(wb, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t}`));
+      expect({ t, n: n?.n }).toEqual({ t, n: 0 });
+      const mine = await db.asUser(rhys, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t} where client_id = $1`, [wb.clientId]));
+      expect({ t, rhysSees: (mine?.n ?? 0) > 0 }).toEqual({ t, rhysSees: true });
+    }
     // the app role can't touch auth tables at all
     for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration"]) {
       await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);

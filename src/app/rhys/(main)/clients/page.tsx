@@ -6,6 +6,8 @@ import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
 import { requireCoach } from "@/server/auth";
 import { listClients, loadSetup, type ClientRow } from "@/server/live/coach";
+import { pastClients } from "@/server/live/winback";
+import { PastClients } from "@/components/live/Watch";
 
 export const metadata = { title: "Clients" };
 
@@ -32,10 +34,10 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   );
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; import?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; import?: string; past?: string }> }) {
   const s = await requireCoach();
-  const [clients, { setup }, sp] = await Promise.all([listClients(s), loadSetup(s), searchParams]);
   const today = londonDate();
+  const [clients, { setup }, sp, past] = await Promise.all([listClients(s), loadSetup(s), searchParams, pastClients(s, today)]);
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const current = clients.filter((c) => c.status !== "archived");
   const archived = clients.filter((c) => c.status === "archived");
@@ -47,6 +49,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         sub={<>{current.length} current. Waiting check-ins first. Moving from another app? <Link className="lv-link" href="/rhys/clients?import">Bring clients across</Link>.</>}
         action={!adding && <Link className="btn btn-accent" href="/rhys/clients?add">Add client</Link>} />
 
+      <nav className="wt-tabs" aria-label="Which clients">
+        <Link href="/rhys/clients" aria-current={sp.past == null ? "page" : undefined}>Current<span className="n num">{current.length}</span></Link>
+        <Link href="/rhys/clients?past" aria-current={sp.past != null ? "page" : undefined}>Past clients<span className="n num">{past.length}</span></Link>
+      </nav>
+      {sp.past != null ? <PastClients rows={past} today={today} /> : <>
       {adding && <section className="lv-sec"><AddClient tiers={tiers} /></section>}
       {importing && (
         <section className="lv-sec lv-narrow" aria-label="Bring clients across">
@@ -72,6 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
           {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row"><div className="t">{c.name}</div><span className="lv-pill">Archived</span></Link>)}
         </section>
       )}
+      </>}
     </>
   );
 }

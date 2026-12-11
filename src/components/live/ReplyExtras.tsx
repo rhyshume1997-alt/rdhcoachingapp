@@ -1,16 +1,19 @@
 import { numbersLine, quote, type ReplyExtras as Extras } from "@/domain/coaching/checkin-insights";
 import { fmtDate } from "@/lib/dates";
 import { MiniChart } from "./MiniChart";
+import { LoomReply } from "./LoomReply";
 import "./review.css";
 
 /**
- * What Rhys attached to his reply, as he sent it: their numbers, charts and a photo pair. The
- * client's own data only. Photos load through /api/media, which checks the photo is theirs.
+ * What Rhys attached to his reply, as he sent it: a Loom video, their numbers, charts and a photo
+ * pair. The client's own data only. Photos load through /api/media, which checks the photo is
+ * theirs. The video loads from Loom only when they tap it.
  */
 export function ReplyExtras({ x }: { x: Extras | null | undefined }) {
-  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length)) return null;
+  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length && !x.loom)) return null;
   return (
     <div className="rx">
+      {x.loom && <LoomReply embed={x.loom} />}
       {x.numbers && numbersLine(x.numbers).length > 0 && (
         <section aria-label="Your numbers">
           <div className="rx-h">Your last 4 weeks · {fmtDate(x.numbers.from)} to {fmtDate(x.numbers.to)}</div>

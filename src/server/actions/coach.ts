@@ -94,10 +94,10 @@ export async function saveTargetsAction(id: string, t: Targets, note: string) {
   return r;
 }
 
-export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach) {
+export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach, loom?: string) {
   const who = await rhys();
-  // the notification stays data-free: what's attached is only ever read from the check-in itself
-  const r = await replyToCheckin(who, checkinId, text, attach);
+  // the notification stays data-free: what's attached (a Loom video too) is only ever read from the check-in itself
+  const r = await replyToCheckin(who, checkinId, text, attach, typeof loom === "string" ? loom.slice(0, 500) : undefined);
   if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");

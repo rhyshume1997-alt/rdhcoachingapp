@@ -75,6 +75,8 @@ export interface ReplyExtras {
   numbers?: { from: string; to: string; sessions: Review["sessions"]; habits: Review["habits"]; checkins: Review["checkins"]; lifts: Review["lifts"] };
   charts?: Chart[];
   photos?: { slot: string; items: { mediaId: string; dueOn: string }[] };
+  /** a Loom video Rhys sent with the reply: the embed URL only (see loom.ts) */
+  loom?: string;
 }
 
 const between = (d: string, from: string, to: string) => d >= from && d <= to;

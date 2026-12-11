@@ -34,7 +34,7 @@ export default async function Page() {
               <div>
                 <div className="pl">Due {dayMonth(c.dueOn)} · sent</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
-                {c.reply && <ReplyExtras x={c.extras} />}
+                {c.reply != null && <ReplyExtras x={c.extras} />}
               </div>
             </div>
           ))}

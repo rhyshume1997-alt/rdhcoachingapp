@@ -4,6 +4,7 @@ import { requireCoach } from "@/server/auth";
 import { todayBoard } from "@/server/live/today";
 import { RhysRecords } from "@/components/live/RhysRecords";
 import { proofSuggestionCount } from "@/server/live/proof";
+import { AtRisk, Patterns } from "@/components/live/Watch";
 
 export const metadata = { title: "Today" };
 
@@ -21,15 +22,19 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export default async function Page() {
   const s = await requireCoach();
   const [b, proof] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0)]);
-  const people = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
+  const grouped = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
     (m[a.clientId] ??= { id: a.clientId, name: a.name, lines: [] }).lines.push(a.text);
     return m;
   }, {}));
-  const needs = new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...people.map((x) => x.id)]).size;
+  // someone at risk shows once: their nudges go under their At risk row
+  const atRisk = new Set(b.risk.map((r) => r.clientId));
+  const people = grouped.filter((p) => !atRisk.has(p.id));
+  const nudges = Object.fromEntries(grouped.filter((p) => atRisk.has(p.id)).map((p) => [p.id, p.lines]));
+  const needs = new Set([...b.checkins.map((x) => x.clientId), ...b.goals.map((x) => x.clientId), ...people.map((x) => x.id), ...atRisk]).size;
   const todays = b.bookings.filter((x) => x.date === b.today);
   const tomorrows = b.bookings.filter((x) => x.date !== b.today);
   const fresh = b.records.filter((r) => !r.reaction).length;
-  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length;
+  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length;
 
   return (
     <>
@@ -72,6 +77,8 @@ export default async function Page() {
         </section>
       )}
 
+      <AtRisk rows={b.risk} nudges={nudges} patterns={b.riskPatterns} />
+
       {people.length > 0 && (
         <section className="lv-sec" aria-label="Worth a message">
           <h2 className="d-s">Worth a message</h2>
@@ -89,6 +96,17 @@ export default async function Page() {
           <h2 className="d-s">New PRs</h2>
           <p className="sub">{fresh ? `${plural(fresh, "PR")} from the last week. Tap 🔥 or Strong AF and they'll hear it from you. Nothing goes unless you tap.` : "You've reacted to every PR from the last week."}</p>
           <RhysRecords records={b.records} today={b.today} />
+        </section>
+      )}
+
+      <Patterns rows={b.patterns} />
+
+      {b.past > 0 && (
+        <section className="lv-sec" aria-label="Past clients">
+          <Link href="/rhys/clients?past" className="lv-row">
+            <div><div className="t">Past clients</div><div className="s">{plural(b.past, "person", "people")} you could say hello to</div></div>
+            <span className="chip num">{b.past}</span>
+          </Link>
         </section>
       )}
 

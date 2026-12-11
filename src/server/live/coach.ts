@@ -9,6 +9,7 @@ import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
 import { londonDate } from "../env";
 import { buildReplyExtras, type ReplyAttach } from "./review";
 import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
+import { LOOM_ERROR, parseLoomUrl } from "@/domain/coaching/loom";
 import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
 import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
 import { pruneTierTweaks } from "./questions";
@@ -433,14 +434,26 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
   return rows.map(({ tweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak) }));
 }
 
-/** `attach` replaces what's attached; leave it out to keep what's there (editing a sent reply). */
-export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach): Promise<{ ok: boolean; error?: string }> {
+/**
+ * `attach` and `loom` replace what's attached; leave both out to keep what's there (editing a sent
+ * reply). A reply needs words, a Loom video, or both. The Loom link is checked here and again by
+ * Postgres, and only its embed URL is kept.
+ */
+export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string): Promise<{ ok: boolean; error?: string }> {
   const r = reply.trim();
-  if (!r) return { ok: false, error: "Write a reply first." };
+  const video = loom?.trim() ? parseLoomUrl(loom) : null;
+  if (loom?.trim() && !video) return { ok: false, error: LOOM_ERROR };
   if (r.length > 4000) return { ok: false, error: "That's a long one. Keep it under 4,000 characters." };
   if (!isUuid(checkinId)) return { ok: false, error: "No such check-in." };
+  const fresh = attach !== undefined || loom !== undefined;
   return asUser(coach, async (c) => {
-    const extras = attach ? await buildReplyExtras(c, checkinId, attach) : undefined;
+    if (!r && !video) {
+      // editing a sent video-only reply can leave the words empty
+      const had = fresh ? null : await one(c, "select 1 from checkin where id = $1 and reply_extras ? 'loom'", [checkinId]);
+      if (!had) return { ok: false, error: "Write a reply or add a Loom video first." };
+    }
+    const built = attach ? await buildReplyExtras(c, checkinId, attach) : null;
+    const extras = fresh ? (video ? { ...built, loom: video.embed } : built) : undefined;
     const row = extras === undefined
       ? await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r])
       : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' returning client_id", [checkinId, r, extras]);

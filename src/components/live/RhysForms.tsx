@@ -9,6 +9,8 @@ import { fmtDate } from "@/lib/dates";
 import { codeAction, createClientAction, inviteAction, replyAction, saveTargetsAction, signOutClientAction, updateClientAction } from "@/server/actions/coach";
 import type { ClientStatus, Targets } from "@/server/live/coach";
 import type { PhotoSet, ReplyAttach } from "@/server/live/review";
+import { parseLoomUrl } from "@/domain/coaching/loom";
+import { LoomField } from "./LoomField";
 
 export interface AttachOptions { thisId: string; charts: { id: string; label: string; weight?: boolean }[]; photoSets: PhotoSet[] }
 
@@ -198,8 +200,13 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
   const [extras, setExtras] = useState<ReplyAttach>({});
+  const [loom, setLoom] = useState("");
+  // a video-only reply is sent with no words ("")
+  const sent = initial != null;
+  const loomOk = !loom.trim() || !!parseLoomUrl(loom);
+  const ready = (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
   const send = () => {
-    if (pending || !text.trim()) return;
+    if (pending || !ready) return;
     emit("confirm");
     // the next reply box still waiting, found now, before this one moves to Replied
     const waiting = [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-waiting]")];
@@ -207,10 +214,10 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
     const nextId = next?.dataset.replyFor;
     start(async () => {
       // a sent reply being edited keeps what it had; a new one sends what's ticked
-      const r = await replyAction(checkinId, text, clientId, attach && !initial ? extras : undefined);
+      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom);
       if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
       setMsg({ ok: true });
-      toast({ title: initial ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
+      toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
       if (nextId) {
         const go = () => document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`)?.focus({ preventScroll: false });
         go();
@@ -221,11 +228,12 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   return (
     <div>
       <textarea ref={box} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder="Your reply. They see it on Today." aria-label="Reply" maxLength={4000}
-        data-reply-for={checkinId} data-waiting={initial ? undefined : ""}
+        data-reply-for={checkinId} data-waiting={sent ? undefined : ""}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
-      {attach && !initial && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
+      {!sent && <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />}
+      {attach && !sent && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
       <div className="lv-acts" style={{ marginTop: 8 }}>
-        <button className="btn btn-accent" disabled={pending || !text.trim()} onClick={send}>{initial ? "Update reply" : "Send reply"}</button>
+        <button className="btn btn-accent" disabled={pending || !ready} onClick={send}>{sent ? "Update reply" : "Send reply"}</button>
         <span className="t-xs dim">or Ctrl + Enter</span>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Sent.</span>}
