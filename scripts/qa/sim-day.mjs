@@ -436,7 +436,7 @@ async function phaseJoin() {
     }, true);
   }
   save();
-  const full = greetings.filter((g) => / \S+\.$/.test(g.replace(/^Hi /, "")));
+  const full = greetings.filter((g) => / \S+\.$/.test(g.replace(/^Hi /i, "")));
   check(!full.length, "low", "setup", "Imported clients are greeted by first name",
     `Clients brought across by CSV (First name + Last name columns) get preferred_name = "First Last", so the invite says e.g. "${full[0]}" and Rhys's default win text says "Proper work Fiona Marsh. That's a PR." (${full.length} of ${greetings.length})`);
   const joined = await q("select count(*)::int n from client where user_id is not null and status in ('active', 'paused')");
