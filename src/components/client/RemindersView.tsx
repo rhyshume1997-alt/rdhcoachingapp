@@ -18,6 +18,7 @@ export const REMINDER_LABEL: Record<ClientAutomationId, string> = {
   booking_cancelled: "Rhys cancels a session",
   goal_agreed: "Rhys agrees a goal",
   rhys_reacted: "Rhys reacts to a PR",
+  rhys_asks: "Rhys asks you something",
 };
 const WHEN: Partial<Record<ClientAutomationId, (a: Automation) => string>> = {
   checkin_eve: (a) => `${a.time}, the evening before`,

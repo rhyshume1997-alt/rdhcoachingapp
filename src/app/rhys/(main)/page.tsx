@@ -3,6 +3,7 @@ import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
 import { todayBoard } from "@/server/live/today";
 import { RhysRecords } from "@/components/live/RhysRecords";
+import { proofSuggestionCount } from "@/server/live/proof";
 
 export const metadata = { title: "Today" };
 
@@ -19,7 +20,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Rhys's first screen: who needs Rhys today, then what's booked and who's trained. */
 export default async function Page() {
   const s = await requireCoach();
-  const b = await todayBoard(s);
+  const [b, proof] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0)]);
   const people = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
     (m[a.clientId] ??= { id: a.clientId, name: a.name, lines: [] }).lines.push(a.text);
     return m;
@@ -105,6 +106,15 @@ export default async function Page() {
               ))}
             </div>
           ))}
+        </section>
+      )}
+
+      {proof > 0 && (
+        <section className="lv-sec" aria-label="Proof">
+          <Link href="/rhys/proof" className="lv-row">
+            <div><div className="t">Proof</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
+            <span className="lv-pill hot">{proof}</span>
+          </Link>
         </section>
       )}
 

@@ -1,0 +1,13 @@
+import { ProofPage } from "@/components/live/ProofPage";
+import { requireCoach } from "@/server/auth";
+import { proofBoard } from "@/server/live/proof";
+import { coachTeamWins } from "@/server/live/team";
+
+export const metadata = { title: "Proof" };
+
+export default async function Page() {
+  const s = await requireCoach();
+  const who = { userId: s.userId, role: "coach" as const };
+  const [board, team] = await Promise.all([proofBoard(who), coachTeamWins(who)]);
+  return <ProofPage board={board} team={team} />;
+}

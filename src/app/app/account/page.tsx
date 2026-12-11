@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/client/ui/Ui";
+import { List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode, SignOutButton } from "@/components/live/LiveAccount";
@@ -30,6 +30,10 @@ export default async function Page() {
         <div className="sec-head"><span className="label">Sounds and buzzes</span></div>
         <p className="t-s muted">Just for this phone.</p>
         <FeedbackSwitches />
+        <div className="sec-gap" />
+        <List>
+          <ListRow href="/app/proof" title="What Rhys can use" sub="Your words and wins, and whether Rhys can share them" />
+        </List>
         <div className="sec-gap" />
         <p className="t-xs dim">Rhys sees what you log here: training, check-ins, photos and food. Nobody else does. To get a copy of your data or have it deleted, ask Rhys.</p>
         <SignOutButton />

@@ -234,8 +234,8 @@ async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<
 const URL_FOR: Partial<Record<AutomationId, string>> = {
   checkin_eve: "/app/check-in", checkin_day: "/app/check-in", checkin_late: "/app/check-in",
   session_morning: "/app/train", habits_evening: "/app", rhys_replied: "/app/check-in", from_rhys: "/app/updates", plan_changed: "/app",
-  booking_cancelled: "/app/book", goal_agreed: "/app/goals", rhys_reacted: "/app/progress",
-  coach_digest: "/rhys", coach_booking: "/rhys/bookings", coach_goal_proposed: "/rhys/goals",
+  booking_cancelled: "/app/book", goal_agreed: "/app/goals", rhys_reacted: "/app/progress", rhys_asks: "/app/proof",
+  coach_digest: "/rhys", coach_booking: "/rhys/bookings", coach_goal_proposed: "/rhys/goals", coach_proof: "/rhys/proof",
 };
 
 /**

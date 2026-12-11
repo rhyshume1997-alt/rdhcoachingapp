@@ -10,6 +10,7 @@ import { myWrapped } from "@/server/live/hooks";
 import { wrappedOnToday } from "@/domain/engagement/hooks";
 import { londonDate } from "@/server/env";
 import { intakePending } from "@/server/live/questions";
+import { openAskCount } from "@/server/live/proof";
 
 export const metadata = { title: "Today" };
 
@@ -17,7 +18,7 @@ export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
   // last month's Wrapped sits on Today for the first week of the month (it stays on Progress all month)
-  const [t, news, booking, unread, m, g, td, w, intake] = await Promise.all([getToday(who), todayAnnouncement(who), bookingSummary(who), unreadCount(who), myMotivation(who), myGame(who), myTrainingDays(who),
-    wrappedOnToday(londonDate()) ? myWrapped(who) : Promise.resolve(null), intakePending(who)]);
-  return <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} />;
+  const [t, news, booking, unread, m, g, td, w, intake, asks] = await Promise.all([getToday(who), todayAnnouncement(who), bookingSummary(who), unreadCount(who), myMotivation(who), myGame(who), myTrainingDays(who),
+    wrappedOnToday(londonDate()) ? myWrapped(who) : Promise.resolve(null), intakePending(who), openAskCount(who)]);
+  return <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} asks={asks} />;
 }
