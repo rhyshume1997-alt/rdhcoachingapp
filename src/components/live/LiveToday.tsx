@@ -16,7 +16,9 @@ import type { Motivation } from "@/server/live/motivation";
 import type { MyGame } from "@/server/live/game";
 import { HabitRing, LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
 import { habitTick, levelName, POINTS } from "@/domain/engagement/game";
-import { setHabitAction } from "@/server/actions/client";
+import { saveDailyAction, setHabitAction } from "@/server/actions/client";
+import type { MyDaily } from "@/server/live/daily";
+import { DailyQuestionsCard } from "@/components/client/DailyQuestions";
 import { FoodBars } from "@/components/client/FoodBars";
 import { dayTypeFor } from "@/domain/nutrition/food-left";
 import { weekdayOf } from "@/domain/coaching/plans";
@@ -25,7 +27,7 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0 }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null }: { t: Today; daily?: MyDaily | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useSafeTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -225,6 +227,13 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
               ))}
             </div>
           </section>
+        </>
+      )}
+      {/* 4b. Rhys's daily questions for their tier: no points, nothing counts toward anything */}
+      {daily && t.status !== "paused" && (
+        <>
+          <div className="sec-gap" />
+          <DailyQuestionsCard key={daily.today} questions={daily.questions} today={daily.today} yesterday={daily.yesterday} initial={daily.answers} save={saveDailyAction} />
         </>
       )}
       <PointsFlights flights={flights} onLand={land} />

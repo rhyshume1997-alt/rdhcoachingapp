@@ -461,6 +461,60 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await expect(habits).not.toContainText("Water");
 });
 
+test("Rhys publishes daily questions for Sam's tier; Sam answers on Today; Rhys sees them on Sam's page", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("tab", { name: /Daily questions/ }).click();
+  await expect(rhys.getByText("Nothing written yet.")).toBeVisible();
+  // one question open at a time: wait for the last one to fold away before typing
+  const wording = async (text: string) => {
+    const box = rhys.getByLabel("Question", { exact: true });
+    await expect(box).toHaveCount(1);
+    await box.fill(text);
+  };
+  await rhys.getByRole("button", { name: "+ 1 to 10" }).click();
+  await wording("How did you sleep?");
+  // daily questions are never "must answer"
+  await expect(rhys.getByLabel("They have to answer this")).toHaveCount(0);
+  await rhys.getByRole("button", { name: "+ Pick one" }).click();
+  await wording("Mood");
+  await rhys.getByLabel("Answer 1", { exact: true }).fill("Happy");
+  await rhys.getByLabel("Answer 2", { exact: true }).fill("Decent");
+  await rhys.getByRole("button", { name: "+ Written" }).click();
+  await wording("One thing you did well today");
+  await rhys.getByRole("button", { name: /^Publish to \d+ client/ }).click();
+  const dialog = rhys.getByRole("dialog", { name: "Publish changes" });
+  await expect(dialog).toContainText("How did you sleep?");
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-daily-setup.png" });
+  // saved a moment after the last change
+  await rhys.waitForTimeout(1500);
+  await rhys.reload();
+  await rhys.getByRole("tab", { name: /Daily questions/ }).click();
+  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+
+  await phone.goto("/app");
+  const dq = phone.getByRole("region", { name: "Daily questions" });
+  await expect(dq).toContainText("How did you sleep?");
+  await dq.getByRole("radio", { name: "7", exact: true }).click();
+  await dq.getByRole("radio", { name: "Decent", exact: true }).click();
+  await dq.getByLabel(/One thing you did well today/).fill("Hit my protein");
+  await expect(dq.getByText("All saved. That's it for the day.")).toBeVisible();
+  // no points for it, nothing to keep up
+  await expect(dq).not.toContainText(/points|streak/i);
+  await phone.screenshot({ path: "test-results/live-daily-phone.png", fullPage: true });
+  await phone.reload();
+  await expect(phone.getByRole("region", { name: "Daily questions" })).toContainText("Answered for today.");
+
+  await rhys.goto(samPage);
+  const da = rhys.getByRole("region", { name: "Daily answers" });
+  await expect(da).toContainText("How did you sleep?");
+  await expect(da).toContainText("Decent");
+  await expect(da).toContainText("Hit my protein");
+  await da.screenshot({ path: "test-results/live-daily-rhys.png" });
+});
+
 test("Rhys copies a check-in to a second tier; it waits there as a draft", async () => {
   test.skip(!samPage);
   await rhys.goto("/rhys/setup");

@@ -7,13 +7,19 @@ import "./copy.css";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { duration, ease, spring } from "@/lib/motion/tokens";
-import { copyPreview, copyProblems, copyToTiers, publishTiers, type PlanKind } from "@/domain/coaching/copy-plans";
-import { diffIsEmpty, EMPTY_CHECKIN, working, type CoachSetup, type Diff, type HabitDef } from "@/domain/coaching/plans";
+import { bodyOf, copyPreview, copyProblems, copyToTiers, publishTiers, type PlanKind } from "@/domain/coaching/copy-plans";
+import { diffIsEmpty, type CoachSetup, type Diff } from "@/domain/coaching/plans";
+
+const WHAT: Record<PlanKind, { what: string; label: string; button: string; done: string; noun: string; these: string; it: string }> = {
+  checkin: { what: "check-in", label: "weekly check-in", button: "Copy this check-in to other tiers", done: "Check-in", noun: "question", these: "this check-in", it: "it" },
+  habits: { what: "habits", label: "daily habits", button: "Copy these habits to other tiers", done: "Habits", noun: "habit", these: "these habits", it: "them" },
+  daily: { what: "daily questions", label: "daily questions", button: "Copy these daily questions to other tiers", done: "Daily questions", noun: "question", these: "these daily questions", it: "them" },
+};
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function summary(d: Diff, kind: PlanKind): string {
-  const noun = kind === "checkin" ? "question" : "habit";
+  const noun = WHAT[kind].noun;
   if (diffIsEmpty(d)) return `Same ${noun}s, other bits change`;
   return [
     d.added.length && `${plural(d.added.length, noun)} added`,
@@ -23,7 +29,7 @@ function summary(d: Diff, kind: PlanKind): string {
 }
 
 /**
- * Copies the tier's check-in or habits into other tiers' drafts. Nothing goes to a client until
+ * Copies the tier's check-in, habits or daily questions into other tiers' drafts. Nothing goes to a client until
  * Rhys publishes, one tier at a time or all at once from here.
  */
 export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }: {
@@ -42,13 +48,10 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
   const [stale, setStale] = useState<number | null>(null);
   const others = setup.tiers.filter((t) => t.id !== fromTier);
   const from = setup.tiers.find((t) => t.id === fromTier);
-  const what = kind === "checkin" ? "check-in" : "habits";
+  const what = WHAT[kind].what;
   const rows = useMemo(() => copyPreview(setup, kind, fromTier, others.map((t) => t.id)), [setup, kind, fromTier, others]);
   const problems = copyProblems(setup, kind, fromTier);
-  const body = useMemo(() => {
-    const plan = setup.plans[fromTier];
-    return plan ? (kind === "checkin" ? working(plan.checkin, EMPTY_CHECKIN) : working(plan.habits, [] as HabitDef[])) : null;
-  }, [setup, kind, fromTier]);
+  const body = useMemo(() => (setup.plans[fromTier] ? bodyOf(setup, kind, fromTier) : null), [setup, kind, fromTier]);
   const toChange = picked.filter((id) => rows.find((r) => r.tierId === id)?.change === "changes");
 
   useEffect(() => {
@@ -82,7 +85,7 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
     const names = (ids: string[]) => ids.map((id) => setup.tiers.find((t) => t.id === id)?.name ?? "A tier").join(", ");
     flash(r.skipped.length
       ? `Published ${plural(r.published.length, "tier")}. ${names(r.skipped.map((x) => x.tierId))} still need${r.skipped.length === 1 ? "s" : ""} sorting: ${r.skipped[0]!.problem}`
-      : `${kind === "checkin" ? "Check-in" : "Habits"} published to ${plural(copied.length, "tier")}`);
+      : `${WHAT[kind].done} published to ${plural(copied.length, "tier")}`);
     close();
   };
 
@@ -90,7 +93,7 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
     <>
       <div className="ct-row">
         <button className="btn btn-line t-xs" onClick={() => { setOpen(true); emit("selection"); }}>
-          {kind === "checkin" ? "Copy this check-in to other tiers" : "Copy these habits to other tiers"}
+          {WHAT[kind].button}
         </button>
       </div>
       <AnimatePresence>
@@ -100,12 +103,12 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
             <motion.div className="ct-modal" role="dialog" aria-modal="true" aria-label={`Copy ${what} to other tiers`}
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12, transition: { duration: duration.fast, ease: ease.out } }} transition={spring.snap}>
               <CloseX onClose={close} />
-              <div className="label accent">{from.name} · {kind === "checkin" ? "weekly check-in" : "daily habits"}</div>
+              <div className="label accent">{from.name} · {WHAT[kind].label}</div>
               {copied ? (
                 <>
                   <h2 className="d-m" style={{ margin: "6px 0 10px" }}>Copied as drafts</h2>
                   <p className="t-s" style={{ margin: 0 }}>
-                    {plural(copied.length, "tier")} now {copied.length === 1 ? "has" : "have"} this {what} as a draft. Nobody gets it until it&apos;s published. You can open each tier and check it first, or publish them all now.
+                    {plural(copied.length, "tier")} now {copied.length === 1 ? "has" : "have"} {WHAT[kind].these} as a draft. Nobody gets {WHAT[kind].it} until {kind === "checkin" ? "it's" : "they're"} published. You can open each tier and check it first, or publish them all now.
                   </p>
                   <ul className="ct-done">{copied.map((id) => <li key={id}>{setup.tiers.find((t) => t.id === id)?.name}</li>)}</ul>
                   {stale != null && stale > 0 && (
