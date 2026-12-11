@@ -29,3 +29,24 @@ begin
   execute 'alter table automation add constraint automation_kind_check check (kind in ('
     || (select string_agg(quote_literal(k), ', ') from unnest(allk) as k) || '))';
 end $$;
+
+-- 0015 (client questions) and 0017 (check-in reply extras) both replaced checkin_guard(), and 0017
+-- ran last without 0015's line, so Rhys could change the questions a check-in was sent with
+-- (checkin.tweak). Both rules together: clients can't write Rhys's reply or what he attached to
+-- it, and Rhys can only reply, never change what was asked or answered.
+create or replace function checkin_guard() returns trigger language plpgsql as $$
+begin
+  if app_role() = 'client' then
+    if tg_op = 'UPDATE' and old.status = 'submitted' then raise exception 'check-in already sent'; end if;
+    new.coach_reply := case when tg_op = 'UPDATE' then old.coach_reply else null end;
+    new.reviewed_at := case when tg_op = 'UPDATE' then old.reviewed_at else null end;
+    new.reply_extras := case when tg_op = 'UPDATE' then old.reply_extras else null end;
+  elsif app_role() = 'coach' then
+    if new.answers is distinct from old.answers or new.status is distinct from old.status or new.submitted_at is distinct from old.submitted_at
+       or new.client_id is distinct from old.client_id or new.template_version_id is distinct from old.template_version_id or new.due_on is distinct from old.due_on
+       or new.tweak is distinct from old.tweak then
+      raise exception 'Rhys can only reply to a check-in';
+    end if;
+  end if;
+  return new;
+end $$;

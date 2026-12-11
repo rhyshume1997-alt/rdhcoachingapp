@@ -2126,6 +2126,10 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity) and c.relname <> 'schema_migration'`));
     expect(open).toEqual([]);
+    // every automation kind the app knows can be saved (branches rewrote this check one after another)
+    const { META } = await import("@/domain/coaching/automations");
+    const kinds = await db.asLogin((c) => db.one<{ d: string }>(c, "select pg_get_constraintdef(oid) d from pg_constraint where conname = 'automation_kind_check'"));
+    for (const k of Object.keys(META)) expect({ k, allowed: kinds!.d.includes(`'${k}'`) }).toEqual({ k, allowed: true });
     // Rhys-only tables: a client never sees a row, not even one about themselves
     for (const t of ["radar_snooze", "pattern_dismissal", "winback_note"]) {
       const n = await db.asUser(wb, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t}`));
