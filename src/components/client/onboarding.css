@@ -67,3 +67,12 @@
 .auth-foot{font-size:13.5px;color:var(--muted-2)}
 .auth-foot a{color:var(--accent-ink);font-weight:700}
 .st-vid{display:grid;gap:8px;margin:14px 0}
+
+/* Sign-in, invite, setup and welcome on a laptop or desktop: a normal web page (the brand bar across
+   the top, the form in a hairline panel in the middle) rather than the phone column on a stage */
+@media (min-width:1024px){
+  body:has(.app:not([data-nav]) main.auth){background:var(--bg)}
+  .app:not([data-nav]):has(main.auth){max-width:none;border:0;min-height:100dvh}
+  .app:not([data-nav]):has(main.auth) .app-top{padding:20px 40px;border-bottom:1px solid var(--line)}
+  .app:not([data-nav]) main.auth{box-sizing:border-box;width:min(100% - 48px,500px);margin:clamp(40px,11vh,120px) auto 64px;padding:36px 40px 34px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--raise)}
+}
