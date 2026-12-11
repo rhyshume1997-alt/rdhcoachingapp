@@ -886,8 +886,9 @@ test("Rhys brings clients across from another app's spreadsheet; nobody's emaile
   await panel.getByLabel("Bring Mo Reyes").uncheck();
   await panel.getByRole("button", { name: "Add 1 client" }).click();
   await expect(rhys.getByText(/Done\. 1 client added, with 2 weigh-ins/)).toBeVisible();
-  await expect(rhys.getByRole("link", { name: /Kit Lane/ })).toBeVisible();
-  await expect(rhys.getByRole("link", { name: /Mo Reyes/ })).toHaveCount(0);
+  // called by their first name in the app (the full name is kept for Rhys)
+  await expect(rhys.getByRole("link", { name: /^Kit\b/ })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /^Mo\b/ })).toHaveCount(0);
   await rhys.goto(back);
 });
 

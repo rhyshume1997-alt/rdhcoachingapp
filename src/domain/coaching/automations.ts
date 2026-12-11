@@ -173,7 +173,16 @@ export interface ClientFacts {
   /** date -> habits left to tick (only needed for today) */
   habitsLeft?: Record<string, number>;
   onboarding?: { finished: boolean; lastActivity: string; nextStep?: string; left: number; nudgesSent: string[] };
+  /**
+   * Scheduled reminders already sent to them on the date being worked out (the tick runs all day).
+   * They count toward the daily cap, so a reminder that's no longer needed (the check-in's in)
+   * can't make room for a third.
+   */
+  sentToday?: string[];
 }
+
+/** The reminders that go out on a schedule (and count toward MAX_PER_DAY), as opposed to events. */
+export const SCHEDULED_CLIENT_KINDS = ["checkin_eve", "checkin_day", "checkin_late", "session_morning", "habits_evening", "onboarding_nudge"] as const;
 
 export interface Reminder {
   id: ClientAutomationId;
@@ -240,9 +249,13 @@ export function remindersForDay(autos: Automation[], c: ClientFacts, date: strin
     }
   }
 
-  return out
+  // what's already gone out today uses up the cap first; the rest is filled by priority
+  const sent = new Set(c.sentToday ?? []);
+  const ranked = out
     .filter(({ a }) => a.time && !inQuietHours(a.time, c.prefs.quiet))
-    .sort((x, y) => META[x.a.id].priority - META[y.a.id].priority)
+    .sort((x, y) => META[x.a.id].priority - META[y.a.id].priority);
+  const room = Math.max(0, MAX_PER_DAY - sent.size);
+  return [...ranked.filter(({ a }) => sent.has(a.id)), ...ranked.filter(({ a }) => !sent.has(a.id)).slice(0, room)]
     .slice(0, MAX_PER_DAY)
     .sort((x, y) => mins(x.a.time!) - mins(y.a.time!))
     .map(({ a, vars }) => ({
@@ -362,7 +375,9 @@ export function coachDigest(autos: Automation[], alerts: CoachAlert[]): { title:
   const d = autos.find((x) => x.id === "coach_digest" && x.on);
   const people = new Set(alerts.map((x) => x.clientId)).size;
   if (!d || people === 0) return null;
-  return { title: fill(d.title, { count: people === 1 ? "1 person" : `${people} people` }), body: fill(d.body, { count: people }) };
+  // "{count} need you" reads right for "2 people"; one person needs you
+  const title = fill(d.title, { count: people === 1 ? "1 person" : `${people} people` }).replace(/\b1 person need\b/g, "1 person needs");
+  return { title, body: fill(d.body, { count: people }) };
 }
 
 /* ---------------- checks before Rhys saves ---------------- */

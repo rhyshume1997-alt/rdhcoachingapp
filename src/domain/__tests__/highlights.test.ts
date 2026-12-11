@@ -40,6 +40,18 @@ describe("session highlights", () => {
     for (const h of hs) expect(`${h.title} ${h.detail}`).not.toMatch(forbidden);
   });
 
+  it("a PR day never also says 'close to your best'", () => {
+    // a record on this lift today (from the PR check), on a day that's otherwise down on last time
+    const pr = sessionHighlights(base([
+      ex("ex_incline_smith", "Incline Smith Press", [[75, 7], [70, 8], [70, 7]], [[80, 7], [72.5, 9], [72.5, 8]]),
+    ], { goals: [], week: null, prExerciseIds: ["ex_incline_smith"] }));
+    expect(pr.map((h) => h.kind)).not.toContain("near_best");
+    // past their best with nothing to compare against: never "104% of your best"
+    const past = sessionHighlights(base([ex("ex_incline_smith", "Incline Smith Press", [[120, 8]], null)], { goals: [], week: null }));
+    expect(past.map((h) => h.kind)).not.toContain("near_best");
+    for (const h of past) expect(h.title).not.toMatch(/1\d\d% of your best/);
+  });
+
   it("with nothing else to say, showing up is the line", () => {
     const hs = sessionHighlights(base([ex("ex_new", "New Thing", [[20, 10]], null, { plannedWorking: 3 })], { goals: [], week: null }));
     expect(hs.map((h) => h.kind)).toEqual(["turned_up"]);

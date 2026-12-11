@@ -164,11 +164,12 @@ export function sessionHighlights(input: HighlightInput): Highlight[] {
       .map((ex) => {
         const p = todayBest.get(ex.id);
         const pts = input.lifts[ex.id]?.points.filter((x) => x.reps <= 12) ?? [];
-        if (!p || !pts.length) return null;
+        // a lift that set a record today (or beat its best) is a PR, never "close to your best"
+        if (!p || !pts.length || prs.has(ex.id)) return null;
         const best = Math.max(...pts.map((x) => e1(x.loadKg, x.reps)));
         return { ex, p, pct: e1(p.loadKg, p.reps) / best };
       })
-      .filter((x): x is NonNullable<typeof x> => !!x && x.pct >= 0.9)
+      .filter((x): x is NonNullable<typeof x> => !!x && x.pct >= 0.9 && x.pct < 1)
       .sort((a, b) => b.pct - a.pct)[0];
     if (near) {
       out.push({ kind: "near_best", exerciseId: near.ex.id, title: `${near.ex.name}: ${Math.round(near.pct * 100)}% of your best`, detail: `${setText(near.p.loadKg, near.p.reps)}. Not every day's a PR day, and you were still right up there.` });

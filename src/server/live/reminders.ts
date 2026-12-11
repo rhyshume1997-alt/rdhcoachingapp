@@ -1,7 +1,7 @@
 import "server-only";
 import {
   addDays, coachAlerts, coachDigest, coachEventNotification, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
-  remindersForDay, weekdayOf, automationProblems,
+  remindersForDay, weekdayOf, automationProblems, SCHEDULED_CLIENT_KINDS,
   type Automation, type AutomationId, type ClientAutomationId, type ClientEventId, type ClientFacts, type CoachEvent, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
 import { habitsForDay, type CheckinTemplate } from "@/domain/coaching/plans";
@@ -169,6 +169,10 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     const curI = phases.findIndex((p) => p.starts <= today && addDays(p.starts, p.weeks * 7 - 1) >= today);
     const cur = curI >= 0 ? phases[curI]! : null;
 
+    // scheduled reminders already recorded for them today (the key ends in the date): they count toward the cap
+    const sentToday = (await all<{ kind: string }>(c, "select distinct kind from notification where client_id = $1 and kind = any($2::text[]) and right(dedupe_key, 10) = $3",
+      [cl.id, [...SCHEDULED_CLIENT_KINDS], today])).map((r) => r.kind);
+
     const status: ClientFacts["status"] = cl.status === "paused" ? "paused" : "active";
     const first = cl.name.trim().split(/\s+/)[0] ?? cl.name;
     out.push({
@@ -177,7 +181,7 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
         id: cl.id, first, status, joined: Boolean(cl.user_id),
         prefs: { off: prefs.off, quiet: prefs.quiet, push },
         checkinDay: ci?.body.dueDay ?? 0, checkinMinutes: ci ? checkinMinutes(ci.body) : 0,
-        checkinsIn, plan, sessionMinutes, sessionsDone, habitsLeft,
+        checkinsIn, plan, sessionMinutes, sessionsDone, habitsLeft, sentToday,
       },
       coach: {
         id: cl.id, name: cl.name, status, checkinDay: ci?.body.dueDay ?? 0, checkinsIn,
@@ -188,6 +192,44 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     });
   }
   return out;
+}
+
+/**
+ * Only what Rhys's morning list needs (CoachFacts), for all his clients in a few queries rather than
+ * readFacts()'s dozen per client. Worked out the same way as the `coach` part of readFacts().
+ */
+async function readCoachFacts(c: Tx, today: string): Promise<CoachFacts[]> {
+  const rows = await all<{
+    id: string; name: string; status: string; joined: boolean; dueDay: number | null; checkinsIn: string[]; lastSession: string | null;
+    sent: string | null; used: string | null; phases: { title: string; starts: string; weeks: number }[];
+  }>(c, `
+    select cl.id, cl.preferred_name name, cl.status::text status, cl.user_id is not null joined,
+           (select (v.body->>'dueDay')::int from checkin_template_version v where v.tier_id = cl.tier_id and v.status = 'published') "dueDay",
+           array(select to_char(k.due_on, 'YYYY-MM-DD') from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.due_on >= $1) "checkinsIn",
+           (select to_char(max((s.started_at at time zone '${TZ}')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
+           i.sent, i.used,
+           coalesce((select json_agg(json_build_object('title', p.title, 'starts', to_char(p.starts_on, 'YYYY-MM-DD'), 'weeks', p.weeks) order by p.starts_on)
+                       from roadmap_phase p where p.client_id = cl.id), '[]') phases
+      from client cl
+      left join lateral (select to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') sent, to_char(used_at, 'YYYY-MM-DD') used
+                           from client_invite where client_id = cl.id order by created_at desc limit 1) i on true
+     where cl.status <> 'archived' order by cl.preferred_name`, [addDays(today, -21)]);
+  return rows.map((cl) => {
+    const curI = cl.phases.findIndex((p) => p.starts <= today && addDays(p.starts, p.weeks * 7 - 1) >= today);
+    const cur = curI >= 0 ? cl.phases[curI]! : null;
+    const status: CoachFacts["status"] = cl.status === "paused" ? "paused" : "active";
+    return {
+      id: cl.id, name: cl.name, status, checkinDay: cl.dueDay ?? 0, checkinsIn: cl.checkinsIn,
+      ...(cl.lastSession ? { lastSession: cl.lastSession } : {}),
+      ...(cl.sent ? { invite: { sentAt: cl.sent, ...(cl.used || cl.joined ? { acceptedAt: cl.used ?? today } : {}) } } : cl.joined ? { invite: { sentAt: today, acceptedAt: today } } : {}),
+      ...(cur ? { phase: { name: cur.title, end: addDays(cur.starts, cur.weeks * 7 - 1), ...(cl.phases[curI + 1] ? { next: cl.phases[curI + 1]!.title } : {}) } } : {}),
+    };
+  });
+}
+
+/** Rhys's morning list inside a transaction he already has open. */
+export async function morningAlerts(c: Tx, coach: Who, today = londonDate()): Promise<CoachAlert[]> {
+  return coachAlerts(effectiveAutomations(await readAutos(c, coach.userId)), await readCoachFacts(c, today), today);
 }
 
 /** For Rhys's page: settings, each client's facts (for the week preview) and this morning's list. */
@@ -204,7 +246,7 @@ export async function automationBoard(coach: Who): Promise<{ autos: Automation[]
 /** Rhys's morning list, for the client list page. */
 export async function morningList(coach: Who): Promise<CoachAlert[]> {
   const today = londonDate();
-  return asUser(coach, async (c) => coachAlerts(effectiveAutomations(await readAutos(c, coach.userId)), (await readFacts(c, coach, today)).map((f) => f.coach), today));
+  return asUser(coach, (c) => morningAlerts(c, coach, today));
 }
 
 /* ------------------------------ sending ------------------------------ */

@@ -318,6 +318,22 @@ export function weekdayOf(isoDate: string): number {
   return d === 0 ? 7 : d;
 }
 
+const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The due dates a check-in sent today can be for: the next one (today or later), the most recent
+ * one (today or earlier), and for a day after that one's due, the one before it (a check-in
+ * finished late on the night and sent once the phone was back online). Anything else is refused.
+ */
+export function checkinDueDates(today: string, dueDay: number): string[] {
+  const back = (weekdayOf(today) - dueDay + 7) % 7;
+  const prev = plusDays(today, -back);
+  const next = back === 0 ? today : plusDays(prev, 7);
+  const out = new Set([prev, next]);
+  if (back <= 1) out.add(plusDays(prev, -7));
+  return [...out].sort();
+}
+
 export function daysLabel(days: number[]): string {
   if (days.length === 0 || days.length === 7) return "Every day";
   const s = [...days].sort();
