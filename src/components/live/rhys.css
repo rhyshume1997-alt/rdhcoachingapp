@@ -164,3 +164,12 @@ a.cl-tr:hover{background:var(--raise)}
 /* the programme save bar stays in view on a laptop; on a phone it would cover the rows */
 @media (min-width:821px){ .pg-savebar{position:sticky;bottom:10px} }
 .vol-weeks{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* Big screens: use the room. Today's sections flow into two columns (each section stays whole, in
+   the same order), and lists and tables get wider instead of leaving half the screen empty */
+@media (min-width:1600px){
+  .lv .main{max-width:1320px}
+  .lv-today{columns:2;column-gap:56px}
+  .lv-today>.lv-sec{break-inside:avoid;margin:0 0 28px;padding-top:0}
+  .lv-today{margin-top:28px}
+}

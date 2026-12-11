@@ -46,6 +46,8 @@ export default async function Page() {
         </div>
       </div>
 
+      {/* one column, or two side by side on a big screen (rhys.css) */}
+      <div className="lv-today">
       {nothing && (
         <section className="lv-sec">
           <p className="sub">All quiet. Check-ins, goals to agree and anyone who&apos;s gone quiet show up here.</p>
@@ -147,6 +149,7 @@ export default async function Page() {
           ))}
         </section>
       )}
+      </div>
     </>
   );
 }
