@@ -654,7 +654,7 @@ test("Sam adds an off-plan spin class: it shows as Off plan, nothing celebrates,
   await expect(phone.getByRole("status").filter({ hasText: /record|streak|level|xp|nice one|well done/i })).toHaveCount(0);
   const recent = phone.getByRole("region", { name: "Recent sessions" });
   await expect(recent.getByText("A spin class")).toBeVisible();
-  await expect(recent.locator(".row", { hasText: "A spin class" })).toContainText("Off plan");
+  await expect(recent.locator(".ui-row", { hasText: "A spin class" })).toContainText("Off plan");
   // a class doesn't count toward Rhys's cardio number
   await phone.goto("/app/cardio");
   await expect(phone.getByText("30 minutes left of the 60 Rhys planned.")).toBeVisible();
