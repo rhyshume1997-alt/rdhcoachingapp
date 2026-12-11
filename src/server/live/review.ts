@@ -3,6 +3,7 @@ import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid } from "../crypto";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
 import { addDays } from "@/domain/coaching/roadmap";
+import { offPlanForCheckin, type CheckinOffPlan } from "./off-plan";
 import { buildReview, CHART_POINTS, WINDOW_WEEKS, type ReplyExtras, type Review, type ReviewFacts } from "@/domain/coaching/checkin-insights";
 
 /**
@@ -12,7 +13,7 @@ import { buildReview, CHART_POINTS, WINDOW_WEEKS, type ReplyExtras, type Review,
  */
 
 export interface PhotoSet { checkinId: string; dueOn: string; photos: { slot: string; mediaId: string }[] }
-export interface CheckinReview { review: Review; photoSets: PhotoSet[] }
+export interface CheckinReview { review: Review; photoSets: PhotoSet[]; offPlan?: CheckinOffPlan }
 
 export interface ReplyAttach {
   numbers?: boolean;
@@ -86,7 +87,7 @@ export async function checkinReview(coach: Who, checkinId: string): Promise<Chec
   return asUser(coach, async (c) => {
     const f = await facts(c, checkinId);
     if (!f) return null;
-    return { review: buildReview(f.facts), photoSets: await photoSets(c, f.clientId, f.facts.dueOn) };
+    return { review: buildReview(f.facts), photoSets: await photoSets(c, f.clientId, f.facts.dueOn), offPlan: await offPlanForCheckin(c, f.clientId, f.facts.end) };
   });
 }
 

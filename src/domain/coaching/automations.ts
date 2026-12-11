@@ -89,7 +89,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_quiet: { audience: "coach", when: "scheduled", name: "Gone quiet", rule: "No session logged for {days} days (paused clients left out)", placeholders: [], priority: 0 },
   coach_onboarding_stuck: { audience: "coach", when: "scheduled", name: "Stuck getting started", rule: "Invite not opened, or Start here not touched, for {days} days", placeholders: [], priority: 0 },
   coach_phase_ending: { audience: "coach", when: "scheduled", name: "Phase ending", rule: "A phase ends within {days} days and there's nothing planned after it", placeholders: [], priority: 0 },
-  coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books or cancels a session", placeholders: [], priority: 0 },
+  coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books, moves or cancels a session", placeholders: [], priority: 0 },
   coach_goal_proposed: { audience: "coach", when: "event", name: "Goal suggested", rule: "Straight away when someone suggests a goal for you to agree", placeholders: [], priority: 0 },
 };
 
@@ -320,6 +320,8 @@ export function coachAlerts(autos: Automation[], clients: CoachFacts[], today: s
 /** What happened, for a note to Rhys straight away. The words are fixed: a name, a session and a time, nothing more. */
 export type CoachEvent =
   | { kind: "booked" | "cancelled"; name: string; session: string; when: string }
+  /** `to` is short, like "Thu 10:00" */
+  | { kind: "moved"; name: string; session: string; when: string; to: string }
   | { kind: "goal_proposed"; name: string };
 
 export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
@@ -327,6 +329,7 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
   if (!autos.find((x) => x.id === id && x.on)) return null;
   const name = first(e.name);
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals & cardio." };
+  if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"
     ? { id, title: `${name} booked ${e.session}`.slice(0, 60), body: `${e.when}.` }
     : { id, title: `${name} cancelled ${e.session}`.slice(0, 60), body: `It was ${e.when}. That time's free again.` };

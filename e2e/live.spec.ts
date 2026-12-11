@@ -294,7 +294,7 @@ test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid"
   await expect(phone.getByText("Weight trend")).toHaveCount(0);
 });
 
-test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async () => {
+test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it, and Rhys sees the new time", async () => {
   test.skip(!phone);
   await rhys.goto("/rhys/bookings");
   await expect(rhys.getByText(/Add a session type in Settings below/)).toBeVisible();
@@ -312,8 +312,13 @@ test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async ()
   await phone.goto("/app");
   await phone.getByRole("link", { name: /Book a session with Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Book with Rhys" })).toBeVisible();
-  const slot = phone.getByRole("button", { name: /, Free$/ }).first();
-  const when = (await slot.getAttribute("aria-label"))!.slice(0, 5);
+  // Rhys's week as a calendar. Next week is always far enough ahead, whatever the time of day.
+  await expect(phone.getByRole("grid", { name: /^Rhys's week/ })).toBeVisible();
+  await expect(phone.getByRole("gridcell", { name: /, Free$/ }).first()).toBeVisible();
+  await phone.getByRole("button", { name: "Week after" }).click();
+  await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
+  const slot = phone.getByRole("gridcell", { name: /, Free$/ }).first();
+  const when = (await slot.getAttribute("aria-label"))!.match(/(\d{2}:\d{2}) to/)![1]!;
   await slot.click();
   await phone.getByRole("button", { name: "Book it" }).click();
   await expect(phone.getByText(/^Booked: /)).toBeVisible();
@@ -321,14 +326,24 @@ test("Rhys opens sessions for booking; Sam books one and Rhys sees it", async ()
   await phone.goto("/app");
   await expect(phone.getByText(new RegExp(`Next session: .*${when}`))).toBeVisible();
 
-  // Rhys sees who; it's this week or next
+  // Sam moves it: one step, to another free time that week
+  await phone.goto("/app/book");
+  await phone.getByRole("button", { name: /^Move PT session on / }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Pick a new time." })).toBeVisible();
+  await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("gridcell", { name: /, Moving$/ })).toHaveCount(1);
+  const target = phone.getByRole("gridcell", { name: /, Free$/ }).last();
+  const to = (await target.getAttribute("aria-label"))!.match(/^(\w+ \d+ \w+) (\d{2}:\d{2}) to/)!;
+  await target.click();
+  await phone.getByRole("button", { name: "Move it" }).click();
+  await expect(phone.getByText(/^Moved to /)).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Your bookings" })).toContainText(`${to[1]}, ${to[2]}`);
+
+  // Rhys sees who, at the new time, next week
   await expect.poll(async () => {
-    for (const w of [0, 1]) {
-      await rhys.goto(`/rhys/bookings?week=${w}`);
-      if (await rhys.getByRole("gridcell", { name: /^Sam, PT session/ }).count()) return true;
-    }
-    return false;
-  }, { timeout: 15_000 }).toBe(true);
+    await rhys.goto("/rhys/bookings?week=1");
+    return rhys.getByRole("gridcell", { name: new RegExp(`^Sam, PT session, ${to[1]} ${to[2]}`) }).count();
+  }, { timeout: 15_000 }).toBe(1);
 });
 
 test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it", async () => {
@@ -385,6 +400,34 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(rhys.getByRole("status").filter({ hasText: "Set. Sam sees it on their goals." })).toBeVisible();
   await phone.reload();
   await expect(phone.getByText(/weeks to go/)).toBeVisible();
+});
+
+test("Sam adds an off-plan spin class: it shows as Off plan, nothing celebrates, and Rhys sees it", async () => {
+  test.skip(!phone);
+  await phone.goto("/app/train");
+  await phone.getByRole("button", { name: /^Add a session/ }).click();
+  const sheet = phone.getByRole("dialog", { name: "Add a session" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("radio", { name: "A class" }).click();
+  await sheet.getByLabel("What class?").fill("Spin");
+  await sheet.getByRole("radio", { name: "Effort 7 of 10" }).click();
+  await sheet.getByRole("button", { name: "Add it" }).click();
+  await expect(phone.getByRole("status").filter({ hasText: "Added. Rhys can see it." })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  // nothing celebrates: no confetti, no reward card
+  await expect(phone.locator("canvas")).toHaveCount(0);
+  await expect(phone.getByRole("status").filter({ hasText: /record|streak|level|xp|nice one|well done/i })).toHaveCount(0);
+  const recent = phone.getByRole("region", { name: "Recent sessions" });
+  await expect(recent.getByText("A spin class")).toBeVisible();
+  await expect(recent.locator(".row", { hasText: "A spin class" })).toContainText("Off plan");
+  // a class doesn't count toward Rhys's cardio number
+  await phone.goto("/app/cardio");
+  await expect(phone.getByText("30 minutes left of the 60 Rhys planned.")).toBeVisible();
+
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /Sam/ }).first().click();
+  await expect(rhys.getByRole("region", { name: "Off plan" })).toContainText("A spin class");
+  await expect(rhys.getByRole("region", { name: "Off plan" })).toContainText("effort 7/10");
 });
 
 test("Rhys puts a guide in the library; Sam reads it, and never sees a draft", async () => {

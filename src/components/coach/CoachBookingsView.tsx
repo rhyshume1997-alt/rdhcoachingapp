@@ -44,10 +44,12 @@ export interface CoachBookingsViewProps {
   typesFooter?: ReactNode;
   /** let Rhys rename types and say where they happen (live) */
   editNames?: boolean;
+  /** more settings beside the hours, e.g. time off and the calendar feed (live) */
+  settingsExtra?: ReactNode;
 }
 
 /** Rhys's diary: who's booked, what's free, and greying out what isn't. */
-export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameOf, onToggleBlock, onToggleDay, onPatchType, onSaveHours, onCancelBooking, typesFooter, editNames = false }: CoachBookingsViewProps) {
+export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameOf, onToggleBlock, onToggleDay, onPatchType, onSaveHours, onCancelBooking, typesFooter, editNames = false, settingsExtra }: CoachBookingsViewProps) {
   const { emit } = useFeedback();
   const shortName = (id?: string) => { const [f, l] = nameOf(id).split(" "); return l ? `${f} ${l[0]}.` : f!; };
   const monday = addDays(addDays(now.date, 1 - weekdayOf(now.date)), 7 * week);
@@ -95,7 +97,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                         const bk = s.bookings.find((y) => y.id === x.bookingId);
                         const ty = s.types.find((y) => y.id === bk?.typeId);
                         const label = `${nameOf(x.clientId)}, ${ty?.name ?? pt.name}, ${fmt(d, { weekday: "long", day: "numeric", month: "long" })} ${bk?.start ?? x.start}`;
-                        if (onCancelBooking && bk) return <button key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)} aria-label={`${label}. Click to cancel it`} onClick={() => onCancelBooking(bk.id, label)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk.start !== x.start ? ` ${bk.start}` : ""}</span></button>;
+                        if (onCancelBooking && bk) return <button key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)} aria-label={`${label}. Click to move or cancel it`} onClick={() => onCancelBooking(bk.id, label)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk.start !== x.start ? ` ${bk.start}` : ""}</span></button>;
                         return <div key={d} className="bkc-c taken" role="gridcell" title={nameOf(x.clientId)}><b>{shortName(x.clientId)}</b><span>{ty?.name ?? pt.name}{bk && bk.start !== x.start ? ` ${bk.start}` : ""}</span></div>;
                       }
                       if (x.state === "past") return <div key={d} className="bkc-c past" role="gridcell" />;
@@ -121,7 +123,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                   <div className="label">Other bookings this week</div>
                   {calls.map((b) => {
                     const label = `${nameOf(b.clientId)}, ${s.types.find((t) => t.id === b.typeId)?.name}, ${fmt(b.date, { weekday: "long", day: "numeric", month: "long" })} ${b.start}`;
-                    return <div key={b.id} className="t-s"><b>{nameOf(b.clientId)}</b> · {s.types.find((t) => t.id === b.typeId)?.name} · {fmt(b.date, { weekday: "short", day: "numeric" })} {b.start}{onCancelBooking && <> · <button className="cs-link" onClick={() => onCancelBooking(b.id, label)}>Cancel</button></>}</div>;
+                    return <div key={b.id} className="t-s"><b>{nameOf(b.clientId)}</b> · {s.types.find((t) => t.id === b.typeId)?.name} · {fmt(b.date, { weekday: "short", day: "numeric" })} {b.start}{onCancelBooking && <> · <button className="cs-link" onClick={() => onCancelBooking(b.id, label)}>Move or cancel</button></>}</div>;
                   })}
                 </div>
               )}
@@ -151,6 +153,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                 {typesFooter}
               </section>
               <HoursBox hours={s.hours} onSave={onSaveHours} />
+              {settingsExtra}
               </div>
             </details>
           </div>
@@ -162,7 +165,7 @@ function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number,
   return (
     <section className="au-box" aria-label="Your hours">
       <div className="label">Your hours</div>
-      <p className="t-xs dim" style={{ margin: "6px 0 10px" }}>Like 06:00-10:00, 16:00-20:00. Blank means closed.</p>
+      <p className="t-xs dim" style={{ margin: "6px 0 10px" }}>When you&apos;re in and clients can book. Like 06:00-10:00, 16:00-20:00. Blank means closed.</p>
       {DAY_NAMES.map((n, i) => {
         const wd = i + 1;
         const v = draft[wd] ?? hoursText(hours, wd);

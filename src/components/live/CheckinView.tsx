@@ -40,7 +40,7 @@ function Body({ c, review }: { c: CheckinRow; review?: CheckinReview | null }) {
           ))}
         </div>
       )}
-      {review && !c.reply && <ReviewPanel r={review.review} name={c.clientName} />}
+      {review && !c.reply && <ReviewPanel r={review.review} name={c.clientName} offPlan={review.offPlan} />}
       <div style={{ marginTop: 12 }}>
         <ReplyBox checkinId={c.id} clientId={c.clientId} name={c.clientName} initial={c.reply}
           attach={review && !c.reply ? { thisId: c.id, charts: review.review.charts.map((x) => ({ id: x.id, label: x.label, weight: x.weight })), photoSets: review.photoSets } : undefined} />

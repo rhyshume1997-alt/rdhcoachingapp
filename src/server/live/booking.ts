@@ -47,14 +47,18 @@ async function readBookings(c: Tx, from: string, to: string): Promise<Booking[]>
 
 export interface Diary { setup: BookingSetup; now: Now; names: Record<string, string>; tiers: { id: string; name: string }[] }
 
-/** A week of Rhys's diary (and the week either side for blocks), with names. */
-export async function loadDiary(coach: Who, monday: string): Promise<Diary> {
+/** Rhys's diary from `monday` (a week, or more so a booking can be moved further on), with names. */
+export async function loadDiary(coach: Who, monday: string, days = 7): Promise<Diary> {
   const from = DATE.test(monday) ? monday : londonDate();
-  const to = addDays(from, 7);
+  const to = addDays(from, Math.max(7, Math.min(56, Math.trunc(days) || 7)));
   return asUser(coach, async (c) => {
     const types = await readTypes(c, true);
     const hours = await readHours(c);
-    const blocks = await all<Block>(c, `select id, to_char(day, 'YYYY-MM-DD') "date", ${hm("from_time")} "from", ${hm("to_time")} "to", note from coach_block where day >= $1 and day < $2`, [from, to]);
+    // time off over several days shows on each of its days in the week, as a whole day
+    const blocks = await all<Block>(c, `
+      select k.id, to_char(d, 'YYYY-MM-DD') "date", ${hm("k.from_time")} "from", ${hm("k.to_time")} "to", k.note
+        from coach_block k, generate_series(greatest(k.day, $1::date)::timestamp, least(coalesce(k.until_day, k.day), $2::date - 1)::timestamp, interval '1 day') d
+       where k.day < $2 and coalesce(k.until_day, k.day) >= $1`, [from, to]);
     const bookings = await readBookings(c, from, to);
     const names = Object.fromEntries((await all<{ id: string; name: string }>(c, "select id, preferred_name name from client")).map((r) => [r.id, r.name]));
     const tiers = await all<{ id: string; name: string }>(c, "select id, name from coaching_tier where archived_at is null order by sort, name");
@@ -116,7 +120,7 @@ export async function toggleBlock(coach: Who, date: string, from: string | null,
   const end = to === "24:00" ? "23:59" : to;
   return asUser(coach, async (c) => {
     const hit = await one<{ id: string }>(c, from == null
-      ? "select id from coach_block where day = $1 and from_time is null"
+      ? "select id from coach_block where day = $1 and from_time is null and until_day is null"
       : "select id from coach_block where day = $1 and from_time = $2::time and to_time = $3::time", from == null ? [date] : [date, from, end]);
     if (hit) await c.query("delete from coach_block where id = $1", [hit.id]);
     else await c.query("insert into coach_block (id, coach_id, day, from_time, to_time) values ($1,$2,$3,$4,$5)", [uuid(), coach.userId, date, from, end]);
@@ -172,9 +176,11 @@ export async function myBooking(who: ClientWho, days = 14): Promise<MyBooking> {
     const types = (await readTypes(c, false)).filter((t) => t.on);
     const open = await all<{ id: string }>(c, "select id from session_type where enabled and session_type_open_to_me(id)");
     const mine = await readBookings(c, now.date, to);
+    // clipped to the window, so a long stretch of time off that started earlier still shows
     const busy = await all<{ d0: string; t0: string; d1: string; t1: string }>(c, `
-      select ${localDate("lower(r)")} d0, ${localTime("lower(r)")} t0, ${localDate("upper(r)")} d1, ${localTime("upper(r)")} t1
-        from busy_times(($1::date)::timestamptz, ($2::date + 1)::timestamptz) r`, [now.date, to]);
+      with w as (select ($1::date + time '00:00') at time zone 'Europe/London' w0, ($2::date + 1 + time '00:00') at time zone 'Europe/London' w1),
+           r as (select greatest(lower(b), w0) lo, least(upper(b), w1) hi from w, busy_times(w0, w1) b)
+      select ${localDate("lo")} d0, ${localTime("lo")} t0, ${localDate("hi")} d1, ${localTime("hi")} t1 from r where hi > lo`, [now.date, to]);
     // ranges into per-day "not available" stretches; the client's own bookings still show as theirs
     const blocks: Block[] = [];
     busy.forEach((b, i) => {
