@@ -31,7 +31,7 @@ export async function pastClients(coach: Who, today = londonDate()): Promise<Pas
     const sets = await all<{ client_id: string; exerciseId: string; name: string; type: string; loadKg: number | null; reps: number | null; day: string }>(c, `
       select l.client_id, l.exercise_id "exerciseId", e.name, l.type::text "type", l.load_kg::float8 "loadKg", l.reps,
              to_char((l.completed_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "day"
-        from logged_set l join exercise e on e.id = l.exercise_id
+        from logged_set l join exercise e on e.id = l.exercise_id join workout_session s on s.id = l.session_id and s.status = 'finished'
        where l.client_id = any($1::uuid[]) and l.completed_at is not null and l.load_kg > 0 and l.reps between 1 and 12`, [ids]);
     const facts: PastFacts[] = rows.map((r) => ({
       id: r.id, name: r.name, status: r.status, archivedOn: r.archivedOn, pausedOn: r.pausedOn, endedOn: r.endedOn, startOn: r.startOn,

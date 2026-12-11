@@ -93,13 +93,13 @@ export async function plannedPerWeek(who: Who, c: Tx, clientId: string): Promise
 
 /** Best working sets the client has logged, per lift. Warm-ups and technique sets never count. */
 async function liftHistories(c: Tx, clientId: string): Promise<Record<string, LiftHistory>> {
-  const rows = await all<{ exercise_id: string; name: string; d: string; load: number; reps: number }>(c, `
+  const rows = (await all<{ exercise_id: string; name: string; d: string; load: number; reps: number }>(c, `
     select l.exercise_id, e.name, to_char((s.started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d, max(l.load_kg)::float8 load, l.reps
       from logged_set l join workout_session s on s.id = l.session_id join exercise e on e.id = l.exercise_id
-     where l.client_id = $1 and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
+     where l.client_id = $1 and s.status = 'finished' and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
        and l.type not in ('warmup', 'restpause', 'cluster')
      group by l.exercise_id, e.name, d, l.reps
-     order by d limit 8000`, [clientId]);
+     order by d desc limit 8000`, [clientId])).reverse(); // the newest 8000, oldest first
   const out: Record<string, LiftHistory> = {};
   for (const r of rows) (out[r.exercise_id] ??= { exerciseId: r.exercise_id, name: r.name, points: [] }).points.push({ date: r.d, loadKg: r.load, reps: r.reps });
   return out;

@@ -1,6 +1,7 @@
 import { ClientShell } from "@/components/client/ClientShell";
 import { Empty, List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 import { requireClient } from "@/server/auth";
+import { together } from "@/server/db";
 import { myProgress } from "@/server/live/client";
 import { myRecords } from "@/server/live/motivation";
 import { myGame, myReactions, REACTION_LABEL } from "@/server/live/game";
@@ -17,7 +18,7 @@ const kg = (n: number) => `${Number(n.toFixed(2))}`; // 41.25, never 41.3
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [p, r, g, reacted, h] = await Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who), myProgressHooks(who)]);
+  const [p, r, g, reacted, h] = await together(who, () => Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who), myProgressHooks(who)]));
   const earned = g.badges.filter((b) => b.earnedOn).length;
   return (
     <ClientShell active="progress" live>

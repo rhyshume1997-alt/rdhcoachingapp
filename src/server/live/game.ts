@@ -4,8 +4,9 @@ import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
 import { listExercises } from "./coach";
 import { agreedLiftGoals, plannedPerWeek } from "./goals";
-import { refs, startedOn, trainedDays, workingSets } from "./motivation";
-import { habitsForDay, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
+import { MAX_SETS, refs, startedOn, trainedDays, workingSets } from "./motivation";
+import { habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { habitsFor } from "./questions";
 import { fromDbSetType } from "@/domain/coaching/programme";
 import { addDays, recordEvents, recordText, type DatedSet } from "@/domain/engagement/motivation";
 import { badges, levelOf, pointEvents, totalPoints, type Badge, type GameFacts, type HabitDay, type Level } from "@/domain/engagement/game";
@@ -22,9 +23,9 @@ import type { ExerciseRef } from "@/domain/training/types";
 type Me = Who & { clientId: string };
 const TZ = "Europe/London";
 
-/** Habit days against the published plan: how many were due and how many were ticked. */
-async function habitDays(c: Tx, today: string): Promise<HabitDay[]> {
-  const plan = await one<{ body: HabitDef[] }>(c, "select v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
+/** Habit days against their habits (the tier's list with Rhys's changes for them): how many were due and how many were ticked. */
+async function habitDays(c: Tx, clientId: string, today: string): Promise<HabitDay[]> {
+  const plan = await habitsFor(c, clientId);
   const ticks = await all<{ d: string; n: number }>(c, "select to_char(day, 'YYYY-MM-DD') d, count(distinct habit_key)::int n from habit_log where done and day <= $1 group by day order by day", [today]);
   if (!ticks.length) return [];
   const out: HabitDay[] = [];
@@ -43,7 +44,7 @@ async function checkinDays(c: Tx): Promise<string[]> {
 
 /** The parts of the game the finish screen can't get from its session context. */
 export async function finishGame(who: Me): Promise<{ checkins: string[]; habits: HabitDay[] }> {
-  return asUser(who, async (c) => ({ checkins: await checkinDays(c), habits: await habitDays(c, londonDate()) }));
+  return asUser(who, async (c) => ({ checkins: await checkinDays(c), habits: await habitDays(c, who.clientId, londonDate()) }));
 }
 
 /** Everything the game is worked out from, for the signed-in client. */
@@ -57,7 +58,7 @@ export async function gameFacts(who: Me, c: Tx, exceptSession?: string): Promise
     planned: await plannedPerWeek(who, c, who.clientId),
     trainedDays: await trainedDays(c, exceptSession),
     checkins: await checkinDays(c),
-    habits: await habitDays(c, today),
+    habits: await habitDays(c, who.clientId, today),
     records: recordEvents(sets, r),
     sets,
     refs: r,
@@ -95,20 +96,32 @@ export interface NewRecord {
   reaction: ReactionKind | null;
 }
 
-/** A client's working sets as Rhys sees them (RLS: only Rhys's clients), oldest first. */
-async function clientSets(c: Tx, clientId: string, exerciseId?: string): Promise<DatedSet[]> {
-  const rows = await all<{ id: string; exercise_id: string; d: string; type: string; load_kg: string | null; reps: number; completed_at: string; position: number }>(c, `
-    select l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
-           to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
-      from logged_set l join workout_session s on s.id = l.session_id
-     where l.client_id = $1 and s.status = 'finished' and l.completed_at is not null and l.reps > 0 and l.type <> 'warmup'
-       ${exerciseId ? "and l.exercise_id = $2" : ""}
-     order by s.started_at, l.position limit 20000`, exerciseId ? [clientId, exerciseId] : [clientId]);
-  return rows.map((x) => ({
-    id: x.id, exerciseId: x.exercise_id, setIndex: x.position, type: fromDbSetType(x.type),
-    loadKg: x.load_kg != null ? Number(x.load_kg) : null, reps: x.reps, completedAt: x.completed_at, date: x.d,
-  }));
+type SetRow = { client_id: string; id: string; exercise_id: string; d: string; type: string; load_kg: string | null; reps: number; completed_at: string; position: number };
+const toDated = (x: SetRow): DatedSet => ({
+  id: x.id, exerciseId: x.exercise_id, setIndex: x.position, type: fromDbSetType(x.type),
+  loadKg: x.load_kg != null ? Number(x.load_kg) : null, reps: x.reps, completedAt: x.completed_at, date: x.d,
+});
+
+/**
+ * Clients' working sets from finished sessions as Rhys sees them (RLS: only Rhys's clients), oldest
+ * first, grouped by client. The newest MAX_SETS per client, so a long history never drops this week's.
+ */
+async function clientsSets(c: Tx, clientIds: string[], exerciseId?: string): Promise<Map<string, DatedSet[]>> {
+  const rows = await all<SetRow>(c, `
+    select client_id, id, exercise_id, d, type, load_kg, reps, completed_at, position from (
+      select l.client_id, l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
+             to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position, s.started_at,
+             row_number() over (partition by l.client_id order by s.started_at desc, l.position desc) n
+        from logged_set l join workout_session s on s.id = l.session_id
+       where l.client_id = any($1::uuid[]) and s.status = 'finished' and l.completed_at is not null and l.reps > 0 and l.type <> 'warmup'
+         ${exerciseId ? "and l.exercise_id = $2" : ""}) x
+     where n <= ${MAX_SETS}
+     order by client_id, started_at, position`, exerciseId ? [clientIds, exerciseId] : [clientIds]);
+  const out = new Map<string, DatedSet[]>(clientIds.map((id) => [id, []]));
+  for (const r of rows) out.get(r.client_id)?.push(toDated(r));
+  return out;
 }
+const clientSets = async (c: Tx, clientId: string, exerciseId?: string) => (await clientsSets(c, [clientId], exerciseId)).get(clientId) ?? [];
 
 async function coachRefs(coach: Who, c: Tx): Promise<Record<string, ExerciseRef>> {
   return Object.fromEntries((await listExercises(coach, c)).map((e) => [e.id, { id: e.id, name: e.name, loading: e.loading, bodyweightFraction: e.bodyweightFraction, countBothSides: e.countBothSides }]));
@@ -126,8 +139,9 @@ export async function newRecords(coach: Who, c: Tx, days = 7): Promise<NewRecord
   const reacted = await all<{ client_id: string; exercise_id: string; d: string; kind: ReactionKind }>(c,
     "select client_id, exercise_id, to_char(day, 'YYYY-MM-DD') d, kind from record_reaction where day >= $1", [from]);
   const out: NewRecord[] = [];
+  const sets = await clientsSets(c, clients.map((cl) => cl.id));
   for (const cl of clients) {
-    for (const e of recordEvents(await clientSets(c, cl.id), r)) {
+    for (const e of recordEvents(sets.get(cl.id) ?? [], r)) {
       if (e.date < from) continue;
       out.push({
         clientId: cl.id, name: cl.name, exerciseId: e.exerciseId, exercise: e.name, day: e.date, text: recordText(e.record),

@@ -2,7 +2,8 @@ import "server-only";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid } from "../crypto";
 import { londonDate } from "../env";
-import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import type { CheckinTemplate } from "@/domain/coaching/plans";
+import { habitsForMany } from "./questions";
 import { addDays } from "@/domain/coaching/roadmap";
 import { atRiskList, snoozeUntil, type RadarFacts, type RiskRow } from "@/domain/coaching/radar";
 import { dismissUntil, PATTERN_KEY_RE, spotPatterns, type Pattern, type PatternFacts } from "@/domain/coaching/patterns";
@@ -25,7 +26,8 @@ interface Row {
   planned: number; snoozedUntil: string | null; trainingDays: number[] | null;
 }
 
-async function readAll(c: Tx, today: string): Promise<{ radar: RadarFacts[]; patterns: PatternFacts[] }> {
+/** `riskOnly` skips what only Patterns needs (sleep, steps, "Got it"s), for the count in Rhys's rail. */
+async function readAll(c: Tx, today: string, riskOnly = false): Promise<{ radar: RadarFacts[]; patterns: PatternFacts[] }> {
   const from = addDays(today, -WEEKS_BACK * 7);
   const clients = await all<Row>(c, `
     select cl.id, cl.preferred_name name, cl.status::text status, cl.user_id is not null joined, cl.tier_id,
@@ -44,8 +46,8 @@ async function readAll(c: Tx, today: string): Promise<{ radar: RadarFacts[]; pat
   const ids = clients.map((x) => x.id);
   const tiers = [...new Set(clients.map((x) => x.tier_id).filter((x): x is string => !!x))];
 
-  const habitPlans = new Map((await all<{ tier_id: string; body: HabitDef[] }>(c,
-    "select tier_id, body from habit_plan_version where status = 'published' and tier_id = any($1::uuid[])", [tiers])).map((r) => [r.tier_id, r.body]));
+  // each client's own habits: their tier's list with Rhys's changes for them
+  const habitPlans = await habitsForMany(c, ids);
   const forms = new Map((await all<{ tier_id: string; body: CheckinTemplate }>(c,
     "select tier_id, body from checkin_template_version where status = 'published' and tier_id = any($1::uuid[])", [tiers])).map((r) => [r.tier_id, r.body]));
   const group = <T extends { client_id: string }>(rows: T[]) => {
@@ -66,10 +68,10 @@ async function readAll(c: Tx, today: string): Promise<{ radar: RadarFacts[]; pat
     select client_id, to_char((cancelled_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d from booking
      where status = 'cancelled' and cancelled_by = 'client' and cancelled_at >= $2::date - 31 and client_id = any($1::uuid[])`, [ids, today]));
   // sleep and steps only: never weight
-  const body = group(await all<{ client_id: string; day: string; sleep: number | null; steps: number | null }>(c, `
+  const body = group(riskOnly ? [] : await all<{ client_id: string; day: string; sleep: number | null; steps: number | null }>(c, `
     select client_id, to_char(day, 'YYYY-MM-DD') "day", sleep_hours::float8 sleep, steps from body_metric
      where client_id = any($1::uuid[]) and day >= $2 and (sleep_hours is not null or steps is not null)`, [ids, from]));
-  const dismissed = group(await all<{ client_id: string; key: string; until: string }>(c, `
+  const dismissed = group(riskOnly ? [] : await all<{ client_id: string; key: string; until: string }>(c, `
     select client_id, pattern_key "key", to_char(until, 'YYYY-MM-DD') until from pattern_dismissal where client_id = any($1::uuid[]) and until >= $2`, [ids, today]));
 
   const radar: RadarFacts[] = [];
@@ -77,7 +79,7 @@ async function readAll(c: Tx, today: string): Promise<{ radar: RadarFacts[]; pat
   for (const cl of clients) {
     const sessionDates = (sessions.get(cl.id) ?? []).map((r) => r.d);
     const habitDone = (habits.get(cl.id) ?? []).map(({ day, key }) => ({ day, key }));
-    const hb = cl.tier_id ? habitPlans.get(cl.tier_id) ?? [] : [];
+    const hb = cl.tier_id ? habitPlans.get(cl.id) ?? [] : [];
     const form = cl.tier_id ? forms.get(cl.tier_id) ?? null : null;
     const ks = checkins.get(cl.id) ?? [];
     const b = body.get(cl.id) ?? [];
@@ -116,6 +118,11 @@ export async function watchBoard(coach: Who, today = londonDate()): Promise<Watc
     }
     return { risk, patterns };
   });
+}
+
+/** Just who's at risk, in a transaction Rhys already has open (the count in his rail). */
+export async function riskList(c: Tx, today = londonDate()): Promise<RiskRow[]> {
+  return atRiskList((await readAll(c, today, true)).radar, today);
 }
 
 /** "Spoke to them": off the At risk list for 14 days. Only the snooze is stored. */

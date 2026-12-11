@@ -287,6 +287,19 @@ export async function habitsFor(c: Tx, clientId: string): Promise<{ versionId: s
   return { versionId: hb.id, version: hb.version, body: mergeHabits(hb.body, await readHabitTweak(c, clientId)) };
 }
 
+/** habitsFor() for many clients at once (Rhys's views): two queries, not two per client. */
+export async function habitsForMany(c: Tx, clientIds: string[]): Promise<Map<string, HabitDef[]>> {
+  const out = new Map<string, HabitDef[]>();
+  if (!clientIds.length) return out;
+  const plans = await all<{ client_id: string; body: HabitDef[] }>(c,
+    "select cl.id client_id, v.body from client cl join habit_plan_version v on v.tier_id = cl.tier_id and v.status = 'published' where cl.id = any($1::uuid[])", [clientIds]);
+  const tweaks = new Map((await all<HabitTweak & { client_id: string }>(c,
+    "select client_id, hidden, extra, edits from client_habit_tweak where client_id = any($1::uuid[])", [clientIds]))
+    .map((r) => [r.client_id, { hidden: r.hidden ?? [], extra: r.extra ?? [], edits: r.edits ?? {} } as HabitTweak]));
+  for (const p of plans) out.set(p.client_id, mergeHabits(p.body, tweaks.get(p.client_id) ?? EMPTY_HABIT_TWEAK));
+  return out;
+}
+
 const tierHabitsOf = (c: Tx, clientId: string) =>
   one<{ body: HabitDef[] | null }>(c, "select v.body from client cl left join habit_plan_version v on v.tier_id = cl.tier_id and v.status = 'published' where cl.id = $1", [clientId]);
 const tierCheckinOf = (c: Tx, clientId: string) =>

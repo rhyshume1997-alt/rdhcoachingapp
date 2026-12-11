@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 
 /**
@@ -9,6 +10,11 @@ import pg from "pg";
  *   whatever the code above it gets wrong.
  * - `asLogin(fn)`: only for signing in (sessions, codes, invites, rate limits). Runs as the
  *   login role. It never reads health data. Lint rule: only src/server/auth.ts may import it.
+ *
+ * `together(who, fn)` runs several reads for one person on one connection, in one transaction:
+ * every `asUser` for the same person inside it joins that transaction instead of taking another
+ * connection from the pool. Pages that load several things at once wrap their Promise.all in it.
+ * Only for reads: a write inside it commits or rolls back with everything else.
  */
 
 export interface Who { userId: string; role: "coach" | "client" }
@@ -21,12 +27,18 @@ export function pool(): pg.Pool {
     if (!url) throw new Error("DATABASE_URL isn't set");
     globalThis.__rdhPool = new pg.Pool({
       connectionString: url,
-      max: Number(process.env.DB_POOL_MAX ?? 10),
+      // Postgres allows 100; the app takes 30, leaving room for migrations, backups and psql
+      max: Number(process.env.DB_POOL_MAX ?? 30),
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      // at peak a request waits its turn for a connection rather than failing straight away
+      connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS ?? 15_000),
       statement_timeout: 10_000,
       application_name: "rdh-app",
     });
+    // An idle connection that dies (Postgres restarted, the network dropped) is taken out of the
+    // pool by pg; without a listener the error would crash the server. New connections are made as
+    // requests need them, so the app carries on once Postgres is back.
+    globalThis.__rdhPool.on("error", (e) => console.error("db: idle connection lost:", e.message));
   }
   return globalThis.__rdhPool;
 }
@@ -35,6 +47,10 @@ export type Tx = pg.PoolClient;
 
 async function inTx<T>(setup: (c: Tx) => Promise<void>, fn: (c: Tx) => Promise<T>): Promise<T> {
   const c = await pool().connect();
+  // a connection that dies while it's checked out: note it (no crash), and don't give it back to the pool
+  let broken: Error | undefined;
+  const onError = (e: Error) => { broken = e; };
+  c.on("error", onError);
   try {
     await c.query("begin");
     await setup(c);
@@ -42,18 +58,36 @@ async function inTx<T>(setup: (c: Tx) => Promise<void>, fn: (c: Tx) => Promise<T
     await c.query("commit");
     return out;
   } catch (e) {
-    await c.query("rollback").catch(() => {});
+    await c.query("rollback").catch((re: Error) => { broken ??= re; });
     throw e;
   } finally {
-    c.release();
+    c.removeListener("error", onError);
+    c.release(broken);
   }
 }
 
+const shared = new AsyncLocalStorage<{ who: Who; c: Tx }>();
+const sameWho = (a: Who, b: Who) => a.userId === b.userId && a.role === b.role;
+const asUserSetup = (who: Who) => async (c: Tx) => {
+  await c.query("set local role app_rw");
+  await c.query("select set_config('app.user_id', $1, true), set_config('app.role', $2, true)", [who.userId, who.role]);
+};
+
 export function asUser<T>(who: Who, fn: (c: Tx) => Promise<T>): Promise<T> {
-  return inTx(async (c) => {
-    await c.query("set local role app_rw");
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.role', $2, true)", [who.userId, who.role]);
-  }, fn);
+  const s = shared.getStore();
+  if (s && sameWho(s.who, who)) return fn(s.c);
+  return inTx(asUserSetup(who), fn);
+}
+
+/**
+ * Several reads for one person in one transaction on one connection (see the note at the top).
+ * Queries from reads running side by side queue on the connection, so a page with ten reads
+ * takes one connection from the pool, not ten.
+ */
+export function together<T>(who: Who, fn: () => Promise<T>): Promise<T> {
+  const s = shared.getStore();
+  if (s && sameWho(s.who, who)) return fn();
+  return inTx(asUserSetup(who), (c) => shared.run({ who, c }, fn));
 }
 
 export function asLogin<T>(fn: (c: Tx) => Promise<T>): Promise<T> {
