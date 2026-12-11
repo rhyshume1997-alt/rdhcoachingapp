@@ -1709,7 +1709,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(feed[0]).toMatchObject({ mine: false, numbers: null, line: expect.stringMatching(/^A client hit an? .+ PB today$/) });
     const raw = await db.asUser(B, (c) => db.all<Record<string, unknown>>(c, "select * from team_feed()"));
     expect(Object.keys(raw[0]!).sort()).toEqual(["from_numbers", "id", "kind", "mine", "numbers", "title", "won_on"]);
-    expect(JSON.stringify(raw)).not.toMatch(new RegExp(`${ids.a}|Alex|120`));
+    expect(JSON.stringify(raw)).not.toMatch(new RegExp(`${ids.a}|Alex|(?<![0-9a-f.:-])120(?![0-9a-f-])`, "i"));
     expect(await db.asUser(B, (c) => db.all(c, "select * from team_win"))).toEqual([]);
     expect((await tw.teamFeed(A))[0]?.mine).toBe(true);
     // nobody outside the clients gets the list
@@ -2212,10 +2212,11 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     const session = { id: sid, workoutId: ids.templateA!, prescriptionVersion: 1, title: "Upper", status: "discarded" as const, startedAt: at, finishedAt: null, notes: "", rev: 1,
       sets: [{ id: `${ex}#0`, exerciseId: ex, setIndex: 0, type: "straight" as const, loadKg: 977, reps: 5, completedAt: at }] };
     expect(await client.applyOp(A, op("session.discard", sid), session)).toBe("applied");
-    expect(JSON.stringify(await mo.myRecords(A))).not.toContain("977");
-    expect(JSON.stringify(await client.myProgress(A))).not.toContain("977");
-    expect(JSON.stringify(await db.asUser(A, (c) => mo.workingSets(c)))).not.toContain("977");
-    expect(JSON.stringify(await db.asUser(rhys, (c) => gm.newRecords(rhys, c, 7)))).not.toContain("977");
+    const SILLY = /(?<![0-9a-f.:-])977(?![0-9a-f-])/i; // the load, never part of an id or a time
+    expect(JSON.stringify(await mo.myRecords(A))).not.toMatch(SILLY);
+    expect(JSON.stringify(await client.myProgress(A))).not.toMatch(SILLY);
+    expect(JSON.stringify(await db.asUser(A, (c) => mo.workingSets(c)))).not.toMatch(SILLY);
+    expect(JSON.stringify(await db.asUser(rhys, (c) => gm.newRecords(rhys, c, 7)))).not.toMatch(SILLY);
 
     // Rhys's changes to one client's habits are the habits every screen works from
     expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["h_protein"], extra: [{ id: "h_x_mobility", label: "Mobility", detail: "5 minutes", kind: "tick", days: [] }], edits: {} })).toEqual({ ok: true });

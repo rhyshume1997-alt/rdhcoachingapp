@@ -87,7 +87,28 @@ export function asUser<T>(who: Who, fn: (c: Tx) => Promise<T>): Promise<T> {
 export function together<T>(who: Who, fn: () => Promise<T>): Promise<T> {
   const s = shared.getStore();
   if (s && sameWho(s.who, who)) return fn();
-  return inTx(asUserSetup(who), (c) => shared.run({ who, c }, fn));
+  return inTx(asUserSetup(who), (c) => shared.run({ who, c: oneAtATime(c) }, fn));
+}
+
+/**
+ * The reads in together() share a connection, and a connection runs one query at a time. pg would
+ * queue them itself, but that's deprecated: this queues them in order instead (an error still
+ * reaches the caller that sent that query).
+ */
+function oneAtATime(c: Tx): Tx {
+  let last: Promise<unknown> = Promise.resolve();
+  const query = (...args: unknown[]) => {
+    const p = last.then(() => (c.query as (...a: unknown[]) => Promise<unknown>)(...args));
+    last = p.catch(() => undefined);
+    return p;
+  };
+  return new Proxy(c, {
+    get(t, k) {
+      if (k === "query") return query;
+      const v = Reflect.get(t, k, t);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
 }
 
 export function asLogin<T>(fn: (c: Tx) => Promise<T>): Promise<T> {
