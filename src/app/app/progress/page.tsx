@@ -62,7 +62,7 @@ export default async function Page() {
             <p className="t-s" style={{ marginTop: 0 }}><b className="num">{r.records.count}</b> in the last four weeks. The latest on each lift:</p>
             <ul className="lv-prs">
               {r.records.latest.map((e) => (
-                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div>{reacted[`${e.exerciseId}:${e.date}`] && <div className="lv-react">{REACTION_LABEL[reacted[`${e.exerciseId}:${e.date}`]!]} from Rhys</div>}<SharePr exercise={e.name} loadKg={e.record.loadKg} reps={e.record.reps} date={e.date} /></div><span className="d">{short(e.date)}</span></li>
+                <li key={`${e.exerciseId}-${e.date}`}><div><div className="n">{e.name}</div><div className="s">{recordText(e.record)}</div>{reacted[`${e.exerciseId}:${e.date}`] && <div className="lv-react">{REACTION_LABEL[reacted[`${e.exerciseId}:${e.date}`]!]} from Rhys</div>}<SharePr exercise={e.name} loadKg={e.record.loadKg} reps={e.record.reps} date={e.date} liftingLab /></div><span className="d">{short(e.date)}</span></li>
               ))}
             </ul>
           </>

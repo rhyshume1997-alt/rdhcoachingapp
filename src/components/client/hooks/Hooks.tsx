@@ -8,6 +8,8 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { renderPrCard, shareImage, type ShareCardData } from "@/components/client/share-card";
 import { tween } from "@/lib/motion/tokens";
 import { nextText, nowText, setText, thenText, type NextTarget, type PlateTalk, type ThenNow } from "@/domain/engagement/hooks";
+import { liftingLabCaption } from "@/domain/engagement/team-wins";
+import { ShareToLiftingLab } from "@/components/live/ShareToLiftingLab";
 import "./hooks.css";
 
 /** "THU 10 DEC 2026" from an ISO date. */
@@ -19,9 +21,10 @@ const theme = (): "light" | "dark" => (document.documentElement.dataset.theme ==
 
 /**
  * Share one PR as a story image. The first tap draws the card and shows it; the second shares it
- * (the share sheet needs a tap of its own on iPhone). Falls back to a download.
+ * (the share sheet needs a tap of its own on iPhone). Falls back to a download. In live mode the
+ * sheet also offers "Share to Lifting Lab": the client's own tap, the lift and the set only.
  */
-export function SharePr({ exercise, loadKg, reps, date, firstName }: { exercise: string; loadKg: number; reps: number; date: string; firstName?: string }) {
+export function SharePr({ exercise, loadKg, reps, date, firstName, liftingLab = false }: { exercise: string; loadKg: number; reps: number; date: string; firstName?: string; liftingLab?: boolean }) {
   const [open, setOpen] = useState(false);
   // stable, so a parent re-rendering (the finish screen counting up) doesn't restart the drawing
   const data = useMemo<ShareCardData>(() => ({ title: exercise, date: cardDate(date), prs: [{ exercise, detail: setText({ loadKg, reps }) }], firstName }), [exercise, date, loadKg, reps, firstName]);
@@ -31,13 +34,14 @@ export function SharePr({ exercise, loadKg, reps, date, firstName }: { exercise:
         <I.share size={16} /> Share
       </button>
       <AnimatePresence>
-        {open && <PrSheet data={data} onClose={() => setOpen(false)} />}
+        {open && <PrSheet data={data} onClose={() => setOpen(false)}
+          lab={liftingLab ? liftingLabCaption({ kind: "pr", title: exercise, big: setText({ loadKg, reps }), detail: "", date, text: "" }).trim() : null} />}
       </AnimatePresence>
     </>
   );
 }
 
-function PrSheet({ data, onClose }: { data: ShareCardData; onClose: () => void }) {
+function PrSheet({ data, onClose, lab = null }: { data: ShareCardData; onClose: () => void; lab?: string | null }) {
   const toast = useToast();
   const { emit } = useFeedback();
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -67,6 +71,7 @@ function PrSheet({ data, onClose }: { data: ShareCardData; onClose: () => void }
           <button type="button" className="btn btn-line" onClick={onClose}>Not now</button>
           <button type="button" className="btn btn-accent" disabled={!blob} onClick={go}><I.share size={16} /> Share</button>
         </div>
+        {lab && <div className="hk-sheet-lab"><ShareToLiftingLab blob={blob} caption={lab} fileName={`rdh-pr-${data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`} className="btn btn-line" /></div>}
       </motion.div>
     </motion.div>
   );

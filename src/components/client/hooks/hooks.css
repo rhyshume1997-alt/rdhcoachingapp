@@ -7,6 +7,7 @@
 .hk-sheet-prev img,.hk-sheet-wait{height:min(52vh,420px);aspect-ratio:9/16;border-radius:var(--r-xs);border:1px solid var(--line)}
 .hk-sheet-wait{background:var(--raise)}
 .hk-sheet-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hk-sheet-lab{display:grid;margin-top:10px}
 
 /* Next time */
 .hk-next{margin-top:24px;padding:14px 16px;border:1px solid var(--accent);border-radius:var(--r)}
