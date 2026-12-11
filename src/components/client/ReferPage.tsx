@@ -14,6 +14,7 @@ import { referralCode, referralLink, referralSummary } from "@/domain/business/b
 import * as F from "@/prototype/fixtures";
 import { useBusiness } from "@/prototype/business-store";
 import { DEMO_CLIENT_ID } from "@/prototype/setup-store";
+import { BackLink } from "@/components/ui/BackLink";
 
 const ME = DEMO_CLIENT_ID;
 
@@ -45,6 +46,7 @@ export function ReferPage() {
   return (
     <ClientShell active="coach">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/business", label: "Rhys's side →" }]} />
+      <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

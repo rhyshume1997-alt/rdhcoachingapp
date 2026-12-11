@@ -93,7 +93,15 @@ export function AccessPanel({ id, joined, name, inviteLive, inviteExpires, canEm
   const { emit } = useFeedback();
   const [pending, start] = useSafeTransition();
   const [out, setOut] = useState<{ link?: string; emailed?: boolean; emailError?: string; code?: string; error?: string; signedOut?: boolean }>({});
-  const copy = (t: string) => { void navigator.clipboard?.writeText(t); emit("confirm"); };
+  const toast = useToast();
+  // the tick only once it's really on the clipboard; if the browser says no, say so
+  const copy = (t: string) => {
+    emit("selection");
+    Promise.resolve(navigator.clipboard?.writeText(t)).then(
+      () => toast({ title: "Link copied", body: "Paste it into WhatsApp for them." }),
+      () => toast({ title: "Couldn't copy", body: "Press and hold the link to copy it.", tone: "problem" }),
+    );
+  };
   return (
     <div className="lv-card">
       {!joined ? (

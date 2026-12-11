@@ -5,6 +5,7 @@ import { ClientShell, ProtoBar } from "./ClientShell";
 import "./extras.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { BackLink } from "@/components/ui/BackLink";
 
 export const MORE: { href: string; title: string; sub: string; group: "coaching" | "you" | "account" }[] = [
   { href: "/client/book", title: "Book a session", sub: "See Rhys's free slots", group: "coaching" },
@@ -30,6 +31,7 @@ export function MorePage() {
   return (
     <ClientShell active="coach">
       <ProtoBar items={[{ href: "/client", label: "← Today" }]} />
+      <BackLink href="/client" label="Today" />
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { whatsAppLink } from "@/domain/business/billing";
 import * as F from "@/prototype/fixtures";
 import { useBusiness } from "@/prototype/business-store";
+import { BackLink } from "@/components/ui/BackLink";
 
 /**
  * Getting hold of Rhys. WhatsApp is a plain click-to-chat link (free, nothing connected).
@@ -20,6 +21,7 @@ export function MessagePage() {
   return (
     <ClientShell active="coach">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/business", label: "Rhys sets the number →" }]} />
+      <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

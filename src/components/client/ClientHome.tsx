@@ -142,7 +142,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
           <div>
             <div className="pl">{F.coachMessage.from} · {F.coachMessage.at}</div>
             <p>{F.coachMessage.body}</p>
-            <div className="act"><button>Reply</button><button>Voice note</button></div>
+            <div className="act"><Link href="/client/message">Reply</Link><Link href="/client/message">Voice note</Link></div>
           </div>
         </div>
       </section>
