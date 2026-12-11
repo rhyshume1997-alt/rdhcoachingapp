@@ -245,6 +245,9 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
   :where(.cs-q-label,.fd-days button,.cs-habit-kind .seg button){min-height:44px !important}
   :where(.cs-days){flex-wrap:wrap;gap:4px}
   :where(.cs-days button){width:44px !important;height:44px !important}
+  /* the demo coach screens */
+  :where(.search-hint,.kb,.cl-item,.cu-seg button){min-height:44px !important}
+  :where(.stepper button){min-width:44px !important;min-height:44px !important}
   /* any field on a phone, wherever it sits */
   :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]):not([type=color]),select){min-height:44px}
 }

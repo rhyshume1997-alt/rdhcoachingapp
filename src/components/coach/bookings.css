@@ -34,3 +34,6 @@
 .bkc-short{display:none}
 /* a phone's day columns are too narrow for "Greyed out" */
 @media (max-width:700px){ .bkc-long{display:none} .bkc-short{display:inline} }
+
+/* a phone: a narrower time column so each day cell is a full-size target */
+@media (max-width:460px){ .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }

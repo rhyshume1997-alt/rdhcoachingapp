@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/BackLink";
 import { useToast } from "@/components/feedback/Toast";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import Link from "next/link";
@@ -110,6 +111,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     <ClientShell active="train" hideTabs>
       <ProtoBar items={[{ href: "/client?state=done", label: "← Today (done state)" }, { href: "/client/workout", label: "Active workout" }, { href: "/coach", label: "Coach workspace →" }]} />
       <div className="cp" onPointerDown={() => setSkip(true)}>
+        <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>

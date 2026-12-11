@@ -147,8 +147,8 @@ async function layoutChecks(page: Page, phone: boolean) {
       if ((el as HTMLElement).closest(".cs-phone")) continue;
       let r = el.getBoundingClientRect();
       const inp = el as HTMLInputElement;
-      // a tick box or switch is pressed through its label too (wrapping it, or for= its id)
-      if (inp.type === "checkbox" || inp.type === "radio") {
+      // a tick box, switch or hidden file picker is pressed through its label too (wrapping it, or for= its id)
+      if (inp.type === "checkbox" || inp.type === "radio" || inp.type === "file") {
         const lab = [...(inp.labels ?? [])].map((l) => l.getBoundingClientRect()).sort((a, b) => b.height - a.height)[0];
         if (lab && lab.height > r.height) r = lab;
       }
@@ -279,7 +279,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
           && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !(e.closest("details:not([open])") && !e.closest("summary")),
         disabled: (e as HTMLButtonElement).disabled || e.getAttribute("aria-disabled") === "true",
         submit: !!form && e.tagName === "BUTTON" && type === "submit",
-        inForm: !!form, external: !!e.closest("a[target=_blank]"), proto: !!e.closest(".proto-bar"),
+        inForm: !!form, external: !!e.closest("a[target=_blank]"), proto: !!e.closest(".proto-bar,.proto-reset"), // demo scaffolding: reset reloads the page
         chrome: !!e.closest(".rail,.tabbar,.app-top,.cs-rail"),
       };
     }).catch(() => null);
@@ -290,6 +290,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
     // the rail and the tab bar are the same on every page: press them once per run
     if (info.chrome) { if (seenChrome.has(key)) continue; seenChrome.add(key); }
     if (NEVER.test(info.name)) continue;
+    if (process.env.SWEEP_TRACE) console.log(`[sweep]   ${new Date().toISOString().slice(11, 19)} control ${info.tag} "${info.name}"`);
 
     if (info.tag === "SELECT") {
       const changed = await el.evaluate((s) => {
@@ -325,6 +326,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
       push({ kind: "unclickable", detail: `"${info.name}" (${info.tag.toLowerCase()}): ${(e as Error).message.split("\n")[0]}` });
       continue;
     }
+    if (process.env.SWEEP_TRACE) console.log(`[sweep]     ${new Date().toISOString().slice(11, 19)} clicked`);
     await settle(page, 220);
     // busy labels must clear
     const busyText = await el.evaluate((b) => (b as HTMLElement).innerText?.trim() ?? "").catch(() => "");
@@ -333,6 +335,7 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
       const still = await el.evaluate((b) => (b as HTMLElement).innerText?.trim() ?? "").catch(() => "");
       if (/(…|\.\.\.)$/.test(still)) push({ kind: "stuck-busy", detail: `"${info.name}" still says "${still}" after 6s` });
     }
+    if (process.env.SWEEP_TRACE) console.log(`[sweep]     ${new Date().toISOString().slice(11, 19)} sig`);
     const after = await sig().catch(() => null);
     if (dbl) {
       const sent = posts.actions.slice(p0);
@@ -355,15 +358,15 @@ async function sweepPage(page: Page, url: string, route: string, push: (f: Omit<
     // a sheet or dialog opened: it must close with Escape
     if (after.dialogs > before.dialogs) {
       await page.keyboard.press("Escape");
-      await settle(page, 300);
-      const shut = await sig().catch(() => null);
-      if (shut && shut.dialogs > before.dialogs) {
+      // a sheet slides away before it leaves the page: give its exit time to finish
+      const gone = (n: number) => page.waitForFunction((n) => document.querySelectorAll("[role=dialog],[role=alertdialog],dialog[open],.sheet").length <= n, n, { timeout: 1500 }).then(() => true, () => false);
+      if (!(await gone(before.dialogs))) {
         push({ kind: "no-escape", detail: `what "${info.name}" opens doesn't close with Escape` });
-        // try a close button, then the backdrop
+        // try a close button, then the backdrop (never wait forever on a control that's leaving)
         const x = page.locator("[role=dialog] button[aria-label^=Close], [role=dialog] button:has-text('×'), .sheet button[aria-label^=Close]").first();
-        if (await x.isVisible().catch(() => false)) await x.click().catch(() => {});
+        if (await x.isVisible().catch(() => false)) await x.click({ timeout: 1500 }).catch(() => {});
         else await page.mouse.click(5, 5);
-        await settle(page, 400);
+        await gone(before.dialogs);
         const again = await sig().catch(() => null);
         if (again && again.dialogs > before.dialogs) {
           push({ kind: "no-close", detail: `what "${info.name}" opens has no × or backdrop that closes it` });
@@ -394,6 +397,8 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
     await ctx.addCookies([{ name: auth.cookieName, value: auth.tokens[role.token]!, url: BASE }]);
   }
   const page = await ctx.newPage();
+  page.setDefaultTimeout(5000); // nothing in the sweep waits forever
+  page.setDefaultNavigationTimeout(20000);
   let route = "";
   const push = (f: Omit<Finding, "route">) => findings.push({ ...f, route });
   const posts = { n: 0, actions: [] as string[] };
@@ -424,6 +429,7 @@ async function run(browser: Browser, role: (typeof ROLES)[number], view: (typeof
     if (ONLY && !ONLY.test(url)) { visited.set(pat, url); continue; }
     visited.set(pat, url);
     route = url;
+    if (process.env.SWEEP_TRACE) console.log(`[sweep] ${new Date().toISOString().slice(11, 19)} ${url}`);
     const res = await page.goto(url).catch((e) => { push({ kind: "goto", detail: String(e).slice(0, 200) }); return null; });
     await settle(page, 600);
     if (res && res.status() >= 400) push({ kind: "status", detail: `${res.status()} on open` });
