@@ -129,6 +129,9 @@
   .cs .main{padding:18px 16px 40px}
   .cs-preview{position:static;height:auto;overflow:visible;border-left:0;border-top:1px solid var(--line);padding:22px 16px}
   .cs-row2,.cs-qe,.cs-habit-main{grid-template-columns:minmax(0,1fr)}
+  /* "Not published" and its two buttons wrap, so a draft never pushes the page wider than the phone */
+  .cs-status{flex-wrap:wrap}
+  .cs-status>span{flex:1 1 100%}
   .cs-qe{padding-left:14px}
   .cs .mh{flex-wrap:wrap}
   /* the tier's name and blurb stack; action buttons wrap instead of pushing the page wide */
