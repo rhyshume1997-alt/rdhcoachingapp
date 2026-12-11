@@ -378,6 +378,47 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await client.foodWeek(wa)).toHaveLength(1);
   });
 
+  it("stacks food entries for the client and Rhys only, and keeps the day total in step", async () => {
+    const wa = await who(jars.a);
+    const wb = await who(jars.b);
+    const total = () => db.asUser(wa, (c) => db.one<{ p: number; c: number; f: number; kcal: number; source: string }>(c, "select protein_g p, carbs_g c, fat_g f, kcal, source from nutrition_log where day = (now() at time zone 'Europe/London')::date"));
+    // the copied total from the last test becomes the first entry, so it isn't lost
+    const a1 = await client.addFoodEntry(wa, { kind: "macros", proteinG: 40, carbsG: 60, fatG: 20 });
+    expect(a1.ok).toBe(true);
+    const a2 = await client.addFoodEntry(wa, { kind: "kcal", kcal: 300 });
+    expect(a2.ok).toBe(true);
+    expect((await client.addFoodEntry(wa, { kind: "macros", proteinG: 2.5 })).ok).toBe(false);
+    expect((await client.addFoodEntry(wa, { kind: "kcal", kcal: 0 })).ok).toBe(false);
+    const day = await client.foodDay(wa);
+    expect(day.entries.map((e) => e.kind)).toEqual(["total", "macros", "kcal"]);
+    expect(day.entries[1]!.kcal).toBe(40 * 4 + 60 * 4 + 20 * 9);
+    expect(await total()).toMatchObject({ p: 190, c: 260, f: 80, kcal: (150 * 4 + 200 * 4 + 60 * 9) + 880, source: "entries" });
+
+    // Rhys sees them; the other client doesn't, can't add to them and can't undo them
+    expect((await client.foodSoFar(rhys, ids.a!))?.entries).toBe(3);
+    expect((await client.foodDay(wb)).entries).toHaveLength(0);
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from nutrition_entry"))).toMatchObject({ n: 0 });
+    await expect(db.asUser(wb, (c) => c.query("insert into nutrition_entry (id, client_id, day, kind, kcal) values (gen_random_uuid(), $1, current_date, 'kcal', 100)", [ids.a]))).rejects.toThrow();
+    expect((await client.removeFoodEntry(wb, a2.ok ? a2.entry.id : "")).ok).toBe(false);
+    // Rhys can read but not write them
+    await expect(db.asUser(rhys, (c) => c.query("insert into nutrition_entry (id, client_id, day, kind, kcal) values (gen_random_uuid(), $1, current_date, 'kcal', 100)", [ids.a]))).rejects.toThrow();
+    expect(await db.asUser(rhys, (c) => c.query("delete from nutrition_entry where client_id = $1", [ids.a]).then((r) => r.rowCount))).toBe(0);
+    // calories from macros can't be typed in wrong
+    await expect(db.asUser(wa, (c) => c.query("insert into nutrition_entry (id, client_id, day, kind, protein_g, kcal) values (gen_random_uuid(), $1, current_date, 'macros', 10, 999)", [ids.a]))).rejects.toThrow();
+
+    // undo takes it straight back off the day total
+    expect((await client.removeFoodEntry(wa, a2.ok ? a2.entry.id : "")).ok).toBe(true);
+    expect((await total())?.kcal).toBe((150 * 4 + 200 * 4 + 60 * 9) + 580);
+    // copying the day's totals replaces the entries with one
+    expect((await client.logFood(wa, { proteinG: 100, carbsG: 100, fatG: 50 })).ok).toBe(true);
+    expect((await client.foodDay(wa)).entries).toHaveLength(1);
+    expect(await total()).toMatchObject({ p: 100, c: 100, f: 50, kcal: 1250 });
+    // undoing everything leaves no day total behind
+    for (const e of (await client.foodDay(wa)).entries) await client.removeFoodEntry(wa, e.id);
+    expect(await total()).toBeNull();
+    expect(await client.foodSoFar(rhys, ids.a!)).toBeNull();
+  });
+
   it("stores check-in photos privately and links them to the check-in", async () => {
     const wa = await who(jars.a);
     const wb = await who(jars.b);

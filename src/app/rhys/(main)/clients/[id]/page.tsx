@@ -15,6 +15,7 @@ import { checkinReview } from "@/server/live/review";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
 import { TargetDraft } from "@/components/live/Templates";
 import { targetsOrigin } from "@/server/live/templates";
+import { foodSoFar } from "@/server/live/client";
 
 export const metadata = { title: "Client" };
 
@@ -27,8 +28,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin] = await Promise.all([
-    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }), targetsOrigin(s, id),
+  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin, soFar] = await Promise.all([
+    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }), targetsOrigin(s, id), foodSoFar(s, id),
   ]);
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const waiting = checkins.filter((k) => !k.reply).length;
@@ -90,6 +91,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <TargetDraft clientId={c.id} name={c.name} draft={tOrigin?.draft ?? null} />
         <div className="lv-card" style={{ maxWidth: 640 }}>
           {targets && <p className="t-xs dim" style={{ marginTop: 0 }}>Version {targets.version}, since {fmtDate(targets.since)}.{tOrigin?.published && <> {tOrigin.published.source.templateName}, v{tOrigin.published.source.version}{tOrigin.published.edited ? ", changed since" : ""}.</>}</p>}
+          <p className="lv-msg num" style={{ marginTop: 0 }} data-testid="food-so-far">
+            {soFar ? <>Today so far: {soFar.kcal.toLocaleString("en-GB")} kcal · {soFar.proteinG}g protein · {soFar.carbsG}g carbs · {soFar.fatG}g fat{soFar.entries ? ` · ${soFar.entries} ${soFar.entries === 1 ? "entry" : "entries"}` : ""}.</> : "Nothing logged today yet."}
+          </p>
           {/* publishing a draft from a template starts the form afresh with the new numbers */}
           <TargetsForm key={tOrigin?.draft ? "with-draft" : "live"} id={c.id} initial={targets?.targets ?? null} />
         </div>

@@ -13,6 +13,7 @@ import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
 import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
 import { habitsFor, readTweak } from "./questions";
+import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -55,7 +56,7 @@ export interface Today {
   checkin: { state: CheckinState; dueOn: string | null; minutes: number };
   reply: { dueOn: string; text: string; at: string; extras: ReplyExtras | null } | null;
   targets: Targets | null;
-  foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null } | null;
+  foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number | null } | null;
 }
 
 /** The workout after the last one finished, going round the programme in order. */
@@ -106,11 +107,11 @@ export async function getToday(who: ClientWho): Promise<Today> {
     }
     const reply = await one<{ dueOn: string; text: string; at: string; extras: ReplyExtras | null }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at, reply_extras extras from checkin where coach_reply is not null order by reviewed_at desc limit 1");
     const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
-    const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1", [today]);
+    const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null; kcal: number | null }>(c, "select protein_g, carbs_g, fat_g, coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day = $1", [today]);
     return {
       name: me.name, today, status: me.status, plan, habits, workouts, next, doneToday, active, week,
       sessionsThisWeek: week.filter((d) => d.trained).length, checkin, reply, targets,
-      foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g } : null,
+      foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g, kcal: food.kcal } : null,
     };
   });
 }
@@ -139,20 +140,92 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   });
 }
 
+/**
+ * "Copy the day's totals": one total for today that replaces anything logged bit by bit. It's stored
+ * as a 'total' entry, so the day total (nutrition_log) is always the sum of the entries.
+ */
 export async function logFood(who: ClientWho, v: { proteinG: number | null; carbsG: number | null; fatG: number | null }): Promise<{ ok: boolean; error?: string }> {
   for (const n of [v.proteinG, v.carbsG, v.fatG]) if (n != null && !(Number.isInteger(n) && n >= 0 && n <= 2000)) return { ok: false, error: "Use whole grams, 0 to 2000." };
   const today = londonDate();
   return asUser(who, async (c) => {
-    await c.query(`insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5)
-      on conflict (client_id, day) do update set protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, updated_at = now()`, [who.clientId, today, v.proteinG, v.carbsG, v.fatG]);
+    await c.query("delete from nutrition_entry where client_id = $1 and day = $2", [who.clientId, today]);
+    if ([v.proteinG, v.carbsG, v.fatG].some((n) => n != null)) {
+      const kcal = (v.proteinG ?? 0) * 4 + (v.carbsG ?? 0) * 4 + (v.fatG ?? 0) * 9;
+      await c.query("insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal) values (gen_random_uuid(), $1, $2, 'total', $3, $4, $5, $6)",
+        [who.clientId, today, v.proteinG, v.carbsG, v.fatG, kcal]);
+    } else {
+      await c.query("delete from nutrition_log where client_id = $1 and day = $2", [who.clientId, today]);
+    }
     return { ok: true };
+  });
+}
+
+export interface FoodDay { today: string; entries: FoodEntry[] }
+
+const ENTRY_COLS = `id, kind, protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", kcal, to_char(created_at at time zone 'Europe/London', 'HH24:MI') "at"`;
+
+/** Today's entries, oldest first. A day copied in before entries existed shows as one total. */
+export async function foodDay(who: ClientWho): Promise<FoodDay> {
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    const entries = await all<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where day = $1 order by created_at, id`, [today]);
+    if (entries.length === 0) {
+      const old = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null }>(c, "select protein_g, carbs_g, fat_g from nutrition_log where day = $1 and source <> 'entries'", [today]);
+      if (old && [old.protein_g, old.carbs_g, old.fat_g].some((n) => n != null)) {
+        const kcal = (old.protein_g ?? 0) * 4 + (old.carbs_g ?? 0) * 4 + (old.fat_g ?? 0) * 9;
+        entries.push({ id: "legacy", kind: "total", proteinG: old.protein_g, carbsG: old.carbs_g, fatG: old.fat_g, kcal, at: "" });
+      }
+    }
+    return { today, entries };
+  });
+}
+
+/** Add one entry to today. Calories for macros are worked out here (4/4/9), never taken from the phone. */
+export async function addFoodEntry(who: ClientWho, v: { kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  const kind = v?.kind === "kcal" ? "kcal" : "macros";
+  const problem = entryProblems({ ...v, kind });
+  if (problem) return { ok: false, error: problem };
+  const e = toEntry({ ...v, kind });
+  const today = londonDate();
+  return asUser(who, async (c) => {
+    // a day total copied in before entries existed becomes the first entry, so it isn't lost
+    await c.query(`insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+      select gen_random_uuid(), l.client_id, l.day, 'total', l.protein_g, l.carbs_g, l.fat_g, coalesce(l.protein_g,0)*4 + coalesce(l.carbs_g,0)*4 + coalesce(l.fat_g,0)*9
+        from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
+         and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
+         and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, today]);
+    const row = (await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+      values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7) returning ${ENTRY_COLS}`, [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal]))!;
+    return { ok: true as const, entry: row };
+  });
+}
+
+/** Undo: take an entry off today. Only today's, and only their own (RLS). */
+export async function removeFoodEntry(who: ClientWho, id: string): Promise<{ ok: boolean; error?: string }> {
+  const today = londonDate();
+  if (id === "legacy") return logFood(who, { proteinG: null, carbsG: null, fatG: null });
+  if (!isUuid(id)) return { ok: false, error: "That entry's gone." };
+  return asUser(who, async (c) => {
+    const r = await c.query("delete from nutrition_entry where id = $1 and client_id = $2 and day = $3", [id, who.clientId, today]);
+    return r.rowCount ? { ok: true } : { ok: false, error: "That entry's gone." };
+  });
+}
+
+/** Today so far, for Rhys's view of a client's targets. */
+export async function foodSoFar(who: Who, clientId: string, day = londonDate()) {
+  return asUser(who, async (c) => {
+    const entries = await all<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where client_id = $1 and day = $2`, [clientId, day]);
+    if (entries.length) return { entries: entries.length, ...eatenFrom(entries) };
+    const l = await one<{ p: number | null; c: number | null; f: number | null }>(c, "select protein_g p, carbs_g c, fat_g f from nutrition_log where client_id = $1 and day = $2", [clientId, day]);
+    if (!l) return null;
+    return { entries: 0, proteinG: l.p ?? 0, carbsG: l.c ?? 0, fatG: l.f ?? 0, kcal: (l.p ?? 0) * 4 + (l.c ?? 0) * 4 + (l.f ?? 0) * 9 };
   });
 }
 
 export async function foodWeek(who: ClientWho) {
   const today = londonDate();
-  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null }>(c,
-    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\" from nutrition_log where day > $1::date - 7 order by day", [today]));
+  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\", coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day > $1::date - 7 order by day", [today]));
 }
 
 /* ------------------------------ the workout screen ------------------------------ */
