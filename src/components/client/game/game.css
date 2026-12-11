@@ -26,23 +26,21 @@
 
 /* Badges */
 .gm-badges{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.gm-badge{min-height:132px;position:relative}
-.gm-badge.locked{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 8px;border:1px dashed var(--line-3);border-radius:var(--r);color:var(--muted)}
-.gm-badge.locked .gm-mark{border-color:var(--line-3);color:var(--muted-2);background:none}
-.gm-flip{position:relative;width:100%;height:100%;min-height:132px;display:block;transform-style:preserve-3d;perspective:600px;border-radius:var(--r);cursor:default}
-.gm-flip:not(:disabled){cursor:pointer}
-.gm-face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:12px 8px;border-radius:var(--r);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.gm-face.front{border:1px solid var(--accent);background:var(--raise)}
-.gm-face.back{transform:rotateY(180deg);background:var(--accent);color:var(--on-accent)}
-.gm-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2px solid var(--accent);background:var(--accent);color:var(--on-accent);font-family:var(--display);font-size:19px;line-height:1;letter-spacing:.02em}
-.gm-back-mark{font-family:var(--display);font-size:34px;line-height:1}
-.gm-b-t{font-weight:700;font-size:13px;line-height:1.2;color:inherit}
-.gm-face.front .gm-b-t{color:var(--ink)}
+.gm-badge{min-height:150px;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 8px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--raise)}
+.gm-badge.locked{border-style:dashed;border-color:var(--line-3);background:none;color:var(--muted)}
+.gm-badge.earned.new{border-color:var(--accent)}
+.gm-stamp{display:inline-grid;margin-bottom:4px}
+.gm-badge.locked .bstamp{margin-bottom:4px}
+/* a new badge waiting for its tap: a plain note, no face-down card and no mystery */
+.gm-note{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;flex:1;min-height:124px;border-radius:var(--r-sm);color:inherit;cursor:pointer}
+.gm-note:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.gm-note-ring{width:64px;height:64px;border-radius:50%;border:1.5px dashed var(--accent-ink);opacity:.7;margin-bottom:4px}
+.gm-b-t{font-weight:700;font-size:13px;line-height:1.2;color:var(--ink)}
+.gm-badge.locked .gm-b-t{color:var(--muted)}
 .gm-b-how{font-size:11.5px;line-height:1.35}
 .gm-b-have{font-size:11px;font-weight:700;color:var(--muted-2)}
 .gm-b-on{font-size:11px;color:var(--muted-2)}
 .gm-new{position:absolute;top:6px;right:6px;font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;border-radius:var(--r-xs);padding:2px 5px;background:var(--accent);color:var(--on-accent)}
-.gm-face.back .gm-new{background:var(--bg);color:var(--accent-ink)}
 .gm-group{margin:22px 0 10px}
 
 /* Points rules */
@@ -92,7 +90,6 @@
 .gm-switches li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line-2)}
 .gm-switches .s{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 
-@media (prefers-reduced-motion: reduce){.gm-flip{transition:none}}
 .gm-switches input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
 
 /* points, levels and counts never jitter sideways as they tick */

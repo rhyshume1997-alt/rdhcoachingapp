@@ -6,7 +6,7 @@ import "./setup.css";
 import "./updates.css";
 import "./automations.css";
 import "./goals.css";
-import { ProgressBar } from "@/components/motion/primitives";
+import { MeetLine, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { cardioWeek, KIND_LABEL, type CardioEntry } from "@/domain/engagement/cardio";
 import type { ClientGoal } from "@/domain/engagement/goals";
@@ -41,6 +41,8 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
   const { emit } = useFeedback();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  // goals Rhys has just agreed with a tap: their line draws in from both ends, once
+  const [justAgreed, setJustAgreed] = useState<Set<string>>(() => new Set());
   const first = (id: string) => nameOf(id).split(" ")[0];
   const waiting = goals.filter((g) => g.status === "proposed");
   const agreed = goals.filter((g) => g.status !== "proposed");
@@ -52,6 +54,7 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
     setBusy(null);
     if (err) { emit("warning"); flash(err); return; }
     emit("confirm");
+    setJustAgreed((s) => new Set(s).add(g.id));
     flash(`Agreed. ${first(g.clientId)} sees it on their goals.`);
   };
 
@@ -78,7 +81,8 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
                 <b>{nameOf(clientId)}</b>
                 <ul>
                   {gs.map((g) => (
-                    <li key={g.id}>
+                    <li key={g.id} className="cg-agreed-li">
+                      {justAgreed.has(g.id) && <MeetLine key="agreed" play className="cg-meet" />}
                       <span>{goalLine(g)}{g.status === "rhys" && <span className="t-xs dim"> · set by you</span>}</span>
                       {onArchive && <button className="cg-link" onClick={() => onArchive(g)} aria-label={`Take ${g.title} off ${first(g.clientId)}'s goals`}>Take it off</button>}
                     </li>

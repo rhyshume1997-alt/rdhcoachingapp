@@ -1,5 +1,10 @@
 "use client";
 
+import { motion } from "motion/react";
+import { useId, useState, type ComponentProps } from "react";
+import { usePlays } from "@/components/motion/primitives";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { moment } from "@/lib/motion/tokens";
 import { estimateOneRepMax } from "@/domain/training/records";
 import type { LiftPoint } from "@/domain/engagement/progress";
 import type { LiftMap } from "@/domain/engagement/goals";
@@ -11,9 +16,11 @@ const fmtMonth = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStrin
 /**
  * A lift's real sets over time, each shown as the weight it's worth at the goal's reps, with the
  * target as a dashed line and the route from today as a dotted one. Only logged sets are drawn
- * solid; the projection is labelled as one.
+ * solid; the projection is labelled as one. `draw`: the line draws itself in once (the tap that
+ * opened the chart); otherwise, and with reduced motion, it's just there.
  */
-export function GoalChart({ points, targetKg, reps, map, today, label }: { points: LiftPoint[]; targetKg: number; reps: number; map: LiftMap; today: string; label: string }) {
+export function GoalChart({ points, targetKg, reps, map, today, label, draw = false }: { points: LiftPoint[]; targetKg: number; reps: number; map: LiftMap; today: string; label: string; draw?: boolean }) {
+  const on = usePlays(draw);
   const W = 320, H = 150, L = 34, R = 10, T = 14, B = 22;
   const pts = [...points].filter((p) => p.date <= today && p.reps <= 12).sort((a, b) => a.date.localeCompare(b.date));
   if (pts.length < 2) return null;
@@ -38,7 +45,7 @@ export function GoalChart({ points, targetKg, reps, map, today, label }: { point
       ))}
       <line className="tg" x1={L} x2={W - R} y1={Y(targetKg)} y2={Y(targetKg)} />
       <text className="tl" x={W - R} y={Y(targetKg) - 5} textAnchor="end">{targetKg}kg × {reps}</text>
-      <path className="ln" d={line} />
+      <motion.path className="ln" d={line} data-moment={on ? "play" : "still"} initial={on ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: moment.chart, ease: moment.ease }} />
       {proj && <path className="pj" d={proj} />}
       {pts.map((p, i) => i < pts.length - 1 && <circle key={p.date} className="pt" cx={X(p.date)} cy={Y(ys[i]!)} r={3} />)}
       <circle className="now" cx={X(last.date)} cy={Y(lastY)} r={5} />
@@ -46,5 +53,23 @@ export function GoalChart({ points, targetKg, reps, map, today, label }: { point
       <text x={X(last.date)} y={H - 4} textAnchor="middle">Now</text>
       {!map.hit && X(map.realisticBy) - X(last.date) > 46 && <text x={W - R} y={H - 4} textAnchor="end">{fmtMonth(map.realisticBy)}</text>}
     </svg>
+  );
+}
+
+/**
+ * A lift's chart behind a tap: "See the chart" opens it and the line draws in once, because of that
+ * tap. Never on page load. Closing and opening again draws it again (that's another tap).
+ */
+export function GoalChartToggle(props: Omit<ComponentProps<typeof GoalChart>, "draw">) {
+  const { emit } = useFeedback();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="gl-chart-wrap">
+      <button type="button" className="gl-chart-btn" aria-expanded={open} aria-controls={id} onClick={() => { emit("selection"); setOpen((o) => !o); }}>
+        {open ? "Hide the chart" : "See the chart"}
+      </button>
+      <div id={id}>{open && <GoalChart {...props} draw />}</div>
+    </div>
   );
 }

@@ -3,6 +3,8 @@
 //
 // - draw-*.jpeg (dark ink on off-white) -> <name>.webp: a trimmed ~480px alpha mask. Only the alpha
 //   is used (CSS mask-image over var(--ink)), so the drawings flip with the theme.
+// - badge-frame.jpeg (the empty round stamp with a beaded edge) -> badge-frame.webp, the same way:
+//   the ring every badge is drawn in (components/brand/BadgeStamp.tsx).
 // - texture-{light,dark}.jpeg -> grain-{light,dark}.webp: a 512px seamless tile of the grain alone
 //   (the big shapes are taken out and only the fine weave is kept, as faint dark and light specks
 //   with alpha), laid over --bg at full strength so the page colour itself never changes.
@@ -30,10 +32,11 @@ const sizes = [];
 const note = (f) => sizes.push([path.basename(f), fs.statSync(f).size]);
 
 // ---------- drawings ----------
-const DRAWINGS = ["barbell", "trainers", "notebook", "envelope", "calendar", "plate", "kettlebell", "clipboard", "books"];
+const DRAWINGS = ["barbell", "trainers", "notebook", "envelope", "calendar", "plate", "kettlebell", "clipboard", "books", "plate-iron", "hourglass", "sticky", "badge-frame"];
 for (const name of DRAWINGS) {
-  const file = find(`draw-${name}`);
-  if (!file) { console.warn(`skip draw-${name}: not found`); continue; }
+  const base = name === "badge-frame" ? name : `draw-${name}`;
+  const file = find(base);
+  if (!file) { console.warn(`skip ${base}: not found`); continue; }
   const { data, info } = await sharp(file).greyscale().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   // paper level: the median of the border, so a slightly warm or uneven sheet still goes clear

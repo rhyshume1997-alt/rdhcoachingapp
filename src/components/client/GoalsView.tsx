@@ -6,9 +6,9 @@ import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
-import { GoalChart } from "./GoalChart";
+import { GoalChartToggle } from "./GoalChart";
 import "./extras.css";
-import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
+import { DrawnCheck, MeetLine, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { tween, ui } from "@/lib/motion/tokens";
@@ -108,6 +108,8 @@ function GoalCard({ g, onRemove }: { g: ClientGoal; onRemove?: () => void }) {
         <h3>{g.title}</h3>
         <span className={`xx-tag ${st.cls}`}>{st.text}</span>
       </div>
+      {/* agreed with Rhys: the joined line, still (it only draws in on Rhys's own tap, on his side) */}
+      {g.status === "agreed" && <MeetLine play={false} className="gl-meet" />}
       {g.why && <p className="gl-why">Why: <b>{g.why}</b></p>}
       {g.kind === "lift" && <LiftBody g={g} />}
       {g.kind === "consistency" && g.perWeek && <ConsistencyBody perWeek={g.perWeek} />}
@@ -153,7 +155,7 @@ function LiftBody({ g }: { g: ClientGoal }) {
           ))}
         </ol>
       )}
-      <GoalChart points={h.points} targetKg={g.targetKg} reps={g.reps} map={m} today={TODAY} label={g.title} />
+      <GoalChartToggle points={h.points} targetKg={g.targetKg} reps={g.reps} map={m} today={TODAY} label={g.title} />
       {analogy && <p className="gl-note">{analogy}</p>}
       {!m.hit && (
         <>

@@ -302,3 +302,19 @@ html[data-motion=less] :active svg.ic{scale:none}
 .oops .oops-drawing{margin:28px 0 -14px}
 .st-drawing{margin:0 0 16px}
 .mh-drawing{margin:0}
+
+/* ---------- drawn moments (components/motion/primitives.tsx, tokens `moment`) ----------
+   Hairlines in --accent-ink (earned), chalk in --muted-2. They sit in the page, never over it. */
+.draw-line{height:1px;background:var(--accent-ink)}
+.meet-line{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.chalk{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.chalk i{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:var(--muted-2)}
+
+/* ---------- badge stamps (components/brand/BadgeStamp.tsx) ----------
+   The frame and the group drawing are masks in currentColor: --accent-ink earned, faint --muted locked. */
+.bstamp{position:relative;display:inline-grid;place-items:center;flex:none;width:var(--bs);height:var(--bs);color:var(--accent-ink)}
+.bstamp-frame{position:absolute;inset:0;background-color:currentColor;-webkit-mask:url(/look/badge-frame.webp) center/contain no-repeat;mask:url(/look/badge-frame.webp) center/contain no-repeat}
+.bstamp-in{position:relative;display:grid;justify-items:center;gap:calc(var(--bs) * .03);margin-top:calc(var(--bs) * .02)}
+.bstamp-art{display:block;width:calc(var(--bs) * .36);height:calc(var(--bs) * .19);background-color:currentColor;-webkit-mask:var(--dw-src) center/contain no-repeat;mask:var(--dw-src) center/contain no-repeat}
+.bstamp-mark{font-family:var(--display);font-size:calc(var(--bs) * .21);line-height:.9;letter-spacing:.03em;white-space:nowrap}
+.bstamp:not([data-earned]){color:var(--muted);opacity:.4}

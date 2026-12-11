@@ -169,6 +169,32 @@ export function platesText(perSideKg: number): string | null {
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)} plate`;
 }
 
+/** A standard Olympic bar. */
+export const BAR_KG = 20;
+
+export interface PlateStack {
+  /** kg on each side, heaviest first (what goes on the sleeve first) */
+  plates: number[];
+  perSideKg: number;
+  /** the bar, for a barbell; 0 on a plate-loaded machine */
+  barKg: number;
+}
+
+/**
+ * What to load on each side for a weight, for the plate maths in the calculator. A barbell takes
+ * off the 20kg bar and halves the rest; a plate-loaded machine's number is already per side. Null
+ * when it isn't plain plate maths: nothing to load, or a weight the usual plates can't make exactly.
+ */
+export function platesPerSide(loadKg: number, kind: PlateKind): PlateStack | null {
+  const barKg = kind === "barbell" ? BAR_KG : 0;
+  const perSideKg = kind === "barbell" ? (loadKg - BAR_KG) / 2 : loadKg;
+  if (!(perSideKg > 0) || Math.abs(perSideKg / 1.25 - Math.round(perSideKg / 1.25)) > 1e-6) return null;
+  let left = perSideKg;
+  const plates: number[] = [];
+  for (const p of PLATES) while (left >= p - 1e-9) { plates.push(p); left -= p; }
+  return left > 1e-6 ? null : { plates, perSideKg, barKg };
+}
+
 export interface PlateTalk { exerciseId: string; name: string; then: LiftPoint; now: LiftPoint; text: string }
 
 /**

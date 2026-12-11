@@ -9,6 +9,7 @@ import { Walkthrough } from "@/components/live/Walkthrough";
 import { RHYS_WALK } from "@/domain/coaching/walkthrough";
 import { startsNow } from "@/server/live/walkthrough";
 import { Drawing } from "@/components/brand/Drawing";
+import { QuietNow } from "@/components/live/Quiet";
 
 export const metadata = { title: "Today" };
 
@@ -51,14 +52,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <div className="sub">{needs ? `${plural(needs, "person needs", "people need")} you.` : "Nobody needs you right now."}{todays.length ? ` ${plural(todays.length, "session")} booked.` : ""}</div>
         </div>
         {/* nobody needs Rhys: the notebook, here, or with the "All quiet" words below when the page is empty */}
-        {!needs && !nothing && <Drawing name="notebook" size={80} className="mh-drawing" />}
+        {!needs && !nothing && <QuietNow size={80} className="mh-drawing" />}
       </div>
 
       {/* one column, or two side by side on a big screen (rhys.css) */}
       <div className="lv-today">
       {nothing && (
         <section className="lv-sec">
-          <Drawing name="notebook" size={120} />
+          <QuietNow size={120} />
           <p className="sub">All quiet. Check-ins, goals to agree and anyone who&apos;s gone quiet show up here.</p>
           <p className="sub"><Link className="lv-link" href="/rhys/clients">See all your clients</Link></p>
         </section>

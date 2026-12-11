@@ -4,6 +4,7 @@ import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
+import { markTap } from "@/lib/motion/caused";
 import { dismissPatternAction, hidePastAction, markContactedAction, snoozeRiskAction, undismissPatternAction, unhidePastAction, unsnoozeRiskAction } from "@/server/actions/watch";
 
 type Undoable = () => Promise<{ ok: boolean }>;
@@ -28,7 +29,7 @@ export function SpokeButton({ clientId, name }: { clientId: string; name: string
   const { pending, run } = useUndoable();
   return (
     <button type="button" className="btn btn-line btn-sm" disabled={pending} aria-label={`Spoke to ${name}`}
-      onClick={() => { emit("selection"); run(() => snoozeRiskAction(clientId), () => unsnoozeRiskAction(clientId), { title: "Noted", body: `${name}'s off At risk for 2 weeks.` }, `${name} can show on At risk again.`); }}>
+      onClick={() => { emit("selection"); markTap("today"); run(() => snoozeRiskAction(clientId), () => unsnoozeRiskAction(clientId), { title: "Noted", body: `${name}'s off At risk for 2 weeks.` }, `${name} can show on At risk again.`); }}>
       Spoke to them
     </button>
   );
@@ -40,7 +41,7 @@ export function GotItButton({ clientId, patternKey, label }: { clientId: string;
   const { pending, run } = useUndoable();
   return (
     <button type="button" className="btn btn-ghost btn-sm" disabled={pending} aria-label={`Got it: ${label}`}
-      onClick={() => { emit("selection"); run(() => dismissPatternAction(clientId, patternKey), () => undismissPatternAction(clientId, patternKey), { title: "Got it", body: "Hidden for 3 weeks." }, "It can show again."); }}>
+      onClick={() => { emit("selection"); markTap("today"); run(() => dismissPatternAction(clientId, patternKey), () => undismissPatternAction(clientId, patternKey), { title: "Got it", body: "Hidden for 3 weeks." }, "It can show again."); }}>
       Got it
     </button>
   );

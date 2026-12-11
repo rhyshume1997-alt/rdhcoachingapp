@@ -5,12 +5,21 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/client/game/Game";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { tween } from "@/lib/motion/tokens";
+import { curve, moment, tween } from "@/lib/motion/tokens";
+import { Drawing, type DrawingName } from "@/components/brand/Drawing";
+import { BadgeStamp } from "@/components/brand/BadgeStamp";
 import { setText, type Wrapped, type WrappedCard } from "@/domain/engagement/hooks";
 import "@/components/client/hooks/hooks.css";
 
+/** one recap card sliding across after Next: a touch quicker than the everyday card move */
+const slide = { in: { duration: moment.recap, ease: curve.inOut }, out: { duration: moment.recap * 0.8, ease: curve.inOut } };
+/** each card's drawing */
+const ART: Record<WrappedCard["kind"] | "intro" | "end", DrawingName> = {
+  intro: "calendar", sessions: "barbell", prs: "plate-iron", jump: "kettlebell", badges: "badge-frame" /* drawn as a whole stamp below */, checkins: "clipboard", end: "notebook",
+};
+
 /**
- * Last month, one card at a time. Swipe or tap the right side to go on, the left side to go back.
+ * Last month, one card at a time, each on a sheet of paper with its own drawing. Swipe or tap the right side to go on, the left side to go back.
  * Each card moves only when the client swipes or taps; numbers count up as a card arrives (straight
  * to the end with reduced motion). Nothing plays on its own, nothing loops, and a tap always moves on.
  */
@@ -49,13 +58,13 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
   const card = i === 0 ? "intro" : i === total - 1 ? "end" : w.cards[i - 1]!;
   const still = reduced || byKey;
   const enter = still ? { opacity: 0 } : { opacity: 0, x: dir * 48 };
-  const leave = still ? { opacity: 0, transition: byKey ? tween.none.out : tween.fade.out } : { opacity: 0, x: dir * -48, transition: tween.card.out };
+  const leave = still ? { opacity: 0, transition: byKey ? tween.none.out : tween.fade.out } : { opacity: 0, x: dir * -48, transition: slide.out };
 
   return (
     <div className="hk-wr" role="region" aria-label={`Your ${w.name}`} aria-roledescription="carousel">
       <div className="hk-wr-bars" aria-hidden="true">
         {Array.from({ length: total }, (_, n) => (
-          <span key={n}><motion.i initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={still ? tween.none.in : tween.card.in} /></span>
+          <span key={n}><motion.i initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={still ? tween.none.in : slide.in} /></span>
         ))}
       </div>
       <div className="hk-wr-top">
@@ -70,7 +79,10 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
           </>
         )}
         <AnimatePresence initial={false} mode="popLayout" custom={dir}>
-          <motion.div key={i} className="hk-wr-card" aria-live="polite" initial={enter} animate={{ opacity: 1, x: 0 }} exit={leave} transition={byKey ? tween.none.in : reduced ? tween.fade.in : tween.card.in} style={{ pointerEvents: "none" }}>
+          <motion.div key={i} className="hk-wr-card" aria-live="polite" initial={enter} animate={{ opacity: 1, x: 0 }} exit={leave} transition={byKey ? tween.none.in : reduced ? tween.fade.in : slide.in} style={{ pointerEvents: "none" }}>
+            {card !== "intro" && card !== "end" && card.kind === "badges"
+              ? <span className="hk-wr-drawing" style={{ display: "block" }}><BadgeStamp group="Training" mark={String(card.titles.length)} size={64} /></span>
+              : <Drawing name={ART[card === "intro" || card === "end" ? card : card.kind]} size={64} className="hk-wr-drawing" />}
             {card === "intro" ? (
               <>
                 <div className="hk-wr-eyebrow">Your month</div>

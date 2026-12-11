@@ -420,7 +420,10 @@ export interface CheckinRow {
   /** what Rhys sees: the full name from an import, else the first name (clientName stays the first name) */
   clientFullName: string;
   dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
-  reply: string | null; reviewedAt: string | null; photos: { id: string; slot: string; caption: string | null }[];
+  reply: string | null; reviewedAt: string | null;
+  /** when Rhys replied, to the second (UTC ISO), for "All replied · 18:42" */
+  repliedAt: string | null;
+  photos: { id: string; slot: string; caption: string | null }[];
   /** the client's previous submitted check-in, for the change in number answers */
   prevDueOn: string | null; prevAnswers: Record<string, unknown> | null;
   /** what Rhys attached to his reply, as sent */
@@ -432,7 +435,7 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
   const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null }>(c, `
     select k.id, k.client_id "clientId", cl.preferred_name "clientName", coalesce(cl.full_name, cl.preferred_name) "clientFullName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
            to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
-           to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt",
+           to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt", to_char(k.reviewed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "repliedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
                        from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos,
            to_char(prev.due_on, 'YYYY-MM-DD') "prevDueOn", prev.answers "prevAnswers", k.reply_extras extras

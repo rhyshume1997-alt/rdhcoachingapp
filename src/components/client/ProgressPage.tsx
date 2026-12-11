@@ -10,7 +10,7 @@ import { ProgressBar } from "@/components/motion/primitives";
 import { forClient } from "@/domain/coaching/broadcasts";
 import { goalProgress, nextSessionMilestone, strengthSinceStart, weeksBetween } from "@/domain/engagement/progress";
 import { liftAnalogy, mapLiftGoal } from "@/domain/engagement/goals";
-import { GoalChart } from "./GoalChart";
+import { GoalChartToggle } from "./GoalChart";
 import "./extras.css";
 import { fmtKg } from "@/domain/training/records";
 import * as F from "@/prototype/fixtures";
@@ -111,7 +111,7 @@ export function ProgressPage() {
       <section className="section" aria-label="Rhys's targets">
         <div className="sec-head"><span className="label">What Rhys is aiming you at</span></div>
         <div>
-          {GOALS.map((g, i) => {
+          {GOALS.map((g) => {
             const h = g.exerciseId ? LIFT_HISTORY[g.exerciseId] : undefined;
             const m = h && g.targetKg && g.reps ? mapLiftGoal(h.points, g.targetKg, g.reps, F.TODAY) : null;
             if (!m || !h) return null;
@@ -124,7 +124,7 @@ export function ProgressPage() {
                   <span className="t-xs muted num">{m.hit ? "Done" : `${pct}% there`}</span>
                 </div>
                 <ProgressBar value={m.journey} max={1} label={`${g.label}: ${pct}% of the way from where you started`} />
-                {i === 0 && <GoalChart points={h.points} targetKg={g.targetKg!} reps={g.reps!} map={m} today={F.TODAY} label={g.label} />}
+                <GoalChartToggle points={h.points} targetKg={g.targetKg!} reps={g.reps!} map={m} today={F.TODAY} label={g.label} />
                 <div className="gs num">
                   {m.hit ? "Done. Rhys will set the next one." : `${p.best ? `Best so far ${set(p.best)}${p.toGoKg ? ` · ${fmtKg(p.toGoKg)} to go` : " · reps to go"} · ` : ""}At your rate, about ${fmtMonth(m.realisticBy)}`}
                   {g.note && !m.hit ? ` · ${g.note.toLowerCase()}` : ""}

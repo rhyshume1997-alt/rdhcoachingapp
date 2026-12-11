@@ -9,10 +9,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import { ObjectIllustration } from "./illustrations";
-import { Drawing } from "@/components/brand/Drawing";
+import { FinishHead, FirstSession, WeekDone, useFinishPlay } from "./FinishMarks";
+import { finishMarks } from "@/domain/engagement/session-marks";
+import { addDays } from "@/domain/engagement/motivation";
 import { renderShareCard, type ShareCardData } from "./share-card";
 import "./complete.css";
-import { AnimatedNumber, Pressable, Ring } from "@/components/motion/primitives";
+import { AnimatedNumber, Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { openOfflineDB } from "@/lib/offline/db";
@@ -38,6 +40,14 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
   const [skip, setSkip] = useState(false);
   const [share, setShare] = useState(false);
   const [roadmaps] = useRoadmaps();
+  // the demo week (fixtures): the days already trained this week, plus a session the week before
+  // (the demo client has done plenty), so Upper 3 is the one that makes the week
+  const marks = useMemo(() => {
+    const monday = addDays(F.TODAY, -5);
+    const days = F.week.map((w, i) => ({ ...w, iso: addDays(monday, i) }));
+    return finishMarks({ trainedDays: [addDays(monday, -3), ...days.filter((w) => w.state === "done").map((w) => w.iso)], planned: days.filter((w) => w.label !== "Rest").length, startedOn: null, today: F.TODAY });
+  }, []);
+  const playMarks = useFinishPlay(sessionId ?? "demo");
 
   useEffect(() => {
     (async () => {
@@ -114,12 +124,13 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
       <div className="cp" onPointerDown={() => setSkip(true)}>
         <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
-        <Drawing name="barbell" size={64} className="cp-drawing" />
-        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session complete · {F.workout.title}</motion.div>
+        <FinishHead marks={marks} play={playMarks} />
+        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
           Done.
         </motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />
+        <FirstSession marks={marks} play={playMarks} />
 
         <motion.div className="cp-facts" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.5) }}>
           <div><div className="v"><AnimatedNumber value={data.durationMin} delay={d(0.55)} durationS={d(0.8) || 0.01} /></div><div className="k">minutes</div></div>
@@ -165,11 +176,9 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
 
         <HighlightList items={stats.highlights} at={(x) => d(2.7 + x)} />
 
+        <WeekDone marks={marks} play={playMarks} />
+
         <motion.section className="cp-rows" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(3.3) }}>
-          <div className="cp-row">
-            <Ring value={1} size={52} stroke={5}><span className="d-s num" style={{ fontSize: 18 }}>5/5</span></Ring>
-            <div><div className="t">Week complete</div><div className="s">Every session done and both rest days taken. Five weeks on the bounce.</div></div>
-          </div>
           <div className="cp-row">
             <div className="delta num">{stats.delta >= 0 ? "+" : ""}{stats.delta}%</div>
             <div><div className="t">Volume vs last Upper 3</div><div className="s">{F.lastSessionVolumeKg.toLocaleString("en-GB")}kg last Saturday. More isn't the goal, quality reps are. Shown for reference.</div></div>

@@ -44,7 +44,7 @@
 .set.done .prev{opacity:.6}
 .tick{width:44px;height:44px;border-radius:var(--r-sm);border:1.5px solid var(--line-3);display:grid;place-items:center;color:var(--on-accent);justify-self:end;touch-action:manipulation}
 .set.done .tick{background:var(--accent);border-color:var(--accent)}
-.pr-tag{justify-self:center;font-size:11px;font-weight:900;letter-spacing:.1em;background:var(--accent);color:var(--on-accent);padding:3px 5px;border-radius:2px;line-height:1}
+.pr-tag{position:relative;justify-self:center;font-size:11px;font-weight:900;letter-spacing:.1em;background:var(--accent);color:var(--on-accent);padding:3px 5px;border-radius:2px;line-height:1}
 .add-set{margin:6px 20px 4px;min-height:40px;font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px}
 
 /* bottom dock */
@@ -171,3 +171,14 @@
 .so-side{display:grid;justify-items:end;gap:3px;flex-shrink:0}
 .so-tag{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--accent-ink)}
 .so-last{font-size:12px;color:var(--dim)}
+
+/* Plate maths in the calculator (PlateStack.tsx): one side of the bar, heaviest by the collar */
+.pm{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-2)}
+.pm-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pm-sum{font-size:13px;font-weight:700}
+.pm-bar{position:relative;display:flex;align-items:center;height:64px;margin-top:8px}
+.pm-collar{flex:none;width:6px;height:22px;border-radius:2px;background:var(--muted-2)}
+.pm-sleeve{position:absolute;left:6px;right:0;top:50%;height:8px;margin-top:-4px;border-radius:2px;background:var(--line-3)}
+.pm-plates{position:relative;display:flex;align-items:center;gap:2px;margin-left:2px}
+.pm-plate{display:block;width:10px;border-radius:2px;background:var(--ink);border:1px solid var(--ink)}
+.pm-plate[data-kg="5"],.pm-plate[data-kg="2.5"],.pm-plate[data-kg="1.25"]{width:7px}
