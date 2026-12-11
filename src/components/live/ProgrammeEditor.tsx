@@ -1,9 +1,10 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
@@ -48,7 +49,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   useEffect(() => { onChange?.(p); }, [p, onChange]);
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const phase = useActionPhase(pending, msg);
   const [which, setWhich] = useState<"draft" | "publish">("publish");
@@ -165,7 +166,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
       ))}
       <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 
-      <div className="lv-card" style={{ marginTop: 20, position: "sticky", bottom: 10 }}>
+      <div className="lv-card pg-savebar" style={{ marginTop: 20 }}>
         {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>{template ? "Before you save a version" : "Before you publish"}: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
         <div className="lv-acts">
           {!template && <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}

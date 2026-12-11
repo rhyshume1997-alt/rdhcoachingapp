@@ -1,8 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { QuestionSections, SectionsPreview } from "@/components/coach/CoachSetup";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -34,7 +35,7 @@ export function QuestionTweaks({ clientId, name, which, form, formName, initial,
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [wording, setWording] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const first = name.split(" ")[0] ?? name;
   const [blankId] = useState(() => newId("s"));
 

@@ -4,6 +4,8 @@ import { motion } from "motion/react";
 import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { submit as tok, tween } from "@/lib/motion/tokens";
 import { useFeedback } from "./FeedbackProvider";
+import { useToast } from "./Toast";
+import { unstable_rethrow } from "next/navigation";
 import type { FeedbackKind } from "@/lib/feedback/feedback";
 
 /**
@@ -27,10 +29,12 @@ export const workedOut = (r: unknown) => {
 
 /**
  * Busy, done and failed for a request you start yourself. `run(fn)` ignores presses while one is
- * in flight, so a double tap never sends twice.
+ * in flight, so a double tap never sends twice, and always settles: if `fn` throws, it shakes,
+ * shows a "That didn't go" toast and returns undefined, so nothing stays stuck on "Saving…".
  */
 export function useSubmitState(opts: { doneMs?: number; isOk?: (r: unknown) => boolean } = {}) {
   const [phase, setPhase] = useState<SubmitPhase>("idle");
+  const toast = useToast();
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
@@ -52,12 +56,16 @@ export function useSubmitState(opts: { doneMs?: number; isOk?: (r: unknown) => b
       if (alive.current) settleTo(isOk(r) ? "done" : "fail", isOk(r) ? doneMs : tok.shakeS * 1000 + 200);
       return r;
     } catch (e) {
+      // a thrown request (no signal, a 500) settles like any failure: shake once, say so, keep
+      // what was typed. Next's own redirects still go through.
+      unstable_rethrow(e);
       if (alive.current) settleTo("fail", tok.shakeS * 1000 + 200);
-      throw e;
+      toast({ title: "That didn't go", body: "Nothing's changed. Check your signal and try again.", tone: "problem" });
+      return undefined;
     } finally {
       busy.current = false;
     }
-  }, [doneMs, isOk, settleTo]);
+  }, [doneMs, isOk, settleTo, toast]);
   /** for results that arrive some other way (a form action): show done or failed now */
   const show = useCallback((ok: boolean) => settleTo(ok ? "done" : "fail", ok ? doneMs : tok.shakeS * 1000 + 200), [doneMs, settleTo]);
   return { phase, run, show, busy: phase === "busy" };
@@ -78,6 +86,8 @@ export function useActionPhase(pending: boolean, state: unknown, isOk: (s: unkno
   return pending ? "busy" : s.phase;
 }
 
+const GUARD_MS = 700;
+
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onAnimationStart" | "onDrag" | "onDragStart" | "onDragEnd" | "children"> & {
   phase: SubmitPhase;
   /** the button's words: what it does, while busy, and once it's worked */
@@ -94,6 +104,9 @@ export const SubmitButton = forwardRef<HTMLButtonElement, Props>(function Submit
 ) {
   const { emit, reduced } = useFeedback();
   const busy = phase === "busy";
+  // a form's pending flag only arrives on the next render, so a quick double tap could get two
+  // presses in before it: anything within GUARD_MS of the last accepted press is ignored
+  const last = useRef(0);
   return (
     <motion.button
       ref={ref}
@@ -108,7 +121,9 @@ export const SubmitButton = forwardRef<HTMLButtonElement, Props>(function Submit
       transition={{ x: { duration: tok.shakeS, ease: "easeOut" } }}
       onClick={(e) => {
         // a second tap while it's going: do nothing (and don't submit the form again)
-        if (busy) { e.preventDefault(); return; }
+        const now = performance.now();
+        if (busy || now - last.current < GUARD_MS) { e.preventDefault(); return; }
+        last.current = now;
         if (haptic) emit(haptic);
         onClick?.(e);
       }}

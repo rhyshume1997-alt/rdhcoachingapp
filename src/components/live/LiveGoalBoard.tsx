@@ -1,9 +1,10 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useConfirm } from "@/components/ui/Confirm";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { CoachGoalsView } from "@/components/coach/CoachGoalsView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -60,7 +61,7 @@ const KINDS: { id: GoalKind; label: string }[] = [
 function SetGoal({ board, flash, preset }: { board: GoalBoard; flash: (t: string) => void; preset?: string }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState<GoalKind>("lift");
   const [clientId, setClientId] = useState(board.cardio.find((c) => c.clientId === preset)?.clientId ?? board.cardio[0]?.clientId ?? "");
   const [exerciseId, setExerciseId] = useState(board.exercises[0]?.id ?? "");

@@ -1,8 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { HabitsEditor, HabitsPreview } from "@/components/coach/CoachSetup";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -29,7 +30,7 @@ export function HabitTweaks({ clientId, name, tierName, list, initial }: {
   const [saved, setSaved] = useState(() => JSON.stringify(pruneHabitEdits(list, tidyHabitTweak(initial))));
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const first = name.split(" ")[0] ?? name;
 
   const merged = useMemo(() => mergeHabits(list ?? [], t), [list, t]);

@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { previewClientCsv, toImport, type ClientImportPreview } from "@/domain/coaching/client-import";
 import { importClientsAction } from "@/server/actions/coach";
 import { fmtDate } from "@/lib/dates";
@@ -16,7 +17,7 @@ const day = (d: string | null) => (d ? fmtDate(d, "year") : null);
 export function ClientImport({ tiers, emails, today }: { tiers: { id: string; name: string }[]; emails: string[]; today: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [preview, setPreview] = useState<ClientImportPreview | null>(null);
   const [tierFor, setTierFor] = useState<Record<string, string | null>>({});
   const [off, setOff] = useState<Set<number>>(new Set());

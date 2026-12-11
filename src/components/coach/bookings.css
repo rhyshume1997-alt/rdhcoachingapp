@@ -11,7 +11,7 @@
 .bkc-dayb::after{content:"";position:absolute;inset:-12px -4px}
 .bkc-dayb:hover{color:var(--ink)}
 .bkc-t{font-size:12px;color:var(--muted-2);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-variant-numeric:tabular-nums}
-.bkc-c{min-height:32px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;text-align:center;overflow:hidden;white-space:nowrap}
+.bkc-c{min-height:44px;text-overflow:ellipsis;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;text-align:center;overflow:hidden;white-space:nowrap}
 .bkc-c.free{background:transparent;color:transparent}
 .bkc-c.free:hover,.bkc-c.free:focus-visible{background:var(--raise);color:var(--muted);transition:background-color var(--m-micro) ease,color var(--m-micro) ease}
 .bkc-c.blocked,.bkc-c.too_soon{background:var(--bg-2);color:var(--dim);font-weight:600}
@@ -31,3 +31,6 @@
 .bkc-hours{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center;margin:4px 0;font-size:13px;font-weight:700}
 .bkc-hours em{grid-column:2;font-style:normal;margin:0}
 @media (max-width:1180px){.bkc-set-cols{grid-template-columns:1fr}}
+.bkc-short{display:none}
+/* a phone's day columns are too narrow for "Greyed out" */
+@media (max-width:700px){ .bkc-long{display:none} .bkc-short{display:inline} }

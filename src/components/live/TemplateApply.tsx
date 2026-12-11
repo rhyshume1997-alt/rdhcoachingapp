@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { lineSignature, lineWords, summarise, type ApplyLine, type ApplyMode, type TemplateKind } from "@/domain/coaching/templates";
@@ -31,7 +32,7 @@ export function TemplateApply({ kind, id, version, lines, tiers, preset, onDone 
   const [fresh, setFresh] = useState(false);
   const [mode, setMode] = useState<ApplyMode>("draft");
   const [okEdits, setOkEdits] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
 
   const shown = useMemo(() => lines.filter((l) => (!tier || (tier === "none" ? !l.tierId : l.tierId === tier)) && (!fresh || l.kind === "new")), [lines, tier, fresh]);

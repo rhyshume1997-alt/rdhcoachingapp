@@ -19,7 +19,7 @@ export default async function Page() {
         <p>The home-screen app needs signing in once. Get a code below, open the app from your home screen and type it on the sign-in page.</p>
         <DeviceCode />
         {intake && <Link href="/app/questions" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none" }}>Answer Rhys&apos;s questions</Link>}
-        <Link href="/app" className="btn btn-accent btn-lg btn-block" style={{ textDecoration: "none" }}>Skip for now</Link>
+        <Link href="/app" className="btn btn-accent btn-lg btn-block" data-back="" style={{ textDecoration: "none" }}>Skip for now</Link>
       </main>
     </ClientShell>
   );

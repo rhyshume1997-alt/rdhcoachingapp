@@ -1,8 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { audienceLabel, fmtBytes, looksLikePdf, MAX_PDF_BYTES, type Audience, type Win } from "@/domain/coaching/broadcasts";
 import { fmtDate } from "@/lib/dates";
@@ -48,7 +49,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
   const router = useRouter();
   const [ask, confirmNode] = useConfirm();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const tierName = (id: string) => tiers.find((t) => t.id === id)?.name ?? "a tier";
   const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "a client";
 
@@ -209,7 +210,7 @@ const WIN_KINDS = [
 export function WinBox({ clientId, name, wins }: { clientId: string; name: string; wins: Win[] }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [kind, setKind] = useState("pr");
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});

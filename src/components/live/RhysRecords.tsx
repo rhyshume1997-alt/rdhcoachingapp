@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { reactToRecordAction } from "@/server/actions/coach";
 import type { NewRecord, ReactionKind } from "@/server/live/game";
 
@@ -15,7 +16,7 @@ const day = (iso: string, today: string) => iso === today ? "today" : new Date(`
 export function RhysRecords({ records, today }: { records: NewRecord[]; today: string }) {
   const [list, setReaction] = useOptimistic(records, (cur, r: { key: string; kind: ReactionKind }) => cur.map((x) => (keyOf(x) === r.key ? { ...x, reaction: r.kind } : x)));
   const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const react = (x: NewRecord, kind: ReactionKind) => start(async () => {
     setError(null);
     setReaction({ key: keyOf(x), kind });

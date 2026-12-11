@@ -47,7 +47,7 @@ test("Sam adds food twice, fast; both reach the bars, and undo takes both back o
   await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660));
 
   // Undo on the toast takes the last one off
-  await phone.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await phone.locator(".toast").last().getByRole("button", { name: "Undo" }).click();
   await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
   await phone.getByRole("button", { name: /^Undo 410 kcal/ }).last().click();
   await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0));

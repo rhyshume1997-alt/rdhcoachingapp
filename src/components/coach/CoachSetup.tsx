@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { fmtDate } from "@/lib/dates";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -104,6 +105,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
   const [tab, setTab] = useState<Tab>("checkin");
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  useDismiss(confirm, () => setConfirm(false));
   const [adding, setAdding] = useState(false);
 
   const tier = setup.tiers.find((t) => t.id === tierId) ?? setup.tiers[0];
@@ -217,7 +219,8 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
         {confirm && (
           <>
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
-            <motion.div className="cs-modal" role="dialog" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+            <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+              <CloseX onClose={() => setConfirm(false)} />
               <div className="label accent">{tier.name} · {tab === "checkin" ? "weekly check-in" : "daily habits"}</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(livePub?.version ?? 0) + 1}?</h2>
               {problems.length > 0 ? (

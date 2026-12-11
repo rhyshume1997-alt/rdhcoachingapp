@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -211,7 +213,8 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
   const [perWeek, setPerWeek] = useState(Math.min(planned, 4));
   const [by, setBy] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState({ isOk: (r) => !r });
+  const busy = sub.busy;
   const pickLift = (id: string) => { setExerciseId(id); const n = nextStep(id); setKg(n.kg); setReps(n.reps); };
   const draft = { kind, title: kind === "lift" ? `${lifts.find((l) => l.exerciseId === exerciseId)?.name ?? "Lift"} ${kg}kg for ${reps}` : title.trim(), exerciseId: kind === "lift" ? exerciseId || undefined : undefined, targetKg: kind === "lift" ? Number(kg) : undefined, reps: kind === "lift" ? Number(reps) : undefined, perWeek: kind === "consistency" ? perWeek : undefined, by: by || undefined };
   const preview = kind === "lift" && draft.targetKg && draft.reps ? mapLiftGoal(all[exerciseId]?.points ?? [], draft.targetKg, draft.reps, TODAY, draft.by) : null;
@@ -219,17 +222,17 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
 
   const send = async () => {
     if (busy) return;
-    if (kind === "lift" && !lifts.length) { setErrors(["Log a few sets first, then pick the lift here."]); return; }
+    if (kind === "lift" && !lifts.length) { sub.show(false); setErrors(["Log a few sets first, then pick the lift here."]); return; }
     const probs = goalProblems(draft, TODAY);
-    if (probs.length) { emit("warning"); setErrors(probs); return; }
+    if (probs.length) { emit("warning"); sub.show(false); setErrors(probs); return; }
     const g: NewGoal = { ...draft, perWeek: cons ? cons.perWeek : draft.perWeek, why: why.trim() || undefined };
-    setBusy(true);
-    const err = await onPropose(g);
-    setBusy(false);
-    if (err) { emit("warning"); setErrors([err]); return; }
-    emit("success");
+    emit("confirm");
+    const err = await sub.run(() => onPropose(g).catch(() => "Check your signal and try again."));
+    if (err === undefined) return;
+    if (err) { setErrors([err]); return; }
     toast({ title: "Sent to Rhys", body: "It's on your goals now. Rhys will agree it or tweak it with you." });
-    onDone();
+    // let the green "Sent" be seen before the form goes
+    window.setTimeout(onDone, submitTok.seeMs);
   };
 
   return (
@@ -267,7 +270,7 @@ function AddGoal({ onPropose, onDone }: { onPropose: (g: NewGoal) => Promise<str
       {cons && !cons.ok && <div className="gl-stretch" aria-live="polite">{cons.text}</div>}
       {errors.length > 0 && <div role="alert">{errors.map((e) => <p key={e} className="xx-err">{e}</p>)}</div>}
       <div className="st-go" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} disabled={busy}>{busy ? "Sending…" : "Send to Rhys"}</Pressable>
+        <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void send()} busyLabel="Sending…" doneLabel="Sent">Send to Rhys</SubmitButton>
         <button className="xx-link" onClick={onDone}>Cancel</button>
       </div>
     </div>

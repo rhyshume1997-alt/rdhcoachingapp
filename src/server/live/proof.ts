@@ -164,6 +164,17 @@ export async function dismissSuggestion(coach: Who, key: string): Promise<Result
   return ok ? { ok: true } : { ok: false, error: "That suggestion's gone." };
 }
 
+/** Undo for "Not now": the suggestion can show again. Same RLS as hiding it. */
+export async function undismissSuggestion(coach: Who, key: string): Promise<Result> {
+  if (!SUGGESTION_KEY.test(String(key))) return { ok: false, error: "That suggestion's gone." };
+  const clientId = key.split(":")[1]!;
+  const ok = await asUser(coach, async (c) => {
+    const r = await c.query("delete from proof_dismissed where coach_id = $1 and client_id = $2 and key = $3", [coach.userId, clientId, key]);
+    return (r.rowCount ?? 0) > 0;
+  });
+  return ok ? { ok: true } : { ok: false, error: "That suggestion's gone." };
+}
+
 async function canAsk(c: Tx, clientId: string): Promise<string | null> {
   const cl = await one<{ joined: boolean; status: string }>(c, "select user_id is not null joined, status::text status from client where id = $1", [clientId]);
   if (!cl || cl.status === "archived") return "Pick a client.";

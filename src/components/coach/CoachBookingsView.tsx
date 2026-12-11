@@ -111,7 +111,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                           aria-label={`${fmt(d, { weekday: "long", day: "numeric" })} ${t}: ${x.state === "blocked" ? "greyed out, click to open" : "free, click to grey out"}`}
                           onClick={() => { emit("selection"); onToggleBlock(d, x.start, x.end); }}
                         >
-                          {x.state === "blocked" ? "Greyed out" : "Free"}
+                          {x.state === "blocked" ? <><span className="bkc-long">Greyed out</span><span className="bkc-short">Off</span></> : "Free"}
                         </button>
                       );
                     })}

@@ -1,5 +1,7 @@
 "use client";
 
+import { backTo } from "@/components/client/ui/Ui";
+import { BackLink } from "@/components/ui/BackLink";
 import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
@@ -138,6 +140,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 10 }}>
+        <BackLink {...backTo(tab, !!live)} />
         <div className="label accent">Book a session</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>When {coachName}&apos;s free this week. Tap a free time to book it. Busy times never say who.</p>

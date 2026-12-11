@@ -72,8 +72,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
     if (!slot || busy) return;
     emit("confirm"); // in the tap, before anything waits
     setBusy(true);
-    const err = await onBook(type, day, slot);
-    setBusy(false);
+    const err = await onBook(type, day, slot).catch(() => "Check your signal and try again.").finally(() => setBusy(false));
     if (err) { setError(err); return; }
     setSlot(null); setError(null);
     toast({ title: `Booked: ${fmtDay(day)}, ${slot}`, body: `${coachName} has it. Add it to your calendar from Your bookings.` });

@@ -1,5 +1,8 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import "./coach.css";
@@ -47,7 +50,9 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
   const { emit } = useFeedback();
   const [dayType, setDayType] = useState(targets[0]?.id ?? "training");
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
+  useDismiss(confirm, () => setConfirm(false));
+  const sub = useSubmitState({ isOk: (r) => !r });
+  const busy = sub.busy;
   const emptyPlan = (): MealPlanBody => ({ days: targets.map((t) => ({ dayType: t.id, meals: [] })) });
   const body = current ?? emptyPlan();
   const edit = (fn: (b: MealPlanBody) => void) => {
@@ -72,13 +77,12 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
   });
 
   const publish = async () => {
-    setBusy(true);
-    const err = await onPublish();
-    setBusy(false);
-    if (err) { emit("warning"); flash(err); return; }
-    setConfirm(false);
-    emit("success");
+    const err = await sub.run(() => onPublish().catch(() => "That didn't go. Check your signal and try again."));
+    if (err === undefined) return;
+    if (err) { flash(err); return; }
     flash(`Published. ${first} has the new plan.`);
+    // the modal waits so the green "Published" is seen
+    window.setTimeout(() => setConfirm(false), submitTok.seeMs);
   };
 
   return (
@@ -188,7 +192,8 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
         {confirm && (
           <>
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
-            <motion.div className="cs-modal" role="dialog" aria-label="Publish meal plan" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+            <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish meal plan" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+              <CloseX onClose={() => setConfirm(false)} />
               <div className="label accent">{first} · meal plan</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(published?.version ?? 0) + 1}?</h2>
               {check.errors.length > 0 && <><p className="t-s" style={{ color: "var(--attention)", margin: "0 0 8px" }}>Sort these first:</p><ul className="cs-problems">{check.errors.map((x) => <li key={x}>{x}</li>)}</ul></>}
@@ -197,7 +202,7 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
               <p className="t-xs dim" style={{ margin: "12px 0 0" }}>Any swaps {first} has made stay in place if that meal and food are still there.</p>
               <div className="cs-modal-go">
                 <button className="btn btn-line" onClick={() => setConfirm(false)}>Back</button>
-                <Pressable className="btn btn-accent" feedback={null} disabled={check.errors.length > 0 || busy} onClick={publish}>{busy ? "Publishing…" : "Publish"}</Pressable>
+                <SubmitButton type="button" phase={sub.phase} disabled={check.errors.length > 0 && sub.phase === "idle"} onClick={() => void publish()} busyLabel="Publishing…" doneLabel="Published">Publish</SubmitButton>
               </div>
             </motion.div>
           </>

@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { CoachBookingsView } from "@/components/coach/CoachBookingsView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addDays, weekdayOf, type SessionType } from "@/domain/coaching/booking";
@@ -18,7 +19,7 @@ const blank = (): SessionType => ({ id: `new_${Date.now().toString(36)}`, name: 
 export function LiveDiary({ diary, week, timeOff, feedMadeAt }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null }) {
   const router = useRouter();
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [types, setTypes] = useState(diary.setup.types);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});

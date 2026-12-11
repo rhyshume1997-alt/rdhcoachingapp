@@ -1,9 +1,10 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { sourceWords, type SourceRef, type TargetBody, type TemplateKind, type TemplateUsage } from "@/domain/coaching/templates";
@@ -21,7 +22,7 @@ export function NewTemplate() {
   const { emit } = useFeedback();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<TemplateKind>("programme");
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <form className="lv-card lv-narrow lv-panel" aria-label="New template" onSubmit={(e) => {
@@ -59,7 +60,7 @@ export function TemplateDetails({ kind, id, name, note, archived }: { kind: Temp
   const toast = useToast();
   const [n, setN] = useState(name);
   const [t, setT] = useState(note);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   const dirty = n !== name || t !== note;
   return (
@@ -143,7 +144,7 @@ export function TargetTemplateEditor({ id, initial, version, archived }: { id: s
   const { emit } = useFeedback();
   const toast = useToast();
   const [t, setT] = useState(initial);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="lv-card" style={{ maxWidth: 640 }}>
@@ -181,7 +182,7 @@ export function ClientTemplateBar({ clientId, name, origin, choices, canCopy, pr
   const [copying, setCopying] = useState(false);
   const [copyName, setCopyName] = useState(programmeName);
   const [made, setMade] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   const pub = origin?.published;
   const draft = origin?.draft;
@@ -245,7 +246,7 @@ export function TargetDraft({ clientId, name, draft }: { clientId: string; name:
   const router = useRouter();
   const { emit } = useFeedback();
   const toast = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   return (
     <>
       {draft && (

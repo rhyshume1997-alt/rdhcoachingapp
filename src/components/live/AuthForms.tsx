@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/components/feedback/useSafeTransition";
 import { keepForm } from "./keep-form";
 import Link from "next/link";
 import { useActionState, useState } from "react";
@@ -21,9 +22,9 @@ function Frame({ children }: { children: React.ReactNode }) {
 const Err = ({ s }: { s: FormState }) => (s.error ? <p className="auth-err" role="alert">{s.error}</p> : null);
 
 export function SignInLive({ rhys, canEmail = false }: { rhys: boolean; canEmail?: boolean }) {
-  const [codeState, codeAction, codePending] = useActionState(codeSignInAction, {});
-  const [mailState, mailAction, mailPending] = useActionState(emailLinkAction, {});
-  const [rhysState, rhysAction, rhysPending] = useActionState(rhysSignInAction, {});
+  const [codeState, codeAction, codePending] = useActionState(safeAction(codeSignInAction), {});
+  const [mailState, mailAction, mailPending] = useActionState(safeAction(emailLinkAction), {});
+  const [rhysState, rhysAction, rhysPending] = useActionState(safeAction(rhysSignInAction), {});
   const [code, setCode] = useState("");
   if (rhys) {
     return (
@@ -73,7 +74,7 @@ export function SignInLive({ rhys, canEmail = false }: { rhys: boolean; canEmail
 }
 
 export function EmailLinkLive({ token, good }: { token: string; good: boolean }) {
-  const [s, act, pending] = useActionState(emailLinkSignInAction, {});
+  const [s, act, pending] = useActionState(safeAction(emailLinkSignInAction), {});
   if (!good) {
     return (
       <Frame>
@@ -97,8 +98,8 @@ export function EmailLinkLive({ token, good }: { token: string; good: boolean })
 }
 
 export function SetupLive() {
-  const [s1, start, p1] = useActionState(setupStartAction, {});
-  const [s2, finish, p2] = useActionState(setupFinishAction, {});
+  const [s1, start, p1] = useActionState(safeAction(setupStartAction), {});
+  const [s2, finish, p2] = useActionState(safeAction(setupFinishAction), {});
   const step2 = s2.step === 2 ? s2 : s1.step === 2 ? s1 : null;
   if (!step2) {
     return (
@@ -136,7 +137,7 @@ export function SetupLive() {
 }
 
 export function InviteLive({ token, name }: { token: string; name: string | null }) {
-  const [s, act, pending] = useActionState(acceptInviteAction, {});
+  const [s, act, pending] = useActionState(safeAction(acceptInviteAction), {});
   if (!name) {
     return (
       <Frame>

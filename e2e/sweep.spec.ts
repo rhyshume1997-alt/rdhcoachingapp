@@ -156,6 +156,9 @@ async function layoutChecks(page: Page, phone: boolean) {
       }
       // inline links inside running text are exempt (WCAG 2.5.8)
       if (el.tagName === "A" && getComputedStyle(el).display === "inline" && el.parentElement && /^(P|LI|SPAN|SMALL|DD|TD)$/.test(el.parentElement.tagName)) continue;
+      // day cells in a week grid can be a little narrower: 7 columns have to fit a phone, and the
+      // gaps between them keep each one clear (the spacing exception in WCAG 2.5.8)
+      if (w >= 38 && h >= MIN - 0.5 && el.closest("[role=grid]")) continue;
       if (h < MIN - 0.5 || (w < MIN - 0.5 && el.tagName !== "INPUT" && el.tagName !== "TEXTAREA" && el.tagName !== "SELECT")) {
         out.push({ kind: "small-hit", detail: `${desc(el)} ${Math.round(w)}×${Math.round(h)}` });
       }

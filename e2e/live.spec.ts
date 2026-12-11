@@ -723,16 +723,18 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   await sheet.getByLabel("Carbs (g)").fill("50");
   await sheet.getByLabel("Fat (g)").fill("10");
   await expect(sheet.getByText(/That's 410 kcal/)).toBeVisible();
-  await sheet.getByRole("button", { name: "Add it" }).click();
-  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410));
+  // wait for the server action itself, so a slow server under load reads as slow, not as wrong
+  const action = () => phone.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"], { timeout: 30_000 });
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 410), { timeout: 15_000 });
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
   await expect(phone.locator(".fb-row[data-nutrient=kcal] .fb-v")).toHaveText(`${(kcal0 - 410).toLocaleString("en-GB")} kcal left`);
 
   await phone.getByRole("button", { name: "Add food" }).click();
   await sheet.getByRole("radio", { name: "Calories only" }).click();
   await sheet.getByLabel("Calories").fill("250");
-  await sheet.getByRole("button", { name: "Add it" }).click();
-  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660));
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 660), { timeout: 15_000 });
   // calories only leaves the macros alone
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0 - 30));
   await expect(phone.getByRole("list", { name: "Logged today" }).getByRole("listitem")).toHaveCount(2);

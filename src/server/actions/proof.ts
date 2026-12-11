@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireClient, requireCoach } from "../auth";
 import { isLive } from "../env";
-import { answerAsk, askFor, askToUseWin, changeUse, dismissSuggestion, saveReviewLink, type Answer } from "../live/proof";
+import { answerAsk, askFor, askToUseWin, changeUse, dismissSuggestion, undismissSuggestion, saveReviewLink, type Answer } from "../live/proof";
 import { notifyCoach, notifyEvent } from "../live/reminders";
 
 /**
@@ -40,6 +40,13 @@ export async function askAction(clientId: string, kind: "testimonial" | "review"
 
 export async function dismissAction(key: string) {
   const r = await dismissSuggestion(await rhys(), String(key));
+  revalidatePath("/rhys/proof");
+  revalidatePath("/rhys");
+  return r;
+}
+
+export async function undismissAction(key: string) {
+  const r = await undismissSuggestion(await rhys(), String(key));
   revalidatePath("/rhys/proof");
   revalidatePath("/rhys");
   return r;

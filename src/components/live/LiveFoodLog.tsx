@@ -133,7 +133,7 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
     const problem = entryProblems(v);
     if (problem) { emit("warning"); setErr(problem); sub.show(false); return; }
     setErr(null);
-    const r = await sub.run(() => addFoodAction(v).catch(() => ({ ok: false as const, error: "That didn't go. Check your signal and try again." })));
+    const r = await sub.run(() => addFoodAction(v).catch(() => ({ ok: false as const, error: "Couldn't add that. Try again." })));
     if (!r) return;
     if (r.ok) { clear(); onAdded(r.entry); }
     else setErr(r.error);

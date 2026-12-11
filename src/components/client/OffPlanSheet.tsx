@@ -1,5 +1,8 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
+import { CloseX } from "@/components/ui/Dismiss";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import "./extras.css";
@@ -15,7 +18,8 @@ import { CARDIO_CHOICES, describeOffPlan, kindFor, OFF_PLAN_TYPES, offPlanProble
 export interface OffPlanSheetProps {
   today: string;
   /** save it; returns an error to show, or null */
-  onSave: (e: OffPlanInput) => Promise<string | null>;
+  /** an error to show, or null; live can also hand back an undo for the toast */
+  onSave: (e: OffPlanInput) => Promise<string | null | { undo: () => Promise<string | null> }>;
 }
 
 const DEFAULT_MIN: Record<OffPlanType, number> = { class: 45, cardio: 30, sport: 60, gym: 45 };
@@ -38,7 +42,8 @@ export function OffPlanSheet({ today, onSave }: OffPlanSheetProps) {
   const [rpe, setRpe] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState({ isOk: (r) => typeof r !== "string" });
+  const busy = sub.busy;
   const opener = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
 
@@ -59,16 +64,19 @@ export function OffPlanSheet({ today, onSave }: OffPlanSheetProps) {
     if (busy) return;
     const entry: OffPlanInput = { type, cardio: type === "cardio" ? cardio : undefined, minutes, rpe: rpe ?? undefined, label: label.trim() || undefined, note: note.trim() || undefined, date };
     const probs = offPlanProblems(entry, today);
-    if (probs.length) { emit("warning"); setErrors(probs); return; }
+    if (probs.length) { emit("warning"); sub.show(false); setErrors(probs); return; }
     emit("confirm");
-    setBusy(true);
-    const err = await onSave(entry);
-    setBusy(false);
-    if (err) { setErrors([err]); return; }
+    const res = await sub.run(() => onSave(entry).catch(() => "Check your signal and try again."));
+    if (res === undefined) return;
+    if (typeof res === "string") { setErrors([res]); return; }
+    const undo = res?.undo;
     const what = describeOffPlan({ kind: kindFor(type, cardio), minutes, label: entry.label });
-    toast({ title: "Added. Rhys can see it.", body: `${what.charAt(0).toUpperCase() + what.slice(1)}${type === "cardio" ? "" : `, ${minutes} min`}. Off plan.` });
-    setOpen(false); setErrors([]); setLabel(""); setNote(""); setRpe(null); setDate(today);
-    opener.current?.focus();
+    toast({
+      title: "Added. Rhys can see it.", body: `${what.charAt(0).toUpperCase() + what.slice(1)}${type === "cardio" ? "" : `, ${minutes} min`}. Off plan.`,
+      action: undo ? { label: "Undo", onClick: () => { void undo().then((e) => toast(e ? { title: "Couldn't undo that", body: e, tone: "problem" } : { title: "Taken off", body: "It's not on your week any more." })); } } : undefined,
+    });
+    // the sheet waits a moment so the green "Added" is seen
+    window.setTimeout(() => { setOpen(false); setErrors([]); setLabel(""); setNote(""); setRpe(null); setDate(today); opener.current?.focus(); }, submitTok.seeMs);
   };
 
   return (
@@ -87,6 +95,7 @@ export function OffPlanSheet({ today, onSave }: OffPlanSheetProps) {
               exit={{ y: reduce ? 0 : 24, opacity: 0, x: "-50%", transition: { duration: duration.base * ui.exitFactor, ease: ease.out } }}
               transition={{ duration: duration.base, ease: ease.out }}>
               <div className="op-grab" aria-hidden />
+              <CloseX onClose={close} />
               <div className="label">Off plan</div>
               <h2 id="op-title" className="d-m" style={{ margin: "4px 0 0" }}>Add a session</h2>
               <div className="op-body">
@@ -144,7 +153,7 @@ export function OffPlanSheet({ today, onSave }: OffPlanSheetProps) {
                   </label>
                   {errors.length > 0 && <div role="alert">{errors.map((e) => <p key={e} className="xx-err">{e}</p>)}</div>}
                   <div className="op-acts">
-                    <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={() => void save()} disabled={busy}>{busy ? "Adding…" : "Add it"}</Pressable>
+                    <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void save()} busyLabel="Adding…" doneLabel="Added">Add it</SubmitButton>
                     <button className="st-later" onClick={close}>Not now</button>
                   </div>
                 </div>

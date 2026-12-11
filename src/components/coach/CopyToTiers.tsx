@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import "./copy.css";
@@ -35,6 +36,7 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
 }) {
   const { emit } = useFeedback();
   const [open, setOpen] = useState(false);
+  useDismiss(open, () => close());
   const [picked, setPicked] = useState<string[]>([]);
   const [copied, setCopied] = useState<string[] | null>(null);
   const [stale, setStale] = useState<number | null>(null);
@@ -95,8 +97,9 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
         {open && (
           <>
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: duration.fast, ease: ease.out } }} onClick={close} />
-            <motion.div className="ct-modal" role="dialog" aria-label={`Copy ${what} to other tiers`}
+            <motion.div className="ct-modal" role="dialog" aria-modal="true" aria-label={`Copy ${what} to other tiers`}
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12, transition: { duration: duration.fast, ease: ease.out } }} transition={spring.snap}>
+              <CloseX onClose={close} />
               <div className="label accent">{from.name} · {kind === "checkin" ? "weekly check-in" : "daily habits"}</div>
               {copied ? (
                 <>

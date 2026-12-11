@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "@/components/coach/coach.css";
 import { QuestionSections, SectionsPreview } from "@/components/coach/CoachSetup";
 import { Pressable } from "@/components/motion/primitives";
@@ -33,7 +34,7 @@ export function IntakeEditor({ initial, counts }: { initial: IntakeState; counts
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(body);
 

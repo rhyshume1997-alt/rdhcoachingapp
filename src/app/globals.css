@@ -216,9 +216,9 @@ input,textarea{caret-color:var(--accent-ink)}
 @media (hover:hover) and (pointer:fine){
   .btn-ghost:hover{background:var(--raise-2)}
 }
-html[data-motion=less] :where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):active{scale:none}
+html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour only, whatever the area rule says */
 @media (prefers-reduced-motion:reduce){
-  :where(button,[role=button],a.btn,a.ui-row,.tab,summary,label.chip):active{scale:none}
+  *:active{scale:none !important}
 }
 
 /* ---------- submit states (SubmitButton in components/feedback/Submit.tsx) ----------
@@ -229,3 +229,11 @@ html[data-motion=less] :where(button,[role=button],a.btn,a.ui-row,.tab,summary,l
 .sb-done{display:inline-flex;align-items:center;gap:8px}
 /* the light version on small controls: a tick or a row that just worked */
 [data-done=true]{color:var(--ok-ink)}
+
+/* ---------- touch: nothing you can press is under 44px tall on a phone ---------- */
+@media (pointer:coarse){
+  :where(.nav-i,.lv-x,.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn,.filter,.cs-addq button,.acts button,.cs-acts button,.sw,.cs-tierbtn){min-height:44px !important}
+  :where(.lv,.cs,.cp,.app) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select){min-height:44px !important}
+  :where(.lv-link,.cg-link,.cs-link,.rx-loom-open,.hk-share-btn){display:inline-flex;align-items:center}
+  :where(.cs-acts button){min-width:44px !important}
+}

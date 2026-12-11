@@ -66,3 +66,12 @@ export async function hidePast(coach: Who, clientId: string, today = londonDate(
     return { ok: !!r };
   });
 }
+
+/** Undo for "Not now": the client is back on Past clients. Keeps any contacted date and note. */
+export async function unhidePast(coach: Who, clientId: string): Promise<{ ok: boolean }> {
+  if (coach.role !== "coach" || !isUuid(clientId)) return { ok: false };
+  return asUser(coach, async (c) => {
+    const r = await one<{ client_id: string }>(c, `update winback_note set hidden_until = null, updated_at = now() where client_id = $1 returning client_id`, [clientId]);
+    return { ok: !!r };
+  });
+}

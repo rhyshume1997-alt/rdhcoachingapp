@@ -1,8 +1,9 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
-import { useCallback, useOptimistic, useRef, useState, useTransition } from "react";
+import { useCallback, useOptimistic, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
@@ -26,7 +27,7 @@ const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStrin
 
 export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0 }: { t: Today; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
   // points shown on the bar, and points including any still flying towards it
   const [points, setPoints] = useState(g?.level.points ?? 0);

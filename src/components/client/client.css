@@ -118,8 +118,8 @@
 
 /* ---------- motion and type, after Emil Kowalski (numbers come from tokens.ts as --ui-* on .app) ---------- */
 /* a press is felt within a frame: 0.97, ease-out, ~120ms. Only transform moves. */
-.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn){transition:transform var(--ui-micro) var(--ui-ease-out)}
-.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn):active{transform:scale(var(--ui-press))}
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn){transition:scale var(--ui-micro) var(--ui-ease-out)}
+.app :is(.btn,.ui-row,.ui-back,.empty-link,.xx-chip,.xx-link,.bk-slot.free,.bk-day,.rm-day,.rm-more,.seg button,.fd-days button,.fd-opt,.lb-row,.hk-share-btn,.hk-wrap-link,.paper-note .act button,.avatar,.icon-btn):not([data-press=motion]):active:not(:focus-visible){scale:var(--ui-press)}
 .app .ui-row:active{background:none}
 /* tabs switch with no motion at all: they're used all day */
 .app .tab{transition:none}

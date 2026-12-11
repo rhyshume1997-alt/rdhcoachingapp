@@ -65,7 +65,7 @@ export function PhonePush({ ready, vapidKey, who = "client" }: { ready: boolean;
         <>
           <div className="rm-ol">On for this phone</div>
           <p className="t-s muted">{who === "rhys" ? "Your morning list comes as a notification." : "Reminders come as notifications. They show in the list below too."}</p>
-          <button className="st-later" disabled={busy} onClick={async () => { setBusy(true); await turnOffPush(); setState("off"); setBusy(false); }}>Turn off on this phone</button>
+          <button className="st-later" disabled={busy} onClick={async () => { setBusy(true); try { await turnOffPush(); setState("off"); } catch { setErr("Couldn't turn them off. Try again."); } finally { setBusy(false); } }}>Turn off on this phone</button>
         </>
       ) : state === "ios-browser" ? (
         <>

@@ -1,10 +1,11 @@
 "use client";
 
+import { safeAction, useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
 import { keepForm } from "./keep-form";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { fmtDate } from "@/lib/dates";
@@ -69,7 +70,7 @@ function AttachPicker({ o, value, onChange }: { o: AttachOptions; value: ReplyAt
 }
 
 export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) {
-  const [s, act, pending] = useActionState(createClientAction, {});
+  const [s, act, pending] = useActionState(safeAction(createClientAction), {});
   const phase = useActionPhase(pending, s);
   return (
     <form onSubmit={keepForm(act)} className="lv-card lv-narrow lv-panel" aria-label="Add a client">
@@ -90,7 +91,7 @@ export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) 
 /** Invite link or sign-in code, depending on whether they've joined. Send it on WhatsApp yourself. */
 export function AccessPanel({ id, joined, name, inviteLive, inviteExpires, canEmail = false, email = "" }: { id: string; joined: boolean; name: string; inviteLive: boolean; inviteExpires: string | null; canEmail?: boolean; email?: string }) {
   const { emit } = useFeedback();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [out, setOut] = useState<{ link?: string; emailed?: boolean; emailError?: string; code?: string; error?: string; signedOut?: boolean }>({});
   const copy = (t: string) => { void navigator.clipboard?.writeText(t); emit("confirm"); };
   return (
@@ -132,7 +133,7 @@ export function AccessPanel({ id, joined, name, inviteLive, inviteExpires, canEm
 }
 
 export function ClientSettings({ id, name = "them", tierId, status, tiers, joined }: { id: string; name?: string; tierId: string | null; status: ClientStatus; tiers: { id: string; name: string }[]; joined: boolean }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [ask, confirmNode] = useConfirm();
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
   const run = async (patch: Parameters<typeof updateClientAction>[1], archiving = false) => {

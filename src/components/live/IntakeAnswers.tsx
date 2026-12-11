@@ -1,7 +1,8 @@
 "use client";
 
+import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
@@ -17,7 +18,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 export function IntakeAnswers({ clientId, name, intake }: { clientId: string; name: string; intake: ClientQuestions["intake"] }) {
   const { emit } = useFeedback();
   const toast = useToast();
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const first = name.split(" ")[0] ?? name;

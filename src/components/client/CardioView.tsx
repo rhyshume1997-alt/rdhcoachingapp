@@ -1,5 +1,6 @@
 "use client";
 
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { Empty, PageHeader, backTo } from "@/components/client/ui/Ui";
 import { useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
@@ -40,7 +41,8 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const sub = useSubmitState({ isOk: (r) => !r });
+  const busy = sub.busy;
   const [removing, setRemoving] = useState<string | null>(null);
   if (!hydrated) return <ClientShell active="train" live={live}><div style={{ minHeight: 600 }} /></ClientShell>;
 
@@ -55,13 +57,12 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
     if (busy) return;
     const distanceKm = km.trim() ? Number(km) : undefined;
     const probs = cardioProblems({ minutes, distanceKm, date }, today);
-    if (probs.length) { emit("warning"); setErrors(probs); return; }
+    if (probs.length) { emit("warning"); sub.show(false); setErrors(probs); return; }
     const entry: NewCardio = { date, kind, minutes, distanceKm, effort, note: note.trim() || undefined };
     const after = cardioWeek([...all, { ...entry, id: "new", clientId: me }], me, today, target);
     emit("confirm");
-    setBusy(true);
-    const err = await onLog(entry);
-    setBusy(false);
+    const err = await sub.run(() => onLog(entry).catch(() => "Check your signal and try again."));
+    if (err === undefined) return;
     if (err) { setErrors([err]); return; }
     toast({ title: loggedText(week, after), body: `${KIND_LABEL[kind]}, ${minutes} min${distanceKm ? `, ${distanceKm} km` : ""}` });
     setErrors([]); setNote(""); setKm("");
@@ -121,7 +122,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
           </div>
           <label className="xx-f"><span>Note for Rhys</span><input placeholder="Optional, like 'spin class'" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} /></label>
           {errors.length > 0 && <div role="alert">{errors.map((e) => <p key={e} className="xx-err">{e}</p>)}</div>}
-          <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={save} disabled={busy}>{busy ? "Saving…" : "Log it"}</Pressable>
+          <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void save()} busyLabel="Saving…" doneLabel="Logged">Log it</SubmitButton>
         </div>
       </section>
 

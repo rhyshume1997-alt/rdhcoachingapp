@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
@@ -463,6 +464,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     </>
   );
 
+  // Escape closes whichever sheet is open (the keypad keeps what was typed, like a tap outside)
+  const openSheet = kp ? "kp" : info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
+  useDismiss(!!openSheet, () => {
+    if (kp) { void commitField(kp.setId, kp.field, kp.buf); setKp(null); }
+    else if (info) setInfo(null);
+    else if (calcFor) setCalcFor(null);
+    else if (noteFor) setNoteFor(null);
+    else if (planSheet) setPlanSheet(false);
+    else if (swapFor) setSwapFor(null);
+  });
+
   if (setup) {
     return (
       <ClientShell active="train" hideTabs>
@@ -491,7 +503,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="wk">
         <header className="wk-top">
           <div className="wk-top-row">
-            <Pressable className="icon-btn" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
+            <Pressable className="icon-btn" data-back="" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
               <I.close />
             </Pressable>
             <div className="wk-title">
@@ -787,6 +799,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
           <div className="grab" />
+          <CloseX onClose={onClose} />
           <div className="info">{children}</div>
         </motion.div>
       </>
@@ -896,6 +909,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <motion.div className="sheet" key="isheet" role="dialog" aria-label={`${cur.name} details`} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
           drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) setInfo(null); }}>
           <div className="grab" />
+          <CloseX onClose={() => setInfo(null)} />
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
@@ -1050,7 +1064,7 @@ function loadingNote(ref: LibraryExercise) {
 
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
     </motion.button>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { submit as submitTok } from "@/lib/motion/tokens";
+import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,7 +28,8 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
   const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>(initial);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [showMissing, setShowMissing] = useState(false);
-  const [sending, setSending] = useState(false);
+  const sub = useSubmitState();
+  const sending = sub.busy;
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,11 +67,12 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
     }
     emit("success"); // inside the tap, before awaits
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    setSending(true);
     setError(null);
-    const r = await saveMyIntakeAction(latest.current, true);
-    setSending(false);
+    const r = await sub.run(() => saveMyIntakeAction(latest.current, true).catch(() => ({ ok: false as const, error: "That didn't go. Your answers are still here; try again." })));
+    if (!r) return;
     if (!r.ok) { setError(r.error); return; }
+    // the green "Sent" shows for a moment before the thank-you screen
+    await new Promise((res) => window.setTimeout(res, submitTok.seeMs));
     setSent(true);
     window.scrollTo({ top: 0 });
     toast({ title: "Sent to Rhys", body: "Rhys reads these before your first check-in." });
@@ -115,9 +119,9 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
       </div>
       <div className="ci-go">
         <div className="t-xs muted" style={{ flex: 1 }}>{missing.length ? <>{missing.length} required left</> : <>Ready to send</>}</div>
-        <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={send} disabled={sending} style={{ minWidth: 180 }}>
-          {sending ? "Sending…" : <>Send to Rhys <I.arrow /></>}
-        </Pressable>
+        <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
+          Send to Rhys <I.arrow />
+        </SubmitButton>
       </div>
     </ClientShell>
   );
