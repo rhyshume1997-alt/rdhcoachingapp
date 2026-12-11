@@ -4,7 +4,8 @@ import { isUuid } from "../crypto";
 import { londonDate } from "../env";
 import { listExercises } from "./coach";
 import { agreedLiftGoals, plannedPerWeek } from "./goals";
-import { habitsForDay, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
+import { habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { habitsFor } from "./questions";
 import { fromDbSetType } from "@/domain/coaching/programme";
 import {
   addDays, mondayOf, recentRecords, recordEvents, recordText, weekFill, weekRecap, weeksOnPlan,
@@ -39,23 +40,31 @@ export async function refs(who: Who, c: Tx): Promise<Record<string, HookRef>> {
   }]));
 }
 
-/** Completed working sets, oldest first, dated in London time. */
+/** At most this many sets are read: the newest ones, so a long history never drops this week's. */
+export const MAX_SETS = 20_000;
+
+/**
+ * Completed working sets from finished sessions (never a discarded or unfinished one), oldest
+ * first, dated in London time. The newest MAX_SETS, put back in order.
+ */
 export async function workingSets(c: Tx, exceptSession?: string): Promise<DatedSet[]> {
   const rows = await all<{ id: string; exercise_id: string; d: string; type: string; load_kg: string | null; reps: number; completed_at: string; position: number }>(c, `
-    select l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
-           to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
-      from logged_set l join workout_session s on s.id = l.session_id
-     where l.completed_at is not null and l.reps > 0 and l.type <> 'warmup' ${exceptSession ? "and s.id <> $1" : ""}
-     order by s.started_at, l.position limit 20000`, exceptSession ? [exceptSession] : []);
+    select id, exercise_id, d, type, load_kg, reps, completed_at, position from (
+      select l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
+             to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position, s.started_at
+        from logged_set l join workout_session s on s.id = l.session_id
+       where s.status = 'finished' and l.completed_at is not null and l.reps > 0 and l.type <> 'warmup' ${exceptSession ? "and s.id <> $1" : ""}
+       order by s.started_at desc, l.position desc limit ${MAX_SETS}) x
+     order by started_at, position`, exceptSession ? [exceptSession] : []);
   return rows.map((r) => ({
     id: r.id, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type),
     loadKg: r.load_kg != null ? Number(r.load_kg) : null, reps: r.reps, completedAt: r.completed_at, date: r.d,
   }));
 }
 
-/** Days in the range where every habit due that day was ticked, against the published plan. */
-async function habitDays(c: Tx, from: string, to: string): Promise<string[]> {
-  const plan = await one<{ body: HabitDef[] }>(c, "select v.body from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id)");
+/** Days in the range where every habit due that day was ticked, against their habits (the tier's list with Rhys's changes for them). */
+async function habitDays(c: Tx, clientId: string, from: string, to: string): Promise<string[]> {
+  const plan = await habitsFor(c, clientId);
   if (!plan) return [];
   const logs = await all<{ d: string; k: string }>(c, "select to_char(day, 'YYYY-MM-DD') d, habit_key k from habit_log where done and day between $1 and $2", [from, to]);
   const out: string[] = [];
@@ -87,7 +96,7 @@ export async function myMotivation(who: Me): Promise<Motivation> {
       recap = weekRecap({
         today, startedOn: started, planned, trainedDays: days, checkinsSent: sent,
         records: recordEvents(sets.filter((s) => s.date <= addDays(from, 6)), exRefs),
-        habitDays: await habitDays(c, from, addDays(from, 6)),
+        habitDays: await habitDays(c, who.clientId, from, addDays(from, 6)),
       });
     }
     return { planned, week: weekFill(days, today, planned), weeksOnPlan: weeksOnPlan(days, started, today, planned), recap, lastRecord };

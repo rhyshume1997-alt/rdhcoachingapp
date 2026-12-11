@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { asUser, one, type Who } from "../db";
 import { isUuid, newToken } from "../crypto";
@@ -34,27 +34,34 @@ export async function saveMedia(who: Who & { clientId: string }, m: { id: string
   const type = sniff(m.bytes);
   if (!type) throw new MediaRefused("That isn't a photo we can take.");
   const slot = m.slot.slice(0, 20);
-  return asUser(who, async (c) => {
-    const had = await one<{ id: string }>(c, "select id from media where id = $1", [m.id]);
-    if (had) return { id: m.id, duplicate: true };
-    const key = newToken();
-    const file = fileFor(key);
-    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-    const tmp = `${file}.part`;
-    await writeFile(tmp, m.bytes, { mode: 0o600 });
-    await rename(tmp, file);
-    await c.query("savepoint m");
-    try {
-      await c.query(`insert into media (id, owner_client_id, kind, object_key, content_type, bytes, pose, taken_on)
-      values ($1, $2, $3, $4, $5, $6, $7, (now() at time zone 'Europe/London')::date)`,
-      [m.id, who.clientId, POSES.has(slot) ? "progress_photo" : "checkin_image", key, type, m.bytes.length, POSES.has(slot) ? slot : null]);
-    } catch (e) {
-      // the id is taken by someone else's photo: refuse it (the file is left for the orphan sweep)
-      if ((e as { code?: string }).code === "23505") throw new MediaRefused("bad id");
-      throw e;
-    }
-    return { id: m.id, duplicate: false };
-  });
+  const key = newToken();
+  const file = fileFor(key);
+  let wrote = false;
+  try {
+    return await asUser(who, async (c) => {
+      // the row first: of two uploads of the same photo at once, one inserts and the other waits
+      // here, then finds the row and is told it's a duplicate. Only the one that inserted writes a file.
+      const row = await one<{ id: string }>(c, `insert into media (id, owner_client_id, kind, object_key, content_type, bytes, pose, taken_on)
+        values ($1, $2, $3, $4, $5, $6, $7, (now() at time zone 'Europe/London')::date) on conflict (id) do nothing returning id`,
+        [m.id, who.clientId, POSES.has(slot) ? "progress_photo" : "checkin_image", key, type, m.bytes.length, POSES.has(slot) ? slot : null]);
+      if (!row) {
+        // already here: theirs is a retry; anyone else's id is refused
+        const mine = await one(c, "select 1 from media where id = $1 and owner_client_id = $2", [m.id, who.clientId]);
+        if (mine) return { id: m.id, duplicate: true };
+        throw new MediaRefused("bad id");
+      }
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+      const tmp = `${file}.part`;
+      wrote = true;
+      await writeFile(tmp, m.bytes, { mode: 0o600 });
+      await rename(tmp, file);
+      return { id: m.id, duplicate: false };
+    });
+  } catch (e) {
+    // the row didn't go in after all (rolled back): don't leave its file behind
+    if (wrote) await Promise.all([rm(file, { force: true }), rm(`${file}.part`, { force: true })]).catch(() => {});
+    throw e;
+  }
 }
 
 export async function readMedia(who: Who & { clientId?: string | null }, id: string): Promise<{ bytes: Buffer; contentType: string } | null> {

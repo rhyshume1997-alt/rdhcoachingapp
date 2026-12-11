@@ -886,8 +886,9 @@ test("Rhys brings clients across from another app's spreadsheet; nobody's emaile
   await panel.getByLabel("Bring Mo Reyes").uncheck();
   await panel.getByRole("button", { name: "Add 1 client" }).click();
   await expect(rhys.getByText(/Done\. 1 client added, with 2 weigh-ins/)).toBeVisible();
-  await expect(rhys.getByRole("link", { name: /Kit Lane/ })).toBeVisible();
-  await expect(rhys.getByRole("link", { name: /Mo Reyes/ })).toHaveCount(0);
+  // called by their first name in the app (the full name is kept for Rhys)
+  await expect(rhys.getByRole("link", { name: /^Kit\b/ })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /^Mo\b/ })).toHaveCount(0);
   await rhys.goto(back);
 });
 
@@ -1087,7 +1088,8 @@ test("Rhys makes a programme template, publishes it to Sam, and Sam's Train scre
 test("Rhys archives a client; they're on Past clients with a hello ready, and Rhys can note it or hide them", async () => {
   test.skip(!rhys);
   await rhys.goto("/rhys/clients");
-  await rhys.getByRole("link", { name: /Kit Lane/ }).click();
+  // brought across from the spreadsheet, so the app calls Kit by first name
+  await rhys.getByRole("link", { name: /^Kit\b/ }).click();
   rhys.once("dialog", (d) => void d.accept());
   await rhys.getByLabel("Status").selectOption("archived");
   await expect(rhys.getByText("Saved.")).toBeVisible();
@@ -1095,18 +1097,18 @@ test("Rhys archives a client; they're on Past clients with a hello ready, and Rh
   await expect(rhys.getByRole("region", { name: "Past clients" })).toContainText("1 person you could say hello to");
   await rhys.goto("/rhys/clients?past");
   const list = rhys.getByRole("region", { name: "Past clients" });
-  await expect(list).toContainText("Kit Lane");
+  await expect(list).toContainText(/^Kit/);
   await expect(list).toContainText(/Archived .* · with you/);
-  const wa = list.getByRole("link", { name: "Message Kit Lane on WhatsApp" });
+  const wa = list.getByRole("link", { name: "Message Kit on WhatsApp" });
   const href = (await wa.getAttribute("href"))!;
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);
   expect(decodeURIComponent(href.split("text=")[1]!)).toMatch(/^Hi Kit, it's Rhys\. [^\d]*$/);
   await list.getByRole("button", { name: "Mark as contacted" }).click();
-  await list.getByLabel("Note about getting in touch with Kit Lane").fill("Said maybe in January");
+  await list.getByLabel("Note about getting in touch with Kit").fill("Said maybe in January");
   await list.getByRole("button", { name: "Save" }).click();
   await expect(list).toContainText("Said maybe in January");
   await list.getByRole("button", { name: "Not now" }).click();
-  await expect(list).not.toContainText("Kit Lane");
+  await expect(list).not.toContainText(/^Kit/);
 });
 
 test("Today shows At risk and Patterns from real logs, and Rhys can say he's spoken to them", async () => {

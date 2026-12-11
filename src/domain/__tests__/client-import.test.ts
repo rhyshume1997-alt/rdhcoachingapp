@@ -49,6 +49,8 @@ describe("bringing clients across", () => {
   it("sends each package's tier with the ticked rows", () => {
     const out = toImport(p.rows, { "Hybrid Coaching": "tier-h", "Online Coaching": null });
     expect(out.map((x) => x.name)).toEqual(["Jamie Rivers", "Sam Okafor", "Priya Shah", "Robin Hale"]);
+    // the app calls them by their first name; the full name goes along with it
+    expect(out.map((x) => x.first)).toEqual(["Jamie", "Sam", "Priya", "Robin"]);
     expect(out[0]!.tierId).toBe("tier-h");
     expect(out[1]!.tierId).toBeNull();
     for (const x of out) expect(importInputProblem(x, TODAY)).toBeNull();
@@ -61,6 +63,13 @@ describe("bringing clients across", () => {
     expect(importInputProblem({ ...ok, startedOn: "2027-01-01" }, TODAY)).toMatch(/date/);
     expect(importInputProblem({ ...ok, startedOn: null }, TODAY)).toMatch(/start date/);
     expect(importInputProblem({ ...ok, email: "nope" }, TODAY)).toMatch(/email/);
+  });
+
+  it("takes the first name from a Name column, or keeps a two-word First name", () => {
+    const one = previewClientCsv("Name,Email\nJo Anne  Smith,jo@example.test", [], TODAY).rows[0]!;
+    expect(one).toMatchObject({ name: "Jo Anne Smith", first: "Jo" });
+    const two = previewClientCsv("First name,Last name,Email\nMary Jane,Watson,mj@example.test", [], TODAY).rows[0]!;
+    expect(two).toMatchObject({ name: "Mary Jane Watson", first: "Mary Jane" });
   });
 
   it("needs an email and a name column", () => {

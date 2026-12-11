@@ -11,6 +11,7 @@ import { fmtDate } from "@/lib/dates";
 import { winsFor } from "@/server/live/from-rhys";
 import { goalBoard } from "@/server/live/goals";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
+import { together } from "@/server/db";
 import { checkinReview } from "@/server/live/review";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
 import { TargetDraft } from "@/components/live/Templates";
@@ -28,9 +29,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin, soFar] = await Promise.all([
+  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin, soFar] = await together(s, () => Promise.all([
     loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }), targetsOrigin(s, id), foodSoFar(s, id),
-  ]);
+  ]));
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const waiting = checkins.filter((k) => !k.reply).length;
   const review = checkins[0] && !checkins[0].reply ? await checkinReview(s, checkins[0].id) : null;

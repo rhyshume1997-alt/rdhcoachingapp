@@ -4,6 +4,7 @@ import { CheckInForm } from "@/components/client/CheckIn";
 import { ClientShell } from "@/components/client/ClientShell";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { requireClient } from "@/server/auth";
+import { together } from "@/server/db";
 import { getCheckinContext, myCheckins } from "@/server/live/client";
 import { ownerKeyFor } from "@/server/live/owner";
 import { checkinsSent } from "@/server/live/motivation";
@@ -18,7 +19,7 @@ export const metadata = { title: "Check-in" };
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [ctx, sent, g] = await Promise.all([getCheckinContext(who), checkinsSent(who), myGame(who)]);
+  const [ctx, sent, g] = await together(who, () => Promise.all([getCheckinContext(who), checkinsSent(who), myGame(who)]));
   if (!ctx || ctx.sent) {
     const past = ctx ? await myCheckins(who) : [];
     return (

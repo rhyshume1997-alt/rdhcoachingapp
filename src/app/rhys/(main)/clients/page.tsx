@@ -5,6 +5,7 @@ import { DAILY, PageHead } from "@/components/live/PageHead";
 import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
 import { requireCoach } from "@/server/auth";
+import { together } from "@/server/db";
 import { listClients, loadSetup, type ClientRow } from "@/server/live/coach";
 import { pastClients } from "@/server/live/winback";
 import { PastClients } from "@/components/live/Watch";
@@ -37,7 +38,7 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
 export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; import?: string; past?: string }> }) {
   const s = await requireCoach();
   const today = londonDate();
-  const [clients, { setup }, sp, past] = await Promise.all([listClients(s), loadSetup(s), searchParams, pastClients(s, today)]);
+  const [clients, { setup }, sp, past] = await together(s, () => Promise.all([listClients(s), loadSetup(s), searchParams, pastClients(s, today)]));
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const current = clients.filter((c) => c.status !== "archived");
   const archived = clients.filter((c) => c.status === "archived");

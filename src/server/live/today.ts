@@ -1,10 +1,10 @@
 import "server-only";
 import type { CoachAlert } from "@/domain/coaching/automations";
-import { all, asUser, type Who } from "../db";
+import { all, asUser, together, type Tx, type Who } from "../db";
 import { londonDate } from "../env";
-import { morningList } from "./reminders";
+import { morningAlerts, morningList } from "./reminders";
 import { recordsForRhys, type NewRecord } from "./game";
-import { watchBoard, type ClientPatterns } from "./radar";
+import { riskList, watchBoard, type ClientPatterns } from "./radar";
 import { pastClients } from "./winback";
 import type { RiskRow } from "@/domain/coaching/radar";
 
@@ -36,20 +36,30 @@ export interface TodayBoard {
 const localDate = (col: string) => `to_char((${col} at time zone 'Europe/London')::date, 'YYYY-MM-DD')`;
 const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London', 'HH24:MI')`;
 
+/** Check-ins waiting for Rhys's reply, oldest first. */
+const waitingCheckins = (c: Tx) => all<TodayBoard["checkins"][number]>(c, `
+  select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
+    from checkin k join client cl on cl.id = k.client_id
+   where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived'
+   order by k.submitted_at`);
+/** Goals a client has suggested, waiting for a yes. */
+const proposedGoals = (c: Tx) => all<TodayBoard["goals"][number]>(c, `
+  select g.id, g.client_id "clientId", cl.preferred_name name, g.label title
+    from client_goal g join client cl on cl.id = g.client_id
+   where g.status = 'proposed' and g.archived_at is null and cl.status <> 'archived'
+   order by g.set_at`);
+
+/** The whole board, on one connection. Only /rhys builds it; the rail uses railCounts(). */
 export async function todayBoard(coach: Who): Promise<TodayBoard> {
+  return together(coach, () => buildBoard(coach));
+}
+
+async function buildBoard(coach: Who): Promise<TodayBoard> {
   const today = londonDate();
   const [rest, alerts, records, watch, past] = await Promise.all([
     asUser(coach, async (c) => ({
-      checkins: await all<TodayBoard["checkins"][number]>(c, `
-        select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
-          from checkin k join client cl on cl.id = k.client_id
-         where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived'
-         order by k.submitted_at`),
-      goals: await all<TodayBoard["goals"][number]>(c, `
-        select g.id, g.client_id "clientId", cl.preferred_name name, g.label title
-          from client_goal g join client cl on cl.id = g.client_id
-         where g.status = 'proposed' and g.archived_at is null and cl.status <> 'archived'
-         order by g.set_at`),
+      checkins: await waitingCheckins(c),
+      goals: await proposedGoals(c),
       bookings: await all<TodayBoard["bookings"][number]>(c, `
         select b.id, b.client_id "clientId", cl.preferred_name name, t.name session, ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start",
                (extract(epoch from b.ends_at - b.starts_at) / 60)::int minutes
@@ -79,8 +89,18 @@ export function peopleWhoNeedYou(b: Pick<TodayBoard, "checkins" | "goals" | "ale
 
 export interface RailCounts { today: number; checkins: number; goals: number }
 
-/** The numbers beside Today, Check-ins and Goals in Rhys's rail. */
+/**
+ * The numbers beside Today, Check-ins and Goals in Rhys's rail, on every Rhys page. The same numbers
+ * as the board, from only the parts that decide them (no PRs, patterns or past clients), in one
+ * transaction.
+ */
 export async function railCounts(coach: Who): Promise<RailCounts> {
-  const b = await todayBoard(coach);
-  return { today: peopleWhoNeedYou(b), checkins: b.checkins.length, goals: b.goals.length };
+  const today = londonDate();
+  return asUser(coach, async (c) => {
+    const checkins = await waitingCheckins(c);
+    const goals = await proposedGoals(c);
+    const alerts = await morningAlerts(c, coach, today);
+    const risk = coach.role === "coach" ? await riskList(c, today) : [];
+    return { today: peopleWhoNeedYou({ checkins, goals, alerts, risk }), checkins: checkins.length, goals: goals.length };
+  });
 }

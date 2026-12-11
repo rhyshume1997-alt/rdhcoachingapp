@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, askStatus, askSuggestions, captionFor, goalWins, liftWins, milestonesFor, prWins, proofWins, reviewLinkProblem, shownAs, storyFor,
+  addDays, askStatus, askSuggestions, captionFor, goalWins, liftWins, milestonesFor, normaliseReviewLink, prWins, proofWins, REVIEW_LINK_RE, reviewLinkProblem, shownAs, storyFor,
   weeksOnPlan, weeksWin, winProblem,
   type ClientProofFacts, type ProofExercise, type ProofSet, type ProofWin, type WinSnapshot,
 } from "../engagement/proof";
@@ -160,10 +160,20 @@ describe("Rhys's Google review link", () => {
   it.each([
     "https://g.page/r/CabcdEFGH123/review",
     "https://search.google.com/local/writereview?placeid=ChIJ123",
-    "https://www.google.com/maps/place/RDH",
     "https://maps.app.goo.gl/AbCd123",
-    "https://goo.gl/maps/xyz",
+    // pasted a bit differently: normalised before it's stored
+    "https://G.PAGE/r/abc",
+    "https://g.page:443/r/abc",
+    "https://g.page/r/abc#r",
+    "https://g.page/r/abc?x=1",
   ])("takes %s", (u) => expect(reviewLinkProblem(u)).toBeNull());
+  it("stores the link the way Postgres checks it", () => {
+    expect(normaliseReviewLink(" https://G.PAGE:443/r/abc/review#r ")).toBe("https://g.page/r/abc/review");
+    for (const u of ["https://g.page/r/abc", "https://G.PAGE/r/abc", "https://g.page:443/r/abc", "https://g.page/r/abc#r", "https://g.page/r/abc?x=1",
+      "https://search.google.com/local/writereview?placeid=ChIJ123", "https://maps.app.goo.gl/AbCd123"]) {
+      expect(REVIEW_LINK_RE.test(normaliseReviewLink(u)!)).toBe(true);
+    }
+  });
   it.each([
     ["", /Paste/],
     ["http://g.page/r/abc/review", /https/],
@@ -177,6 +187,15 @@ describe("Rhys's Google review link", () => {
     ["javascript:alert(1)", /https/],
     ["g.page/r/abc", /link/],
     ["https://g.page/r/a b", /link/],
+    // Google, but not the review form: redirects, Sites pages, Maps pages, bare hosts
+    ["https://www.google.com/url?q=https://evil.example", /review form/],
+    ["https://sites.google.com/view/anything", /review form/],
+    ["https://www.google.com/maps/place/RDH", /review form/],
+    ["https://goo.gl/maps/xyz", /review form/],
+    ["https://g.page?x=1", /review form/],
+    ["https://g.page#r", /review form/],
+    ["https://g.page/r/abc/../../x", /review form/],
+    ["https://search.google.com/local/writereview?u=https://evil.example", /review form/],
   ])("refuses %s", (u, why) => expect(reviewLinkProblem(u)).toMatch(why));
 });
 

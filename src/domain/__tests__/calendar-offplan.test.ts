@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingSetup } from "../coaching/booking";
-import { calendarFeed, calendarWeek, canMove, move, moveProblem, shortWhen } from "../coaching/calendar";
+import { calendarFeed, calendarWeek, canMove, icsText, move, moveProblem, shortWhen } from "../coaching/calendar";
 import { coachEventNotification, DEFAULT_AUTOMATIONS } from "../coaching/automations";
 import { cardioWeek, type CardioEntry } from "../engagement/cardio";
 import { onPlanStreak, weekAdherence } from "../engagement/consistency";
@@ -108,6 +108,13 @@ describe("Rhys's calendar feed", () => {
     expect(ics).not.toContain("Taylor");
     expect(ics).toContain("DTSTART:20261217T100000Z");
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+  });
+  it("escapes backslashes too, and never cuts an escape in half", () => {
+    expect(icsText("a\\b;c,d")).toBe("a\\\\b\\;c\\,d");
+    // 69 letters then a comma: cut at 70 first, so the comma keeps its backslash
+    const t = icsText(`${"x".repeat(69)},yyy`);
+    expect(t).toBe(`${"x".repeat(69)}\\,`);
+    expect(icsText(`${"x".repeat(69)}\\`).endsWith("\\\\")).toBe(true);
   });
   it("escapes what a calendar would misread", () => {
     expect(calendarFeed([{ id: "b1", first: "Jo", session: "Call; video, short", startsAt: "2026-12-17T10:00:00Z", endsAt: "2026-12-17T10:20:00Z" }])).toContain("SUMMARY:Jo · Call\\; video\\, short");

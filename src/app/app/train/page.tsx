@@ -3,6 +3,7 @@ import { LiveOffPlan } from "@/components/live/LiveOffPlan";
 import "@/components/client/off-plan.css";
 import { mergeHistory } from "@/domain/engagement/off-plan";
 import { requireClient } from "@/server/auth";
+import { together } from "@/server/db";
 import { londonDate } from "@/server/env";
 import { recentSessions, trainList } from "@/server/live/client";
 import { myOffPlan } from "@/server/live/off-plan";
@@ -14,7 +15,7 @@ const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [{ workouts, nextId, activeTemplateId }, recent, offPlan] = await Promise.all([trainList(who), recentSessions(who, 12), myOffPlan(who)]);
+  const [{ workouts, nextId, activeTemplateId }, recent, offPlan] = await together(who, () => Promise.all([trainList(who), recentSessions(who, 12), myOffPlan(who)]));
   // plan sessions and off-plan ones in one list; off-plan ones say so, and never count toward the plan
   const history = mergeHistory(recent.map((r) => ({ id: r.id, date: r.date, title: r.title, sub: r.status === "active" ? "in progress" : "", offPlan: false, finished: r.status === "finished" })), offPlan).slice(0, 16);
   const byId = new Map(recent.map((r) => [r.id, r]));

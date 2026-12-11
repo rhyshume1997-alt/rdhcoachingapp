@@ -83,6 +83,9 @@ export function weekdayMisses(f: Pick<PatternFacts, "startOn" | "plannedPerWeek"
   }));
 }
 
+/** "Energy's dropped", but "Recovery between sessions has dropped" (never "sessions's"). */
+const hasDropped = (label: string) => { const l = label.trim().replace(/[?.:!]+$/, ""); return /s$/i.test(l) ? `${l} has dropped` : `${l}'s dropped`; };
+
 /** "Energy's dropped 3 check-ins running": the last three answers each lower than the one before. */
 export function runningDrops(f: Pick<PatternFacts, "checkins">): Pattern[] {
   const last = [...f.checkins].sort((a, b) => b.dueOn.localeCompare(a.dueOn)).slice(0, MIN_POINTS).reverse();
@@ -93,7 +96,7 @@ export function runningDrops(f: Pick<PatternFacts, "checkins">): Pattern[] {
     const vs = last.map((c) => toNum(c.answers?.[q.id]));
     if (vs.some((v) => v == null)) continue;
     if (vs.every((v, i) => i === 0 || v! < vs[i - 1]!)) {
-      out.push({ key: `drop:${q.id}`, text: `${q.label}'s dropped ${MIN_POINTS} check-ins running (${vs.join(", ")}).`, overlaps: isMoodQuestion(q) ? "mood" : undefined });
+      out.push({ key: `drop:${q.id}`, text: `${hasDropped(q.label)} ${MIN_POINTS} check-ins running (${vs.join(", ")}).`, overlaps: isMoodQuestion(q) ? "mood" : undefined });
     }
   }
   return out;

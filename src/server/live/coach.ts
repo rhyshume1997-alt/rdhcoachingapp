@@ -10,7 +10,7 @@ import { londonDate } from "../env";
 import { buildReplyExtras, type ReplyAttach } from "./review";
 import type { ReplyExtras } from "@/domain/coaching/checkin-insights";
 import { LOOM_ERROR, parseLoomUrl } from "@/domain/coaching/loom";
-import { importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
+import { firstNameOf, importInputProblem, MAX_CLIENT_IMPORT, type ClientImportInput } from "@/domain/coaching/client-import";
 import { mergeForm, type QuestionTweak } from "@/domain/coaching/client-questions";
 import { pruneTierTweaks } from "./questions";
 
@@ -86,8 +86,10 @@ export async function importClients(coach: Who, list: ClientImportInput[]): Prom
       if (x.tierId && !tiers.has(x.tierId)) throw new ImportRefused(`${x.name}: pick a tier.`);
       if (await one(c, "select 1 from client where email = $1 and status <> 'archived'", [email])) throw new ImportRefused(`${x.name} (${email}) is already one of your clients.`);
       const id = uuid();
-      await c.query("insert into client (id, coach_id, preferred_name, email, tier_id, status, started_on, date_of_birth) values ($1,$2,$3,$4,$5,'invited',$6,$7)",
-        [id, coach.userId, x.name.trim(), email, x.tierId, x.startedOn, x.dob]);
+      // the app calls them by their first name; the full name from the sheet is kept for Rhys
+      const name = x.name.trim().replace(/\s+/g, " ");
+      await c.query("insert into client (id, coach_id, preferred_name, full_name, email, tier_id, status, started_on, date_of_birth) values ($1,$2,$3,$4,$5,$6,'invited',$7,$8)",
+        [id, coach.userId, x.first?.trim() || firstNameOf(name), name, email, x.tierId, x.startedOn, x.dob]);
       added++;
       const put = async (d: string, kg: number) => {
         const r = await one<{ ok: boolean }>(c, "select import_weight($1, $2::date, $3) ok", [id, d, kg]);

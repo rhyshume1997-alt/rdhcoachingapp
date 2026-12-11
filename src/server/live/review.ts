@@ -1,9 +1,10 @@
 import "server-only";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid } from "../crypto";
-import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
+import type { CheckinTemplate } from "@/domain/coaching/plans";
 import { addDays } from "@/domain/coaching/roadmap";
 import { offPlanForCheckin, type CheckinOffPlan } from "./off-plan";
+import { habitsFor } from "./questions";
 import { buildReview, CHART_POINTS, WINDOW_WEEKS, type ReplyExtras, type Review, type ReviewFacts } from "@/domain/coaching/checkin-insights";
 
 /**
@@ -46,7 +47,8 @@ async function facts(c: Tx, checkinId: string): Promise<{ facts: ReviewFacts; cl
     select to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session
      where client_id = $1 and status = 'finished' and started_at >= $2::date - 1 and started_at < $3::date + 2`, [cid, from8, end]))
     .map((r) => r.d).filter((d) => d >= from8 && d <= end);
-  const habits = k.tier_id ? (await one<{ body: HabitDef[] }>(c, "select body from habit_plan_version where tier_id = $1 and status = 'published'", [k.tier_id]))?.body ?? [] : [];
+  // the habits this client actually has: their tier's list with Rhys's changes for them
+  const habits = k.tier_id ? (await habitsFor(c, cid))?.body ?? [] : [];
   const habitDone = await all<{ day: string; key: string }>(c,
     "select to_char(day, 'YYYY-MM-DD') \"day\", habit_key \"key\" from habit_log where client_id = $1 and done and day between $2 and $3", [cid, from12, end]);
   const tpl = k.tier_id ? await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where tier_id = $1 and status = 'published'", [k.tier_id]) : null;
@@ -58,7 +60,7 @@ async function facts(c: Tx, checkinId: string): Promise<{ facts: ReviewFacts; cl
   const sets = await all<{ exerciseId: string; name: string; type: string; loadKg: number | null; reps: number | null; day: string }>(c, `
     select l.exercise_id "exerciseId", e.name, l.type::text "type", l.load_kg::float8 "loadKg", l.reps,
            to_char((l.completed_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') "day"
-      from logged_set l join exercise e on e.id = l.exercise_id
+      from logged_set l join exercise e on e.id = l.exercise_id join workout_session s on s.id = l.session_id and s.status = 'finished'
      where l.client_id = $1 and l.completed_at is not null and l.completed_at >= $2::date - 1 and l.completed_at < $3::date + 2`, [cid, from8, end]);
   const sleep = await all<{ day: string; hours: number }>(c,
     "select to_char(day, 'YYYY-MM-DD') \"day\", sleep_hours::float8 hours from body_metric where client_id = $1 and sleep_hours is not null and day between $2 and $3", [cid, from12, end]);
@@ -89,6 +91,20 @@ export async function checkinReview(coach: Who, checkinId: string): Promise<Chec
     if (!f) return null;
     return { review: buildReview(f.facts), photoSets: await photoSets(c, f.clientId, f.facts.dueOn), offPlan: await offPlanForCheckin(c, f.clientId, f.facts.end) };
   });
+}
+
+/** Reviews for several check-ins at once (Rhys's Check-ins page), on one connection. */
+export async function checkinReviews(coach: Who, checkinIds: string[]): Promise<Map<string, CheckinReview | null>> {
+  const out = new Map<string, CheckinReview | null>();
+  const ids = checkinIds.filter(isUuid);
+  if (!ids.length) return out;
+  await asUser(coach, async (c) => {
+    for (const id of ids) {
+      const f = await facts(c, id);
+      out.set(id, f ? { review: buildReview(f.facts), photoSets: await photoSets(c, f.clientId, f.facts.dueOn), offPlan: await offPlanForCheckin(c, f.clientId, f.facts.end) } : null);
+    }
+  });
+  return out;
 }
 
 /**

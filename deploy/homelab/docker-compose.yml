@@ -7,6 +7,8 @@ name: rdh
 services:
   db:
     image: postgres:16-alpine
+    # the default, written down: the app pool (DB_POOL_MAX 30) plus backups, migrations and psql fit well inside it
+    command: ["postgres", "-c", "max_connections=100"]
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -32,7 +34,8 @@ services:
       DATABASE_URL: postgresql://rdh_app:${APP_DB_PASSWORD}@db:5432/rdh
       APP_URL: ${APP_URL:?set APP_URL in .env, e.g. https://app.example.com}
       SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN in .env}
-      DB_POOL_MAX: "10"
+      # 30 of Postgres's 100 connections (max_connections on db, above): the rest is room for backups, migrations and psql
+      DB_POOL_MAX: "30"
       # Optional. Without them the app still works: invite links are copied/WhatsApped by hand.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}

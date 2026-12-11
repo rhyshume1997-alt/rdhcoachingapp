@@ -63,7 +63,7 @@ export async function loggedWeeks(coach: Who, clientId: string): Promise<{ weeks
     const sets = await all<{ week: string; exerciseId: string; n: number }>(c, `
       select to_char(date_trunc('week', (s.started_at at time zone 'Europe/London'))::date, 'YYYY-MM-DD') week, l.exercise_id "exerciseId", count(*)::int n
         from logged_set l join workout_session s on s.id = l.session_id
-       where l.client_id = $1 and l.completed_at is not null and l.type <> 'warmup'
+       where l.client_id = $1 and s.status = 'finished' and l.completed_at is not null and l.type <> 'warmup'
          and (s.started_at at time zone 'Europe/London')::date >= $2::date and (s.started_at at time zone 'Europe/London')::date < date_trunc('week', $3::date)::date
        group by 1, 2`, [clientId, weeks[0], today]);
     return { weeks, sets };

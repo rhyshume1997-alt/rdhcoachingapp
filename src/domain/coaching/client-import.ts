@@ -58,7 +58,10 @@ export function readKg(s: string): number | null {
 }
 
 export interface ClientImportInput {
+  /** their full name, as in the sheet */
   name: string;
+  /** what the app calls them: the First name column, or the first word of Name */
+  first?: string | null;
   email: string;
   tierId: string | null;
   startedOn: string | null;
@@ -71,6 +74,8 @@ export interface ClientImportRow {
   line: number;
   action: "add" | "exists" | "skip";
   name: string;
+  /** what the app calls them (stored as their preferred name); the full name is kept alongside */
+  first: string;
   email: string;
   pkg: string;
   startedOn: string | null;
@@ -108,7 +113,8 @@ export function previewClientCsv(text: string, existingEmails: string[], today: 
     const name = (get("name") || `${get("first")} ${get("last")}`).replace(/\s+/g, " ").trim();
     const email = get("email").toLowerCase();
     const pkg = get("pkg");
-    const base = { line, name, email, pkg, startedOn: null, dob: null, startKg: null, currentKg: null, problems: [] as string[], warnings: [] as string[] };
+    const first = (get("first").replace(/\s+/g, " ").trim() || firstNameOf(name)).slice(0, 60);
+    const base = { line, name, first, email, pkg, startedOn: null, dob: null, startKg: null, currentKg: null, problems: [] as string[], warnings: [] as string[] };
     if (!name) return { ...base, action: "skip", problems: ["No name."] };
     if (name.length > 60) return { ...base, action: "skip", problems: ["That name's over 60 letters."] };
     if (!emailOk(email)) return { ...base, action: "skip", problems: [email ? `"${email}" doesn't look like an email.` : "No email."] };
@@ -150,16 +156,20 @@ export function previewClientCsv(text: string, existingEmails: string[], today: 
 /** What gets sent to the server for the rows Rhys ticked, with each package's tier. */
 export function toImport(rows: ClientImportRow[], tierFor: Record<string, string | null>): ClientImportInput[] {
   return rows.filter((r) => r.action === "add").map((r) => ({
-    name: r.name, email: r.email, tierId: tierFor[r.pkg] ?? null,
+    name: r.name, first: r.first, email: r.email, tierId: tierFor[r.pkg] ?? null,
     startedOn: r.startedOn, dob: r.dob, startKg: r.startKg, currentKg: r.currentKg,
   }));
 }
+
+/** The first word of a full name: what the app calls someone when the sheet only has Name. */
+export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 
 /** The same checks again on the server, since anything can be posted. */
 export function importInputProblem(x: ClientImportInput, today: string): string | null {
   if (!x || typeof x !== "object") return "A row's broken.";
   const name = typeof x.name === "string" ? x.name.trim() : "";
   if (!name || name.length > 60) return "A row has no name.";
+  if (x.first != null && (typeof x.first !== "string" || !x.first.trim() || x.first.trim().length > 60)) return `${name}: the first name's wrong.`;
   if (typeof x.email !== "string" || !emailOk(x.email.trim().toLowerCase())) return `${name}: that email doesn't look right.`;
   for (const d of [x.startedOn, x.dob]) {
     if (d == null) continue;

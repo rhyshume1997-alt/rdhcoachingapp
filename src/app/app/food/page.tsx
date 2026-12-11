@@ -4,6 +4,7 @@ import { FoodForm } from "@/components/live/LiveFood";
 import { LiveFoodLog } from "@/components/live/LiveFoodLog";
 import "@/components/client/onboarding.css";
 import { requireClient } from "@/server/auth";
+import { together } from "@/server/db";
 import { foodDay, foodWeek, getToday } from "@/server/live/client";
 import { hasMealPlan } from "@/server/live/meals";
 import { myTrainingDays } from "@/server/live/reminders";
@@ -15,7 +16,7 @@ export const metadata = { title: "Food" };
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [t, day, week, plan, td] = await Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who)]);
+  const [t, day, week, plan, td] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who)]));
   const dayType = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays: td, trainedToday: !!(t.doneToday || t.active) }) : "training";
   return (
     <ClientShell active="food" live>

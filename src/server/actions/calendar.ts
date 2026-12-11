@@ -35,7 +35,7 @@ export async function moveBookingAction(id: string, date: string, start: string)
   const r = await moveMyBooking(who, String(id), String(date), String(start));
   if (r.ok && r.note) {
     const n = r.note;
-    later(() => notifyCoach(n.coachId, n.clientId, { kind: "moved", name: n.name, session: n.session, when: n.when, to: n.to }, `${id}:moved:${date}T${start}`));
+    later(() => notifyCoach(n.coachId, n.clientId, { kind: "moved", name: n.name, session: n.session, when: n.when, to: n.to }, `${id}:moved:${n.moves}`));
   }
   revalidatePath("/app/book");
   revalidatePath("/app");
@@ -61,7 +61,7 @@ export async function coachMoveBookingAction(id: string, date: string, start: st
   const r = await coachMoveBooking(who, String(id), String(date), String(start));
   if (r.ok) {
     const to = shortWhen(String(date), String(start));
-    later(() => notifyEvent(who, [r.clientId], "booking_cancelled", `${id}:moved:${date}T${start}`, { session: r.session, when: r.when }, new Date(),
+    later(() => notifyEvent(who, [r.clientId], "booking_cancelled", `${id}:moved:${r.moves}`, { session: r.session, when: r.when }, new Date(),
       { title: `Rhys has moved your session to ${to}`.slice(0, 60), body: `${r.session}, ${r.when}. It's in Book in the app.` }));
   }
   revalidatePath("/rhys/bookings");

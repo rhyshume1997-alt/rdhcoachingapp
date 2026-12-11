@@ -2,7 +2,8 @@ import { CheckinView } from "@/components/live/CheckinView";
 import { DAILY, PageHead } from "@/components/live/PageHead";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
-import { checkinReview, type CheckinReview } from "@/server/live/review";
+import { checkinReviews } from "@/server/live/review";
+import { together } from "@/server/db";
 
 export const metadata = { title: "Check-ins" };
 
@@ -12,10 +13,9 @@ const REVIEWED = 15;
 
 export default async function Page() {
   const s = await requireCoach();
-  const [waiting, recent] = await Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]);
+  const [waiting, recent] = await together(s, () => Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]));
   const replied = recent.filter((r) => r.reply != null).slice(0, RECENT);
-  const reviews = new Map<string, CheckinReview | null>();
-  for (const r of waiting.slice(0, REVIEWED)) reviews.set(r.id, await checkinReview(s, r.id));
+  const reviews = await checkinReviews(s, waiting.slice(0, REVIEWED).map((r) => r.id));
   return (
     <>
       <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Ctrl + Enter sends and takes you to the next one.` : "Nothing waiting for a reply."} />

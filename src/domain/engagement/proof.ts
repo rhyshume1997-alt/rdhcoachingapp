@@ -316,7 +316,34 @@ export function shownAs(use: ProofUse | null, name: string): string | null {
 
 const REVIEW_HOSTS = ["google.com", "g.page", "goo.gl"];
 
-/** https only, on a Google domain (g.page, google.com, goo.gl and maps.app.goo.gl), nothing hidden in it. */
+/**
+ * The links that open Google's review form for a business, and nothing else (no redirects through
+ * google.com/url, no Sites pages). The same rule as proof_setting's check in Postgres (0028), so a
+ * link this takes can always be saved.
+ */
+export const REVIEW_LINK_RE = new RegExp(
+  "^https://(g\\.page/r/[A-Za-z0-9_-]{1,100}(/review)?/?(\\?[A-Za-z0-9_.~=&%+-]{0,200})?"
+  + "|search\\.google\\.com/local/writereview\\?[A-Za-z0-9_.~=&%+-]{1,250}"
+  + "|maps\\.app\\.goo\\.gl/[A-Za-z0-9_-]{1,100}/?(\\?[A-Za-z0-9_.~=&%+-]{0,200})?)$",
+);
+
+/**
+ * The link as it's stored: host in lower case, no default port, no #fragment. Null if it isn't a
+ * link at all; check it with reviewLinkProblem().
+ */
+export function normaliseReviewLink(raw: string): string | null {
+  const s = raw.trim();
+  if (!s || s.length > 300 || /\s/.test(s)) return null;
+  try {
+    const u = new URL(s);
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** https only, Google's review form for a business (g.page/r/…, search.google.com/local/writereview…, maps.app.goo.gl/…). */
 export function reviewLinkProblem(raw: string): string | null {
   const s = raw.trim();
   if (!s) return "Paste your Google review link.";
@@ -327,6 +354,10 @@ export function reviewLinkProblem(raw: string): string | null {
   if (u.username || u.password || u.port) return "That doesn't look like a Google link.";
   const h = u.hostname.toLowerCase();
   if (!REVIEW_HOSTS.some((d) => h === d || h.endsWith(`.${d}`))) return "It needs to be a Google link (g.page, google.com or goo.gl).";
+  const norm = normaliseReviewLink(s);
+  if (!norm || norm.length > 300 || !REVIEW_LINK_RE.test(norm)) {
+    return "Use the link that opens your review form: it starts g.page/r/, search.google.com/local/writereview or maps.app.goo.gl/. In your Business Profile, tap Ask for reviews and copy that link.";
+  }
   return null;
 }
 

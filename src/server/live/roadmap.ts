@@ -96,12 +96,12 @@ async function facts(who: Who, c: Tx, clientId: string, from: string, today: str
 async function lifts(c: Tx, clientId: string, aims: Aim[]): Promise<Record<string, LiftHistory>> {
   const ids = aims.flatMap((a) => (a.kind === "lift" ? [a.exerciseId] : []));
   if (!ids.length) return {};
-  const rows = await all<{ exercise_id: string; d: string; load: number; reps: number }>(c, `
+  const rows = (await all<{ exercise_id: string; d: string; load: number; reps: number }>(c, `
     select l.exercise_id, to_char((s.started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d, l.load_kg::float8 load, l.reps
       from logged_set l join workout_session s on s.id = l.session_id
-     where l.client_id = $1 and l.exercise_id = any($2) and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
+     where l.client_id = $1 and l.exercise_id = any($2) and s.status = 'finished' and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0
        and l.type not in ('warmup', 'restpause', 'cluster')
-     order by s.started_at limit 5000`, [clientId, ids]);
+     order by s.started_at desc limit 5000`, [clientId, ids])).reverse(); // the newest 5000, oldest first
   const out: Record<string, LiftHistory> = {};
   for (const a of aims) if (a.kind === "lift") out[a.exerciseId] = { exerciseId: a.exerciseId, name: a.name, points: rows.filter((r) => r.exercise_id === a.exerciseId).map((r) => ({ date: r.d, loadKg: r.load, reps: r.reps })) };
   return out;

@@ -1305,8 +1305,9 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     const r = await coach.importClients(rhys, [row("Kit Lane", "Kit.Lane@example.test"), { ...row("Mo Reyes", "mo.reyes@example.test"), startKg: null, startedOn: null, tierId: null }]);
     expect(r).toEqual({ ok: true, added: 2, weights: 3 });
     const kit = await db.asUser(rhys, (c) => db.one<{ id: string; status: string; started: string; dob: string; user_id: string | null }>(c,
-      "select id, status::text status, to_char(started_on, 'YYYY-MM-DD') started, to_char(date_of_birth, 'YYYY-MM-DD') dob, user_id from client where email = 'kit.lane@example.test'"));
-    expect(kit).toMatchObject({ status: "invited", started: "2026-01-05", dob: "1990-04-01", user_id: null });
+      "select id, status::text status, to_char(started_on, 'YYYY-MM-DD') started, to_char(date_of_birth, 'YYYY-MM-DD') dob, user_id, preferred_name, full_name from client where email = 'kit.lane@example.test'"));
+    // called Kit in the app; the full name from the sheet is kept
+    expect(kit).toMatchObject({ status: "invited", started: "2026-01-05", dob: "1990-04-01", user_id: null, preferred_name: "Kit", full_name: "Kit Lane" });
     const w = await db.asUser(rhys, (c) => db.all<{ d: string; kg: string }>(c, "select to_char(day, 'YYYY-MM-DD') d, weight_kg::text kg from body_metric where client_id = $1 order by day", [kit!.id]));
     expect(w).toEqual([{ d: "2026-01-05", kg: "90.50" }, { d: today, kg: "85.20" }]);
 
@@ -1364,8 +1365,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
 
     // what's kept is checked against Alex's form: no answer to the hidden one, nothing made up, nothing that doesn't fit
     const cid = crypto.uuid();
+    const { checkinDueDates } = await import("@/domain/coaching/plans");
+    const { londonDate: londonToday } = await import("../env");
+    // Alex has sent this week's already: the other week a check-in sent today can be for
+    const otherWeek = checkinDueDates(londonToday(), ctxA.plan.body.dueDay).find((d) => d !== ctxA.dueOn)!;
     const answers = { [hide.id]: "should go", q_job: "Busy but good", [reword.id]: 6, junk: "x" };
-    expect(await client.applyOp(A, op("checkin.submit", `checkin:${cid}`, { id: cid, formId: ctxA.plan.versionId, dueOn: "2026-01-04", answers, media: [], asked: askedA.map((x) => x.id) }), undefined)).toBe("applied");
+    expect(await client.applyOp(A, op("checkin.submit", `checkin:${cid}`, { id: cid, formId: ctxA.plan.versionId, dueOn: otherWeek, answers, media: [], asked: askedA.map((x) => x.id) }), undefined)).toBe("applied");
     const row = await db.asUser(rhys, (c) => db.one<{ answers: Record<string, unknown> }>(c, "select answers from checkin where id = $1", [cid]));
     expect(row?.answers).toEqual({ q_job: "Busy but good", [reword.id]: 6 });
     // Rhys can't touch what was asked
@@ -1704,7 +1709,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(feed[0]).toMatchObject({ mine: false, numbers: null, line: expect.stringMatching(/^A client hit an? .+ PB today$/) });
     const raw = await db.asUser(B, (c) => db.all<Record<string, unknown>>(c, "select * from team_feed()"));
     expect(Object.keys(raw[0]!).sort()).toEqual(["from_numbers", "id", "kind", "mine", "numbers", "title", "won_on"]);
-    expect(JSON.stringify(raw)).not.toMatch(new RegExp(`${ids.a}|Alex|120`));
+    expect(JSON.stringify(raw)).not.toMatch(new RegExp(`${ids.a}|Alex|(?<![0-9a-f.:-])120(?![0-9a-f-])`, "i"));
     expect(await db.asUser(B, (c) => db.all(c, "select * from team_win"))).toEqual([]);
     expect((await tw.teamFeed(A))[0]?.mine).toBe(true);
     // nobody outside the clients gets the list
@@ -1968,12 +1973,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       await su.query("update client set paused_at = now() - interval '40 days' where id = $1", [pat.id]);
       const list = await wbk.pastClients(rhys);
       expect(list.find((r) => r.clientId === pat.id)).toMatchObject({ why: "paused", wins: [], lastContact: null });
-      // the archived ones from the spreadsheet are there too
-      expect(list.map((r) => r.name)).toEqual(expect.arrayContaining(["Kit Lane", "Mo Reyes"]));
+      // the archived ones from the spreadsheet are there too (called by their first names)
+      expect(list.map((r) => r.name)).toEqual(expect.arrayContaining(["Kit", "Mo"]));
       expect((await td.todayBoard(rhys)).past).toBe(list.length);
 
-      const kit = list.find((r) => r.name === "Kit Lane")!.clientId;
-      const mo = list.find((r) => r.name === "Mo Reyes")!.clientId;
+      const kit = list.find((r) => r.name === "Kit")!.clientId;
+      const mo = list.find((r) => r.name === "Mo")!.clientId;
       expect((await wbk.markContacted(rhys, kit, "x".repeat(141))).ok).toBe(false);
       expect(await wbk.markContacted(rhys, kit, "Said maybe in January")).toEqual({ ok: true });
       expect(await wbk.hidePast(rhys, mo)).toEqual({ ok: true });
@@ -2136,6 +2141,131 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
 
     // tidy up for the tests after
     for (const id of [a1.id, a2.id, b1.id, near.id, ...(b2.ok ? [b2.id] : [])]) await bk.coachCancelBooking(rhys, id);
+  });
+
+  it("holds up when lots happens at once: food totals, the weekly limit, deadlocks, the same photo twice", async () => {
+    const bk = await import("../live/booking");
+    const cal = await import("../live/calendar");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const today = bk.londonNow().date;
+    const dayAhead = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+    // food: 12 adds at once, and the day total is still the sum of the entries
+    const adds = await Promise.all(Array.from({ length: 12 }, (_, i) => client.addFoodEntry(A, { kind: "macros", proteinG: 10 + i, carbsG: 20, fatG: 5 })));
+    expect(adds.every((r) => r.ok)).toBe(true);
+    const drift = await db.asUser(rhys, (c) => db.one<{ log: string; sum: string }>(c, `
+      select l.kcal::text log, (select sum(e.kcal) from nutrition_entry e where e.client_id = l.client_id and e.day = l.day)::text sum
+        from nutrition_log l where l.client_id = $1 and l.day = $2`, [ids.a, today]));
+    expect(drift!.log).toBe(drift!.sum);
+    // the same add sent twice (a lost reply, a double tap): one entry, the same one back both times
+    const fid = crypto.uuid();
+    const twice = await Promise.all([0, 1].map(() => client.addFoodEntry(A, { id: fid, kind: "kcal", kcal: 250 })));
+    expect(twice.map((r) => r.ok && r.entry.id)).toEqual([fid, fid]);
+    expect((await db.asUser(A, (c) => db.all(c, "select 1 from nutrition_entry where id = $1", [fid]))).length).toBe(1);
+    // and Bo can't take Alex's id
+    expect((await client.addFoodEntry(B, { id: fid, kind: "kcal", kcal: 250 })).ok).toBe(false);
+
+    // the weekly limit (PT: 1 a week) holds when four go in at once
+    const pt = (await bk.myBooking(A)).setup.types[0]!.id;
+    const mon = dayAhead(42 - ((new Date(`${dayAhead(42)}T12:00:00Z`).getUTCDay() + 6) % 7)); // a Monday six weeks out
+    const wk = (n: number) => new Date(Date.parse(`${mon}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const four = await Promise.all([1, 2, 3, 4].map((n) => bk.bookSession(A, pt, wk(n), "10:00")));
+    expect(four.filter((r) => r.ok)).toHaveLength(1);
+
+    // bookings and moves crossing each other never error (a deadlock is answered "taken")
+    const mine = four.find((r) => r.ok) as { ok: true; id: string };
+    const bo = await bk.bookSession(B, pt, wk(1), "14:00");
+    if (!bo.ok) throw new Error("Bo couldn't book");
+    const storm = await Promise.allSettled([
+      cal.moveMyBooking(A, mine.id, wk(1), "14:00"), cal.moveMyBooking(B, bo.id, wk(2), "10:00"),
+      cal.moveMyBooking(A, mine.id, wk(2), "10:00"), cal.moveMyBooking(B, bo.id, wk(1), "10:00"),
+      bk.bookSession(B, pt, wk(3), "10:00"), cal.coachMoveBooking(rhys, bo.id, wk(5), "09:00"), cal.coachMoveBooking(rhys, mine.id, wk(5), "09:00"),
+    ]);
+    expect(storm.filter((r) => r.status === "rejected")).toEqual([]);
+    // each move counts, so a move back to an earlier time still has its own notification key
+    const moves = await db.asUser(rhys, (c) => db.all<{ moves: number }>(c, "select moves from booking where id = any($1::uuid[])", [[mine.id, bo.id]]));
+    expect(moves.reduce((n, r) => n + r.moves, 0)).toBeGreaterThanOrEqual(2);
+    for (const id of [mine.id, bo.id]) await db.asUser(rhys, (c) => c.query("update booking set status = 'cancelled' where id = $1", [id]));
+
+    // the same photo uploaded twice at once: one stored, one told it's a duplicate, one file on disk
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9, 9]);
+    const pid = crypto.uuid();
+    const before = readdirSync(process.env.MEDIA_DIR!, { recursive: true }).length;
+    const two = await Promise.all([0, 1].map(() => media.saveMedia(A, { id: pid, slot: "front", bytes: jpeg })));
+    expect(two.map((r) => r.duplicate).sort()).toEqual([false, true]);
+    expect(readdirSync(process.env.MEDIA_DIR!, { recursive: true }).length - before).toBeLessThanOrEqual(2); // the file (and at most a new folder)
+    expect((await db.asUser(A, (c) => db.all(c, "select 1 from media where id = $1", [pid]))).length).toBe(1);
+    await expect(media.saveMedia(B, { id: pid, slot: "front", bytes: jpeg })).rejects.toThrow(/bad id/);
+  });
+
+  it("keeps PRs, progress and habits to finished sessions and each client's own habit list", async () => {
+    const mo = await import("../live/motivation");
+    const gm = await import("../live/game");
+    const q = await import("../live/questions");
+    const A = await who(jars.a);
+    const wd = (await client.getWorkoutData(A, ids.templateA!))!;
+    const ex = wd.workout.exercises[0]!.ref.id;
+    // a session thrown away with a silly set in it: never a record, never progress
+    const sid = crypto.uuid();
+    const at = new Date(Date.now() - 3600_000).toISOString();
+    const session = { id: sid, workoutId: ids.templateA!, prescriptionVersion: 1, title: "Upper", status: "discarded" as const, startedAt: at, finishedAt: null, notes: "", rev: 1,
+      sets: [{ id: `${ex}#0`, exerciseId: ex, setIndex: 0, type: "straight" as const, loadKg: 977, reps: 5, completedAt: at }] };
+    expect(await client.applyOp(A, op("session.discard", sid), session)).toBe("applied");
+    const SILLY = /(?<![0-9a-f.:-])977(?![0-9a-f-])/i; // the load, never part of an id or a time
+    expect(JSON.stringify(await mo.myRecords(A))).not.toMatch(SILLY);
+    expect(JSON.stringify(await client.myProgress(A))).not.toMatch(SILLY);
+    expect(JSON.stringify(await db.asUser(A, (c) => mo.workingSets(c)))).not.toMatch(SILLY);
+    expect(JSON.stringify(await db.asUser(rhys, (c) => gm.newRecords(rhys, c, 7)))).not.toMatch(SILLY);
+
+    // Rhys's changes to one client's habits are the habits every screen works from
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: ["h_protein"], extra: [{ id: "h_x_mobility", label: "Mobility", detail: "5 minutes", kind: "tick", days: [] }], edits: {} })).toEqual({ ok: true });
+    await db.asUser(rhys, async (c) => {
+      const many = await q.habitsForMany(c, [ids.a!, ids.b!]);
+      for (const id of [ids.a!, ids.b!]) expect(many.get(id) ?? []).toEqual((await q.habitsFor(c, id))?.body ?? []);
+      expect(many.get(ids.a!)!.map((h) => h.id)).not.toContain("h_protein");
+      expect(many.get(ids.a!)!.map((h) => h.id)).toContain("h_x_mobility");
+    });
+    expect(await q.saveHabitTweak(rhys, ids.a!, { hidden: [], extra: [], edits: {} })).toEqual({ ok: true });
+  });
+
+  it("works out Rhys's rail counts cheaply, with the same numbers as the board", async () => {
+    const td = await import("../live/today");
+    const board = await td.todayBoard(rhys);
+    expect(await td.railCounts(rhys)).toEqual({ today: td.peopleWhoNeedYou(board), checkins: board.checkins.length, goals: board.goals.length });
+  });
+
+  it("caps scheduled reminders at two a day in Postgres, refuses check-ins for made-up weeks, and checks review links the same way as the app", async () => {
+    const pf = await import("../live/proof");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    // a third scheduled reminder for the same client and date is never recorded; events aren't capped
+    const d = "2027-03-03";
+    const rec = (k: string) => db.asUser(rhys, (c) => db.one<{ id: string | null }>(c, "select record_notification($1, $2, $3, 't', 'b', 'inbox') id", [ids.a, k, `${k}:${ids.a}:${d}`]));
+    expect((await rec("session_morning"))?.id).toBeTruthy();
+    expect((await rec("checkin_day"))?.id).toBeTruthy();
+    expect((await rec("habits_evening"))?.id).toBeNull();
+    expect((await rec("from_rhys"))?.id).toBeTruthy();
+    await db.asUser(rhys, (c) => c.query("delete from notification where client_id = $1 and right(dedupe_key, 10) = $2", [ids.a, d]).catch(() => undefined));
+
+    // a check-in for a week months away: refused for good (422), at the app and in Postgres
+    const ctx = (await client.getCheckinContext(B))!;
+    const odd = crypto.uuid();
+    await expect(client.applyOp(B, op("checkin.submit", `checkin:${odd}`, { id: odd, formId: ctx.plan.versionId, dueOn: "2027-06-02", answers: {}, media: [] }), undefined))
+      .rejects.toBeInstanceOf(client.SyncRefused);
+    await expect(db.asUser(B, (c) => c.query("insert into checkin (id, client_id, template_version_id, due_on, status) values ($1, $2, $3, '2027-06-02', 'submitted')", [odd, ids.b, ctx.plan.versionId])))
+      .rejects.toMatchObject({ code: "23514" });
+
+    // review links: pasted a bit differently, stored the way Postgres checks it; anything else gets words, not an error
+    expect(await pf.saveReviewLink(rhys, " https://G.PAGE:443/r/AbC123/review#top ")).toEqual({ ok: true });
+    expect((await db.asUser(rhys, (c) => db.one<{ review_url: string }>(c, "select review_url from proof_setting")))?.review_url).toBe("https://g.page/r/AbC123/review");
+    for (const bad of ["https://www.google.com/url?q=https://evil.example", "https://sites.google.com/view/x", "https://g.page?x=1"]) {
+      expect(await pf.saveReviewLink(rhys, bad)).toMatchObject({ ok: false, error: expect.any(String) });
+    }
+    await expect(db.asUser(rhys, (c) => c.query("update proof_setting set review_url = 'https://sites.google.com/view/x'"))).rejects.toMatchObject({ code: "23514" });
+
+    // shows_weight answers only for a client the caller can see
+    expect((await db.asUser(B, (c) => db.one<{ s: boolean }>(c, "select shows_weight($1) s", [ids.a])))?.s).toBe(false);
   });
 
   it("keeps every table shut to the wrong person at the SQL level", async () => {
