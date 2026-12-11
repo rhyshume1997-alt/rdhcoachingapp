@@ -5,7 +5,7 @@ import { isUuid, uuidFrom } from "../crypto";
 import { londonDate } from "../env";
 import { listExercises, loadTargets, readVersion, type LiveExercise, type Targets } from "./coach";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
-import { habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { checkinDueDates, habitsForDay, weekdayOf } from "@/domain/coaching/plans";
 import { fromDbSetType, toDbSetType } from "@/domain/coaching/programme";
 import type { ExercisePlan } from "@/domain/training/session-plan";
 import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
@@ -180,22 +180,36 @@ export async function foodDay(who: ClientWho): Promise<FoodDay> {
   });
 }
 
-/** Add one entry to today. Calories for macros are worked out here (4/4/9), never taken from the phone. */
-export async function addFoodEntry(who: ClientWho, v: { kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+/**
+ * Add one entry to today. Calories for macros are worked out here (4/4/9), never taken from the phone.
+ * `id` is made on the phone, so a retried add (a lost reply, a double tap) gives back the entry it
+ * already made instead of adding a second one.
+ */
+export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const kind = v?.kind === "kcal" ? "kcal" : "macros";
   const problem = entryProblems({ ...v, kind });
   if (problem) return { ok: false, error: problem };
+  if (v.id != null && !isUuid(v.id)) return { ok: false, error: "That didn't go through. Try again." };
   const e = toEntry({ ...v, kind });
   const today = londonDate();
   return asUser(who, async (c) => {
+    // one add at a time per client and day (the same lock the day-total trigger takes)
+    await c.query("select pg_advisory_xact_lock(hashtext('rdh.food'), hashtext($1::uuid::text || $2::date::text))", [who.clientId, today]);
+    if (v.id) {
+      const had = await one<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where id = $1 and client_id = $2`, [v.id, who.clientId]);
+      if (had) return { ok: true as const, entry: had };
+    }
     // a day total copied in before entries existed becomes the first entry, so it isn't lost
     await c.query(`insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
       select gen_random_uuid(), l.client_id, l.day, 'total', l.protein_g, l.carbs_g, l.fat_g, coalesce(l.protein_g,0)*4 + coalesce(l.carbs_g,0)*4 + coalesce(l.fat_g,0)*9
         from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
          and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
          and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, today]);
-    const row = (await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
-      values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7) returning ${ENTRY_COLS}`, [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal]))!;
+    const row = await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+      values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing returning ${ENTRY_COLS}`,
+      [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, v.id ?? null]);
+    // the id is someone else's (their own retry is caught above): refuse it rather than guess
+    if (!row) return { ok: false as const, error: "That didn't go through. Try again." };
     return { ok: true as const, entry: row };
   });
 }
@@ -261,7 +275,7 @@ export async function getWorkoutData(who: ClientWho, templateId: string): Promis
       select l.exercise_id, l.session_id, to_char(s.started_at, 'YYYY-MM-DD') started, l.type::text type, l.load_kg::text, l.reps, l.rir::text,
              to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
         from logged_set l join workout_session s on s.id = l.session_id
-       where l.completed_at is not null and l.load_kg is not null and l.reps is not null
+       where s.status = 'finished' and l.completed_at is not null and l.load_kg is not null and l.reps is not null
        order by s.started_at desc, l.position limit 5000`);
     const history: LoggedSet[] = rows.map((r, i) => ({ id: `h${i}`, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type), loadKg: Number(r.load_kg), reps: r.reps, rir: r.rir != null ? Number(r.rir) : null, completedAt: r.completed_at }));
     const lastSession = new Map<string, { date: string; sets: PrevSet[]; all: PrevSet[] }>();
@@ -414,13 +428,19 @@ async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {
   if (media.length > 12 || media.some((m) => !isUuid(m.id))) throw new SyncRefused("bad photos");
   const tpl = await one<{ body: CheckinTemplate }>(c, "select body from checkin_template_version where id = $1 and status <> 'draft' and on_tier(tier_id)", [p.formId]);
   if (!tpl) throw new SyncRefused("that check-in isn't on your plan");
+  // only this week's (or the last one, just after it was due): never a made-up week
+  if (!checkinDueDates(londonDate(), tpl.body.dueDay).includes(p.dueOn)) throw new SyncRefused("That check-in's for a different week.");
   // the client's own form: the tier's questions less any Rhys took away, plus any just for them,
   // as the phone showed it. Only answers to those questions are kept, and the tweak goes with it.
   const asked = Array.isArray(p.asked) && p.asked.length <= 80 && p.asked.every((x) => typeof x === "string" && x.length <= 60) ? (p.asked as string[]) : null;
   const { merged, snapshot } = snapshotFor(tpl.body, await readTweak(c, who.clientId, "checkin"), asked);
   const kept = cleanAnswers(merged, answers);
   const ins = await c.query(`insert into checkin (id, client_id, template_version_id, due_on, submitted_at, answers, status, tweak) values ($1,$2,$3,$4,now(),$5,'submitted',$6) on conflict do nothing`,
-    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(kept), JSON.stringify(snapshot)]);
+    [p.id, who.clientId, p.formId, p.dueOn, JSON.stringify(kept), JSON.stringify(snapshot)]).catch((e: { code?: string }) => {
+      // Postgres's own check on the week (checkin_guard): refused for good, so the phone stops sending it
+      if (e.code === "23514") throw new SyncRefused("That check-in's for a different week.");
+      throw e;
+    });
   if (ins.rowCount === 0) {
     const same = await one(c, "select 1 from checkin where id = $1", [p.id]);
     if (!same) throw new SyncRefused("You've already sent a check-in for this week from another phone.");
@@ -464,7 +484,7 @@ export async function myProgress(who: ClientWho) {
       with s as (
         select l.exercise_id, l.load_kg, l.reps, s.started_at, l.load_kg * (1 + l.reps / 30.0) e1rm
           from logged_set l join workout_session s on s.id = l.session_id
-         where l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0 and l.type not in ('warmup', 'restpause', 'cluster')
+         where s.status = 'finished' and l.completed_at is not null and l.reps between 1 and 12 and l.load_kg > 0 and l.type not in ('warmup', 'restpause', 'cluster')
       ), firsts as (select exercise_id, min(started_at) t0 from s group by exercise_id),
       early as (select distinct on (s.exercise_id) s.exercise_id, s.load_kg, s.reps, s.started_at from s join firsts f using (exercise_id)
                  where s.started_at < f.t0 + interval '14 days' order by s.exercise_id, s.e1rm desc),

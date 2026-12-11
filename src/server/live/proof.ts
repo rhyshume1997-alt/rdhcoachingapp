@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  askStatus, askSuggestions, captionFor, isUsable, proofWins, reviewLinkProblem, shownAs, storyFor, winProblem, TESTIMONIAL_USES, WIN_USES,
+  askStatus, askSuggestions, captionFor, isUsable, normaliseReviewLink, proofWins, reviewLinkProblem, shownAs, storyFor, winProblem, TESTIMONIAL_USES, WIN_USES,
   type AskKind, type AskSuggestion, type ClientLog, type ClientProofFacts, type ProofExercise, type ProofGoal, type ProofSet, type ProofStatus,
   type ProofUse, type ProofWin, type StoryCard, type WinSnapshot,
 } from "@/domain/engagement/proof";
@@ -53,11 +53,11 @@ async function readLogs(c: Tx, today: string): Promise<{ clients: (ClientProofFa
            (select ${londonDay("min(s.started_at)")} from workout_session s where s.client_id = cl.id and s.status <> 'abandoned') first
       from client cl where cl.status <> 'archived' order by cl.preferred_name`);
   const ids = clients.map((x) => x.id);
-  // completed sets on sessions that weren't thrown away; warm-ups and technique sets are left out in the domain rules
+  // completed sets on finished sessions (never a thrown-away or unfinished one); warm-ups and technique sets are left out in the domain rules
   const sets = await all<{ id: string; client_id: string; exercise_id: string; d: string; type: string; load: number | null; reps: number | null }>(c, `
     select l.id, l.client_id, l.exercise_id, ${londonDay("s.started_at")} d, l.type::text type, l.load_kg::float8 load, l.reps
       from logged_set l join workout_session s on s.id = l.session_id
-     where l.client_id = any($1::uuid[]) and l.completed_at is not null and s.status <> 'abandoned' and l.reps > 0
+     where l.client_id = any($1::uuid[]) and l.completed_at is not null and s.status = 'finished' and l.reps > 0
      order by s.started_at, l.position limit 200000`, [ids]);
   const exIds = [...new Set(sets.map((s) => s.exercise_id))];
   const exRows = await all<{ id: string; name: string; loading: LoadingConvention }>(c, "select id, name, loading::text loading from exercise where id = any($1::uuid[])", [exIds]);
@@ -141,13 +141,20 @@ export async function proofSuggestionCount(coach: Who): Promise<number> {
 }
 
 export async function saveReviewLink(coach: Who, raw: string): Promise<Result> {
-  const url = String(raw ?? "").trim();
-  if (url) {
-    const p = reviewLinkProblem(url);
+  const typed = String(raw ?? "").trim();
+  if (typed) {
+    const p = reviewLinkProblem(typed);
     if (p) return { ok: false, error: p };
   }
-  await asUser(coach, (c) => c.query(`insert into proof_setting (coach_id, review_url, updated_at) values ($1, $2, now())
-    on conflict (coach_id) do update set review_url = excluded.review_url, updated_at = now()`, [coach.userId, url || null]));
+  // stored as the browser would write it (host in lower case, no :443, no #), the form Postgres checks
+  const url = typed ? normaliseReviewLink(typed) : null;
+  try {
+    await asUser(coach, (c) => c.query(`insert into proof_setting (coach_id, review_url, updated_at) values ($1, $2, now())
+      on conflict (coach_id) do update set review_url = excluded.review_url, updated_at = now()`, [coach.userId, url]));
+  } catch (e) {
+    if ((e as { code?: string }).code === "23514") return { ok: false, error: "That link can't be saved. Copy the review link from your Business Profile and paste it again." };
+    throw e;
+  }
   return { ok: true };
 }
 

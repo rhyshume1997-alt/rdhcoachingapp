@@ -1,7 +1,7 @@
 import "server-only";
 import { shownAs, storyFor, type StoryCard, type WinKind, type WinSnapshot } from "@/domain/engagement/proof";
 import { inTeamWindow, liftingLabCaption, liftingLabLinkProblem, teamWinLine, teamWinProblem, TEAM_MAX, type TeamFeedRow } from "@/domain/engagement/team-wins";
-import { all, asUser, one, type Who } from "../db";
+import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
 import { winsFor } from "./proof";
@@ -16,6 +16,20 @@ import { winsFor } from "./proof";
 
 type Me = Who & { clientId: string };
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const REFUSED = "That one can't go in Team wins.";
+/** Postgres has the last word on what a team win may say (no weight change, phone numbers or names): false if it refused. */
+async function insertWin(c: Tx, sql: string, params: unknown[]): Promise<boolean> {
+  await c.query("savepoint tw");
+  try {
+    await c.query(sql, params);
+    return true;
+  } catch (e) {
+    await c.query("rollback to savepoint tw");
+    if ((e as { code?: string }).code === "23514") return false;
+    throw e;
+  }
+}
 
 export interface TeamItem { id: string; line: string; numbers: string | null; mine: boolean; kind: WinKind }
 
@@ -80,9 +94,9 @@ export async function addMyWin(who: Me, winKey: unknown, showNumbers: unknown): 
     const snap: WinSnapshot = { kind: w.kind, title: w.title, big: w.big, ...(w.from ? { from: w.from } : {}), detail: w.detail, date: w.date, text: w.text };
     const id = uuid();
     // coach_id comes from the client's own row (the guard sets it again, so it can't be anyone else)
-    await c.query(`insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, show_numbers, posted_by)
+    if (!(await insertWin(c, `insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, show_numbers, posted_by)
       values ($1, (select coach_id from client where id = $2), $2, $3, $4, $5, $6, $7, 'client')`,
-      [id, who.clientId, winKey, w.kind, JSON.stringify(snap), w.date, numbers]);
+      [id, who.clientId, winKey, w.kind, JSON.stringify(snap), w.date, numbers]))) return { ok: false as const, error: REFUSED };
     return { ok: true as const, id };
   });
 }
@@ -142,8 +156,8 @@ export async function postTeamWin(coach: Who, askId: unknown): Promise<Result<{ 
     const had = await one<{ withdrawn: boolean }>(c, "select withdrawn_at is not null withdrawn from team_win where client_id = $1 and source_key = $2", [a.client_id, a.source_key]);
     if (had) return { ok: false as const, error: had.withdrawn ? "They've taken that one off Team wins." : "It's already in Team wins." };
     const id = uuid();
-    await c.query("insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, posted_by, ask_id) values ($1, $2, $3, $4, $5, $6, $7, 'coach', $8)",
-      [id, coach.userId, a.client_id, a.source_key, a.win.kind, JSON.stringify(a.win), a.win.date, askId]);
+    if (!(await insertWin(c, "insert into team_win (id, coach_id, client_id, source_key, kind, win, won_on, posted_by, ask_id) values ($1, $2, $3, $4, $5, $6, $7, 'coach', $8)",
+      [id, coach.userId, a.client_id, a.source_key, a.win.kind, JSON.stringify(a.win), a.win.date, askId]))) return { ok: false as const, error: REFUSED };
     return { ok: true as const, id };
   });
 }

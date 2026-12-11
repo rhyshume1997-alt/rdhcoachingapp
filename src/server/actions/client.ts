@@ -38,10 +38,10 @@ export async function logFoodAction(_: { error?: string; ok?: boolean }, f: Form
   return r.ok ? { ok: true } : { error: r.error };
 }
 
-/** Add what they've just eaten: macros in grams, or calories only. */
-export async function addFoodAction(v: { kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+/** Add what they've just eaten: macros in grams, or calories only. `id` (made on the phone) makes a retry safe: the same id never adds twice. */
+export async function addFoodAction(v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const num = (x: unknown) => (x == null || x === "" ? null : Number(x));
-  const r = await addFoodEntry(await me(), { kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
+  const r = await addFoodEntry(await me(), { id: v?.id == null ? null : String(v.id), kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
   revalidatePath("/app");
   revalidatePath("/app/food");
   return r;

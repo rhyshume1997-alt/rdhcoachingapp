@@ -35,7 +35,8 @@ export function sniffVideo(b: Uint8Array): "mp4" | "webm" | null {
 /** The ffmpeg settings: first 20s, no sound, long edge ≤ 960px, H.264 for every phone, no metadata. */
 export const ffmpegArgs = (input: string, output: string) => [
   "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-  "-i", input,
+  // only ever read the uploaded file itself: no network, no playlists pointing elsewhere
+  "-protocol_whitelist", "file", "-i", input,
   "-t", String(KEEP_SECONDS), "-map", "0:v:0", "-an", "-sn", "-dn",
   "-map_metadata", "-1", "-map_chapters", "-1",
   "-vf", "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",

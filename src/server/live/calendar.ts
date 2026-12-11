@@ -45,7 +45,8 @@ const MOVE_WORDS: Record<string, string> = {
   week_full: "That's your lot for that week. Pick another week, or ask Rhys.",
 };
 
-export interface MoveNote { coachId: string; clientId: string; name: string; session: string; when: string; to: string }
+/** `moves` counts this booking's moves, so each move has its own notification (moving back to an earlier time still tells Rhys). */
+export interface MoveNote { coachId: string; clientId: string; name: string; session: string; when: string; to: string; moves: number }
 
 /** One step: the new time's booked and the old one let go, in Postgres, or nothing changes. */
 export async function moveMyBooking(who: ClientWho, id: string, date: string, start: string): Promise<{ ok: true; note: MoveNote | null } | { ok: false; error: string }> {
@@ -54,11 +55,11 @@ export async function moveMyBooking(who: ClientWho, id: string, date: string, st
   return asUser(who, async (c) => {
     const r = await one<{ r: string }>(c, "select move_booking($1, ($2::date + $3::time) at time zone 'Europe/London') r", [id, date, start]);
     if (r?.r !== "moved") return { ok: false as const, error: MOVE_WORDS[r?.r ?? ""] ?? "Couldn't move that. Try again." };
-    const n = await one<{ coachId: string; clientId: string; name: string; session: string; date: string; start: string }>(c, `
-      select cl.coach_id "coachId", b.client_id "clientId", cl.preferred_name name, t.name session,
+    const n = await one<{ coachId: string; clientId: string; name: string; session: string; date: string; start: string; moves: number }>(c, `
+      select cl.coach_id "coachId", b.client_id "clientId", cl.preferred_name name, t.name session, b.moves,
              to_char((b.starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') "date", to_char(b.starts_at at time zone 'Europe/London', 'HH24:MI') "start"
         from booking b join client cl on cl.id = b.client_id join session_type t on t.id = b.session_type_id where b.id = $1 and b.client_id = $2`, [id, who.clientId]);
-    return { ok: true as const, note: n ? { coachId: n.coachId, clientId: n.clientId, name: n.name, session: n.session, when: bookingWhen(n.date, n.start), to: shortWhen(n.date, n.start) } : null };
+    return { ok: true as const, note: n ? { coachId: n.coachId, clientId: n.clientId, name: n.name, session: n.session, when: bookingWhen(n.date, n.start), to: shortWhen(n.date, n.start), moves: n.moves } : null };
   });
 }
 
@@ -66,19 +67,22 @@ export async function moveMyBooking(who: ClientWho, id: string, date: string, st
  * Rhys moves someone's booking from his diary. It has to be in the future and can't overlap
  * anything (the exclusion constraint). His own hours and greyed-out times are his to overrule.
  */
-export async function coachMoveBooking(coach: Who, id: string, date: string, start: string): Promise<{ ok: true; clientId: string; session: string; when: string } | { ok: false; error: string }> {
+export async function coachMoveBooking(coach: Who, id: string, date: string, start: string): Promise<{ ok: true; clientId: string; session: string; when: string; moves: number } | { ok: false; error: string }> {
   if (!isUuid(id) || !DATE.test(date) || !TIME.test(start)) return { ok: false, error: "Pick a day and a time." };
   return asUser(coach, async (c) => {
+    // the same diary lock clients' bookings and moves take, so they don't cross
+    await c.query("select lock_coach_diary($1)", [coach.userId]);
     await c.query("savepoint mv");
     try {
-      const r = await one<{ client_id: string; session: string }>(c, `
+      const r = await one<{ client_id: string; session: string; moves: number }>(c, `
         update booking b set starts_at = ($2::date + $3::time) at time zone 'Europe/London',
-                             ends_at = ($2::date + $3::time) at time zone 'Europe/London' + (b.ends_at - b.starts_at)
+                             ends_at = ($2::date + $3::time) at time zone 'Europe/London' + (b.ends_at - b.starts_at),
+                             moves = b.moves + 1
           from session_type t
          where b.id = $1 and b.status = 'booked' and t.id = b.session_type_id and ($2::date + $3::time) at time zone 'Europe/London' > now()
-        returning b.client_id, t.name session`, [id, date, start]);
+        returning b.client_id, t.name session, b.moves`, [id, date, start]);
       if (!r) return { ok: false as const, error: "Couldn't move that. It may have been cancelled, or the time's gone." };
-      return { ok: true as const, clientId: r.client_id, session: r.session, when: bookingWhen(date, start) };
+      return { ok: true as const, clientId: r.client_id, session: r.session, when: bookingWhen(date, start), moves: r.moves };
     } catch (e) {
       await c.query("rollback to savepoint mv");
       if ((e as { code?: string }).code === "23P01") return { ok: false as const, error: "That clashes with another booking." };

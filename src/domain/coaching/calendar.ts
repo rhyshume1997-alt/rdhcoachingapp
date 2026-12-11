@@ -83,7 +83,8 @@ export function shortWhen(date: string, start: string): string {
 
 export interface FeedEvent { id: string; first: string; session: string; startsAt: string; endsAt: string }
 
-const icsText = (v: string) => v.replace(/[\;,]/g, (m) => `\\${m}`).replace(/[\r\n]+/g, " ").slice(0, 70);
+// cut first, then escape (RFC 5545: backslash, semicolon, comma), so a cut never leaves half an escape
+export const icsText = (v: string) => v.replace(/[\r\n]+/g, " ").slice(0, 70).replace(/[\\;,]/g, (m) => `\\${m}`);
 const icsTime = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
 /**
