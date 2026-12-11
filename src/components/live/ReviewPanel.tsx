@@ -2,13 +2,15 @@ import { pct, quote, type Review } from "@/domain/coaching/checkin-insights";
 import { fmtDate } from "@/lib/dates";
 import { MiniChart } from "./MiniChart";
 import "./review.css";
+import { OffPlanLine } from "./OffPlanLine";
+import type { CheckinOffPlan } from "@/server/live/off-plan";
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return <div className="rv-stat"><span className="rv-sl">{label}</span><b className="num">{value}</b><span className="rv-ss">{sub}</span></div>;
 }
 
 /** "Their last 4 weeks", beside a check-in Rhys is replying to. Worked out fresh, never stored. */
-export function ReviewPanel({ r, name }: { r: Review; name: string }) {
+export function ReviewPanel({ r, name, offPlan }: { r: Review; name: string; offPlan?: CheckinOffPlan }) {
   const s = r.sessions, h = r.habits, k = r.checkins, l = r.lifts;
   return (
     <section className="rv" aria-label={`${name}'s last 4 weeks`}>
@@ -24,6 +26,7 @@ export function ReviewPanel({ r, name }: { r: Review; name: string }) {
           {l.risers.map((x) => <li key={x.exerciseId}><b>{x.name}</b> <span className="num">{quote(x.now)}</span> <span className="dim">(was <span className="num">{quote(x.was)}</span>)</span></li>)}
         </ul>
       )}
+      {offPlan && <OffPlanLine o={offPlan} />}
       {r.patterns.length > 0 && (
         <ul className="rv-list rv-pat" aria-label="Patterns">{r.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
       )}

@@ -297,7 +297,9 @@ export async function runTick(now = new Date()): Promise<{ coaches: number; sent
  * Something Rhys did reached a client: a reply, an announcement, a file, a win or a plan change.
  * Not capped, but in their quiet hours it only goes in the list (no buzz, no email).
  */
-export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEventId, ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date()): Promise<number> {
+export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEventId, ref: string, vars: Partial<Record<Placeholder, string>> = {}, now = new Date(),
+  /** fixed words in place of Rhys's (a session moved goes under the same switch as a cancelled one) */
+  words?: { title: string; body: string }): Promise<number> {
   const ids = [...new Set(clientIds.filter(isUuid))];
   if (!ids.length) return 0;
   const time = londonTime(now);
@@ -312,8 +314,9 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEve
       const prefs = await readPrefs(c, cid);
       const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cid]))?.p);
       const facts: ClientFacts = { id: cid, first: cl.name.split(/\s+/)[0] ?? cl.name, status: cl.status === "paused" ? "paused" : "active", joined: Boolean(cl.user_id), prefs: { off: prefs.off, quiet: prefs.quiet, push }, checkinDay: 0, checkinMinutes: 0, checkinsIn: [], plan: {}, sessionMinutes: 0, sessionsDone: [] };
-      const n = eventNotification(autos, facts, id, `${ref}:${date}`, vars);
-      if (!n) continue;
+      const e = eventNotification(autos, facts, id, `${ref}:${date}`, vars);
+      if (!e) continue;
+      const n = words ? { ...e, title: words.title, body: words.body } : e;
       const quiet = inQuietHours(time, prefs.quiet);
       const channel = quiet ? "inbox" : n.channel;
       const row = await one<{ id: string | null }>(c, "select record_notification($1, $2, $3, $4, $5, $6) id", [cid, id, n.key, n.title, n.body, channel]);

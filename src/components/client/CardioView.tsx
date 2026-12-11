@@ -7,7 +7,8 @@ import "./extras.css";
 import { Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { addDays, cardioProblems, cardioWeek, EFFORT_LABEL, KIND_LABEL, loggedText, weekOf, type CardioEntry, type CardioKind, type Effort } from "@/domain/engagement/cardio";
+import { addDays, CARDIO_KINDS, cardioProblems, cardioWeek, EFFORT_LABEL, isCardio, KIND_LABEL, loggedText, weekOf, type CardioEntry, type CardioKind, type Effort } from "@/domain/engagement/cardio";
+import { describeOffPlan } from "@/domain/engagement/off-plan";
 
 export type NewCardio = Omit<CardioEntry, "id" | "clientId">;
 
@@ -69,7 +70,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
   return (
     <ClientShell active="train" live={live}>
       {protoBar}
-      <PageHeader back={backTo("train", !!live)} eyebrow="Cardio" title="Log cardio" lede="A walk, a run, a class. Anything outside your plan. Rhys sees it with your check-in." />
+      <PageHeader back={backTo("train", !!live)} eyebrow="Cardio" title="Log cardio" lede="A walk, a run, a swim. Anything outside your plan. Rhys sees it with your check-in." />
 
       <section className="section" aria-label="This week">
         <div className="xx-week">
@@ -89,7 +90,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
           <div className="xx-f">
             <span id="cd-kind">What</span>
             <div className="xx-chips" role="radiogroup" aria-labelledby="cd-kind">
-              {(Object.keys(KIND_LABEL) as CardioKind[]).map((k) => (
+              {CARDIO_KINDS.map((k) => (
                 <button key={k} className="xx-chip" role="radio" aria-checked={k === kind} onClick={() => { emit("selection"); setKind(k); }}>{KIND_LABEL[k]}</button>
               ))}
             </div>
@@ -132,8 +133,8 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
             {mine.map((e) => (
               <li key={e.id}>
                 <div>
-                  <div className="t">{KIND_LABEL[e.kind]} · <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num"> · {e.distanceKm} km</span> : null}</div>
-                  <div className="s">{fmtDay(e.date)} · {EFFORT_LABEL[e.effort].split(",")[0]}{e.note ? ` · ${e.note}` : ""}</div>
+                  <div className="t">{isCardio(e.kind) ? KIND_LABEL[e.kind] : describeOffPlan(e).replace(/^./, (c) => c.toUpperCase())} · <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num"> · {e.distanceKm} km</span> : null}</div>
+                  <div className="s">{fmtDay(e.date)}{e.effort ? ` · ${EFFORT_LABEL[e.effort].split(",")[0]}` : e.rpe ? ` · effort ${e.rpe}/10` : ""}{isCardio(e.kind) ? "" : " · doesn't count toward cardio"}{e.note ? ` · ${e.note}` : ""}</div>
                 </div>
                 {removing === e.id ? (
                   <span className="xx-confirm">
@@ -152,7 +153,7 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
             ))}
           </ul>
         )}
-        <p className="t-xs dim" style={{ marginTop: 10 }}>Your sessions and steps come from your plan. This is just for the extras.</p>
+        <p className="t-xs dim" style={{ marginTop: 10 }}>Your sessions and steps come from your plan. This is just for the extras. A class, sport or another gym session goes in Add a session on Train.</p>
       </section>
       <div className="sec-gap" />
     </ClientShell>

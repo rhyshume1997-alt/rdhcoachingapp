@@ -15,7 +15,7 @@ export const REMINDER_LABEL: Record<ClientAutomationId, string> = {
   rhys_replied: "Rhys replies to your check-in",
   from_rhys: "Rhys sends you something",
   plan_changed: "Your plan changes",
-  booking_cancelled: "Rhys cancels a session",
+  booking_cancelled: "Rhys cancels or moves a session",
   goal_agreed: "Rhys agrees a goal",
   rhys_reacted: "Rhys reacts to a PR",
   rhys_asks: "Rhys asks you something",

@@ -1,10 +1,11 @@
 /**
- * Cardio clients do outside the plan: a walk, a run, a class. It's logged so Rhys sees the whole
- * picture. It counts toward Rhys's weekly cardio target only up to the target, and doing more is
- * never praised. A lot more than planned gets flagged to Rhys, quietly, not to the client.
+ * Things clients do outside the plan: a walk, a run, a class, sport, another gym session. It's
+ * logged so Rhys sees the whole picture. Only cardio kinds count toward Rhys's weekly cardio target,
+ * and only up to the target; doing more is never praised. A lot more than planned gets flagged to
+ * Rhys, quietly, not to the client. None of it counts toward planned sessions (see off-plan.ts).
  */
 
-export type CardioKind = "walk" | "run" | "bike" | "row" | "swim" | "class" | "sport" | "other";
+export type CardioKind = "walk" | "run" | "bike" | "row" | "swim" | "class" | "sport" | "gym" | "other";
 export type Effort = "easy" | "steady" | "hard";
 
 export interface CardioEntry {
@@ -14,13 +15,21 @@ export interface CardioEntry {
   kind: CardioKind;
   minutes: number;
   distanceKm?: number;
-  effort: Effort;
+  /** the old easy/steady/hard words; optional now */
+  effort?: Effort;
+  /** how hard, 1 to 10; optional */
+  rpe?: number;
+  /** what a class or sport was, like "Spin" */
+  label?: string;
   note?: string;
 }
 
 export const KIND_LABEL: Record<CardioKind, string> = {
-  walk: "Walk", run: "Run", bike: "Bike", row: "Row", swim: "Swim", class: "Class", sport: "Sport", other: "Other",
+  walk: "Walk", run: "Run", bike: "Bike", row: "Row", swim: "Swim", class: "Class", sport: "Sport", gym: "Gym session", other: "Other",
 };
+/** The kinds that count toward Rhys's cardio number. A class, sport or gym session doesn't. */
+export const CARDIO_KINDS: CardioKind[] = ["walk", "run", "bike", "row", "swim", "other"];
+export const isCardio = (k: CardioKind) => CARDIO_KINDS.includes(k);
 export const EFFORT_LABEL: Record<Effort, string> = { easy: "Easy, could chat", steady: "Steady, short sentences", hard: "Hard, a few words" };
 
 const DAY_MS = 86_400_000;
@@ -42,7 +51,7 @@ export interface CardioWeek {
 
 export function cardioWeek(entries: CardioEntry[], clientId: string, date: string, targetMinutes: number): CardioWeek {
   const ws = weekOf(date), we = addDays(ws, 6);
-  const minutes = entries.filter((e) => e.clientId === clientId && e.date >= ws && e.date <= we).reduce((a, e) => a + e.minutes, 0);
+  const minutes = entries.filter((e) => e.clientId === clientId && isCardio(e.kind) && e.date >= ws && e.date <= we).reduce((a, e) => a + e.minutes, 0);
   if (targetMinutes <= 0) {
     return { minutes, counted: 0, target: 0, pct: 0, done: false, flagForRhys: minutes >= 180, text: minutes ? `${minutes} min logged this week. Rhys can see it.` : "Nothing logged this week." };
   }

@@ -71,6 +71,11 @@ export const ui = {
   /** where things enter from, and how far a press goes */
   enterScale: 0.95,
   press: 0.97,
+  // the same numbers under the names Rhys's desktop screens use (coach-ui and the calendar)
+  panel: 0.2,
+  drawer: 0.26,
+  exitFactor: 0.8,
+  panelFrom: 0.95,
 } as const;
 
 /** Ready-made tweens: `.in` for entering, `.out` for leaving (about 20% faster). */

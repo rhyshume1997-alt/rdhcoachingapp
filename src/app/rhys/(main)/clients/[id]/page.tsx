@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckinView } from "@/components/live/CheckinView";
 import { ClientQuestions } from "@/components/live/ClientQuestions";
+import { OffPlanSection } from "@/components/live/OffPlanRhys";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
 import { goalLine } from "@/components/coach/goal-text";
@@ -81,6 +82,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           );
         })}
       </section>
+
+      <OffPlanSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} />
 
       <section className="lv-sec" aria-label="Food targets">
         <h2 className="d-s">Food targets</h2>

@@ -20,9 +20,12 @@ const CARDIO_KINDS = Object.keys(KIND_LABEL) as CardioKind[];
 const EFFORTS = Object.keys(EFFORT_LABEL) as Effort[];
 const GOAL_KINDS: GoalKind[] = ["lift", "consistency", "event", "other"];
 
-interface CardioRow { id: string; client_id: string; day: string; kind: CardioKind; minutes: number; km: number | null; effort: Effort; note: string | null }
-const CARDIO_SQL = `select id, client_id, to_char(day, 'YYYY-MM-DD') "day", kind, minutes, distance_km::float8 km, effort, note from cardio_entry`;
-const toEntry = (r: CardioRow): CardioEntry => ({ id: r.id, clientId: r.client_id, date: r.day, kind: r.kind, minutes: r.minutes, distanceKm: r.km ?? undefined, effort: r.effort, note: r.note ?? undefined });
+export interface CardioRow { id: string; client_id: string; day: string; kind: CardioKind; minutes: number; km: number | null; effort: Effort | null; rpe: number | null; label: string | null; note: string | null }
+export const CARDIO_SQL = `select id, client_id, to_char(day, 'YYYY-MM-DD') "day", kind, minutes, distance_km::float8 km, effort, rpe, label, note from cardio_entry`;
+export const toEntry = (r: CardioRow): CardioEntry => ({
+  id: r.id, clientId: r.client_id, date: r.day, kind: r.kind, minutes: r.minutes, distanceKm: r.km ?? undefined,
+  ...(r.effort ? { effort: r.effort } : {}), ...(r.rpe ? { rpe: r.rpe } : {}), ...(r.label ? { label: r.label } : {}), note: r.note ?? undefined,
+});
 
 interface GoalRow { id: string; client_id: string; kind: GoalKind; set_by: "coach" | "client"; status: "proposed" | "agreed"; label: string; why: string | null; exercise_id: string | null; target_kg: number | null; reps: number | null; per_week: number | null; by_date: string | null; rhys_note: string | null; set_at: string }
 const GOAL_SQL = `select id, client_id, kind, set_by, status, label, why, exercise_id, target_kg::float8 target_kg, reps, per_week,
@@ -48,7 +51,8 @@ export async function myCardio(who: Me): Promise<MyCardio> {
   });
 }
 
-export interface CardioInput { date: string; kind: string; minutes: number; distanceKm?: number | null; effort: string; note?: string | null }
+/** Cardio, or anything else off plan (a class, sport, a gym session). Effort is optional: the words or a 1-10. */
+export interface CardioInput { date: string; kind: string; minutes: number; distanceKm?: number | null; effort?: string | null; rpe?: number | null; label?: string | null; note?: string | null }
 
 export async function logCardio(who: Me, input: CardioInput): Promise<Result> {
   const today = londonDate();
@@ -57,14 +61,17 @@ export async function logCardio(who: Me, input: CardioInput): Promise<Result> {
   const date = String(input.date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Pick a day." };
   if (!CARDIO_KINDS.includes(input.kind as CardioKind)) return { ok: false, error: "Pick what you did." };
-  if (!EFFORTS.includes(input.effort as Effort)) return { ok: false, error: "Pick how hard it was." };
+  if (input.effort != null && !EFFORTS.includes(input.effort as Effort)) return { ok: false, error: "Pick how hard it was." };
+  const rpe = input.rpe == null || input.rpe === ("" as unknown) ? null : Number(input.rpe);
+  if (rpe != null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) return { ok: false, error: "Effort is 1 to 10." };
+  const label = input.kind === "class" || input.kind === "sport" ? String(input.label ?? "").trim().slice(0, 40) || null : null;
   if (distanceKm !== undefined && !Number.isFinite(distanceKm)) return { ok: false, error: "Check the distance." };
   const probs = cardioProblems({ minutes, distanceKm, date }, today);
   if (probs.length) return { ok: false, error: probs[0]! };
   const note = String(input.note ?? "").trim().slice(0, 120) || null;
   await asUser(who, (c) => c.query(
-    "insert into cardio_entry (id, client_id, day, kind, minutes, distance_km, effort, note) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-    [uuid(), who.clientId, date, input.kind, minutes, distanceKm ?? null, input.effort, note]));
+    "insert into cardio_entry (id, client_id, day, kind, minutes, distance_km, effort, rpe, label, note) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+    [uuid(), who.clientId, date, input.kind, minutes, distanceKm ?? null, input.effort ?? null, rpe, label, note]));
   return { ok: true };
 }
 

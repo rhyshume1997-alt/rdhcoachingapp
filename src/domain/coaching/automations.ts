@@ -92,7 +92,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_quiet: { audience: "coach", when: "scheduled", name: "Gone quiet", rule: "No session logged for {days} days (paused clients left out)", placeholders: [], priority: 0 },
   coach_onboarding_stuck: { audience: "coach", when: "scheduled", name: "Stuck getting started", rule: "Invite not opened, or Start here not touched, for {days} days", placeholders: [], priority: 0 },
   coach_phase_ending: { audience: "coach", when: "scheduled", name: "Phase ending", rule: "A phase ends within {days} days and there's nothing planned after it", placeholders: [], priority: 0 },
-  coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books or cancels a session", placeholders: [], priority: 0 },
+  coach_booking: { audience: "coach", when: "event", name: "Bookings", rule: "Straight away when someone books, moves or cancels a session", placeholders: [], priority: 0 },
   coach_goal_proposed: { audience: "coach", when: "event", name: "Goal suggested", rule: "Straight away when someone suggests a goal for you to agree", placeholders: [], priority: 0 },
   coach_intake_answered: { audience: "coach", when: "event", name: "Q&A answered", rule: "Straight away when someone sends your Initial Q&A. Never what they wrote", placeholders: [], priority: 0 },
   coach_proof: { audience: "coach", when: "event", name: "Proof answers", rule: "Straight away when someone answers an ask, or changes what you can use", placeholders: [], priority: 0 },
@@ -330,6 +330,8 @@ export function coachAlerts(autos: Automation[], clients: CoachFacts[], today: s
 export type CoachEvent =
   | { kind: "booked" | "cancelled"; name: string; session: string; when: string }
   | { kind: "goal_proposed"; name: string }
+  /** `to` is short, like "Thu 10:00" */
+  | { kind: "moved"; name: string; session: string; when: string; to: string }
   /** fixed words, never any answers */
   | { kind: "intake_answered"; name: string }
   /** a client answered an ask, or changed what Rhys can use. Never what they said. */
@@ -347,6 +349,7 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
   if (e.kind === "proof_answered") return { id, title: `${name} has answered your ask`.slice(0, 60), body: "It's on Proof." };
   if (e.kind === "proof_changed") return { id, title: `${name} has changed what you can use`.slice(0, 60), body: "Check Proof before you post anything of theirs." };
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals & cardio." };
+  if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"
     ? { id, title: `${name} booked ${e.session}`.slice(0, 60), body: `${e.when}.` }
     : { id, title: `${name} cancelled ${e.session}`.slice(0, 60), body: `It was ${e.when}. That time's free again.` };

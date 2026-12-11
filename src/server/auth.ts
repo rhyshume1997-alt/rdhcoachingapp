@@ -485,3 +485,37 @@ export async function endClientSessions(coach: Who, clientId: string) {
   if (!cl?.user_id) return;
   await asLogin((c) => c.query("update auth_session set revoked_at = now() where user_id = $1 and revoked_at is null", [cl.user_id]));
 }
+
+/* ------------------------------ Rhys's calendar feed ------------------------------ */
+
+/**
+ * A private .ics link for Rhys's phone calendar. The token is 32 random bytes; only its SHA-256 is
+ * kept, so the link is shown once when it's made. Making a new one stops the old one working.
+ */
+export async function calendarFeedMadeAt(coach: Who): Promise<string | null> {
+  if (coach.role !== "coach") return null;
+  const r = await asLogin((c) => one<{ at: string }>(c, "select to_char(created_at, 'YYYY-MM-DD') at from calendar_feed where coach_id = $1", [coach.userId]));
+  return r?.at ?? null;
+}
+
+export async function newCalendarFeed(coach: Who): Promise<{ ok: true; token: string } | { ok: false }> {
+  if (coach.role !== "coach") return { ok: false };
+  const token = newToken();
+  const n = await asLogin(async (c) => (await c.query(`
+    insert into calendar_feed (coach_id, token_hash) select user_id, $2 from coach where user_id = $1
+    on conflict (coach_id) do update set token_hash = excluded.token_hash, created_at = now()`, [coach.userId, tokenHash(token)])).rowCount ?? 0);
+  return n ? { ok: true, token } : { ok: false };
+}
+
+export async function stopCalendarFeed(coach: Who): Promise<void> {
+  if (coach.role !== "coach") return;
+  await asLogin((c) => c.query("delete from calendar_feed where coach_id = $1", [coach.userId]));
+}
+
+/** Whose feed a token is, or null. The feed itself is then read as that coach, through RLS. */
+export async function coachForCalendarToken(token: string): Promise<Who | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const r = await asLogin((c) => one<{ coach_id: string }>(c, `
+    select f.coach_id from calendar_feed f join app_user u on u.id = f.coach_id and u.disabled_at is null where f.token_hash = $1`, [tokenHash(token)]));
+  return r ? { userId: r.coach_id, role: "coach" } : null;
+}

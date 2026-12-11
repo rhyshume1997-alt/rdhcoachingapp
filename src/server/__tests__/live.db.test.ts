@@ -14,7 +14,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import pg from "pg";
 
 const ADMIN = process.env.TEST_DATABASE_URL;
-const DB = "rdh_live_test";
+// TEST_DB_NAME lets two checkouts run this at once against the same server
+const DB = process.env.TEST_DB_NAME ?? "rdh_live_test";
 
 /* a fake browser: one cookie jar per "phone" */
 type Jar = Map<string, string>;
@@ -1954,6 +1955,148 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     }
   });
 
+  it("moves a booking in one step by the rules, never shows a client whose time is busy, keeps off-plan sessions private, and hashes Rhys's calendar link", async () => {
+    const bk = await import("../live/booking");
+    const cal = await import("../live/calendar");
+    const gl = await import("../live/goals");
+    const op = await import("../live/off-plan");
+    const cr = await import("../crypto");
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+    const now = bk.londonNow();
+    const dayAhead = (n: number) => new Date(Date.parse(`${now.date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const pt = (await bk.myBooking(A)).setup.types[0]!.id; // PT session: 60 min, 1 a week, book 0h ahead, cancel 24h ahead
+    const D = dayAhead(15), NEXT = dayAhead(22);
+    const at = async (id: string) => (await db.asUser(rhys, (c) => db.one<{ d: string; t: string; status: string }>(c,
+      "select to_char((starts_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d, to_char(starts_at at time zone 'Europe/London', 'HH24:MI') t, status from booking where id = $1", [id])));
+
+    // Alex books; Bo has the afternoon
+    const a1 = await bk.bookSession(A, pt, D, "10:00");
+    const b1 = await bk.bookSession(B, pt, D, "14:00");
+    if (!a1.ok || !b1.ok) throw new Error("couldn't book");
+
+    // the calendar: Bo sees Alex's time as a bare busy range, never a name or an id, and their own as theirs
+    const bo = await cal.myCalendar(B);
+    expect(bo.setup.bookings.map((x) => x.id)).toEqual([b1.id]);
+    expect(bo.setup.blocks).toContainEqual(expect.objectContaining({ date: D, from: "10:00", to: "11:00" }));
+    expect(JSON.stringify(bo)).not.toMatch(new RegExp(`${ids.a}|Alex|${a1.id}`));
+    expect(bo.weeks).toBe(cal.CALENDAR_WEEKS);
+    expect(bo.monday <= now.date).toBe(true);
+
+    // a move is one step: the new time is booked and the old one let go
+    const m1 = await cal.moveMyBooking(A, a1.id, D, "12:00");
+    expect(m1).toMatchObject({ ok: true, note: { name: "Alex", session: "PT session", to: expect.stringMatching(/^\w{3} 12:00$/) } });
+    expect(await at(a1.id)).toEqual({ d: D, t: "12:00", status: "booked" });
+    const b2 = await bk.bookSession(B, pt, NEXT, "10:00");
+    expect(b2.ok).toBe(true);
+    expect((await bk.loadDiary(rhys, D)).setup.bookings.filter((x) => x.date === D).map((x) => x.start).sort()).toEqual(["12:00", "14:00"]);
+
+    // refused, and nothing changes: an overlap, off the grid, the same time, the week's limit, someone else's booking
+    expect(await cal.moveMyBooking(A, a1.id, D, "14:00")).toMatchObject({ ok: false, error: expect.stringMatching(/taken/) });
+    expect(await cal.moveMyBooking(A, a1.id, D, "14:30")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't one of Rhys's slots/) });
+    expect(await cal.moveMyBooking(A, a1.id, D, "12:00")).toMatchObject({ ok: false, error: expect.stringMatching(/already/) });
+    const a2 = await bk.bookSession(A, pt, NEXT, "16:00");
+    if (!a2.ok) throw new Error(a2.error);
+    expect(await cal.moveMyBooking(A, a1.id, NEXT, "18:00")).toMatchObject({ ok: false, error: expect.stringMatching(/your lot for that week/) });
+    expect(await cal.moveMyBooking(B, a1.id, D, "16:00")).toMatchObject({ ok: false, error: expect.stringMatching(/Couldn't find/) });
+    expect((await db.asUser(B, (c) => db.one<{ r: string }>(c, "select move_booking($1, now() + interval '20 days') r", [a1.id])))?.r).toBe("not_found");
+    expect(await at(a1.id)).toEqual({ d: D, t: "12:00", status: "booked" });
+    // moving within its own week doesn't trip the limit (it's still one that week)
+    expect((await cal.moveMyBooking(A, a2.id, NEXT, "18:00")).ok).toBe(true);
+    // a client still can't write a booking row directly
+    await expect(db.asUser(A, (c) => c.query("update booking set starts_at = starts_at + interval '1 hour' where id = $1", [a1.id]))).resolves.toMatchObject({ rowCount: 0 });
+
+    // notice: the new time has to be far enough ahead; the old one outside the book-ahead and cancel windows
+    const diary = await bk.loadDiary(rhys, now.date);
+    const type = diary.setup.types.find((t) => t.id === pt)!;
+    expect((await bk.saveTypes(rhys, [{ ...type, noticeHours: 168 }])).ok).toBe(true);
+    expect(await cal.moveMyBooking(A, a1.id, dayAhead(3), "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/too soon/) });
+    expect((await bk.saveTypes(rhys, [{ ...type, noticeHours: 0 }])).ok).toBe(true);
+    // the next slot a couple of hours off, under the 24-hour cancel window
+    const soon = (() => {
+      const [h] = now.time.split(":").map(Number);
+      const next = h! + 2;
+      return next < 6 ? { d: now.date, t: "06:00" } : next <= 21 ? { d: now.date, t: `${String(next).padStart(2, "0")}:00` } : { d: dayAhead(1), t: "06:00" };
+    })();
+    const near = await bk.bookSession(B, pt, soon.d, soon.t);
+    if (!near.ok) throw new Error(near.error);
+    expect(await cal.moveMyBooking(B, near.id, dayAhead(30), "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/too close to move/) });
+    expect(await at(near.id)).toEqual({ d: soon.d, t: soon.t, status: "booked" });
+
+    // Rhys moves a booking from his diary; an overlap is refused there too
+    expect(await cal.coachMoveBooking(rhys, a1.id, D, "14:00")).toMatchObject({ ok: false, error: expect.stringMatching(/clashes/) });
+    expect(await cal.coachMoveBooking(rhys, a1.id, D, "08:00")).toMatchObject({ ok: true, clientId: ids.a, session: "PT session" });
+    expect(await at(a1.id)).toEqual({ d: D, t: "08:00", status: "booked" });
+    expect(await cal.coachMoveBooking(rhys, a1.id, "2020-01-01", "08:00")).toMatchObject({ ok: false });
+
+    // time off over several days: busy to clients, never the note, and it cancels nothing
+    const off = await cal.addTimeOff(rhys, { from: D, until: dayAhead(17), note: "Lanzarote" });
+    expect(off).toEqual({ ok: true, clashes: 2 });
+    expect(await cal.addTimeOff(rhys, { from: D, until: dayAhead(14) })).toMatchObject({ ok: false });
+    expect(await at(a1.id)).toMatchObject({ status: "booked" });
+    const boLater = await bk.myBooking(B, 40);
+    expect(boLater.setup.blocks).toContainEqual(expect.objectContaining({ date: dayAhead(16), from: "00:00", to: "24:00" }));
+    expect(JSON.stringify(boLater)).not.toContain("Lanzarote");
+    expect(await bk.bookSession(B, pt, dayAhead(16), "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/taken/) });
+    expect((await bk.loadDiary(rhys, dayAhead(16))).setup.blocks).toContainEqual(expect.objectContaining({ date: dayAhead(16), note: "Lanzarote" }));
+    const list = await cal.listTimeOff(rhys);
+    const hol = list.find((t) => t.note === "Lanzarote")!;
+    expect(hol).toMatchObject({ from: D, until: dayAhead(17), fromTime: null });
+    await expect(db.asUser(B, (c) => db.one<{ n: number }>(c, "select count(*)::int n from coach_block"))).resolves.toEqual({ n: 0 });
+    await expect(db.asUser(B, (c) => c.query("select coach_block_ranges($1, now(), now() + interval '30 days')", [rhys.userId]))).rejects.toThrow(/permission/);
+    expect((await cal.removeTimeOff(rhys, hol.id)).ok).toBe(true);
+    expect((await cal.removeTimeOff(B, hol.id)).ok).toBe(false);
+
+    // Rhys's calendar link: a long random token, only its SHA-256 kept, and only the latest works
+    expect(await auth.calendarFeedMadeAt(rhys)).toBeNull();
+    expect(await auth.newCalendarFeed(B)).toEqual({ ok: false });
+    const f1 = await auth.newCalendarFeed(rhys);
+    if (!f1.ok) throw new Error("no feed");
+    expect(f1.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const row = await db.asLogin((c) => db.one<{ h: Buffer; all: string }>(c, "select token_hash h, f::text all from calendar_feed f where coach_id = $1", [rhys.userId]));
+    expect(Buffer.compare(row!.h, cr.sha256(Buffer.from(f1.token, "utf8")))).toBe(0);
+    expect(row!.all).not.toContain(f1.token);
+    expect(await auth.coachForCalendarToken(f1.token)).toEqual({ userId: rhys.userId, role: "coach" });
+    expect(await auth.coachForCalendarToken(f1.token.slice(0, 42) + (f1.token.endsWith("A") ? "B" : "A"))).toBeNull();
+    expect(await auth.coachForCalendarToken("short")).toBeNull();
+    await expect(db.asUser(B, (c) => c.query("select 1 from calendar_feed"))).rejects.toThrow(/permission/);
+    await expect(db.asUser(rhys, (c) => c.query("select 1 from calendar_feed"))).rejects.toThrow(/permission/);
+    const f2 = await auth.newCalendarFeed(rhys);
+    if (!f2.ok) throw new Error("no feed");
+    expect(await auth.coachForCalendarToken(f1.token)).toBeNull();
+    expect(await auth.coachForCalendarToken(f2.token)).toEqual({ userId: rhys.userId, role: "coach" });
+    const feed = await cal.feedEvents(rhys);
+    expect(feed.map((x) => x.first).sort()).toEqual(["Alex", "Alex", "Bo", "Bo", "Bo"]);
+    expect(JSON.stringify(feed)).not.toMatch(/@|kg|weight/i);
+    await auth.stopCalendarFeed(rhys);
+    expect(await auth.coachForCalendarToken(f2.token)).toBeNull();
+
+    // off-plan sessions: the client's own and Rhys's, nobody else's
+    const today = (await import("../env")).londonDate();
+    expect((await gl.logCardio(A, { date: today, kind: "class", minutes: 45, rpe: 7, label: "Spin", note: "Felt good" })).ok).toBe(true);
+    expect((await gl.logCardio(A, { date: today, kind: "gym", minutes: 60 })).ok).toBe(true);
+    expect((await gl.logCardio(A, { date: today, kind: "class", minutes: 45, rpe: 11 })).ok).toBe(false);
+    await expect(db.asUser(A, (c) => c.query("insert into cardio_entry (id, client_id, day, kind, minutes, rpe) values (gen_random_uuid(), $1, current_date, 'gym', 30, 0)", [ids.a]))).rejects.toThrow();
+    const mine = await op.myOffPlan(A);
+    expect(mine).toContainEqual(expect.objectContaining({ kind: "class", label: "Spin", rpe: 7, minutes: 45 }));
+    expect(mine.find((x) => x.kind === "gym")?.effort).toBeUndefined();
+    expect(JSON.stringify(await op.myOffPlan(B))).not.toContain("Spin");
+    expect((await db.asUser(B, (c) => db.one<{ n: number }>(c, "select count(*)::int n from cardio_entry where client_id = $1", [ids.a])))?.n).toBe(0);
+    const spin = mine.find((x) => x.label === "Spin")!;
+    await expect(db.asUser(B, (c) => c.query("update cardio_entry set minutes = 5 where id = $1", [spin.id]))).resolves.toMatchObject({ rowCount: 0 });
+    await expect(db.asUser(B, (c) => c.query("insert into cardio_entry (id, client_id, day, kind, minutes) values (gen_random_uuid(), $1, current_date, 'class', 30)", [ids.a]))).rejects.toThrow();
+    const rhysView = await op.clientOffPlan(rhys, ids.a!);
+    expect(rhysView?.entries.map((x) => x.kind).sort()).toEqual(expect.arrayContaining(["class", "gym"]));
+    expect(rhysView?.week.extra).toBeGreaterThanOrEqual(2);
+    expect(await op.clientOffPlan(B, ids.a!)).toBeNull();
+    // a class or gym session never counts toward Rhys's cardio number
+    const { cardioWeek } = await import("@/domain/engagement/cardio");
+    expect(cardioWeek(mine.filter((x) => x.kind === "class" || x.kind === "gym"), ids.a!, today, 60)).toMatchObject({ minutes: 0, counted: 0 });
+
+    // tidy up for the tests after
+    for (const id of [a1.id, a2.id, b1.id, near.id, ...(b2.ok ? [b2.id] : [])]) await bk.coachCancelBooking(rhys, id);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -1991,7 +2134,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       expect({ t, rhysSees: (mine?.n ?? 0) > 0 }).toEqual({ t, rhysSees: true });
     }
     // the app role can't touch auth tables at all
-    for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration"]) {
+    for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration", "calendar_feed"]) {
       await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);
     }
     // a client can't promote themselves or move to another tier

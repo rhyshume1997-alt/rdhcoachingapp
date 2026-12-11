@@ -1,0 +1,47 @@
+/* The client's booking calendar. Free looks tappable (raised edge), yours is the blue fill,
+   free has a small plus, busy is a flat fill, and Rhys's closed hours are just empty. Hairlines, small radii. */
+.cal-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;margin-bottom:8px}
+.cal-arrow{height:44px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
+.cal-arrow:active:not(:disabled){transform:scale(.97);box-shadow:inset 0 2px 0 var(--line-2)}
+.cal-arrow:disabled{opacity:.35;box-shadow:none}
+.cal-wk{display:grid;justify-items:center;gap:1px;text-align:center}
+.cal-wk b{font-size:15px}
+.cal-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;font-size:11.5px;color:var(--muted)}
+.cal-key span{display:inline-flex;align-items:center;gap:5px}
+.cal-key .k{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line-3)}
+.cal-key .k.free{background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2)}
+.cal-key .k.yours{background:var(--accent);border-color:transparent}
+.cal-key .k.busy{background:var(--line);border-color:transparent}
+.cal-key .k.train{width:6px;height:6px;border-radius:50%;border:0;background:var(--warm)}
+
+.cal-swipe{touch-action:pan-y;cursor:grab}
+.cal-swipe:active{cursor:grabbing}
+.cal-grid{display:grid;grid-template-columns:42px repeat(7,minmax(0,1fr));gap:3px;user-select:none;-webkit-user-select:none}
+.cal-row{display:contents}
+.cal-t{font-size:11px;color:var(--muted-2);align-self:center;text-align:right;padding-right:4px}
+.cal-head .cal-t{align-self:end}
+.cal-dh{display:grid;justify-items:center;gap:1px;padding:4px 0 6px;border-bottom:1px solid var(--line);min-height:56px;align-content:start}
+.cal-dh.train{border-bottom-color:var(--warm)}
+.cal-dw{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2)}
+.cal-dn{font-family:var(--display);font-size:22px;line-height:1}
+.cal-dh.today .cal-dn{color:var(--accent-ink)}
+.cal-dh.today .cal-dw{color:var(--accent-ink)}
+.cal-dm{height:12px;font-size:10px;font-weight:700;color:var(--muted);display:grid;place-items:center}
+.cal-dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--warm)}
+
+.cal-c{height:40px;border-radius:var(--r-xs);display:grid;place-items:center;font-size:11px;font-weight:700;min-width:0;overflow:hidden;border:1px solid transparent}
+.cal-c.none{background:transparent}
+.cal-c.none.train{background:transparent}
+.cal-c.free{border-color:var(--line-3);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2);color:var(--accent-ink);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
+.cal-c.free:active{transform:scale(.97);box-shadow:inset 0 2px 0 var(--line-2)}
+.cal-c.free:not(.sel)::after{content:"+";font-size:17px;font-weight:500;line-height:1;opacity:.75}
+.cal-c.free.sel{border-color:var(--accent-ink);background:var(--accent-wash);box-shadow:inset 0 -2px 0 var(--accent);font-size:15px}
+.cal-c.yours{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
+.cal-c.yours.moving{background:var(--accent-wash);color:var(--accent-ink);border:1px dashed var(--accent-ink);box-shadow:none}
+.cal-c.busy{background:var(--line);color:var(--dim);border-color:transparent}
+.cal-c.too_soon{background:transparent;border:1px dashed var(--line-2)}
+.cal-c.past{background:transparent;border-color:var(--line-2)}
+.cal-moving{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--accent-ink);border-radius:var(--r);background:var(--accent-wash);font-size:14px}
+.cal-moving .st-later{flex:none}
+.rm-list li.cal-li-moving{box-shadow:inset 3px 0 0 var(--accent-ink)}
+@media (prefers-reduced-motion: reduce){.cal-c.free,.cal-arrow{transition:none}.cal-c.free:active,.cal-arrow:active:not(:disabled){transform:none}}
