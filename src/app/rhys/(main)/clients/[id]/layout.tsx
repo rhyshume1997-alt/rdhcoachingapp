@@ -19,7 +19,7 @@ export default async function Layout({ children, params }: { children: React.Rea
       <PageHead
         back={{ href: "/rhys/clients", label: "Clients" }}
         eyebrow="Client"
-        title={<>{c.name}{status && <span className={`chip${c.status === "paused" || c.status === "archived" ? "" : " calm"}`}>{status}</span>}</>}
+        title={<>{c.fullName}{status && <span className={`chip${c.status === "paused" || c.status === "archived" ? "" : " calm"}`}>{status}</span>}</>}
         sub={[c.email, c.startedOn ? `started ${fmtDate(c.startedOn, "year")}` : null].filter(Boolean).join(" · ")}
       />
       <ClientTabs id={c.id} name={c.name} />

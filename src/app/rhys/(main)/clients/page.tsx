@@ -23,7 +23,7 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   const notes = [!c.joined ? "Hasn't joined yet" : null, c.status === "paused" ? "Paused" : null, c.joined && !c.hasProgramme ? "No programme" : null, c.joined && !c.hasTargets ? "No food targets" : null].filter(Boolean);
   return (
     <Link href={`/rhys/clients/${c.id}`} className="cl-tr">
-      <span><div className="nm">{c.name}</div>{notes.length > 0 && <div className="s">{notes.join(" · ")}</div>}</span>
+      <span><div className="nm">{c.fullName}</div>{notes.length > 0 && <div className="s">{notes.join(" · ")}</div>}</span>
       <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
       <span>{c.joined ? ago(c.lastSession, today) ?? <span className="dim">Not yet</span> : <span className="dim">–</span>}</span>
       <span className="num">{c.joined ? (planned ? `${c.sessions14} of ${planned}` : `${c.sessions14}`) : <span className="dim">–</span>}</span>
@@ -77,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       {archived.length > 0 && (
         <section className="lv-sec">
           <h2 className="d-s">Archived</h2>
-          {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row"><div className="t">{c.name}</div><span className="lv-pill">Archived</span></Link>)}
+          {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row"><div className="t">{c.fullName}</div><span className="lv-pill">Archived</span></Link>)}
         </section>
       )}
       </>}

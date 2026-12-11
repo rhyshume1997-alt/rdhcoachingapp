@@ -15,8 +15,8 @@ const TZ = "Europe/London";
 export async function pastClients(coach: Who, today = londonDate()): Promise<PastRow[]> {
   if (coach.role !== "coach") return [];
   return asUser(coach, async (c) => {
-    const rows = await all<Omit<PastFacts, "sets" | "lastContact"> & { contactedOn: string | null; note: string | null }>(c, `
-      select cl.id, cl.preferred_name name, cl.status::text status,
+    const rows = await all<Omit<PastFacts, "sets" | "lastContact"> & { fullName: string; contactedOn: string | null; note: string | null }>(c, `
+      select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.status::text status,
              to_char((cl.archived_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "archivedOn",
              to_char((cl.paused_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "pausedOn",
              (select to_char(s.ends_on, 'YYYY-MM-DD') from subscription_mirror s where s.client_id = cl.id and s.status in ('ended', 'ending') and s.ends_on < $1::date) "endedOn",
@@ -38,7 +38,8 @@ export async function pastClients(coach: Who, today = londonDate()): Promise<Pas
       hiddenUntil: r.hiddenUntil, lastContact: r.contactedOn ? { on: r.contactedOn, note: r.note } : null,
       sets: sets.filter((s) => s.client_id === r.id),
     }));
-    return winBackList(facts, today);
+    const full = new Map(rows.map((r) => [r.id, r.fullName]));
+    return winBackList(facts, today).map((p) => ({ ...p, fullName: full.get(p.clientId) ?? p.name }));
   });
 }
 

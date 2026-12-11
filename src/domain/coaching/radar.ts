@@ -40,6 +40,8 @@ export interface Signal { id: SignalId; text: string }
 export interface RadarFacts {
   id: string;
   name: string;
+  /** Rhys's label for them (server only; the domain never words anything with it) */
+  fullName?: string;
   status: string;
   joined: boolean;
   /** London date they started in the app: the later of their start date and the day they joined */
@@ -63,7 +65,7 @@ export interface RadarFacts {
   snoozedUntil: string | null;
 }
 
-export interface RiskRow { clientId: string; name: string; score: number; signals: Signal[] }
+export interface RiskRow { clientId: string; name: string; score: number; signals: Signal[]; /** Rhys's label for them: the full name from an import, else the first name */ fullName?: string }
 
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 const mondayOf = (d: string) => addDays(d, 1 - weekdayOf(d));

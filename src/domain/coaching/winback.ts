@@ -38,6 +38,8 @@ export interface PastFacts {
 
 export interface LiftJump { exerciseId: string; name: string; was: SetQuote; now: SetQuote; pct: number }
 export interface PastRow {
+  /** Rhys's label for them: the full name from an import, else the first name (name stays the first name) */
+  fullName?: string;
   clientId: string;
   name: string;
   why: "archived" | "ended" | "paused";

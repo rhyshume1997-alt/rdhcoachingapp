@@ -58,7 +58,7 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
  * to deal with now; it opens on click.
  */
 export function CheckinView({ c, showName = false, folded = false, review }: { c: CheckinRow; showName?: boolean; folded?: boolean; review?: CheckinReview | null }) {
-  const title = `${showName ? `${c.clientName} · ` : ""}Due ${fmtDate(c.dueOn, "day")}`;
+  const title = `${showName ? `${c.clientFullName} · ` : ""}Due ${fmtDate(c.dueOn, "day")}`;
   const meta = `Sent ${fmtDate(c.submittedAt, "day")}${c.reviewedAt ? ` · replied ${fmtDate(c.reviewedAt, "day")}` : ""}`;
   if (folded) {
     return (

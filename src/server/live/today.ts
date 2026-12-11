@@ -38,13 +38,13 @@ const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London',
 
 /** Check-ins waiting for Rhys's reply, oldest first. */
 const waitingCheckins = (c: Tx) => all<TodayBoard["checkins"][number]>(c, `
-  select k.id, k.client_id "clientId", cl.preferred_name name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
+  select k.id, k.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
     from checkin k join client cl on cl.id = k.client_id
    where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived'
    order by k.submitted_at`);
 /** Goals a client has suggested, waiting for a yes. */
 const proposedGoals = (c: Tx) => all<TodayBoard["goals"][number]>(c, `
-  select g.id, g.client_id "clientId", cl.preferred_name name, g.label title
+  select g.id, g.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, g.label title
     from client_goal g join client cl on cl.id = g.client_id
    where g.status = 'proposed' and g.archived_at is null and cl.status <> 'archived'
    order by g.set_at`);
@@ -61,13 +61,13 @@ async function buildBoard(coach: Who): Promise<TodayBoard> {
       checkins: await waitingCheckins(c),
       goals: await proposedGoals(c),
       bookings: await all<TodayBoard["bookings"][number]>(c, `
-        select b.id, b.client_id "clientId", cl.preferred_name name, t.name session, ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start",
+        select b.id, b.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, t.name session, ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start",
                (extract(epoch from b.ends_at - b.starts_at) / 60)::int minutes
           from booking b join client cl on cl.id = b.client_id join session_type t on t.id = b.session_type_id
          where b.status = 'booked' and (b.starts_at at time zone 'Europe/London')::date between $1::date and $1::date + 1
          order by b.starts_at`, [today]),
       trained: await all<TodayBoard["trained"][number]>(c, `
-        select s.id, s.client_id "clientId", cl.preferred_name name, s.title_snapshot title
+        select s.id, s.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, s.title_snapshot title
           from workout_session s join client cl on cl.id = s.client_id
          where s.status = 'finished' and (coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date = $1::date and cl.status <> 'archived'
          order by s.finished_at`, [today]),

@@ -22,7 +22,7 @@ const TZ = "Europe/London";
 const WEEKS_BACK = 13;
 
 interface Row {
-  id: string; name: string; status: string; joined: boolean; tier_id: string | null; startOn: string; lastSeenOn: string | null;
+  id: string; name: string; fullName: string; status: string; joined: boolean; tier_id: string | null; startOn: string; lastSeenOn: string | null;
   planned: number; snoozedUntil: string | null; trainingDays: number[] | null;
 }
 
@@ -30,7 +30,7 @@ interface Row {
 async function readAll(c: Tx, today: string, riskOnly = false): Promise<{ radar: RadarFacts[]; patterns: PatternFacts[] }> {
   const from = addDays(today, -WEEKS_BACK * 7);
   const clients = await all<Row>(c, `
-    select cl.id, cl.preferred_name name, cl.status::text status, cl.user_id is not null joined, cl.tier_id,
+    select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.status::text status, cl.user_id is not null joined, cl.tier_id,
            to_char(greatest(coalesce(cl.started_on, (cl.created_at at time zone '${TZ}')::date),
                             coalesce(((select max(i.used_at) from client_invite i where i.client_id = cl.id) at time zone '${TZ}')::date, (cl.created_at at time zone '${TZ}')::date)), 'YYYY-MM-DD') "startOn",
            to_char((cl.last_seen_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "lastSeenOn",
@@ -84,7 +84,7 @@ async function readAll(c: Tx, today: string, riskOnly = false): Promise<{ radar:
     const ks = checkins.get(cl.id) ?? [];
     const b = body.get(cl.id) ?? [];
     radar.push({
-      id: cl.id, name: cl.name, status: cl.status, joined: cl.joined, startOn: cl.startOn, lastSeenOn: cl.lastSeenOn,
+      id: cl.id, name: cl.name, fullName: cl.fullName, status: cl.status, joined: cl.joined, startOn: cl.startOn, lastSeenOn: cl.lastSeenOn,
       plannedPerWeek: cl.planned, sessionDates, habits: hb, habitDone,
       checkinDueDay: form?.dueDay ?? null, questions: form ? form.sections.flatMap((s) => s.questions) : [],
       checkins: ks.map((k) => ({ dueOn: k.dueOn, sentOn: k.sentOn, answers: k.answers })),
@@ -106,7 +106,8 @@ export async function watchBoard(coach: Who, today = londonDate()): Promise<Watc
   if (coach.role !== "coach") return { risk: [], patterns: [] };
   return asUser(coach, async (c) => {
     const f = await readAll(c, today);
-    const risk = atRiskList(f.radar, today);
+    const full = new Map(f.radar.map((r) => [r.id, r.fullName]));
+    const risk = atRiskList(f.radar, today).map((r) => ({ ...r, fullName: full.get(r.clientId) ?? r.name }));
     const signals = new Map(risk.map((r) => [r.clientId, new Set(r.signals.map((s) => s.id))]));
     const patterns: ClientPatterns[] = [];
     for (const p of f.patterns) {

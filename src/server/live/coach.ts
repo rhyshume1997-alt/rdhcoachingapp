@@ -21,7 +21,10 @@ import { pruneTierTweaks } from "./questions";
 
 export type ClientStatus = "invited" | "onboarding" | "active" | "paused" | "archived";
 export interface ClientRow {
-  id: string; name: string; email: string | null; status: ClientStatus; tierId: string | null; tierName: string | null;
+  id: string; name: string;
+  /** what Rhys sees: the full name from an import, else the first name (name stays the first name) */
+  fullName: string;
+  email: string | null; status: ClientStatus; tierId: string | null; tierName: string | null;
   joined: boolean; lastSeen: string | null; lastSession: string | null; sessions14: number;
   checkinWaiting: number; lastCheckin: string | null; hasProgramme: boolean; hasTargets: boolean;
   /** sessions a week Rhys has planned: training days from the targets, else the programme's workouts (max 7) */
@@ -30,7 +33,7 @@ export interface ClientRow {
 
 export async function listClients(coach: Who): Promise<ClientRow[]> {
   return asUser(coach, (c) => all<ClientRow>(c, `
-    select cl.id, cl.preferred_name name, cl.email, cl.status::text status, cl.tier_id "tierId", t.name "tierName",
+    select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.email, cl.status::text status, cl.tier_id "tierId", t.name "tierName",
            cl.user_id is not null joined, to_char(cl.last_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "lastSeen",
            (select to_char(max((coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
            (select count(*)::int from workout_session s where s.client_id = cl.id and s.status = 'finished' and s.started_at > now() - interval '14 days') "sessions14",
@@ -137,8 +140,8 @@ export async function updateClient(coach: Who, id: string, patch: { name?: strin
 
 export async function getClient(coach: Who, id: string) {
   if (!isUuid(id)) return null;
-  return asUser(coach, (c) => one<{ id: string; name: string; email: string | null; status: ClientStatus; tierId: string | null; joined: boolean; startedOn: string | null; inviteLive: boolean; inviteExpires: string | null }>(c, `
-    select cl.id, cl.preferred_name name, cl.email, cl.status::text status, cl.tier_id "tierId", cl.user_id is not null joined, to_char(cl.started_on, 'YYYY-MM-DD') "startedOn",
+  return asUser(coach, (c) => one<{ id: string; name: string; fullName: string; email: string | null; status: ClientStatus; tierId: string | null; joined: boolean; startedOn: string | null; inviteLive: boolean; inviteExpires: string | null }>(c, `
+    select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.email, cl.status::text status, cl.tier_id "tierId", cl.user_id is not null joined, to_char(cl.started_on, 'YYYY-MM-DD') "startedOn",
            exists (select 1 from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null and i.expires_at > now()) "inviteLive",
            (select to_char(max(i.expires_at), 'YYYY-MM-DD') from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null) "inviteExpires"
       from client cl where cl.id = $1`, [id]));
@@ -412,7 +415,10 @@ export async function dropTargetDraft(c: Tx, clientId: string) {
 /* ------------------------------ check-ins ------------------------------ */
 
 export interface CheckinRow {
-  id: string; clientId: string; clientName: string; dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
+  id: string; clientId: string; clientName: string;
+  /** what Rhys sees: the full name from an import, else the first name (clientName stays the first name) */
+  clientFullName: string;
+  dueOn: string; submittedAt: string; answers: Record<string, unknown>; template: CheckinTemplate;
   reply: string | null; reviewedAt: string | null; photos: { id: string; slot: string; caption: string | null }[];
   /** the client's previous submitted check-in, for the change in number answers */
   prevDueOn: string | null; prevAnswers: Record<string, unknown> | null;
@@ -423,7 +429,7 @@ export interface CheckinRow {
 /** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
 export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number } = {}): Promise<CheckinRow[]> {
   const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null }>(c, `
-    select k.id, k.client_id "clientId", cl.preferred_name "clientName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
+    select k.id, k.client_id "clientId", cl.preferred_name "clientName", coalesce(cl.full_name, cl.preferred_name) "clientFullName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
            to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
            to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)

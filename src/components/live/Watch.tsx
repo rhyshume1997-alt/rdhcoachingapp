@@ -36,7 +36,7 @@ export function AtRisk({ rows, nudges, patterns }: { rows: RiskRow[]; nudges: Re
         <div key={r.clientId} className="wt-row">
           <div className="wt-main">
             <div className="wt-name">
-              <Link href={`/rhys/clients/${r.clientId}`}>{r.name}</Link>
+              <Link href={`/rhys/clients/${r.clientId}`}>{r.fullName ?? r.name}</Link>
               <span className="wt-score num" title={`${r.score} of the ${SIGNAL_COUNT} signals`}>{r.score} of {SIGNAL_COUNT}</span>
             </div>
             <ul className="wt-why">{r.signals.map((s) => <li key={s.id}>{s.text}</li>)}</ul>
@@ -80,7 +80,7 @@ export function PastClients({ rows, today }: { rows: PastRow[]; today: string })
       {rows.map((r) => (
         <div key={r.clientId} className="wt-row">
           <div className="wt-main">
-            <div className="wt-name"><Link href={`/rhys/clients/${r.clientId}`}>{r.name}</Link></div>
+            <div className="wt-name"><Link href={`/rhys/clients/${r.clientId}`}>{r.fullName ?? r.name}</Link></div>
             <div className="wt-meta">{WHY[r.why]} {fmtDate(r.stoppedOn, r.stoppedOn.slice(0, 4) === today.slice(0, 4) ? undefined : "year")} · with you {r.with}</div>
             {r.wins.length > 0 ? (
               <ul className="wt-why" aria-label="Their best lifts with you">{r.wins.map((w) => <li key={w.exerciseId} className="num">{jumpText(w)}</li>)}</ul>
