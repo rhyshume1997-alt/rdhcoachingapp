@@ -53,7 +53,7 @@ export function AtRisk({ rows, nudges, patterns }: { rows: RiskRow[]; nudges: Re
   );
 }
 
-export function Patterns({ rows }: { rows: { clientId: string; name: string; patterns: Pattern[] }[] }) {
+export function Patterns({ rows }: { rows: { clientId: string; name: string; fullName?: string; patterns: Pattern[] }[] }) {
   if (!rows.length) return null;
   return (
     <section className="lv-sec" aria-label="Patterns">
@@ -62,7 +62,7 @@ export function Patterns({ rows }: { rows: { clientId: string; name: string; pat
       {rows.map((r) => (
         <div key={r.clientId} className="wt-row wt-row-p">
           <div className="wt-main">
-            <div className="wt-name"><Link href={`/rhys/clients/${r.clientId}`}>{r.name}</Link></div>
+            <div className="wt-name"><Link href={`/rhys/clients/${r.clientId}`}>{r.fullName ?? r.name}</Link></div>
             <PatternList clientId={r.clientId} items={r.patterns} />
           </div>
         </div>

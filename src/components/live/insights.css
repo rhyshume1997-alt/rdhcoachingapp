@@ -85,3 +85,5 @@
   .ins-v{font-size:30px}
   .ins-s{font-size:12.5px}
 }
+/* touch: the period switch is 44px tall on a phone */
+@media (pointer:coarse){.ins-per a{min-height:44px}}

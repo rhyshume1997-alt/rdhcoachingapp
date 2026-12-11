@@ -56,7 +56,7 @@ const patternOf = (path: string, patterns: string[]) => {
 const ROLES = MODE === "live"
   ? [
       // the rail's own pages are roots; everything under them needs a back link
-      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume"] },
+      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume", "/rhys/insights"] },
       { role: "client", prefix: "/app", token: "sam", tabRoots: ["/app", "/app/train", "/app/food", "/app/progress", "/app/check-in"] },
     ]
   : [
@@ -130,7 +130,8 @@ async function layoutChecks(page: Page, phone: boolean) {
     // cut-off text: clipped with no ellipsis
     for (const el of document.body.querySelectorAll("button,a,label,h1,h2,h3,p,span,div,td,th")) {
       const h = el as HTMLElement;
-      if (!visible(h) || h.children.length > 2) continue;
+      // .sr-only is the visually hidden label for screen readers: clipped on purpose
+      if (!visible(h) || h.children.length > 2 || h.closest(".sr-only")) continue;
       const s = getComputedStyle(h);
       if ((s.overflow === "hidden" || s.overflowX === "hidden") && s.textOverflow !== "ellipsis" && h.scrollWidth > h.clientWidth + 2 && (h.innerText || "").trim().length > 0) {
         out.push({ kind: "cut-off", detail: `${desc(h)} is ${h.scrollWidth}px of text in ${h.clientWidth}px` });

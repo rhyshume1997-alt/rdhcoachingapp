@@ -14,7 +14,7 @@ import { dismissUntil, PATTERN_KEY_RE, spotPatterns, type Pattern, type PatternF
  * Never reads bodyweight or food: body_metric is read for sleep and steps only.
  */
 
-export interface ClientPatterns { clientId: string; name: string; patterns: Pattern[] }
+export interface ClientPatterns { clientId: string; name: string; /** Rhys's label for them */ fullName?: string; patterns: Pattern[] }
 export interface Watch { risk: RiskRow[]; patterns: ClientPatterns[] }
 
 const TZ = "Europe/London";
@@ -115,7 +115,7 @@ export async function watchBoard(coach: Who, today = londonDate()): Promise<Watc
       if (f.radar.find((r) => r.id === p.id)!.startOn > addDays(today, -14)) continue;
       const sig = signals.get(p.id);
       const list = spotPatterns(p, today).filter((x) => !(sig && x.overlaps && sig.has(x.overlaps)));
-      if (list.length) patterns.push({ clientId: p.id, name: p.name, patterns: list });
+      if (list.length) patterns.push({ clientId: p.id, name: p.name, fullName: full.get(p.id) ?? p.name, patterns: list });
     }
     return { risk, patterns };
   });

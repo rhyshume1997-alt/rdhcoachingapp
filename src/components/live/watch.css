@@ -23,3 +23,5 @@
 .wt-tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
 .wt-tabs .n{font-weight:600;color:var(--dim);margin-left:6px}
 @media (max-width:900px){.wt-row{grid-template-columns:1fr}.wt-acts{justify-content:flex-start;max-width:none}}
+/* touch: the name is the way into their page, so a full-size target on a phone */
+@media (pointer:coarse){.wt-name a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}}
