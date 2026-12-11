@@ -48,6 +48,13 @@
   --attention-wash:rgba(196,105,62,.13);
   --calm:#43735A;
   --calm-wash:rgba(67,115,90,.12);
+  /* weekly-sets marker, Rhys's side only. Always with a word, never colour alone (each ≥5:1 on --bg) */
+  --rag-red:#A8432F;
+  --rag-red-wash:rgba(168,67,47,.12);
+  --rag-amber:#8A5A00;
+  --rag-amber-wash:rgba(176,122,16,.14);
+  --rag-green:#3B6E4F;
+  --rag-green-wash:rgba(59,110,79,.12);
   --scrim:rgba(37,30,22,.38);
   --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
@@ -100,6 +107,12 @@
   --attention-wash:rgba(229,155,116,.13);
   --calm:#9DC4AE;
   --calm-wash:rgba(157,196,174,.12);
+  --rag-red:#EE9A86;
+  --rag-red-wash:rgba(238,154,134,.13);
+  --rag-amber:#E3BB6A;
+  --rag-amber-wash:rgba(227,187,106,.13);
+  --rag-green:#9DC9A9;
+  --rag-green-wash:rgba(157,201,169,.12);
   --scrim:rgba(0,0,0,.55);
   --stage:#121110;
   --logo-filter:brightness(0) invert(1) opacity(.95);

@@ -12,6 +12,8 @@ import { goalBoard } from "@/server/live/goals";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
 import { checkinReview } from "@/server/live/review";
 import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
+import { TargetDraft } from "@/components/live/Templates";
+import { targetsOrigin } from "@/server/live/templates";
 
 export const metadata = { title: "Client" };
 
@@ -24,8 +26,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions, wins, board] = await Promise.all([
-    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }),
+  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin] = await Promise.all([
+    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }), targetsOrigin(s, id),
   ]);
   const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const waiting = checkins.filter((k) => !k.reply).length;
@@ -82,9 +84,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <section className="lv-sec" aria-label="Food targets">
         <h2 className="d-s">Food targets</h2>
+        <TargetDraft clientId={c.id} name={c.name} draft={tOrigin?.draft ?? null} />
         <div className="lv-card" style={{ maxWidth: 640 }}>
-          {targets && <p className="t-xs dim" style={{ marginTop: 0 }}>Version {targets.version}, since {fmtDate(targets.since)}.</p>}
-          <TargetsForm id={c.id} initial={targets?.targets ?? null} />
+          {targets && <p className="t-xs dim" style={{ marginTop: 0 }}>Version {targets.version}, since {fmtDate(targets.since)}.{tOrigin?.published && <> {tOrigin.published.source.templateName}, v{tOrigin.published.source.version}{tOrigin.published.edited ? ", changed since" : ""}.</>}</p>}
+          {/* publishing a draft from a template starts the form afresh with the new numbers */}
+          <TargetsForm key={tOrigin?.draft ? "with-draft" : "live"} id={c.id} initial={targets?.targets ?? null} />
         </div>
       </section>
 

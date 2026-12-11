@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
 import { blankProgramme, programmeProblems, SET_TYPES, workingSet, type ProgrammeBody, type ProgrammeExercise, type ProgrammeSet } from "@/domain/coaching/programme";
 import { FIT_ORDER } from "@/domain/training/time-fit";
 import { discardDraftAction, saveProgrammeAction } from "@/server/actions/coach";
+import { discardTemplateDraftAction, saveProgrammeTemplateAction } from "@/server/actions/templates";
 
 type Ex = { id: string; name: string; pattern: string };
 const PATTERN_LABEL: Record<string, string> = { push: "Push", pull: "Pull", legs: "Legs", hinge: "Hinge", delts: "Delts", arms: "Arms", core: "Core" };
@@ -27,13 +29,20 @@ const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
  * Rhys writes a client's programme here. Saving keeps a draft only Rhys sees; publishing makes it
  * a new version the client gets next time they open a workout. Sessions already logged keep
  * pointing at the version they answered.
+ *
+ * With `template`, the same editor writes one of Rhys's templates: the draft is the template's,
+ * and "publishing" saves it as the template's next version. No client sees it until Rhys applies it.
+ * `onChange` hands every edit to the page (the weekly sets panel beside it).
  */
-export function ProgrammeEditor({ clientId, clientName, library, initial, publishedVersion, hasDraft }: {
+export function ProgrammeEditor({ clientId, clientName, library, initial, publishedVersion, hasDraft, template, onChange }: {
   clientId: string; clientName: string; library: Ex[]; initial: ProgrammeBody | null; publishedVersion: number | null; hasDraft: boolean;
+  template?: { id: string }; onChange?: (p: ProgrammeBody) => void;
 }) {
   const router = useRouter();
   const { emit } = useFeedback();
+  const toast = useToast();
   const [p, setP] = useState<ProgrammeBody>(() => initial ?? blankProgramme());
+  useEffect(() => { onChange?.(p); }, [p, onChange]);
   const [note, setNote] = useState("");
   const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
@@ -53,6 +62,18 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   const save = (publish: boolean) => start(async () => {
+    if (template) {
+      const t = await saveProgrammeTemplateAction(template.id, p, publish);
+      if (!t.ok) { emit("warning"); setMsg({ error: t.error }); return; }
+      emit(publish ? "success" : "confirm");
+      setDirty(false);
+      setMsg({});
+      toast(!publish ? { title: "Draft saved", body: "Only you can see it." }
+        : t.unchanged ? { title: `Still v${t.version}`, body: "Nothing's changed since you last saved it." }
+        : { title: `Saved as v${t.version}`, body: "Clients get it when you apply it." });
+      router.refresh();
+      return;
+    }
     const r = await saveProgrammeAction(clientId, p, publish, note);
     if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
     emit(publish ? "success" : "confirm");
@@ -141,12 +162,12 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
       <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 
       <div className="lv-card" style={{ marginTop: 20, position: "sticky", bottom: 10 }}>
-        {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>Before you publish: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
+        {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>{template ? "Before you save a version" : "Before you publish"}: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}
         <div className="lv-acts">
-          <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+          {!template && <input style={{ flex: 1, minWidth: 200 }} placeholder="What changed (for your records, optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}
           <button className="btn btn-line" disabled={pending || !dirty} onClick={() => save(false)}>Save draft</button>
-          <button className="btn btn-accent" disabled={pending || problems.length > 0} onClick={() => save(true)}>{publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</button>
-          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={() => start(async () => { await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); })}>Throw away draft</button>}
+          <button className="btn btn-accent" disabled={pending || problems.length > 0} onClick={() => save(true)}>{template ? `Save as v${(publishedVersion ?? 0) + 1}` : publishedVersion ? `Publish v${publishedVersion + 1}` : "Publish"}</button>
+          {hasDraft && <button className="btn btn-ghost" disabled={pending} onClick={() => start(async () => { if (template) await discardTemplateDraftAction(template.id); else await discardDraftAction(clientId); setDirty(false); router.refresh(); location.reload(); })}>Throw away draft</button>}
         </div>
         {msg.error && <p className="lv-msg err">{msg.error}</p>}
         {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}

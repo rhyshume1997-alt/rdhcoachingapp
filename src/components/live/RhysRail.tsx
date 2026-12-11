@@ -19,12 +19,14 @@ const DAILY: Item[] = [
   { label: "Goals & cardio", href: "/rhys/goals", count: "goals" },
 ];
 const SETUP: Item[] = [
+  { label: "Templates", href: "/rhys/templates" },
   { label: "Updates", href: "/rhys/updates" },
   { label: "Library", href: "/rhys/library" },
   { label: "Proof", href: "/rhys/proof" },
   { label: "Reminders", href: "/rhys/automations" },
   { label: "Questions & habits", href: "/rhys/setup" },
   { label: "Exercises", href: "/rhys/exercises" },
+  { label: "Weekly sets", href: "/rhys/volume" },
 ];
 
 const WHAT: Record<Count, (n: number) => string> = {

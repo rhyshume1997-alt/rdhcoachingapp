@@ -1722,6 +1722,125 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await db.asUser(B, (c) => db.all(c, "select * from proof_setting"))).toEqual([]);
   });
 
+  it("gives a template to clients all or none, as drafts or published, and flags who's been changed since", async () => {
+    const tpl = await import("../live/templates");
+    const vol = await import("../live/volume");
+    const { workingSet } = await import("@/domain/coaching/programme");
+    const { lineSignature } = await import("@/domain/coaching/templates");
+    const lib = (await coach.listExercises(rhys)).filter((e) => !e.archived);
+    const body = (reps: number) => ({
+      name: "Hybrid – 4 day", timeFit: { allowed: ["superset", "fewer_sets"] as ("superset" | "fewer_sets")[], minMinutes: 30 },
+      workouts: [{ title: "Full body", exercises: [
+        { exerciseId: lib[0]!.id, sets: [{ type: "warmup" as const, repsMin: 10, repsMax: 10 }, workingSet(reps, reps + 2), workingSet(reps, reps + 2)] },
+        { exerciseId: lib[1]!.id, sets: [workingSet(), workingSet()] },
+      ] }],
+    });
+    const A = await who(jars.a);
+    const B = await who(jars.b);
+
+    const made = await tpl.createTemplate(rhys, "programme", { name: "Hybrid – 4 day", note: "For the runners" });
+    if (!made.ok) throw new Error(made.error);
+    const id = made.id;
+    // only library exercises, and saving the same thing twice is still the same version
+    expect((await tpl.saveProgrammeTemplate(rhys, id, { ...body(8), workouts: [{ title: "X", exercises: [{ exerciseId: crypto.uuid(), sets: [workingSet()] }] }] }, true)).ok).toBe(false);
+    expect(await tpl.saveProgrammeTemplate(rhys, id, body(8), true)).toEqual({ ok: true, version: 1 });
+    expect(await tpl.saveProgrammeTemplate(rhys, id, body(8), true)).toEqual({ ok: true, version: 1, unchanged: true });
+
+    // a client can't read a template, or see one through the server
+    expect(await db.asUser(A, (c) => db.one<{ n: number }>(c, "select count(*)::int n from programme_template"))).toEqual({ n: 0 });
+    expect(await db.asUser(A, (c) => db.one<{ n: number }>(c, "select count(*)::int n from programme_template_version"))).toEqual({ n: 0 });
+    expect(await tpl.getTemplate({ userId: A.userId, role: "client" }, "programme", id)).toBeNull();
+    await expect(db.asUser(A, (c) => c.query("update programme_template set name = 'Mine'"))).resolves.toMatchObject({ rowCount: 0 });
+
+    const sigs = async (cids: string[]) => {
+      const page = (await tpl.getTemplate(rhys, "programme", id))!;
+      return { page, expect: Object.fromEntries(cids.map((cid) => [cid, lineSignature(page.lines.find((l) => l.clientId === cid)!)])) };
+    };
+    let { page, expect: seen } = await sigs([ids.a!, ids.b!]);
+    expect(page.lines.find((l) => l.clientId === ids.a)).toMatchObject({ kind: "replace", editedSince: false, hasDraft: false });
+
+    // all or none: a client who isn't Rhys's (another coach's) stops the lot, through RLS
+    const otherCoach = crypto.uuid(), otherClient = crypto.uuid();
+    await db.asLogin(async (c) => {
+      await c.query("insert into app_user (id, email, name, role) values ($1, 'other.coach@example.test', 'Other', 'coach')", [otherCoach]);
+      await c.query("insert into coach (user_id) values ($1)", [otherCoach]);
+      await c.query("insert into client (id, coach_id, preferred_name, email, status) values ($1, $2, 'Not Rhys''s', 'theirs@example.test', 'invited')", [otherClient, otherCoach]);
+    });
+    const beforeA = await coach.loadProgramme(rhys, ids.a!);
+    const refused = await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 1, clientIds: [ids.a!, otherClient], mode: "publish", expect: { ...seen, [otherClient]: "new:-:-:-" } });
+    expect(refused.ok).toBe(false);
+    const afterA = await coach.loadProgramme(rhys, ids.a!);
+    expect(afterA.published?.version).toBe(beforeA.published?.version);
+    expect(afterA.draft).toBeNull();
+    // a preview that's out of date, or a version that's moved on, is refused too
+    expect((await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 1, clientIds: [ids.a!], mode: "publish", expect: { [ids.a!]: "new:-:-:-" } })).ok).toBe(false);
+    expect((await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 2, clientIds: [ids.a!], mode: "publish", expect: seen })).ok).toBe(false);
+
+    // drafts: nothing changes for the clients until Rhys publishes
+    const titles = async (w: typeof A) => (await client.getToday(w)).workouts.map((x) => x.title);
+    const [was, wasB] = [await titles(A), await titles(B)];
+    const drafted = await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 1, clientIds: [ids.a!, ids.b!], mode: "draft", expect: seen });
+    expect(drafted).toMatchObject({ ok: true, published: [], drafted: [ids.a, ids.b] });
+    expect(await titles(A)).toEqual(was);
+    expect(await titles(B)).toEqual(wasB);
+    expect((await coach.loadProgramme(rhys, ids.a!)).draft?.workouts[0]!.title).toBe("Full body");
+    expect((await tpl.programmeOrigin(rhys, ids.a!))?.draft?.source).toMatchObject({ templateId: id, version: 1 });
+
+    ({ page, expect: seen } = await sigs([ids.a!, ids.b!]));
+    expect(page.lines.find((l) => l.clientId === ids.a)).toMatchObject({ kind: "replace", hasDraft: true });
+    expect(page.summary.usage).toMatchObject({ usedBy: 0, drafts: 2 });
+    const pub = await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 1, clientIds: [ids.a!, ids.b!], mode: "publish", expect: seen });
+    expect(pub).toMatchObject({ ok: true, published: [ids.a, ids.b], skipped: 0 });
+    expect(await titles(A)).toEqual(["Full body"]);
+    expect((await tpl.programmeOrigin(rhys, ids.a!))?.published).toMatchObject({ source: { templateId: id, templateName: "Hybrid – 4 day", version: 1 }, edited: false });
+    // the old versions are still there
+    const versions = await db.asUser(rhys, (c) => db.all<{ status: string }>(c, "select v.status::text status from programme_version v where v.client_id = $1 order by v.version", [ids.a]));
+    expect(versions.at(-1)?.status).toBe("published");
+    expect(versions.filter((v) => v.status === "superseded").length).toBeGreaterThan(0);
+
+    // "Update them": v2 is out, and Alex's was changed by hand since
+    expect(await tpl.saveProgrammeTemplate(rhys, id, body(10), true)).toEqual({ ok: true, version: 2 });
+    const hand = (await coach.loadProgramme(rhys, ids.a!)).published!.body;
+    hand.workouts[0]!.exercises[1]!.sets.push(workingSet());
+    expect((await coach.saveProgramme(rhys, ids.a!, hand, true)).ok).toBe(true);
+    ({ page, expect: seen } = await sigs([ids.a!, ids.b!]));
+    expect(page.lines.find((l) => l.clientId === ids.a)).toMatchObject({ kind: "update", onVersion: 1, editedSince: true });
+    expect(page.lines.find((l) => l.clientId === ids.b)).toMatchObject({ kind: "update", onVersion: 1, editedSince: false });
+    expect(page.summary.usage).toMatchObject({ usedBy: 2, older: 2, edited: 1 });
+    expect((await tpl.programmeOrigin(rhys, ids.a!))?.published).toMatchObject({ source: { version: 1 }, edited: true, latest: 2 });
+    const upd = await tpl.applyTemplate(rhys, { kind: "programme", templateId: id, version: 2, clientIds: [ids.a!, ids.b!], mode: "publish", expect: seen });
+    expect(upd.ok).toBe(true);
+    ({ page } = await sigs([]));
+    expect(page.summary.usage).toMatchObject({ usedBy: 2, older: 0, edited: 0 });
+    expect(page.lines.find((l) => l.clientId === ids.a)).toMatchObject({ kind: "same", skip: true });
+
+    // food targets: a draft from a template stays off the client's phone until it's published
+    const ft = await tpl.createTemplate(rhys, "targets", { name: "Cut" });
+    if (!ft.ok) throw new Error(ft.error);
+    const cut = { training: { proteinG: 170, carbsG: 200, fatG: 60, daysPerWeek: 4 }, rest: { proteinG: 170, carbsG: 140, fatG: 60, daysPerWeek: 3 } };
+    expect((await tpl.saveTargetTemplate(rhys, ft.id, { ...cut, rest: { ...cut.rest, daysPerWeek: 4 } })).ok).toBe(false);
+    expect(await tpl.saveTargetTemplate(rhys, ft.id, cut)).toEqual({ ok: true, version: 2 });
+    const tp = (await tpl.getTemplate(rhys, "targets", ft.id))!;
+    const tline = tp.lines.find((l) => l.clientId === ids.a)!;
+    const liveBefore = await coach.loadTargets(A, ids.a!);
+    expect((await tpl.applyTemplate(rhys, { kind: "targets", templateId: ft.id, version: 2, clientIds: [ids.a!], mode: "draft", expect: { [ids.a!]: lineSignature(tline) } })).ok).toBe(true);
+    expect(await coach.loadTargets(A, ids.a!)).toEqual(liveBefore);
+    expect((await tpl.targetsOrigin(rhys, ids.a!))?.draft?.targets).toEqual(cut);
+    expect((await tpl.publishTargetDraft(rhys, ids.a!)).ok).toBe(true);
+    expect((await coach.loadTargets(A, ids.a!))?.targets).toEqual(cut);
+    expect((await tpl.targetsOrigin(rhys, ids.a!))?.published).toMatchObject({ source: { version: 2 }, edited: false });
+
+    // Rhys's weekly-sets ranges are his to set
+    expect((await vol.saveRanges(rhys, { all: { redBelow: 6, greenMin: 10, greenMax: 20, redAbove: 25, mustTrain: false }, muscles: { calves: { redBelow: 4, greenMin: 6, greenMax: 12, redAbove: 16, mustTrain: true } } })).ok).toBe(true);
+    expect((await vol.saveRanges(rhys, { all: { redBelow: 12, greenMin: 10, greenMax: 20, redAbove: 25, mustTrain: false }, muscles: {} })).ok).toBe(false);
+    expect((await vol.loadRanges(rhys)).muscles.calves).toMatchObject({ greenMax: 12, mustTrain: true });
+    expect((await vol.saveRanges({ userId: A.userId, role: "client" }, { all: { redBelow: 1, greenMin: 2, greenMax: 3, redAbove: 4, mustTrain: false }, muscles: {} })).ok).toBe(false);
+    // and what Alex logged is counted by the exercise done, by week
+    const weeks = await vol.loggedWeeks(rhys, ids.a!);
+    expect(weeks.weeks).toHaveLength(4);
+    expect(await vol.loggedWeeks({ userId: B.userId, role: "client" }, ids.a!)).toMatchObject({ sets: [] });
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -1740,6 +1859,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(swept).toEqual(expect.arrayContaining(["proof_ask", "proof_dismissed", "team_win", "consent"]));
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_usable where client_id = $1", [ids.a]))).toEqual({ n: 0 });
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from proof_setting"))).toEqual({ n: 0 });
+    // templates and weekly-sets ranges are Rhys's alone: a client reads none of them and can't write one
+    for (const t of ["programme_template", "programme_template_version", "target_template", "target_template_version", "volume_range"]) {
+      const n = await db.asUser(wb, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${t}`));
+      expect({ t, n: n?.n }).toEqual({ t, n: 0 });
+    }
+    await expect(db.asUser(wb, (c) => c.query("insert into programme_template (id, coach_id, name) values ($1, $2, 'Mine')", [crypto.uuid(), rhys.userId]))).rejects.toThrow();
     // RLS is forced on every table
     const open = await db.asLogin((c) => db.all<{ t: string }>(c, `
       select c.relname t from pg_class c join pg_namespace n on n.oid = c.relnamespace

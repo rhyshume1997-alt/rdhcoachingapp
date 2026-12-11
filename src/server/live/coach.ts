@@ -274,7 +274,16 @@ export async function loadProgramme(who: Who, clientId: string, c?: Tx): Promise
 /** Saves Rhys's edit. publish=false keeps it as the one draft; publish=true makes it the live version. */
 export async function saveProgramme(coach: Who, clientId: string, body: ProgrammeBody, publish: boolean, note = ""): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
   if (!isUuid(clientId)) return { ok: false, error: "No such client." };
-  return asUser(coach, async (c) => {
+  return asUser(coach, (c) => writeProgramme(c, coach, clientId, body, publish, note, "carry"));
+}
+
+/**
+ * The write itself, in the caller's transaction. `source` is the template version it came from, or
+ * "carry" for Rhys's own edit: that keeps where the version being edited came from, so a template
+ * programme changed by hand still says which template it started as.
+ */
+export async function writeProgramme(c: Tx, coach: Who, clientId: string, body: ProgrammeBody, publish: boolean, note: string, source: string | null | "carry"): Promise<{ ok: true; version: number | null } | { ok: false; error: string }> {
+  {
     if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return { ok: false, error: "No such client." };
     const known = new Set((await all<{ id: string }>(c, "select id from exercise where archived_at is null")).map((r) => r.id));
     const bad = programmeProblems(body, (id) => known.has(id));
@@ -287,14 +296,16 @@ export async function saveProgramme(coach: Who, clientId: string, body: Programm
     } else {
       await c.query("update programme set name = $2, time_fit = $3 where id = $1", [p.id, body.name.trim().slice(0, 80) || "Programme", JSON.stringify(body.timeFit)]);
     }
+    const src = source !== "carry" ? source
+      : (await one<{ s: string | null }>(c, "select source_template_version_id s from programme_version where programme_id = $1 and status in ('draft', 'published') order by (status = 'draft') desc limit 1", [p.id]))?.s ?? null;
     // the one draft is replaced wholesale
     const oldDraft = await one<{ id: string }>(c, "select id from programme_version where programme_id = $1 and status = 'draft'", [p.id]);
     if (oldDraft) await deleteVersion(c, oldDraft.id);
     const next = (await one<{ v: number }>(c, "select coalesce(max(version), 0) + 1 v from programme_version where programme_id = $1", [p.id]))!.v;
     const vid = uuid();
     if (publish) await c.query("update programme_version set status = 'superseded' where programme_id = $1 and status = 'published'", [p.id]);
-    await c.query("insert into programme_version (id, programme_id, client_id, version, status, change_note, created_by, published_at) values ($1,$2,$3,$4,$5::version_status,$6,$7, case when $5 = 'published' then now() end)",
-      [vid, p.id, clientId, next, publish ? "published" : "draft", note.slice(0, 200) || null, coach.userId]);
+    await c.query("insert into programme_version (id, programme_id, client_id, version, status, change_note, created_by, published_at, source_template_version_id) values ($1,$2,$3,$4,$5::version_status,$6,$7, case when $5 = 'published' then now() end, $8)",
+      [vid, p.id, clientId, next, publish ? "published" : "draft", note.slice(0, 200) || null, coach.userId, src]);
     for (const [wi, w] of body.workouts.entries()) {
       const wid = uuid();
       await c.query("insert into workout_template (id, programme_version_id, client_id, position, title, subtitle) values ($1,$2,$3,$4,$5,$6)", [wid, vid, clientId, wi, w.title.trim().slice(0, 60) || `Workout ${wi + 1}`, w.subtitle?.trim().slice(0, 60) || null]);
@@ -310,7 +321,7 @@ export async function saveProgramme(coach: Who, clientId: string, body: Programm
     }
     await audit(c, coach, clientId, publish ? "programme.publish" : "programme.draft", `v${next}`);
     return { ok: true, version: publish ? next : null };
-  });
+  }
 }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(n) || lo)));
 
@@ -362,18 +373,37 @@ export async function saveTargets(coach: Who, clientId: string, t: Targets, note
   const bad = targetProblems(t);
   if (bad.length) return { ok: false, error: bad[0]! };
   if (!isUuid(clientId)) return { ok: false, error: "No such client." };
-  return asUser(coach, async (c) => {
+  return asUser(coach, (c) => writeTargets(c, coach, clientId, t, note, true, "carry"));
+}
+
+/**
+ * The targets write, in the caller's transaction. publish=false keeps them as the one draft (from a
+ * template; clients never see a draft). `source` works as in writeProgramme. Check targetProblems first.
+ */
+export async function writeTargets(c: Tx, coach: Who, clientId: string, t: Targets, note: string, publish: boolean, source: string | null | "carry"): Promise<{ ok: true } | { ok: false; error: string }> {
+  {
     if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return { ok: false, error: "No such client." };
+    const src = source !== "carry" ? source
+      : (await one<{ s: string | null }>(c, "select source_template_version_id s from nutrition_target_version where client_id = $1 and status = 'published'", [clientId]))?.s ?? null;
+    if (!publish) await dropTargetDraft(c, clientId);
     const next = (await one<{ v: number }>(c, "select coalesce(max(version), 0) + 1 v from nutrition_target_version where client_id = $1", [clientId]))!.v;
-    await c.query("update nutrition_target_version set status = 'superseded' where client_id = $1 and status = 'published'", [clientId]);
+    if (publish) await c.query("update nutrition_target_version set status = 'superseded' where client_id = $1 and status = 'published'", [clientId]);
     const vid = uuid();
-    await c.query("insert into nutrition_target_version (id, client_id, version, status, effective_from, change_note, created_by) values ($1,$2,$3,'published',$4,$5,$6)", [vid, clientId, next, londonDate(), note.slice(0, 200) || null, coach.userId]);
+    await c.query("insert into nutrition_target_version (id, client_id, version, status, effective_from, change_note, created_by, source_template_version_id) values ($1,$2,$3,$4::version_status,$5,$6,$7,$8)",
+      [vid, clientId, next, publish ? "published" : "draft", londonDate(), note.slice(0, 200) || null, coach.userId, src]);
     for (const [k, d] of Object.entries(t) as [string, DayTargets][]) {
       await c.query("insert into nutrition_day_target (version_id, client_id, day_type, days_per_week, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5,$6,$7)", [vid, clientId, k, d.daysPerWeek, d.proteinG, d.carbsG, d.fatG]);
     }
-    await audit(c, coach, clientId, "targets.publish", `v${next}`);
+    await audit(c, coach, clientId, publish ? "targets.publish" : "targets.draft", `v${next}`);
     return { ok: true };
-  });
+  }
+}
+
+export async function dropTargetDraft(c: Tx, clientId: string) {
+  const old = await one<{ id: string }>(c, "select id from nutrition_target_version where client_id = $1 and status = 'draft'", [clientId]);
+  if (!old) return;
+  await c.query("delete from nutrition_day_target where version_id = $1", [old.id]);
+  await c.query("delete from nutrition_target_version where id = $1 and status = 'draft'", [old.id]);
 }
 
 /* ------------------------------ check-ins ------------------------------ */
