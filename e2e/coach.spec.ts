@@ -3,8 +3,11 @@ import { expect, test } from "@playwright/test";
 test("keyboard navigation and command palette", async ({ page }) => {
   await page.goto("/coach");
   await expect(page.locator(".tr.sel")).toContainText("Callum Fraser");
-  await page.keyboard.press("j");
-  await expect(page.locator(".tr.sel")).toContainText("Priya Nair");
+  // keys only work once the page has hydrated; on a busy machine that can be after first paint
+  await expect(async () => {
+    if (!(await page.locator(".tr.sel").innerText()).includes("Priya Nair")) await page.keyboard.press("j");
+    await expect(page.locator(".tr.sel")).toContainText("Priya Nair", { timeout: 700 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("]");
   await expect(page.locator(".panel h2")).not.toHaveText("Priya Nair");
   await page.keyboard.press("Control+k");

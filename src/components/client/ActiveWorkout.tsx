@@ -268,6 +268,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const { plans, planById, order: ORDER } = ctx;
   const byId = useMemo(() => Object.fromEntries(sets.map((s) => [s.id, s])), [sets]);
   const nextId = ORDER.find((id) => byId[id] && !byId[id]!.completedAt) ?? null;
+  // sets a tap has logged that aren't saved on the phone yet: quick taps on Log each take the
+  // next set, never the same one twice, and an earlier save landing can't un-tick a later one
+  const claimed = useRef(new Set<string>());
+  const nextUnclaimed = () => ORDER.find((id) => byId[id] && !byId[id]!.completedAt && !claimed.current.has(id)) ?? null;
   const working = sets.filter((s) => s.type !== "warmup");
   const workingDone = working.filter((s) => s.completedAt).length;
   const elapsed = session ? Math.floor((now - new Date(session.startedAt).getTime()) / 1000) : 0;
@@ -279,10 +283,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
   };
 
-  const logSet = async (id: string) => {
-    if (!db || !session) return;
+  const logSet = async (id: string | null) => {
+    if (!db || !session || !id) return;
     const s = byId[id];
-    if (!s || s.completedAt) return;
+    if (!s || s.completedAt || claimed.current.has(id)) return;
     const v = valuesOf(s, sets, ctx);
     if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load", buf: "" }); return; }
     const done: LoggedSet = { ...s, loadKg: v.loadKg, reps: v.reps, completedAt: new Date().toISOString() };
@@ -301,13 +305,18 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       rec = headlineRecord(detectRecords(asDone(done), ref, bests));
     }
     emit(rec ? "record" : "setComplete"); // synchronous inside the tap, before any await
-    setSession(optimistic);
+    claimed.current.add(id);
+    // on top of whatever's newest, so a second quick tap doesn't undo the first on screen
+    setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? done : x)) } : optimistic));
     setKp(null);
     try {
       const saved = await completeSet(db, session.id, id, { loadKg: v.loadKg, reps: v.reps });
-      setSession(saved);
+      claimed.current.delete(id);
+      // keep any set another quick tap ticked that's still saving
+      setSession((cur) => (cur ? { ...saved, sets: saved.sets.map((x) => (claimed.current.has(x.id) ? (cur.sets.find((y) => y.id === x.id) ?? x) : x)) } : saved));
     } catch (e) {
-      setSession(prev);
+      claimed.current.delete(id);
+      setSession((cur) => (cur ? { ...cur, sets: cur.sets.map((x) => (x.id === id ? s : x)) } : prev));
       emit("warning");
       showToast(`Couldn't save that set: ${e instanceof Error ? e.message : "unknown error"}`);
       return;
@@ -593,9 +602,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               </div>
             </div>
             {nextVals.needsLoad ? (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)}>Add weight</Pressable>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())}>Add weight</Pressable>
             ) : (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextSet.id)} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
+              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
                 <DrawnCheck done size={20} stroke={3} /> Log set
               </Pressable>
             )}
