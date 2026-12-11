@@ -99,7 +99,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       <div className="dash">
       <div className="dash-col">
       {/* 1. today's workout, or a rest day */}
-      <section className="hero" aria-label="Today's session">
+      <section className="hero" aria-label="Today's session" data-tour="today">
         <div className="label">{longDate(t.today)}</div>
         {t.doneToday && !t.active ? (
           <>
@@ -206,7 +206,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       {habits.length > 0 && (
         <>
           <div className="sec-gap" />
-          <section className="section" aria-label="Daily habits">
+          <section className="section" aria-label="Daily habits" data-tour="habits">
             <div className="gm-ring-head">
               <HabitRing done={done} total={habits.length} closedKey={closedKey} />
               <div>

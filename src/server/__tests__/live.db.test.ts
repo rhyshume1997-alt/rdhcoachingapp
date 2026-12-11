@@ -2438,6 +2438,66 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
   });
 
+  it("keeps the first-login walkthrough to each person: their own row only, two logins at most, and Rhys's switch for clients", async () => {
+    const wt = await import("../live/walkthrough");
+    const wb = await who(jars.b);
+    const bo = { userId: wb.userId, role: "client" as const };
+    const login = (n: number) => Buffer.alloc(32, n); // a stand-in for a sign-in's stored token hash
+    // nothing yet: it starts on the first login, and a reload of that login doesn't count again
+    expect(await wt.walkState(bo)).toBeNull();
+    expect(await wt.startsNow(bo, login(1))).toBe(true);
+    await wt.markShown(bo, login(1));
+    await wt.markShown(bo, login(1));
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 1, ended: null });
+    expect(await wt.startsNow(bo, login(1))).toBe(true);
+    // a second login, not finished: shown again; a third: not, whatever happens
+    expect(await wt.startsNow(bo, login(2))).toBe(true);
+    await wt.markShown(bo, login(2));
+    expect(await wt.startsNow(bo, login(3))).toBe(false);
+    await wt.markShown(bo, login(3));
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 2, lastVisit: wt.visitFor(login(2)) });
+    await expect(db.asUser(bo, (c) => c.query("update walkthrough set shows = 3 where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
+    // the visit is a hash, never the sign-in itself
+    expect(wt.visitFor(login(2))).toMatch(/^[0-9a-f]{16}:\d{4}-\d{2}-\d{2}$/);
+    expect(wt.visitFor(login(2))).not.toContain(login(2).toString("hex").slice(0, 16));
+    // Done or Skip ends it for good
+    expect(await wt.startsNow(rhys, login(4))).toBe(true);
+    await wt.markShown(rhys, login(4));
+    await wt.endWalk(rhys, "skipped");
+    expect(await wt.walkState(rhys)).toMatchObject({ shows: 1, ended: "skipped" });
+    expect(await wt.startsNow(rhys, login(4))).toBe(false);
+    expect(await wt.startsNow(rhys, login(5))).toBe(false);
+
+    // each person sees and changes only their own row; Rhys can't read a client's
+    const seen = async (w: { userId: string; role: "coach" | "client" }) => db.asUser(w, (c) => db.all<{ user_id: string }>(c, "select user_id from walkthrough"));
+    expect((await seen(rhys)).map((r) => r.user_id)).toEqual([rhys.userId]);
+    expect((await seen(bo)).map((r) => r.user_id)).toEqual([bo.userId]);
+    expect(await db.asUser(rhys, (c) => c.query("update walkthrough set ended = null, ended_at = null where user_id = $1", [bo.userId]).then((r) => r.rowCount))).toBe(0);
+    expect(await db.asUser(bo, (c) => c.query("update walkthrough set ended = null, ended_at = null where user_id = $1", [rhys.userId]).then((r) => r.rowCount))).toBe(0);
+    await expect(db.asUser(bo, (c) => c.query("insert into walkthrough (user_id) values ($1)", [rhys.userId]))).rejects.toThrow(/row-level security/);
+    // no delete policy: a row can't be wiped to start the count again
+    await db.asUser(bo, (c) => c.query("delete from walkthrough where user_id = $1", [bo.userId])).catch(() => undefined);
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 2 });
+    expect(await wt.walkState(rhys)).toMatchObject({ ended: "skipped" });
+
+    // Rhys's switch: on until he turns it off, then a client's walkthrough doesn't start by itself
+    const wa = await who(jars.a);
+    const al = { userId: wa.userId, role: "client" as const };
+    expect(await wt.clientTourOn(rhys)).toBe(true);
+    expect(await wt.tourOff(al)).toBe(false);
+    expect(await wt.setClientTour(al, false)).toMatchObject({ ok: false });
+    expect(await wt.setClientTour(rhys, false)).toEqual({ ok: true });
+    expect(await wt.clientTourOn(rhys)).toBe(false);
+    expect(await wt.tourOff(al)).toBe(true);
+    expect(await wt.startsNow(al, login(6))).toBe(false);
+    // the client still can't read the switched-off step itself
+    expect(await db.asUser(al, (c) => db.one<{ n: number }>(c, "select count(*)::int n from onboarding_step where kind = 'tour'"))).toEqual({ n: 0 });
+    expect(await wt.setClientTour(rhys, true)).toEqual({ ok: true });
+    expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from onboarding_step where kind = 'tour'"))).toEqual({ n: 1 });
+    expect(await wt.tourOff(al)).toBe(false);
+    expect(await wt.startsNow(al, login(6))).toBe(true);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -2482,6 +2542,9 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // only Bo's row; Rhys sees only his own, never a client's
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [wb.userId]))).toEqual({ n: 0 });
     expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [rhys.userId]))).toEqual({ n: 0 });
+    // the walkthrough (walkthrough) is the same: each person's own row, nobody else's
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from walkthrough where user_id <> $1", [wb.userId]))).toEqual({ n: 0 });
+    expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from walkthrough where user_id <> $1", [rhys.userId]))).toEqual({ n: 0 });
     // the app role can't touch auth tables at all
     for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration", "calendar_feed"]) {
       await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);

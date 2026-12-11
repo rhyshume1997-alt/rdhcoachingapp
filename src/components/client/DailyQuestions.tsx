@@ -95,7 +95,7 @@ export function DailyQuestionsCard({ questions, today, yesterday, initial, save,
   const isOpen = open[day];
 
   return (
-    <section className="section dq" aria-label="Daily questions">
+    <section className="section dq" aria-label="Daily questions" data-tour="daily">
       <div className="dq-head">
         <span className="label">Rhys&apos;s daily questions</span>
         <div className="seg dq-days" role="radiogroup" aria-label="Which day">

@@ -20,6 +20,14 @@ export interface OnboardingState {
 const long = { done: {}, finishedAt: "2026-01-01T09:00:00Z", invite: { code: "old", sentAt: "2025-12-20T09:00:00Z", expiresAt: "2025-12-27T09:00:00Z", acceptedAt: "2025-12-20T10:00:00Z" } };
 
 export const DEMO_INVITE = "k7m2q9w4xh3p";
+/**
+ * The demo invite is always fresh: made a day ago, running out in six (never more than the 7-day
+ * limit). Counted from the start of today (UTC), so the server and the phone agree on it.
+ */
+const DAY = 86_400_000;
+const today0 = Math.floor(Date.now() / DAY) * DAY;
+const DEMO_INVITE_SENT = new Date(today0 - DAY + 18 * 3_600_000).toISOString();
+const DEMO_INVITE_ENDS = new Date(today0 + 6 * DAY + 18 * 3_600_000).toISOString();
 
 export const INITIAL_ONBOARDING: OnboardingState = {
   steps: DEFAULT_STEPS,
@@ -28,7 +36,7 @@ export const INITIAL_ONBOARDING: OnboardingState = {
     c1: {
       email: "jamie@example.com",
       note: "Jamie, welcome in. Watch the video first, then have a look round. Nothing here can break, so tap about. Any questions, just message me.",
-      invite: { code: DEMO_INVITE, sentAt: "2026-12-04T18:00:00Z", expiresAt: "2026-12-11T18:00:00Z" },
+      invite: { code: DEMO_INVITE, sentAt: DEMO_INVITE_SENT, expiresAt: DEMO_INVITE_ENDS },
       done: {},
     },
     c8: { email: "aileen@example.com", invite: { code: "p3x8w2n6m4ka", sentAt: "2026-12-03T12:00:00Z", expiresAt: "2026-12-10T12:00:00Z" }, done: {} },

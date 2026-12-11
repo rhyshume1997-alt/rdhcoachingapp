@@ -8,7 +8,7 @@ import "./phone-nav.css";
 
 type Icon = (p: { size?: number }) => ReactNode;
 /** current: true or "page" on the page itself, "true" on a page that sits under it */
-export type PhoneNavItem = { label: string; href: string; current: boolean | "page" | "true"; count?: number; countLabel?: string; off?: boolean; icon?: Icon };
+export type PhoneNavItem = { label: string; href: string; current: boolean | "page" | "true"; count?: number; countLabel?: string; off?: boolean; icon?: Icon; tour?: string };
 
 /**
  * The coach side on a phone (up to 820px wide): the rail's four main places along the bottom and
@@ -16,11 +16,13 @@ export type PhoneNavItem = { label: string; href: string; current: boolean | "pa
  * and a word. On anything wider the rail shows instead and this isn't displayed (rhys.css /
  * coach.css).
  */
-export function PhoneNav({ main, groups, footer, label }: {
+export function PhoneNav({ main, groups, footer, label, moreTour }: {
   main: (PhoneNavItem & { icon: Icon })[];
   groups: { label?: string; items: PhoneNavItem[] }[];
   footer?: ReactNode;
   label: string;
+  /** what the first-login walkthrough calls the More button (data-tour) */
+  moreTour?: string;
 }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -31,13 +33,13 @@ export function PhoneNav({ main, groups, footer, label }: {
   const inMore = !main.some((m) => m.current) && groups.some((g) => g.items.some((i) => i.current));
   const link = (it: PhoneNavItem, cls: string, body: ReactNode) => it.off
     ? <span key={it.label} className={`${cls} off`} aria-disabled="true">{body}</span>
-    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current === "true" ? "true" : it.current ? "page" : undefined} onClick={close}>{body}</Link>;
+    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current === "true" ? "true" : it.current ? "page" : undefined} onClick={close} data-tour={it.tour}>{body}</Link>;
   const count = (it: PhoneNavItem) => (it.count ?? 0) > 0 && <span className="pn-n"><span aria-hidden>{it.count}</span><span className="sr-only">, {it.countLabel ?? it.count}</span></span>;
   return (
     <>
       <nav className="pn-bar" aria-label={label}>
         {main.map((m) => link(m, "pn-tab", <><m.icon size={22} /><span>{m.label}</span>{count(m)}</>))}
-        <button type="button" className="pn-tab" aria-haspopup="dialog" aria-expanded={open} data-on={inMore ? "" : undefined} onClick={() => setOpen(true)}>
+        <button type="button" className="pn-tab" aria-haspopup="dialog" aria-expanded={open} data-on={inMore ? "" : undefined} data-tour={moreTour} onClick={() => setOpen(true)}>
           <I.menu size={22} /><span>More</span>
         </button>
       </nav>

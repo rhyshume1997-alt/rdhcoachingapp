@@ -12,17 +12,18 @@ import { SETUP_PAGES, type NavIcon } from "./setup-pages";
 
 type Count = "today" | "checkins" | "goals";
 /** `also`: other pages that sit under this one, so it stays lit on them */
-type Item = { label: string; href: string; icon: NavIcon; count?: Count; also?: string[] };
+/** `tour`: what the first-login walkthrough points at (data-tour) */
+type Item = { label: string; href: string; icon: NavIcon; count?: Count; also?: string[]; tour?: string };
 
 // seven places, each an icon and a word. Everything Rhys sets once lives under Set up
 const MAIN: Item[] = [
-  { label: "Today", href: "/rhys", icon: I.today, count: "today" },
-  { label: "Clients", href: "/rhys/clients", icon: I.people },
-  { label: "Check-ins", href: "/rhys/check-ins", icon: I.note, count: "checkins" },
-  { label: "Bookings", href: "/rhys/bookings", icon: I.clock },
+  { label: "Today", href: "/rhys", tour: "rhys-today", icon: I.today, count: "today" },
+  { label: "Clients", href: "/rhys/clients", tour: "rhys-clients", icon: I.people },
+  { label: "Check-ins", href: "/rhys/check-ins", tour: "rhys-checkins", icon: I.note, count: "checkins" },
+  { label: "Bookings", href: "/rhys/bookings", tour: "rhys-bookings", icon: I.clock },
   { label: "Goals", href: "/rhys/goals", icon: I.target, count: "goals" },
   { label: "Numbers", href: "/rhys/insights", icon: I.bars },
-  { label: "Set up", href: "/rhys/set-up", icon: I.sliders, also: SETUP_PAGES.map((p) => p.href) },
+  { label: "Set up", href: "/rhys/set-up", tour: "rhys-setup", icon: I.sliders, also: SETUP_PAGES.map((p) => p.href) },
 ];
 const SETTINGS: Item = { label: "Settings", href: "/rhys/settings", icon: I.gear };
 /** on a phone, the four along the bottom; the rest are in More's sheet */
@@ -52,7 +53,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
   const link = (it: Item) => {
     const n = count(it);
     return (
-      <Link key={it.href} href={it.href} className="nav-i nav-ico nav-big" aria-current={current(it)}>
+      <Link key={it.href} href={it.href} className="nav-i nav-ico nav-big" aria-current={current(it)} data-tour={it.tour}>
         <span className="nav-ico-w"><it.icon size={20} /><span>{it.label}</span></span>
         {n > 0 && <span className="c hot" title={WHAT[it.count!](n)}><span aria-hidden>{n}</span><span className="sr-only">, {WHAT[it.count!](n)}</span></span>}
       </Link>
@@ -60,7 +61,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
   };
   const phone = (it: Item) => {
     const n = count(it);
-    return { label: it.label, href: it.href, icon: it.icon, current: current(it) ?? false, count: n, countLabel: n > 0 ? WHAT[it.count!](n) : undefined };
+    return { label: it.label, href: it.href, icon: it.icon, current: current(it) ?? false, count: n, countLabel: n > 0 ? WHAT[it.count!](n) : undefined, tour: it.tour };
   };
   const signOut = (
     <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}>
@@ -78,7 +79,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
         {signOut}
         <div style={{ padding: "10px 0 0" }}><ThemeToggle /></div>
       </aside>
-      <PhoneNav label="Coach navigation"
+      <PhoneNav label="Coach navigation" moreTour="rhys-more"
         main={MAIN.filter((m) => PHONE_BAR.includes(m.href)).map(phone)}
         groups={[{ items: [...MAIN.filter((m) => !PHONE_BAR.includes(m.href)), SETTINGS].map(phone) }]}
         footer={<><ThemeToggle />{signOut}</>} />
