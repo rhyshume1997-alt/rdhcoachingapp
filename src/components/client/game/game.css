@@ -85,7 +85,7 @@
 .gm-legend .passed{background:var(--raise);border:1.5px solid var(--line-3)}
 .gm-legend .ahead{border:1.5px dashed var(--line-3)}
 
-/* Sounds and buzzes */
+/* On this phone: sounds, buzzes, movement and facts */
 .gm-switches{list-style:none;margin:8px 0 0;padding:0}
 .gm-switches li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line-2)}
 .gm-switches .s{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}

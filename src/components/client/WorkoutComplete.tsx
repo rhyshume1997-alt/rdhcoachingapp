@@ -27,6 +27,9 @@ import * as F from "@/prototype/fixtures";
 import { DEMO_OWNER, demoFinishedSets } from "@/prototype/demo";
 import { sessionHighlights, type Highlight } from "@/domain/engagement/highlights";
 import { HighlightList } from "./Highlights";
+import { LiftFactLine } from "./LiftFact";
+import { pickFact } from "@/domain/engagement/lift-facts";
+import { useLiftFactsOn } from "@/lib/facts/pref";
 import { position } from "@/domain/coaching/roadmap";
 import { GOALS, LIFT_HISTORY } from "@/prototype/from-rhys";
 import { useRoadmaps } from "@/prototype/plans-store";
@@ -48,6 +51,8 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     return finishMarks({ trainedDays: [addDays(monday, -3), ...days.filter((w) => w.state === "done").map((w) => w.iso)], planned: days.filter((w) => w.label !== "Rest").length, startedOn: null, today: F.TODAY });
   }, []);
   const playMarks = useFinishPlay(sessionId ?? "demo");
+  const [factsOn] = useLiftFactsOn();
+  const endFact = useMemo(() => pickFact({ seed: sessionId ?? "demo", slot: "end" }), [sessionId]);
 
   useEffect(() => {
     (async () => {
@@ -184,6 +189,8 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
             <div><div className="t">Volume vs last Upper 3</div><div className="s">{F.lastSessionVolumeKg.toLocaleString("en-GB")}kg last Saturday. More isn't the goal, quality reps are. Shown for reference.</div></div>
           </div>
         </motion.section>
+
+        {factsOn && endFact && <LiftFactLine fact={endFact} variant="paper" />}
 
         <label className="cp-note">
           <span className="label">Note for Rhys (optional)</span>

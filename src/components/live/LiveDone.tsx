@@ -22,6 +22,9 @@ import type { FinishContext } from "@/server/live/motivation";
 import { nextTargets, thenVsNowToday } from "@/domain/engagement/hooks";
 import { biggestMoment, momentFromHighlight, type CelebrationMoment } from "@/domain/engagement/celebrations";
 import { NextTime, SharePr, ThenNowList } from "@/components/client/hooks/Hooks";
+import { LiftFactLine } from "@/components/client/LiftFact";
+import { pickFact } from "@/domain/engagement/lift-facts";
+import { useLiftFactsOn } from "@/lib/facts/pref";
 import "@/components/client/complete.css";
 
 /**
@@ -97,6 +100,8 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
   // Session complete, Session 01 and Week done: planned sessions only, from the days before this one
   const marks = useMemo(() => finishMarks({ trainedDays: ctx.trainedDays, planned: ctx.planned, startedOn: ctx.startedOn, today: ctx.today }), [ctx]);
   const playMarks = useFinishPlay(s ? s.id : null);
+  const [factsOn] = useLiftFactsOn();
+  const endFact = useMemo(() => (s ? pickFact({ seed: s.id, slot: "end" }) : null), [s]);
 
   const minutes = s ? Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000)) : 0;
 
@@ -191,6 +196,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
               </motion.table>
             )}
             {hk && <NextTime targets={hk.next} />}
+            {factsOn && endFact && <LiftFactLine fact={endFact} variant="paper" />}
             <p className="t-xs dim" style={{ marginTop: 14 }}>Rhys can see it once it&apos;s sent. If you&apos;re offline it goes when you&apos;re back.</p>
           </>
         ) : (
