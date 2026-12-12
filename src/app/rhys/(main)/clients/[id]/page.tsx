@@ -4,6 +4,7 @@ import { CheckinView } from "@/components/live/CheckinView";
 import { ClientQuestions } from "@/components/live/ClientQuestions";
 import { OffPlanSection } from "@/components/live/OffPlanRhys";
 import { DailyAnswersSection } from "@/components/live/DailyAnswersRhys";
+import { LadderSection } from "@/components/live/LadderRhys";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
 import { goalLine } from "@/components/coach/goal-text";
@@ -120,6 +121,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {" · "}<Link className="lv-link" href={`/rhys/goals?client=${c.id}#set-goal`}>Set a goal</Link>
         </p>
       </section>
+
+      <LadderSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} />
 
       <section className="lv-sec" aria-label="Send a win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
       <ClientQuestions clientId={c.id} name={c.name} />

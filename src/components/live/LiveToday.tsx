@@ -23,12 +23,13 @@ import { DailyQuestionsCard } from "@/components/client/DailyQuestions";
 import { FoodBars } from "@/components/client/FoodBars";
 import { dayTypeFor } from "@/domain/nutrition/food-left";
 import { weekdayOf } from "@/domain/coaching/plans";
+import { MovedUpNote } from "@/components/live/MovedUpNote";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null }: { t: Today; daily?: MyDaily | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
+export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null }: { t: Today; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useSafeTransition();
   const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
@@ -93,6 +94,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         </div>
       </header>
 
+      {/* moved up a tier: one plain line, once. Their new check-in and habits are already theirs */}
+      {movedUp && <div className="section" style={{ paddingBottom: 12 }}><MovedUpNote id={movedUp.id} text={movedUp.text} /></div>}
       {t.status === "paused" && <div className="section"><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
 
       {/* on a laptop: two columns of cards, the session and the week first (layout.css); on a phone

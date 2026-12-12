@@ -24,7 +24,7 @@ export type ClientAutomationId =
   | "session_morning" | "habits_evening" | "onboarding_nudge"
   | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
-  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof";
+  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof" | "coach_moved_up";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
 export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
@@ -97,6 +97,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_goal_proposed: { audience: "coach", when: "event", name: "Goal suggested", rule: "Straight away when someone suggests a goal for you to agree", placeholders: [], priority: 0 },
   coach_intake_answered: { audience: "coach", when: "event", name: "Q&A answered", rule: "Straight away when someone sends your Initial Q&A. Never what they wrote", placeholders: [], priority: 0 },
   coach_proof: { audience: "coach", when: "event", name: "Proof answers", rule: "Straight away when someone answers an ask, or changes what you can use", placeholders: [], priority: 0 },
+  coach_moved_up: { audience: "coach", when: "event", name: "Moved up", rule: "When someone meets your rules and moves up a tier on their own. Just their name and the tier", placeholders: [], priority: 0 },
 };
 
 export const MAX_PER_DAY = 2;
@@ -126,6 +127,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "coach_goal_proposed", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_intake_answered", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_proof", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_moved_up", on: true, title: "", body: "", emailIfNoPush: false },
 ];
 
 /* ---------------- dates ---------------- */
@@ -351,18 +353,22 @@ export type CoachEvent =
   | { kind: "intake_answered"; name: string }
   /** a client answered an ask, or changed what Rhys can use. Never what they said. */
   | { kind: "proof_answered"; name: string }
-  | { kind: "proof_changed"; name: string };
+  | { kind: "proof_changed"; name: string }
+  /** moved up a tier on their own. Just the name and the tier, nothing about why */
+  | { kind: "moved_up"; name: string; tier: string };
 
 export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
   const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed"
     : e.kind === "intake_answered" ? "coach_intake_answered"
     : e.kind === "proof_answered" || e.kind === "proof_changed" ? "coach_proof"
+    : e.kind === "moved_up" ? "coach_moved_up"
     : "coach_booking";
   if (!autos.find((x) => x.id === id && x.on)) return null;
   const name = first(e.name);
   if (e.kind === "intake_answered") return { id, title: `${name} has answered your questions`.slice(0, 60), body: "Their answers are on their page." };
   if (e.kind === "proof_answered") return { id, title: `${name} has answered your ask`.slice(0, 60), body: "It's on Proof." };
   if (e.kind === "proof_changed") return { id, title: `${name} has changed what you can use`.slice(0, 60), body: "Check Proof before you post anything of theirs." };
+  if (e.kind === "moved_up") return { id, title: `${name} moved up to ${e.tier}.`.slice(0, 60), body: "Their new check-in and habits start now." };
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals." };
   if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"

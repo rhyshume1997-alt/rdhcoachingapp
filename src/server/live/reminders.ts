@@ -325,14 +325,19 @@ export async function tickCoach(coach: Who, now = new Date()): Promise<{ sent: n
 }
 
 /** Every coach, now. Called by /api/cron/tick. */
-export async function runTick(now = new Date()): Promise<{ coaches: number; sent: number; written: number }> {
+export async function runTick(now = new Date()): Promise<{ coaches: number; sent: number; written: number; movedUp: number }> {
   const ids = await asLogin((c) => all<{ id: string }>(c, "select coach_user_ids() id"));
-  let sent = 0, written = 0;
+  // Moving up: the once-a-day check (ladder.ts). Loaded here, not at the top, as it uses coachNoteInTx from this file.
+  const { ladderTick } = await import("./ladder");
+  let sent = 0, written = 0, movedUp = 0;
   for (const { id } of ids) {
-    const r = await tickCoach({ userId: id, role: "coach" }, now);
+    const coach: Who = { userId: id, role: "coach" };
+    const r = await tickCoach(coach, now);
     sent += r.sent; written += r.sent + r.skipped;
+    // a problem here never stops the reminders
+    try { movedUp += (await ladderTick(coach, now)).moved; } catch (e) { console.error("ladder check failed", e instanceof Error ? e.message : e); }
   }
-  return { coaches: ids.length, sent, written };
+  return { coaches: ids.length, sent, written, movedUp };
 }
 
 /**
@@ -378,19 +383,34 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEve
 export async function notifyCoach(coachUserId: string, clientId: string, event: CoachEvent, ref: string, now = new Date()): Promise<boolean> {
   if (!isUuid(coachUserId) || !isUuid(clientId)) return false;
   const coach: Who = { userId: coachUserId, role: "coach" };
-  const d = await asUser(coach, async (c) => {
-    if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return null;
-    const n = coachEventNotification(effectiveAutomations(await readAutos(c, coachUserId)), event);
-    if (!n) return null;
-    const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coachUserId]));
-    const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
-    const key = `${n.id}:${clientId}:${ref}`;
-    const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
-    return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url: n.id === "coach_intake_answered" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys" } satisfies Delivery : null;
-  });
+  const d = await asUser(coach, (c) => coachNoteInTx(c, coachUserId, clientId, event, ref, now));
   if (!d) return false;
-  await deliver(coach, d, false);
+  await sendCoachNote(coachUserId, d);
   return true;
+}
+
+export type CoachNote = Delivery;
+
+/**
+ * notifyCoach() inside a transaction already open as Rhys, so the note is written with whatever
+ * else that transaction does (a move up and its note go together or not at all). Send it with
+ * sendCoachNote() once the transaction's committed.
+ */
+export async function coachNoteInTx(c: Tx, coachUserId: string, clientId: string, event: CoachEvent, ref: string, now = new Date()): Promise<CoachNote | null> {
+  if (!isUuid(coachUserId) || !isUuid(clientId)) return null;
+  if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return null;
+  const n = coachEventNotification(effectiveAutomations(await readAutos(c, coachUserId)), event);
+  if (!n) return null;
+  const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coachUserId]));
+  const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
+  const key = `${n.id}:${clientId}:${ref}`;
+  const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
+  const url = n.id === "coach_intake_answered" || n.id === "coach_moved_up" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys";
+  return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url } : null;
+}
+
+export async function sendCoachNote(coachUserId: string, d: CoachNote): Promise<void> {
+  await deliver({ userId: coachUserId, role: "coach" }, d, false);
 }
 
 /** Which of Rhys's clients an announcement reaches (everyone, their tier, or them by name). */

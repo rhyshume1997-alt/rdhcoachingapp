@@ -1480,6 +1480,67 @@ test("Sam's More tab reaches the rest with a way back; Rhys's Set up reaches his
   await rhys.setViewportSize({ width: 1280, height: 900 });
 });
 
+test("Rhys sets the rules for moving up, sees where Sam stands, ticks, and moves Sam up and back; Sam's told once", async () => {
+  test.skip(!rhys || !phone);
+  // Set up has Moving up: the switch is on, the rules are Rhys's starting numbers
+  await rhys.goto("/rhys/set-up");
+  await rhys.getByRole("link", { name: /^Moving up/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Moving up", level: 1 })).toBeVisible();
+  await expect(rhys.getByRole("switch", { name: "Move people up on their own" })).toHaveAttribute("aria-checked", "true");
+  await expect(rhys.getByLabel("Weeks on their tier")).toHaveValue("8");
+  await expect(rhys.getByText("That's 7 of the last 8.")).toBeVisible();
+  await rhys.getByLabel("Check-ins looked at").fill("10");
+  await expect(rhys.getByText("That's 9 of the last 10.")).toBeVisible();
+  await rhys.getByLabel("Check-ins looked at").fill("8");
+  // the starter adherence question is picked on the tiers that ask it
+  await expect(rhys.getByRole("checkbox", { name: /How close were you to your numbers/ }).first()).toBeChecked();
+  await rhys.getByLabel("Weeks on their tier").fill("0");
+  await rhys.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rhys.locator(".lv-msg.err")).toContainText("Weeks on their tier should be a whole number from 1 to 52.");
+  await rhys.getByLabel("Weeks on their tier").fill("8");
+  await rhys.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(rhys.locator(".toast").last()).toContainText("Saved");
+
+  // Sam's page: the tier, a line per rule worked out from Sam's logs, and not ready (new to the tier, not ticked)
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("region", { name: "Your clients" }).getByRole("link", { name: /^Sam/ }).first().click();
+  const sec = rhys.getByRole("region", { name: "Moving up" });
+  await expect(sec).toBeVisible();
+  const tier = (await sec.locator(".ld-now b").innerText()).trim();
+  await expect(sec.locator("[data-rule=time]")).toContainText(`Time on ${tier}: 0 weeks. Needs 8.`);
+  await expect(sec.locator("[data-rule=checkins]")).toContainText("Check-ins on time");
+  await expect(sec.locator("[data-rule=understands]")).toContainText("Understands this level: not ticked yet.");
+  await expect(sec.getByTestId("ladder-verdict")).toContainText("Not ready yet.");
+
+  await sec.getByRole("checkbox", { name: "Understands this level" }).check();
+  await expect(rhys.locator(".toast").last()).toContainText("Ticked");
+  await rhys.reload();
+  await expect(sec.locator("[data-rule=understands]")).toContainText("Understands this level: ticked.");
+
+  // Move up: one tier, logged as Rhys's, and the tick comes off with the new tier
+  const up = sec.getByRole("button", { name: /^Move up to / });
+  const next = (await up.innerText()).replace("Move up to ", "").trim();
+  await up.click();
+  await expect(rhys.locator(".toast").last()).toContainText(`Sam's on ${next} now.`);
+  await expect(sec.locator(".ld-now b")).toHaveText(next);
+  await expect(sec.getByRole("checkbox", { name: "Understands this level" })).not.toBeChecked();
+  await expect(sec.getByRole("list", { name: "Tier changes" })).toContainText(`${tier} to ${next}, by you.`);
+
+  // Sam sees one plain line on Today, once
+  await phone.goto("/app");
+  await expect(phone.getByRole("status").filter({ hasText: `You've moved up to ${next}.` })).toBeVisible();
+  await phone.waitForTimeout(800);
+  await phone.reload();
+  await expect(phone.getByText(`You've moved up to ${next}.`)).toHaveCount(0);
+
+  // and back down, so Sam's on the tier the other tests set up
+  await sec.getByRole("button", { name: `Move down to ${tier}` }).click();
+  await expect(sec.locator(".ld-now b")).toHaveText(tier);
+  // Rhys's own moves never show on his Today as "Moved up"
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Moved up" })).toHaveCount(0);
+});
+
 test("a new client gets the walkthrough on their first two logins, not a third, and can open it again from More", async ({ browser }) => {
   test.skip(!rhys);
   await rhys.goto("/rhys/clients");
