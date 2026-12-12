@@ -27,8 +27,8 @@ export default async function Page() {
         <p className="t-s muted">On iPhone: Share, then Add to Home Screen. The home-screen app signs in separately, so get a code here and type it in there.</p>
         <DeviceCode />
         <div className="sec-gap" />
-        <div className="sec-head"><span className="label">Sounds and buzzes</span></div>
-        <p className="t-s muted">Just for this phone.</p>
+        <div className="sec-head"><span className="label">On this phone</span></div>
+        <p className="t-s muted">Sounds, buzzes, movement and facts. These only change this phone.</p>
         <FeedbackSwitches />
         <div className="sec-gap" />
         <List>

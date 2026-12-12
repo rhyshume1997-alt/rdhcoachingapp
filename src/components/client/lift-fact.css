@@ -1,0 +1,24 @@
+/* "Did you know": a lifting fact with its PubMed source. Quiet, never in the way. */
+.lf{min-width:0}
+.lf-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.lf-l{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2)}
+.lf-src{font-size:12px;font-weight:700;color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;padding:4px 0;margin:-4px 0}
+.lf-t{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--muted)}
+
+/* under the rest timer: three lines at most, so the dock stays short */
+.lf-rest{grid-column:1/-1;padding-top:2px}
+.lf-rest .lf-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+
+/* the finish screen: paper for reading */
+.lf-paper{margin-top:24px;background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-border);border-radius:var(--r-sm);padding:14px 16px 15px}
+.lf-paper .lf-l{color:var(--paper-muted)}
+.lf-paper .lf-src{color:var(--paper-accent)}
+.lf-paper .lf-t{font-size:15px;line-height:1.45;color:var(--paper-ink);margin-top:6px}
+/* while a rest with a fact is up the dock is taller, so the page gets room to scroll every set clear of it */
+.wk:has(~ .dock .lf-rest){padding-bottom:calc(270px + var(--safe-b))}
+
+/* inside the paper PB card on the finish screen: a hairline, then the fact */
+.lf-inpaper{border-top:1px solid var(--paper-line);padding:12px 0 10px}
+.lf-inpaper .lf-l{color:var(--paper-muted)}
+.lf-inpaper .lf-src{color:var(--paper-accent)}
+.lf-inpaper .lf-t{font-size:14px;line-height:1.45;color:var(--paper-ink);margin-top:5px}

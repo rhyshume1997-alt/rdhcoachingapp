@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ColourPicker } from "@/components/theme/ColourPicker";
 import { List, ListRow } from "./ui/Ui";
 import { DEMO_MORE } from "./nav-items";
+import { FeedbackSwitches } from "./game/FeedbackSwitches";
 
 /** the demo's More list (the live app's is LIVE_MORE in nav-items.ts) */
 export const MORE = DEMO_MORE;
@@ -43,6 +44,11 @@ export function MorePage() {
         <div className="sec-head"><span className="label">Colour and theme</span></div>
         {/* the demo keeps it on this phone only; the live app saves it to the account */}
         <ColourPicker mode="settings" />
+      </section>
+      <section className="section" aria-label="On this phone" style={{ paddingBottom: 18 }}>
+        <div className="sec-head"><span className="label">On this phone</span></div>
+        <p className="t-s muted">Sounds, buzzes, movement and facts. These only change this phone.</p>
+        <FeedbackSwitches />
       </section>
       <div style={{ height: 24 }} />
     </ClientShell>
