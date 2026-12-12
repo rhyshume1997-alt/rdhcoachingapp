@@ -10,6 +10,7 @@ import { RHYS_WALK } from "@/domain/coaching/walkthrough";
 import { startsNow } from "@/server/live/walkthrough";
 import { Drawing } from "@/components/brand/Drawing";
 import { QuietNow } from "@/components/live/Quiet";
+import { MovedUpGotIt } from "@/components/live/LadderButtons";
 
 export const metadata = { title: "Today" };
 
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const todays = b.bookings.filter((x) => x.date === b.today);
   const tomorrows = b.bookings.filter((x) => x.date !== b.today);
   const fresh = b.records.filter((r) => !r.reaction).length;
-  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length;
+  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length && !b.movedUp.length;
 
   return (
     <>
@@ -86,6 +87,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
               <span className="btn btn-line btn-sm">Have a look</span>
             </Link>
           ))}
+        </section>
+      )}
+
+      {b.movedUp.length > 0 && (
+        <section className="lv-sec" aria-label="Moved up">
+          <h2 className="d-s">Moved up</h2>
+          <p className="sub" style={{ marginTop: -6 }}>Met every rule, so the app moved them up a tier. Their new check-in and habits are theirs now.</p>
+          {b.movedUp.map((m) => (
+            <Link key={m.id} href={`/rhys/clients/${m.clientId}#moving-up`} className="lv-row">
+              <div><div className="t">{m.name} moved up to {m.tier}.</div><div className="s">{fmtDate(m.on, "day")}</div></div>
+              <span />
+            </Link>
+          ))}
+          <div style={{ marginTop: 8 }}><MovedUpGotIt ids={b.movedUp.map((m) => m.id)} /></div>
         </section>
       )}
 

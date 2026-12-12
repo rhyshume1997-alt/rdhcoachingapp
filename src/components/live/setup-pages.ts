@@ -8,6 +8,7 @@ export type NavIcon = (p: { size?: number }) => React.ReactNode;
  */
 export const SETUP_PAGES: { href: string; name: string; line: string; icon: NavIcon }[] = [
   { href: "/rhys/setup", name: "Questions & habits", line: "The check-in questions and daily habits for each tier.", icon: I.checklist },
+  { href: "/rhys/moving-up", name: "Moving up", line: "The rules for earning the next tier, and whether the app moves people on its own.", icon: I.flag },
   { href: "/rhys/templates", name: "Programme templates", line: "Programmes and food targets you can give to anyone.", icon: I.stack },
   { href: "/rhys/exercises", name: "Exercises", line: "Your exercise list, with names, cues and demo videos.", icon: I.train },
   { href: "/rhys/library", name: "Library", line: "Guides and videos clients can read and watch.", icon: I.book },
