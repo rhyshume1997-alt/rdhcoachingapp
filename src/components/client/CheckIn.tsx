@@ -9,9 +9,9 @@ import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import "./checkin.css";
 import { Drawing } from "@/components/brand/Drawing";
-import { DrawnCheck, Pressable } from "@/components/motion/primitives";
+import { DrawnCheck, Reveal, Stamp } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { spring, ui } from "@/lib/motion/tokens";
+import { moment, spring, ui } from "@/lib/motion/tokens";
 import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/offline/db";
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
 import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
@@ -61,6 +61,8 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
   const { emit, celebrate } = useFeedback();
   // set by the send tap, so the points only play straight after sending, never on a revisit
   const [gain, setGain] = useState<"none" | "sent" | "filled">("none");
+  // set by the send tap too: the envelope closes and the seal presses on only straight after sending
+  const [justSent, setJustSent] = useState(false);
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(ownerKey)), [ownerKey]);
   const [c, setC] = useState<OfflineCheckin | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -188,6 +190,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
     const levels = points != null && levelOf(points + POINTS.checkin).level > levelOf(points).level;
     emit(levels ? "levelUp" : "success");
     if (points != null) setGain("sent");
+    setJustSent(true);
     setError(null);
     try {
       const done = await sub.run(async () => { await flush(); return submitCheckin(db, c.id, REQUIRED); });
@@ -228,10 +231,12 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       <ClientShell active="today" hideTabs read>
         {proto}
         <div className="ci ci-done">
-          <Drawing name="envelope" size={80} className="ci-drawing" />
-          <motion.div className="ci-stamp" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.reward}>
-            <DrawnCheck done size={40} stroke={3.2} />
-          </motion.div>
+          {/* the envelope closes (a wipe down from the flap), then the seal presses on. Still on a revisit */}
+          <div className="ci-env">
+            <Reveal play={justSent} from="top" duration={moment.settle} className="ci-env-art"><Drawing name="envelope" size={80} /></Reveal>
+            <Stamp play={justSent} delay={moment.settle} duration={moment.seal} className="ci-seal"><DrawnCheck done size={18} stroke={3} color="var(--on-accent)" /></Stamp>
+          </div>
+          <p className="ci-receipt num" role="note">Sent to Rhys · {new Date(c.submittedAt!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</p>
           <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
           <p className="t-s muted" style={{ margin: 0 }}>{demo ? <>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</> : <>Rhys will go through it and reply. You&apos;ll see the reply on Today.</>}</p>

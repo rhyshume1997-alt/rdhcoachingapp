@@ -1,3 +1,5 @@
+import { paintGrain } from "@/components/brand/grain-canvas";
+
 /**
  * Renders a 1080x1920 Instagram story image of a session as a paper "training receipt".
  * Pure canvas, no dependencies, uses the already loaded brand fonts.
@@ -72,7 +74,8 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
 /**
  * A 1080x1920 story image of one PR: the lift, the weight and reps, and the RDH wordmark. It takes
  * the same ShareCardData as the receipt and only reads the title, date, first name and the first PR,
- * so bodyweight, photos and nutrition still can't get in. Light or dark to match the app.
+ * so bodyweight, photos and nutrition still can't get in. Light or dark to match the app, on the
+ * app's paper grain.
  * Brand fonts only: Bebas Neue for the numbers, Supreme for the words.
  */
 export async function renderPrCard(d: ShareCardData, theme: "light" | "dark" = "light"): Promise<Blob> {
@@ -87,6 +90,8 @@ export async function renderPrCard(d: ShareCardData, theme: "light" | "dark" = "
     ? { bg: "#16140F", ink: "#F3EEE4", muted: "#A79E8E", accent: "#8FB1E6", line: "rgba(243,238,228,.22)", chip: "#8FB1E6", chipInk: "#0E1B30" }
     : { bg: "#F5F1EA", ink: "#22201C", muted: "#5A5246", accent: "#365C9E", line: "rgba(34,32,28,.22)", chip: "#8FB1E6", chipInk: "#0E1B30" };
   x.fillStyle = t.bg; x.fillRect(0, 0, W, H);
+  // the app's paper grain behind everything, faint enough that the words keep their contrast
+  await paintGrain(x, W, H, theme);
   const L = 100, R = W - 100;
   const font = (px: number, kind: "d" | "t", weight = 700) => (kind === "d" ? `${px}px 'Bebas Neue'` : `${weight} ${px}px Supreme, sans-serif`);
   const put = (s: string, px: number, kind: "d" | "t", color: string, y: number, weight = 700, align: CanvasTextAlign = "left", at = L) => {

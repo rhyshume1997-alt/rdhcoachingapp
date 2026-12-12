@@ -1,4 +1,5 @@
 import type { StoryCard } from "@/domain/engagement/proof";
+import { paintGrain } from "@/components/brand/grain-canvas";
 
 /**
  * A 1080×1920 story image of a client's win or words, drawn on a canvas in the browser. Like the
@@ -61,6 +62,8 @@ export async function renderProofStory(d: StoryCard, theme: StoryTheme): Promise
   const spaced = (px: number) => { (x as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${px}px`; };
 
   x.fillStyle = p.bg; x.fillRect(0, 0, W, H);
+  // the app's paper grain behind the words (it tops out at 8%, so contrast holds)
+  await paintGrain(x, W, H, theme);
   const L = 110, R = W - 110;
 
   // top: who it's from, on a hairline

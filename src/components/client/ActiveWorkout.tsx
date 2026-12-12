@@ -9,7 +9,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import "./workout.css";
-import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
+import { AnimatedNumber, ChalkPuff, DrawnCheck, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring, tween, ui } from "@/lib/motion/tokens";
 import { destroyOfflineDB, openOfflineDB, type OfflineSession } from "@/lib/offline/db";
@@ -26,6 +26,8 @@ import { TimeFitPanel, ChangeList, type TimeChoice } from "./TimeFit";
 import { DemoPlayer } from "./DemoPlayer";
 import { parseDemoUrl } from "@/domain/content/demo";
 import { bestBasis, e1rmWithRir, loadForReps, loadTable } from "@/domain/training/load-calc";
+import { plateKind, platesPerSide, type PlateKind } from "@/domain/engagement/hooks";
+import { PlateStackView } from "./PlateStack";
 import type { SessionPlan } from "@/lib/offline/db";
 import { findActiveSession, replanSession, saveExerciseNote, setSessionNotes, swapExercise } from "@/lib/offline/workout-store";
 
@@ -208,6 +210,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [noteFor, setNoteFor] = useState<{ exId: string; text: string } | null>(null);
   const [calcFor, setCalcFor] = useState<string | null>(null);
+  /** the set whose PR tag gets a puff of chalk: set by the tap that logged it, cleared when it's gone */
+  const [puff, setPuff] = useState<string | null>(null);
   const [planSheet, setPlanSheet] = useState(false);
   const [sessionNote, setSessionNote] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -325,6 +329,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
       const next = { ...prSets, [id]: label };
       setPrSets(next);
+      setPuff(id); // the chalk puff off the new PR tag: only for this tap, never on a reload
       sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
       celebrate({
         level: 4,
@@ -706,7 +711,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps", buf: "" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
                   {v.reps}
                 </button>
-                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
+                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR<ChalkPuff play={puff === s.id} onDone={() => setPuff(null)} /></motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
                 <Pressable className="tick" size="small" feedback={null} aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
                   <DrawnCheck done={done} size={20} stroke={3} />
                 </Pressable>
@@ -882,6 +887,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         repsMax={presc.repsMax}
         bodyweight={cur.loading === "bodyweight"}
         targetLabel={target ? calcTarget(labelFor(target)) : null}
+        plates={calcPlates(cur)}
         onUse={(load, reps) => void applyCalc(exId, load, reps)}
       />
     ));
@@ -1005,6 +1011,12 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
 }
 
 /** "Top set" -> "top set", "Set 2" -> "set 2", "Back-off" -> "back-off set". */
+/** Plate maths for a bar or a plate-loaded machine. Not a Smith machine: its bar weighs whatever that machine weighs. */
+const calcPlates = (ref: LibraryExercise): PlateKind | null => {
+  const k = plateKind(ref);
+  return k === "barbell" && /smith/i.test(`${ref.equipment} ${ref.name}`) ? null : k;
+};
+
 function calcTarget(label: string) {
   if (/^set \d/i.test(label) || /set$/i.test(label)) return label.charAt(0).toLowerCase() + label.slice(1);
   return `${label.toLowerCase()} set`;
@@ -1017,8 +1029,10 @@ function techHint(t: NonNullable<LoggedSet["prescription"]>["technique"], rir?: 
 }
 
 /** Load calculator body: works from the best recent set, or any set the client types in. */
-function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, targetLabel, onUse }: {
+function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, targetLabel, plates, onUse }: {
   name: string; increment: number; basis: ReturnType<typeof basisFor>; rir: number; repsMin: number; repsMax: number; bodyweight: boolean; targetLabel: string | null;
+  /** a bar or a plate-loaded machine: show what goes on each side */
+  plates: PlateKind | null;
   onUse: (loadKg: number, reps: number) => void;
 }) {
   const [load, setLoad] = useState(basis ? String(basis.loadKg) : "");
@@ -1029,6 +1043,9 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
   const e1rm = L > 0 && N > 0 && N <= 12 ? e1rmWithRir({ loadKg: L, reps: N, rir: K }) : 0;
   const reps2 = Array.from(new Set([repsMin, Math.round((repsMin + repsMax) / 2), repsMax, 5, 12])).filter((x) => x > 0).sort((a, b) => a - b);
   const rows = e1rm ? loadTable(e1rm, rir, increment, reps2) : [];
+  // plate maths for the heaviest row in Rhys's range
+  const top = rows.find((row) => row.reps >= repsMin && row.reps <= repsMax);
+  const stack = plates && top ? platesPerSide(top.loadKg, plates) : null;
   return (
     <>
       <div className="label accent">Calculator · {name}</div>
@@ -1057,6 +1074,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
               );
             })}
           </div>
+          {stack && top && <PlateStackView stack={stack} loadKg={top.loadKg} reps={top.reps} play />}
           <p className="t-xs dim" style={{ marginTop: 10 }}>It's a guide. If it moves quicker than you expect, put more on. You can always type your own numbers in.</p>
         </>
       )}
