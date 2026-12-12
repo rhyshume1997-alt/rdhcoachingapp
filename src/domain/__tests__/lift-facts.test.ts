@@ -145,3 +145,21 @@ describe("PB facts", () => {
     for (const slot of ["lower", "grip", "any"]) expect(LIFT_FACTS.some((f) => f.pr && f.when === slot), slot).toBe(true);
   });
 });
+
+describe("plain words (Rhys's rule: nothing that reads like AI)", () => {
+  const AI_WORDS = /\b(quietly|whole job|testament|crucial|pivotal|delve|vital|key role|landscape|journey|unlock|game[- ]changer|powerful reminder|truly|incredible|amazing|hence|the takeaway|here's the thing|bottom line)\b/i;
+  it("uses none of the words that give AI away", () => {
+    for (const f of LIFT_FACTS) expect(f.text, f.id).not.toMatch(AI_WORDS);
+  });
+  it("has no em or en dashes and no catchy closing tagline", () => {
+    for (const f of LIFT_FACTS) {
+      expect(f.text, f.id).not.toMatch(/[—–]/);
+      // a short last sentence after a full stop reads like a slogan ("Rest days matter.")
+      const parts = f.text.split(/(?<=\.)\s+/);
+      if (parts.length > 1) expect(parts.at(-1)!.split(/\s+/).length, f.id).toBeGreaterThan(4);
+    }
+  });
+  it("doesn't open with a 'thing: point' setup", () => {
+    for (const f of LIFT_FACTS) expect(f.text, f.id).not.toMatch(/^[^.]{0,60}:\s/);
+  });
+});

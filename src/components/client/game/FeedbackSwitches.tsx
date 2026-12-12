@@ -27,7 +27,7 @@ export function FeedbackSwitches() {
         <input id="fb-motion" type="checkbox" role="switch" checked={settings.reducedMotion} onChange={(e) => { emit("selection"); update({ reducedMotion: e.target.checked }); }} />
       </li>
       <li>
-        <label htmlFor="fb-facts"><b>Did you know facts</b><span className="s">A short lifting fact while you rest and when you finish, each with a link to the study.</span></label>
+        <label htmlFor="fb-facts"><b>Did you know facts</b><span className="s">A short lifting fact between sets and at the end, with a link to the study.</span></label>
         <input id="fb-facts" type="checkbox" role="switch" checked={factsOn} onChange={(e) => { emit("selection"); setFactsOn(e.target.checked); }} />
       </li>
     </ul>
