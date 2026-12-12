@@ -378,6 +378,121 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await client.foodWeek(wa)).toHaveLength(1);
   });
 
+  it("gives daily questions only to the tier's clients once published, and keeps answers to their owner, today or yesterday", async () => {
+    const dq = await import("../live/daily");
+    const { publishDaily, setDailyDraft } = await import("@/domain/coaching/daily-questions");
+    const { londonDate } = await import("../env");
+    const wa = await who(jars.a), wb = await who(jars.b);
+    const aTier = (await db.asUser(rhys, (c) => db.one<{ tier_id: string }>(c, "select tier_id from client where id = $1", [ids.a])))!.tier_id;
+    const count = (w: typeof wa | typeof rhys, sql: string, args: unknown[] = []) => db.asUser(w, (c) => db.one<{ n: number }>(c, `select count(*)::int n from ${sql}`, args)).then((r) => r!.n);
+    const today = londonDate();
+    const day = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const NOW = new Date().toISOString();
+    expect(await dq.myDaily(wa)).toBeNull();
+
+    // a draft reaches nobody
+    const body = { questions: [
+      { id: "dq_sleep", kind: "scale" as const, label: "How did you sleep?", required: true, low: "Awful", high: "Great" },
+      { id: "dq_mood", kind: "choice" as const, label: "Mood", required: false, options: ["Happy", "Decent", "Low"] },
+      { id: "dq_well", kind: "text" as const, label: "One thing you did well", required: false },
+    ] };
+    let { setup } = await coach.loadSetup(rhys);
+    const drafted = setDailyDraft(setup, aTier, body);
+    expect((await coach.saveSetup(rhys, drafted)).ok).toBe(true);
+    expect(await dq.myDaily(wa)).toBeNull();
+    expect(await count(wa, "daily_question_version")).toBe(0);
+    expect((await coach.loadSetup(rhys)).setup.plans[aTier]!.daily!.draft!.questions).toHaveLength(3);
+
+    // published: Alex gets it, tidied (nothing is "must answer")
+    expect((await coach.saveSetup(rhys, publishDaily(drafted, aTier, NOW))).ok).toBe(true);
+    const mine = (await dq.myDaily(wa))!;
+    expect(mine.questions.map((q) => q.id)).toEqual(["dq_sleep", "dq_mood", "dq_well"]);
+    expect(mine.questions.every((q) => q.required === false)).toBe(true);
+    expect(mine.answers).toEqual({ today: {}, yesterday: {} });
+
+    // another tier's list, and a new draft on Alex's own tier, stay out of Alex's reach
+    ({ setup } = await coach.loadSetup(rhys));
+    const otherTier = setup.tiers.find((t) => t.id !== aTier)!.id;
+    let next = publishDaily(setDailyDraft(setup, otherTier, { questions: [{ id: "dq_other", kind: "text", label: "Other tier only", required: false }] }), otherTier, NOW);
+    next = setDailyDraft(next, aTier, { questions: [...body.questions, { id: "dq_secret", kind: "text", label: "Not ready", required: false }] });
+    expect((await coach.saveSetup(rhys, next)).ok).toBe(true);
+    expect(await count(wa, "daily_question_version")).toBe(1);
+    expect(await count(wa, "daily_question_version where status <> 'published' or body::text like '%Other tier only%'")).toBe(0);
+    expect((await dq.myDaily(wa))!.questions.map((q) => q.id)).not.toContain("dq_secret");
+    const draftId = (await db.asUser(rhys, (c) => db.one<{ id: string }>(c, "select id from daily_question_version where tier_id = $1 and status = 'draft'", [aTier])))!.id;
+    const otherId = (await db.asUser(rhys, (c) => db.one<{ id: string }>(c, "select id from daily_question_version where tier_id = $1 and status = 'published'", [otherTier])))!.id;
+
+    // saving keeps only answers to questions on the live list
+    expect(await dq.saveDaily(wa, today, { dq_sleep: 7, dq_mood: "Happy", dq_well: "  Walked to work  ", dq_secret: "x", dq_other: "y", junk: 1 })).toEqual({ ok: true, saved: 3 });
+    expect(await db.asUser(wa, (c) => db.one(c, "select answers from daily_answer where day = $1", [today]))).toEqual({ answers: { dq_sleep: 7, dq_mood: "Happy", dq_well: "Walked to work" } });
+    expect((await dq.saveDaily(wa, day(-1), { dq_sleep: 4 })).ok).toBe(true);
+    expect((await dq.myDaily(wa))!.answers).toEqual({ today: { dq_sleep: 7, dq_mood: "Happy", dq_well: "Walked to work" }, yesterday: { dq_sleep: 4 } });
+    // a scale out of range, or a pick that isn't on the list, is dropped
+    expect(await dq.saveDaily(wa, day(-1), { dq_sleep: 12, dq_mood: "Ecstatic" })).toEqual({ ok: true, saved: 0 });
+    expect(await count(wa, "daily_answer where day = $1", [day(-1)])).toBe(0);
+    expect((await dq.saveDaily(wa, day(-1), { dq_sleep: 4 })).ok).toBe(true);
+
+    // only today or yesterday: the server refuses, and so does Postgres
+    expect((await dq.saveDaily(wa, day(-2), { dq_sleep: 5 })).ok).toBe(false);
+    expect((await dq.saveDaily(wa, day(1), { dq_sleep: 5 })).ok).toBe(false);
+    const liveId = mine.versionId;
+    await expect(db.asUser(wa, (c) => c.query("insert into daily_answer (client_id, day, version_id, answers) values ($1, $2, $3, '{}')", [wa.clientId, day(-2), liveId]))).rejects.toThrow(/row-level security/);
+    await expect(db.asUser(wa, (c) => c.query("insert into daily_answer (client_id, day, version_id, answers) values ($1, $2, $3, '{}')", [wa.clientId, day(1), liveId]))).rejects.toThrow(/row-level security/);
+    await expect(db.asUser(wa, (c) => c.query("update daily_answer set day = $2 where day = $1", [today, day(-5)]))).rejects.toThrow();
+    // an old day (put there by hand) can't be changed or removed by the client
+    const owner = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await owner.connect();
+    await owner.query("insert into daily_answer (client_id, day, version_id, answers) values ($1, $2, $3, '{\"dq_sleep\":6}')", [ids.a, day(-3), liveId]);
+    await owner.end();
+    expect((await db.asUser(wa, (c) => c.query("update daily_answer set answers = '{}' where day = $1", [day(-3)]))).rowCount).toBe(0);
+    expect((await db.asUser(wa, (c) => c.query("delete from daily_answer where day = $1", [day(-3)]))).rowCount).toBe(0);
+    expect(await count(wa, "daily_answer")).toBe(3);
+    // never against a draft or another tier's list; junk written straight in SQL is stripped by Postgres
+    await expect(db.asUser(wa, (c) => c.query("update daily_answer set version_id = $2 where day = $1", [today, draftId]))).rejects.toThrow(/row-level security/);
+    await expect(db.asUser(wa, (c) => c.query("update daily_answer set version_id = $2 where day = $1", [today, otherId]))).rejects.toThrow(/row-level security/);
+    await db.asUser(wa, (c) => c.query(`update daily_answer set answers = '{"dq_sleep":8,"junk":"x","dq_mood":{"nested":1}}' where day = $1`, [day(-1)]));
+    expect(await db.asUser(wa, (c) => db.one(c, "select answers from daily_answer where day = $1", [day(-1)]))).toEqual({ answers: { dq_sleep: 8 } });
+
+    // Bo can't read, write or change Alex's; Bo's own are Bo's
+    expect(await count(wb, "daily_answer where client_id = $1", [ids.a])).toBe(0);
+    await expect(db.asUser(wb, (c) => c.query("insert into daily_answer (client_id, day, version_id, answers) values ($1, $2, $3, '{}')", [ids.a, today, liveId]))).rejects.toThrow(/row-level security/);
+    expect((await db.asUser(wb, (c) => c.query("update daily_answer set answers = '{}' where client_id = $1", [ids.a]))).rowCount).toBe(0);
+    expect((await db.asUser(wb, (c) => c.query("delete from daily_answer where client_id = $1", [ids.a]))).rowCount).toBe(0);
+    expect((await dq.saveDaily(wb, today, { dq_mood: "Low" })).ok).toBe(true);
+    expect(await count(wb, "daily_answer")).toBe(1);
+
+    // Rhys reads his clients' answers and never writes them
+    const seen = await dq.clientDaily(rhys, ids.a!);
+    const sleep = seen.series.find((s) => s.id === "dq_sleep")!;
+    expect(sleep.days.at(-1)).toEqual({ d: today, v: 7 });
+    expect(sleep.days.filter((d) => d.v != null).map((d) => d.v)).toEqual([6, 8, 7]);
+    expect(seen.series.find((s) => s.id === "dq_well")!.days.at(-1)!.v).toBe("Walked to work");
+    await expect(db.asUser(rhys, (c) => c.query("insert into daily_answer (client_id, day, version_id, answers) values ($1, $2, $3, '{}')", [ids.b, day(-1), liveId]))).rejects.toThrow(/row-level security/);
+    expect((await db.asUser(rhys, (c) => c.query("update daily_answer set answers = '{}' where client_id = $1", [ids.a]))).rowCount).toBe(0);
+    expect((await db.asUser(rhys, (c) => c.query("delete from daily_answer where client_id = $1", [ids.a]))).rowCount).toBe(0);
+
+    // another coach sees none of it (signed in as a coach who isn't Alex's; no coach row, so the reminder tick's count stays Rhys alone)
+    const them = { userId: crypto.uuid(), role: "coach" as const };
+    expect(await count(them, "daily_answer")).toBe(0);
+    expect(await count(them, "daily_question_version")).toBe(0);
+    expect((await dq.clientDaily(them, ids.a!)).series).toEqual([]);
+    await expect(db.asUser(them, (c) => c.query("insert into daily_question_version (id, tier_id, version, status, body) values ($1, $2, 99, 'draft', '{\"questions\":[]}')", [crypto.uuid(), aTier]))).rejects.toThrow(/row-level security/);
+
+    // more than 8 questions is refused by Postgres too
+    await expect(db.asUser(rhys, (c) => c.query("update daily_question_version set body = $2 where id = $1", [draftId, JSON.stringify({ questions: Array.from({ length: 9 }, (_, i) => ({ id: `q${i}`, kind: "text", label: "x" })) })]))).rejects.toThrow(/check constraint/);
+
+    // nothing here counts toward points or consistency: Today's habits and the week are unchanged by it
+    const t = await client.getToday(wa);
+    expect(JSON.stringify(t)).not.toContain("dq_sleep");
+
+    // publishing an empty list takes them off Today; answers already given stay for Rhys
+    ({ setup } = await coach.loadSetup(rhys));
+    expect((await coach.saveSetup(rhys, publishDaily(setDailyDraft(setup, aTier, { questions: [] }), aTier, NOW))).ok).toBe(true);
+    expect(await dq.myDaily(wa)).toBeNull();
+    expect((await dq.saveDaily(wa, today, { dq_sleep: 3 })).ok).toBe(false);
+    expect((await dq.clientDaily(rhys, ids.a!)).series.length).toBeGreaterThan(0);
+  });
+
   it("stacks food entries for the client and Rhys only, and keeps the day total in step", async () => {
     const wa = await who(jars.a);
     const wb = await who(jars.b);
@@ -2323,6 +2438,66 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
   });
 
+  it("keeps the first-login walkthrough to each person: their own row only, two logins at most, and Rhys's switch for clients", async () => {
+    const wt = await import("../live/walkthrough");
+    const wb = await who(jars.b);
+    const bo = { userId: wb.userId, role: "client" as const };
+    const login = (n: number) => Buffer.alloc(32, n); // a stand-in for a sign-in's stored token hash
+    // nothing yet: it starts on the first login, and a reload of that login doesn't count again
+    expect(await wt.walkState(bo)).toBeNull();
+    expect(await wt.startsNow(bo, login(1))).toBe(true);
+    await wt.markShown(bo, login(1));
+    await wt.markShown(bo, login(1));
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 1, ended: null });
+    expect(await wt.startsNow(bo, login(1))).toBe(true);
+    // a second login, not finished: shown again; a third: not, whatever happens
+    expect(await wt.startsNow(bo, login(2))).toBe(true);
+    await wt.markShown(bo, login(2));
+    expect(await wt.startsNow(bo, login(3))).toBe(false);
+    await wt.markShown(bo, login(3));
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 2, lastVisit: wt.visitFor(login(2)) });
+    await expect(db.asUser(bo, (c) => c.query("update walkthrough set shows = 3 where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
+    // the visit is a hash, never the sign-in itself
+    expect(wt.visitFor(login(2))).toMatch(/^[0-9a-f]{16}:\d{4}-\d{2}-\d{2}$/);
+    expect(wt.visitFor(login(2))).not.toContain(login(2).toString("hex").slice(0, 16));
+    // Done or Skip ends it for good
+    expect(await wt.startsNow(rhys, login(4))).toBe(true);
+    await wt.markShown(rhys, login(4));
+    await wt.endWalk(rhys, "skipped");
+    expect(await wt.walkState(rhys)).toMatchObject({ shows: 1, ended: "skipped" });
+    expect(await wt.startsNow(rhys, login(4))).toBe(false);
+    expect(await wt.startsNow(rhys, login(5))).toBe(false);
+
+    // each person sees and changes only their own row; Rhys can't read a client's
+    const seen = async (w: { userId: string; role: "coach" | "client" }) => db.asUser(w, (c) => db.all<{ user_id: string }>(c, "select user_id from walkthrough"));
+    expect((await seen(rhys)).map((r) => r.user_id)).toEqual([rhys.userId]);
+    expect((await seen(bo)).map((r) => r.user_id)).toEqual([bo.userId]);
+    expect(await db.asUser(rhys, (c) => c.query("update walkthrough set ended = null, ended_at = null where user_id = $1", [bo.userId]).then((r) => r.rowCount))).toBe(0);
+    expect(await db.asUser(bo, (c) => c.query("update walkthrough set ended = null, ended_at = null where user_id = $1", [rhys.userId]).then((r) => r.rowCount))).toBe(0);
+    await expect(db.asUser(bo, (c) => c.query("insert into walkthrough (user_id) values ($1)", [rhys.userId]))).rejects.toThrow(/row-level security/);
+    // no delete policy: a row can't be wiped to start the count again
+    await db.asUser(bo, (c) => c.query("delete from walkthrough where user_id = $1", [bo.userId])).catch(() => undefined);
+    expect(await wt.walkState(bo)).toMatchObject({ shows: 2 });
+    expect(await wt.walkState(rhys)).toMatchObject({ ended: "skipped" });
+
+    // Rhys's switch: on until he turns it off, then a client's walkthrough doesn't start by itself
+    const wa = await who(jars.a);
+    const al = { userId: wa.userId, role: "client" as const };
+    expect(await wt.clientTourOn(rhys)).toBe(true);
+    expect(await wt.tourOff(al)).toBe(false);
+    expect(await wt.setClientTour(al, false)).toMatchObject({ ok: false });
+    expect(await wt.setClientTour(rhys, false)).toEqual({ ok: true });
+    expect(await wt.clientTourOn(rhys)).toBe(false);
+    expect(await wt.tourOff(al)).toBe(true);
+    expect(await wt.startsNow(al, login(6))).toBe(false);
+    // the client still can't read the switched-off step itself
+    expect(await db.asUser(al, (c) => db.one<{ n: number }>(c, "select count(*)::int n from onboarding_step where kind = 'tour'"))).toEqual({ n: 0 });
+    expect(await wt.setClientTour(rhys, true)).toEqual({ ok: true });
+    expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from onboarding_step where kind = 'tour'"))).toEqual({ n: 1 });
+    expect(await wt.tourOff(al)).toBe(false);
+    expect(await wt.startsNow(al, login(6))).toBe(true);
+  });
+
   it("keeps every table shut to the wrong person at the SQL level", async () => {
     const wb = await who(jars.b);
     const tables = await db.asLogin((c) => db.all<{ t: string }>(c, `
@@ -2367,6 +2542,9 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // only Bo's row; Rhys sees only his own, never a client's
     expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [wb.userId]))).toEqual({ n: 0 });
     expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from user_pref where user_id <> $1", [rhys.userId]))).toEqual({ n: 0 });
+    // the walkthrough (walkthrough) is the same: each person's own row, nobody else's
+    expect(await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select count(*)::int n from walkthrough where user_id <> $1", [wb.userId]))).toEqual({ n: 0 });
+    expect(await db.asUser(rhys, (c) => db.one<{ n: number }>(c, "select count(*)::int n from walkthrough where user_id <> $1", [rhys.userId]))).toEqual({ n: 0 });
     // the app role can't touch auth tables at all
     for (const t of ["auth_password", "auth_totp", "auth_session", "sign_in_code", "auth_attempt", "schema_migration", "calendar_feed"]) {
       await expect(db.asUser(wb, (c) => c.query(`select 1 from ${t} limit 1`))).rejects.toThrow(/permission/);

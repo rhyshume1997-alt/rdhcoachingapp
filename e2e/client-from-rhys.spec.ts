@@ -20,10 +20,11 @@ test("files open as a PDF in the phone's viewer", async ({ page, context }) => {
   expect(head.subarray(0, 5).toString()).toBe("%PDF-");
 });
 
-test("the Coach tab goes to From Rhys, and the dot clears once read", async ({ page }) => {
+test("More reaches From Rhys, and the dot clears once read", async ({ page }) => {
   await page.goto("/client");
   await expect(page.getByRole("link", { name: /From Rhys, \d+ new/ })).toBeVisible();
-  await page.getByRole("link", { name: "Coach", exact: true }).click();
+  await page.getByRole("link", { name: "More", exact: true }).click();
+  await page.getByRole("link", { name: /^From Rhys/ }).click();
   await expect(page.getByRole("heading", { name: "From Rhys" })).toBeVisible();
   for (const t of ["Christmas and New Year", "Couple of new check-in questions", "Eating out guide"]) {
     await page.getByRole("button", { name: new RegExp(t) }).click();

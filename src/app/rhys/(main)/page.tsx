@@ -5,6 +5,9 @@ import { todayBoard } from "@/server/live/today";
 import { RhysRecords } from "@/components/live/RhysRecords";
 import { proofSuggestionCount } from "@/server/live/proof";
 import { AtRisk, Patterns } from "@/components/live/Watch";
+import { Walkthrough } from "@/components/live/Walkthrough";
+import { RHYS_WALK } from "@/domain/coaching/walkthrough";
+import { startsNow } from "@/server/live/walkthrough";
 
 export const metadata = { title: "Today" };
 
@@ -19,9 +22,10 @@ const longDate = (iso: string) => fmtDate(iso, "long");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Rhys's first screen: who needs Rhys today, then what's booked and who's trained. */
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tour?: string }> }) {
   const s = await requireCoach();
-  const [b, proof] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0)]);
+  // the first-login walkthrough: whether it starts by itself on this visit (read only), or "Show me round again"
+  const [b, proof, walk, sp] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0), startsNow(s, s.tokenHash).catch(() => false), searchParams]);
   const grouped = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
     (m[a.clientId] ??= { id: a.clientId, name: a.name, lines: [] }).lines.push(a.text);
     return m;
@@ -38,6 +42,7 @@ export default async function Page() {
 
   return (
     <>
+      <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
       <div className="mh">
         <div>
           <div className="label">{longDate(b.today)}</div>
@@ -130,9 +135,9 @@ export default async function Page() {
       )}
 
       {proof > 0 && (
-        <section className="lv-sec" aria-label="Proof">
+        <section className="lv-sec" aria-label="Reviews and wins">
           <Link href="/rhys/proof" className="lv-row">
-            <div><div className="t">Proof</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
+            <div><div className="t">Reviews &amp; wins</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
             <span className="lv-pill hot">{proof}</span>
           </Link>
         </section>

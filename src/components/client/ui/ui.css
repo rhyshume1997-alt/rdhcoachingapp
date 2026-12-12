@@ -16,6 +16,9 @@
 .ui-row-end{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:700}
 .ui-row-end svg{flex:none}
 .ui-row:active{background:var(--raise)}
+/* a row that goes somewhere (More): icon, words, chevron */
+.ui-row-i{grid-template-columns:auto minmax(0,1fr) auto;gap:16px;min-height:72px}
+.ui-row-ico{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--accent-ink)}
 
 /* Empty states: what's missing and what happens next */
 .empty{padding:16px 0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}

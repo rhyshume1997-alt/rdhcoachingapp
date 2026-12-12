@@ -5,8 +5,8 @@
   .pn-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
   .pn-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:60px;padding:8px 2px 9px;color:var(--dim);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
   .pn-tab.off{opacity:.6}
-  .pn-tab[aria-current="page"],.pn-tab[data-on]{color:var(--ink)}
-  .pn-tab[aria-current="page"]::before,.pn-tab[data-on]::before{content:"";position:absolute;top:-1px;left:24%;right:24%;height:2px;background:var(--accent)}
+  .pn-tab[aria-current],.pn-tab[data-on]{color:var(--ink)}
+  .pn-tab[aria-current]::before,.pn-tab[data-on]::before{content:"";position:absolute;top:-1px;left:24%;right:24%;height:2px;background:var(--accent)}
   .pn-tab .pn-n{position:absolute;top:5px;left:calc(50% + 7px)}
   /* the page scrolls clear of the bar */
   .cw:has(.pn-bar){padding-bottom:calc(68px + var(--safe-b))}
@@ -21,8 +21,12 @@ html[data-motion=less] .pn-sheet{transition:opacity var(--m-panel,200ms) ease}
 @starting-style{html[data-motion=less] .pn-sheet{translate:none}}
 .pn-group{display:grid;padding:6px 0 10px}
 .pn-group .label{padding:6px 4px}
-.pn-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 10px;border-bottom:1px solid var(--line-2);border-radius:var(--r-xs);font-size:15.5px;font-weight:600;color:var(--ink);text-decoration:none}
-.pn-link[aria-current="page"]{background:var(--raise-2);box-shadow:inset 2px 0 0 var(--accent)}
+.pn-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 10px;border-bottom:1px solid var(--line-2);border-radius:var(--r-xs);font-size:15.5px;font-weight:600;color:var(--ink);text-decoration:none}
+.pn-link[aria-current]{background:var(--raise-2);box-shadow:inset 2px 0 0 var(--accent)}
+/* each place in the sheet: an icon and a word */
+.pn-w{display:inline-flex;align-items:center;gap:14px;min-width:0}
+.pn-w svg{flex:none;color:var(--muted)}
+.pn-link[aria-current] .pn-w svg{color:var(--accent-ink)}
 .pn-link.off{color:var(--dim)}
 .pn-foot{display:grid;gap:10px;padding-top:12px}
 .pn-foot .nav-i{min-height:48px}

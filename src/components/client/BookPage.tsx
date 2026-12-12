@@ -19,7 +19,7 @@ export function BookPage() {
   return (
     <BookView
       setup={mine} me={DEMO_CLIENT_ID} now={DEMO_NOW} hydrated={hydrated} coachName="Rhys"
-      protoBar={<ProtoBar items={[{ href: "/client/coach", label: "← Coach" }, { href: "/coach/bookings", label: "Rhys's diary →" }]} />}
+      protoBar={<ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/bookings", label: "Rhys's diary →" }]} />}
       onBook={async (type, day, start) => {
         const r = book(s, DEMO_CLIENT_ID, tierId, type.id, day, start, DEMO_NOW, `bk_${Date.now().toString(36)}`);
         if (r.error) return r.error;

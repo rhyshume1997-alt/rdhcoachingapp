@@ -219,7 +219,7 @@ export function ProofAsks({ asks }: { asks: MyAsk[] }) {
   const answered = asks.filter((a) => a.answeredAt && a.kind !== "review");
   const done = (id: string) => { setGone((g) => [...g, id]); router.refresh(); };
   return (
-    <ClientShell active="today" live>
+    <ClientShell active="more" live>
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>

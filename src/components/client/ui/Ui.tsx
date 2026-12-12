@@ -38,8 +38,10 @@ export function List({ children, label }: { children: ReactNode; label?: string 
   return <div className="ui-list" role={label ? "list" : undefined} aria-label={label}>{children}</div>;
 }
 
-export function ListRow({ href, title, sub, eyebrow, trailing, onClick }: {
+export function ListRow({ href, title, sub, eyebrow, trailing, onClick, icon: Icon }: {
   href?: string;
+  /** a place to go (More's rows): an icon before the words */
+  icon?: (p: { size?: number }) => ReactNode;
   title: ReactNode;
   sub?: ReactNode;
   eyebrow?: ReactNode;
@@ -49,6 +51,7 @@ export function ListRow({ href, title, sub, eyebrow, trailing, onClick }: {
 }) {
   const body = (
     <>
+      {Icon && <span className="ui-row-ico" aria-hidden><Icon size={24} /></span>}
       <span className="ui-row-text">
         {eyebrow && <span className="ui-row-eye">{eyebrow}</span>}
         <span className="ui-row-t">{title}</span>
@@ -57,8 +60,9 @@ export function ListRow({ href, title, sub, eyebrow, trailing, onClick }: {
       <span className="ui-row-end">{trailing}<I.chevron /></span>
     </>
   );
-  if (href) return <Link href={href} className="ui-row">{body}</Link>;
-  return <button type="button" className="ui-row" onClick={onClick}>{body}</button>;
+  const cls = Icon ? "ui-row ui-row-i" : "ui-row";
+  if (href) return <Link href={href} className={cls}>{body}</Link>;
+  return <button type="button" className={cls} onClick={onClick}>{body}</button>;
 }
 
 export function Empty({ children, link }: { children: ReactNode; link?: { href: string; label: string } }) {
@@ -75,11 +79,11 @@ const PARENTS = {
   train: { label: "Train", live: "/app/train", demo: "/client/workout" },
   food: { label: "Food", live: "/app/food", demo: "/client/food" },
   progress: { label: "Progress", live: "/app/progress", demo: "/client/progress" },
-  coach: { label: "Coach", live: "/app", demo: "/client/coach" },
+  more: { label: "More", live: "/app/more", demo: "/client/more" },
 } as const;
 
 /** The way back from a sub-page to its tab, in the live app or the demo. */
 export function backTo(parent: keyof typeof PARENTS, live: boolean) {
   const p = PARENTS[parent];
-  return live ? { href: p.live, label: parent === "coach" ? "Today" : p.label } : { href: p.demo, label: p.label };
+  return { href: live ? p.live : p.demo, label: p.label };
 }

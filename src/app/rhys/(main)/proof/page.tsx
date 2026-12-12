@@ -4,7 +4,7 @@ import { together } from "@/server/db";
 import { proofBoard } from "@/server/live/proof";
 import { coachTeamWins } from "@/server/live/team";
 
-export const metadata = { title: "Proof" };
+export const metadata = { title: "Reviews & wins" };
 
 export default async function Page() {
   const s = await requireCoach();

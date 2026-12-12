@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { I } from "./icons";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -25,6 +25,9 @@ import { markStep } from "./StartHere";
 import { onboardingStatus } from "@/domain/coaching/onboarding";
 import { useOnboarding } from "@/prototype/onboarding-store";
 import { useBellDot } from "./Reminders";
+import { DailyQuestionsCard } from "./DailyQuestions";
+import { readDailyAnswers, saveDailyAnswers } from "@/prototype/daily-store";
+import { answerableDays, cleanDaily } from "@/domain/coaching/daily-questions";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
@@ -134,6 +137,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
 
       <div className="sec-gap" />
       <Habits />
+      <DemoDaily />
 
       <div className="sec-gap" />
       <section className="section" aria-label="Message from your coach">
@@ -404,6 +408,29 @@ function Habits() {
         })}
       </div>
     </section>
+  );
+}
+
+/** Rhys's daily questions for the demo client's tier, saved in this browser only. */
+function DemoDaily() {
+  const [setup, , hydrated] = useCoachSetup();
+  const daily = hydrated ? planForClient(setup, DEMO_CLIENT_ID)?.daily ?? null : null;
+  const [today, yesterday] = answerableDays(F.TODAY);
+  const save = useCallback(async (day: string, answers: Record<string, unknown>) => {
+    const body = planForClient(setup, DEMO_CLIENT_ID)?.daily?.body;
+    if (!body) return { ok: false };
+    saveDailyAnswers({ ...readDailyAnswers(), [day]: cleanDaily(body, answers) });
+    return { ok: true };
+  }, [setup]);
+  if (!daily || daily.body.questions.length === 0) return null;
+  const stored = readDailyAnswers();
+  return (
+    <>
+      <div className="sec-gap" />
+      <DailyQuestionsCard key={daily.version} questions={daily.body.questions} today={today} yesterday={yesterday} save={save}
+        initial={{ today: cleanDaily(daily.body, stored[today]), yesterday: cleanDaily(daily.body, stored[yesterday]) }}
+        note="Demo: answers stay in this browser. Nothing goes to Rhys." />
+    </>
   );
 }
 

@@ -70,10 +70,24 @@ export interface Tier {
   blurb: string;
 }
 
+/**
+ * A tier's daily questions: a short flat list (sleep 1 to 10, mood, one thing that went well)
+ * answered on Today. Versioned like the check-in. See daily-questions.ts.
+ */
+export interface DailyQuestions {
+  questions: Question[];
+}
+
 export interface TierPlan {
   checkin: Versioned<CheckinTemplate>;
   habits: Versioned<HabitDef[]>;
+  /** missing on setups saved before daily questions existed: read it through dailyOf() */
+  daily?: Versioned<DailyQuestions>;
 }
+
+export const NO_DAILY: Versioned<DailyQuestions> = { published: null, draft: null };
+/** A tier's daily questions, or none (older saved setups have no daily part). */
+export const dailyOf = (plan: TierPlan | undefined): Versioned<DailyQuestions> => plan?.daily ?? NO_DAILY;
 
 export interface CoachSetup {
   tiers: Tier[];
@@ -269,6 +283,7 @@ export function addTier(setup: CoachSetup, name: string, copyFrom?: string): { s
   const plan: TierPlan = {
     checkin: { published: null, draft: src ? structuredClone(working(src.checkin, EMPTY_CHECKIN)) : structuredClone(EMPTY_CHECKIN) },
     habits: { published: null, draft: src ? structuredClone(working(src.habits, [])) : [] },
+    daily: { published: null, draft: src && (dailyOf(src).draft || dailyOf(src).published) ? structuredClone(working(dailyOf(src), { questions: [] } as DailyQuestions)) : null },
   };
   return { setup: { ...setup, tiers: [...setup.tiers, { id, name: name.trim(), blurb: "" }], plans: { ...setup.plans, [id]: plan } }, tierId: id };
 }
@@ -297,6 +312,7 @@ export interface ClientPlan {
   tier: Tier;
   checkin: Published<CheckinTemplate> | null;
   habits: Published<HabitDef[]> | null;
+  daily: Published<DailyQuestions> | null;
 }
 
 /** Only ever published versions. A draft Rhys is still writing never reaches a client. */
@@ -305,7 +321,7 @@ export function planForClient(setup: CoachSetup, clientId: string): ClientPlan |
   const tier = setup.tiers.find((t) => t.id === tierId);
   if (!tier) return null;
   const plan = setup.plans[tier.id];
-  return { tier, checkin: plan?.checkin.published ?? null, habits: plan?.habits.published ?? null };
+  return { tier, checkin: plan?.checkin.published ?? null, habits: plan?.habits.published ?? null, daily: dailyOf(plan).published };
 }
 
 /** Habits due on a given weekday (1 = Monday). */

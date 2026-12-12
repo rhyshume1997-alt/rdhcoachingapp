@@ -32,7 +32,18 @@ let phone: Page;
 /** a made-up Loom video: the right shape, never fetched (requests to loom.com are blocked below) */
 const LOOM_ID = "0123456789abcdef0123456789abcdef";
 
-const mobile = async (browser: Browser) => (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
+/**
+ * The first-login walkthrough opens by itself on Today on someone's first couple of logins. Tests
+ * that aren't about it close it (Esc, as a person would) whenever it turns up; `walk` keeps it, for
+ * the tests that check it.
+ */
+const walkthrough = (p: Page) => p.getByRole("dialog", { name: "Tour of the app" });
+const closeWalkthrough = (p: Page) => p.addLocatorHandler(walkthrough(p), async () => { await p.keyboard.press("Escape"); });
+const mobile = async (browser: Browser, { walk = false } = {}) => {
+  const p = await (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
+  if (!walk) await closeWalkthrough(p);
+  return p;
+};
 
 /** the page's accent fill right now, as #RRGGBB */
 const accentOf = (p: Page) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toUpperCase());
@@ -60,6 +71,16 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   expect(await accentOf(rhys)).toBe("#D68AA4");
   await rhys.getByRole("button", { name: "Use this" }).click();
   await expect(rhys).toHaveURL(/\/rhys$/);
+  // his first login: the walkthrough starts by itself, one thing at a time, the rail's Today first
+  const walk = walkthrough(rhys);
+  await expect(walk).toContainText("1 of 5");
+  await expect(walk).toContainText("Who needs you today");
+  await expect(walk.getByRole("button", { name: "Back" })).toHaveCount(0);
+  await walk.getByRole("button", { name: "Next" }).click();
+  await expect(walk).toContainText("2 of 5");
+  await expect(walk).toContainText("Everyone you coach");
+  await walk.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(walk).toHaveCount(0);
   await expect(rhys.getByRole("heading", { name: "Today" })).toBeVisible();
   // it's his from the first paint now, and the picker isn't shown again
   await rhys.reload();
@@ -68,6 +89,9 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   await rhys.goto("/rhys/colour");
   await expect(rhys).toHaveURL(/\/rhys$/);
   await expect(rhys.getByText("Nobody needs you right now.")).toBeVisible();
+  // skipped: it doesn't come back by itself
+  await rhys.waitForTimeout(1000);
+  await expect(walkthrough(rhys)).toHaveCount(0);
   // demo screens are shut in live mode
   await rhys.goto("/coach");
   await expect(rhys).toHaveURL(/\/rhys$/);
@@ -125,7 +149,7 @@ test("Rhys imports exercises from a spreadsheet; a clip that isn't a video is tu
 
 test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   test.skip(!invite);
-  phone = await mobile(browser);
+  phone = await mobile(browser, { walk: true });
   await phone.goto(new URL(invite).pathname);
   await expect(phone.getByRole("heading", { name: "Hi Sam." })).toBeVisible();
   await phone.getByRole("button", { name: "Join" }).click();
@@ -161,6 +185,22 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   expect(await accentOf(phone)).toBe("#D68AA4");
   await phone.goto("/app");
   expect(await accentOf(phone)).toBe("#8A98AE");
+  // Sam's first time on Today: the walkthrough starts by itself. Next and Back move one step; Skip closes it for good
+  const walk = walkthrough(phone);
+  await expect(walk).toContainText("Today's session");
+  await expect(walk).toContainText(/1 of \d/);
+  // focus is on the step card, so a screen reader reads it and the keys work straight away
+  await expect.poll(() => phone.evaluate(() => !!document.activeElement?.closest(".tour-card"))).toBe(true);
+  await walk.getByRole("button", { name: "Next" }).click();
+  await expect(walk).toContainText(/2 of \d/);
+  await walk.getByRole("button", { name: "Back" }).click();
+  await expect(walk).toContainText("Today's session");
+  await walk.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(walk).toHaveCount(0);
+  await phone.reload();
+  await expect(phone.getByRole("heading", { name: "Upper A" })).toBeVisible();
+  await phone.waitForTimeout(1000);
+  await expect(walk).toHaveCount(0);
   // Rhys's choice is Rhys's: his own page is still rose
   await rhys.reload();
   expect(await accentOf(rhys)).toBe("#D68AA4");
@@ -459,6 +499,60 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await expect(habits).toContainText("Knee rehab");
   await expect(habits).toContainText("Weigh in");
   await expect(habits).not.toContainText("Water");
+});
+
+test("Rhys publishes daily questions for Sam's tier; Sam answers on Today; Rhys sees them on Sam's page", async () => {
+  test.skip(!samPage);
+  await rhys.goto("/rhys/setup");
+  await rhys.getByRole("tab", { name: /Daily questions/ }).click();
+  await expect(rhys.getByText("Nothing written yet.")).toBeVisible();
+  // one question open at a time: wait for the last one to fold away before typing
+  const wording = async (text: string) => {
+    const box = rhys.getByLabel("Question", { exact: true });
+    await expect(box).toHaveCount(1);
+    await box.fill(text);
+  };
+  await rhys.getByRole("button", { name: "+ 1 to 10" }).click();
+  await wording("How did you sleep?");
+  // daily questions are never "must answer"
+  await expect(rhys.getByLabel("They have to answer this")).toHaveCount(0);
+  await rhys.getByRole("button", { name: "+ Pick one" }).click();
+  await wording("Mood");
+  await rhys.getByLabel("Answer 1", { exact: true }).fill("Happy");
+  await rhys.getByLabel("Answer 2", { exact: true }).fill("Decent");
+  await rhys.getByRole("button", { name: "+ Written" }).click();
+  await wording("One thing you did well today");
+  await rhys.getByRole("button", { name: /^Publish to \d+ client/ }).click();
+  const dialog = rhys.getByRole("dialog", { name: "Publish changes" });
+  await expect(dialog).toContainText("How did you sleep?");
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+  await rhys.screenshot({ path: "test-results/live-daily-setup.png" });
+  // saved a moment after the last change
+  await rhys.waitForTimeout(1500);
+  await rhys.reload();
+  await rhys.getByRole("tab", { name: /Daily questions/ }).click();
+  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+
+  await phone.goto("/app");
+  const dq = phone.getByRole("region", { name: "Daily questions" });
+  await expect(dq).toContainText("How did you sleep?");
+  await dq.getByRole("radio", { name: "7", exact: true }).click();
+  await dq.getByRole("radio", { name: "Decent", exact: true }).click();
+  await dq.getByLabel(/One thing you did well today/).fill("Hit my protein");
+  await expect(dq.getByText("All saved. That's it for the day.")).toBeVisible();
+  // no points for it, nothing to keep up
+  await expect(dq).not.toContainText(/points|streak/i);
+  await phone.screenshot({ path: "test-results/live-daily-phone.png", fullPage: true });
+  await phone.reload();
+  await expect(phone.getByRole("region", { name: "Daily questions" })).toContainText("Answered for today.");
+
+  await rhys.goto(samPage);
+  const da = rhys.getByRole("region", { name: "Daily answers" });
+  await expect(da).toContainText("How did you sleep?");
+  await expect(da).toContainText("Decent");
+  await expect(da).toContainText("Hit my protein");
+  await da.screenshot({ path: "test-results/live-daily-rhys.png" });
 });
 
 test("Rhys copies a check-in to a second tier; it waits there as a draft", async () => {
@@ -978,11 +1072,15 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   });
   expect(sync.status()).toBe(200);
 
-  // Rhys: a count on Today, then the suggestion on Proof
+  // Rhys: a count on Today, then the suggestion on Reviews & wins (under Set up)
   await rhys.goto("/rhys");
-  await expect(rhys.getByRole("link", { name: /Proof.*worth making/ })).toBeVisible();
-  await rhys.getByRole("link", { name: "Proof", exact: true }).click();
-  await expect(rhys.getByRole("heading", { name: "Proof", exact: true })).toBeVisible();
+  await expect(rhys.getByRole("link", { name: /Reviews & wins.*worth making/ })).toBeVisible();
+  await rhys.getByRole("link", { name: "Set up", exact: true }).click();
+  await rhys.getByRole("link", { name: /^Reviews & wins/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Reviews & wins", exact: true })).toBeVisible();
+  // Set up stays lit in the rail, and the way back is top left
+  await expect(rhys.getByRole("complementary", { name: "Coach navigation" }).getByRole("link", { name: "Set up", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(rhys.locator("main [data-back]")).toHaveText("Set up");
   const bank = rhys.getByRole("region", { name: "Proof bank" });
   await expect(bank.getByText(/Heaviest yet\. Was 30kg\./)).toBeVisible();
   await rhys.getByLabel("Link", { exact: true }).fill("http://g.page/r/abc/review");
@@ -1270,4 +1368,147 @@ test("Rhys opens Numbers: real counts from the app, a period switch, a tier pric
   const csv = await res.text();
   expect(csv).toContain('"Sam"');
   expect(csv).not.toMatch(/@/);
+});
+
+test("Sam's More tab reaches the rest with a way back; Rhys's Set up reaches his", async () => {
+  test.skip(!phone || !rhys);
+  // client: five tabs, More last; its rows go places, and those pages come back to More
+  await phone.goto("/app");
+  const tabs = phone.getByRole("navigation", { name: "Main" });
+  await tabs.getByRole("link", { name: "More", exact: true }).click();
+  await expect(phone).toHaveURL(/\/app\/more$/);
+  await expect(tabs.getByRole("link", { name: "More", exact: true })).toHaveAttribute("aria-current", "page");
+  const rows = phone.locator(".app-main");
+  for (const name of ["Weekly check-in", "Book a session", "From Rhys", "Goals", "Team wins", "Library", "Reminders", "Your account"]) {
+    await expect(rows.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+  await rows.getByRole("link", { name: /^Weekly check-in/ }).click();
+  await expect(phone).toHaveURL(/\/app\/check-in$/);
+  await expect(phone.locator("[data-back]").first()).toBeVisible();
+  await phone.goto("/app/account");
+  await expect(phone.locator("[data-back]")).toHaveText("More");
+  await phone.locator("[data-back]").click();
+  await expect(phone).toHaveURL(/\/app\/more$/);
+  // Rhys: seven places and Settings, and Set up lists the rest as tiles
+  await rhys.goto("/rhys");
+  const rail = rhys.getByRole("complementary", { name: "Coach navigation" });
+  for (const name of ["Today", "Clients", "Check-ins", "Bookings", "Goals", "Numbers", "Set up", "Settings"]) await expect(rail.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await rail.getByRole("link", { name: "Set up", exact: true }).click();
+  await expect(rhys.getByRole("heading", { name: "Set up", level: 1 })).toBeVisible();
+  await rhys.getByRole("link", { name: /^Programme templates/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Programme templates", level: 1 })).toBeVisible();
+  await rhys.locator("main [data-back]").click();
+  await expect(rhys).toHaveURL(/\/rhys\/set-up$/);
+
+  // Set up has Rhys's walkthrough again, and the switch for clients' (on unless Rhys turns it off)
+  await expect(rhys.getByRole("switch", { name: "Show clients round the app" })).toHaveAttribute("aria-checked", "true");
+  await rhys.getByRole("link", { name: "Show me round again" }).click();
+  await expect(rhys).toHaveURL(/\/rhys\?tour=1$/);
+  const walk = walkthrough(rhys);
+  await expect(walk).toContainText("1 of 5");
+  for (let i = 0; i < 4; i++) await walk.getByRole("button", { name: "Next" }).click();
+  await expect(walk).toContainText("Set up");
+  await expect(walk).toContainText("Your questions, habits, programmes and reminders");
+  // the ring is round the rail's Set up, down the left
+  const ring = await rhys.locator(".tour-ring").boundingBox();
+  expect(ring!.x).toBeLessThan(300);
+  await walk.getByRole("button", { name: "Done" }).click();
+  await expect(walk).toHaveCount(0);
+  await expect(rhys).toHaveURL(/\/rhys$/);
+  // on a phone the rail's Set up isn't there: the More button is the last step instead
+  await rhys.setViewportSize({ width: 390, height: 844 });
+  await rhys.goto("/rhys?tour=1");
+  await expect(walk).toContainText("1 of 5");
+  for (let i = 0; i < 4; i++) await rhys.keyboard.press("ArrowRight");
+  await expect(walk).toContainText("5 of 5");
+  await expect(walk).toContainText("Set up's in here");
+  await rhys.keyboard.press("Escape");
+  await expect(walk).toHaveCount(0);
+  await rhys.setViewportSize({ width: 1280, height: 900 });
+});
+
+test("a new client gets the walkthrough on their first two logins, not a third, and can open it again from More", async ({ browser }) => {
+  test.skip(!rhys);
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: "Add client" }).click();
+  await rhys.getByLabel("First name").fill("Wren");
+  await rhys.getByLabel("Email").fill("wren@example.test");
+  await rhys.getByRole("button", { name: "Add client" }).click();
+  await expect(rhys.getByRole("heading", { name: "Wren" })).toBeVisible({ timeout: 20_000 });
+  await rhys.getByRole("button", { name: "Make invite link" }).click();
+  const link = (await rhys.locator(".lv-copy").innerText()).trim();
+  const codeFrom = async (p: Page) => {
+    await p.goto("/app/account");
+    await p.getByRole("button", { name: "Get a sign-in code" }).click();
+    return (await p.locator(".lv-code").innerText()).trim();
+  };
+  const signInWith = async (p: Page, code: string) => {
+    await p.goto("/signin");
+    await p.getByLabel("Sign-in code").fill(code);
+    await p.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(p).toHaveURL(/\/app$/);
+  };
+
+  // login 1, on a phone: after the colour and the welcome, Today, and it starts by itself. Wren leaves it open
+  const one = await mobile(browser, { walk: true });
+  await one.goto(new URL(link).pathname);
+  await one.getByRole("button", { name: "Join" }).click();
+  await expect(one).toHaveURL(/\/app\/welcome$/);
+  await one.getByRole("button", { name: "Skip for now" }).click();
+  await expect(one.getByRole("heading", { name: "Welcome, Wren." })).toBeVisible();
+  // nothing on the welcome screen: it only starts on Today
+  await expect(walkthrough(one)).toHaveCount(0);
+  await one.getByRole("link", { name: "Skip for now" }).click();
+  await expect(one).toHaveURL(/\/app$/);
+  await expect(walkthrough(one)).toContainText("Today's session");
+  await walkthrough(one).getByRole("button", { name: "Next" }).click();
+  // a reload is the same login: it's still there, from the start
+  await one.reload();
+  await expect(walkthrough(one)).toContainText("1 of");
+
+  // login 2, on a laptop: it's back, and the tabs it points at are the side nav
+  const code1 = await codeFrom(one);
+  const two = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await signInWith(two, code1);
+  const walk2 = walkthrough(two);
+  await expect(walk2).toContainText("Today's session");
+  const total = Number((await walk2.locator(".tour-n").innerText()).match(/of (\d+)/i)![1]);
+  for (let i = 1; i < total; i++) await walk2.getByRole("button", { name: "Next" }).click();
+  await expect(walk2).toContainText("Your weekly check-in, bookings, Rhys's files and your account live here.");
+  await expect(walk2.getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(walk2.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+  const ring = await two.locator(".tour-ring").boundingBox();
+  const more = await two.locator(".tabbar [data-tour=tab-more]").boundingBox();
+  expect(Math.abs(ring!.x - more!.x)).toBeLessThan(12);
+  expect(ring!.x).toBeLessThan(300);
+  // closed without finishing (the tab's closed)
+  const code2 = await codeFrom(two);
+
+  // login 3: not by itself any more, on any device
+  const three = await mobile(browser, { walk: true });
+  await signInWith(three, code2);
+  await expect(three.locator("[data-tour=today]")).toBeVisible();
+  await three.waitForTimeout(1500);
+  await expect(walkthrough(three)).toHaveCount(0);
+  await one.goto("/app");
+  await one.waitForTimeout(1500);
+  await expect(walkthrough(one)).toHaveCount(0);
+
+  // "Show me round again" on More opens it on Today; the arrow keys move it; Done closes it
+  await three.goto("/app/more");
+  await three.getByRole("link", { name: /^Show me round again/ }).click();
+  await expect(three).toHaveURL(/\/app\?tour=1$/);
+  const walk3 = walkthrough(three);
+  await expect(walk3).toContainText("Today's session");
+  await three.keyboard.press("ArrowRight");
+  await expect(walk3).toContainText(/2 of \d/);
+  await three.keyboard.press("ArrowLeft");
+  await expect(walk3).toContainText(/1 of \d/);
+  for (let i = 1; i < total; i++) await walk3.getByRole("button", { name: "Next" }).click();
+  await walk3.getByRole("button", { name: "Done" }).click();
+  await expect(walk3).toHaveCount(0);
+  await expect(three).toHaveURL(/\/app$/);
+  // and the page works again straight away
+  await three.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Food", exact: true }).click();
+  await expect(three).toHaveURL(/\/app\/food$/);
 });

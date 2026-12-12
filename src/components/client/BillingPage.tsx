@@ -37,9 +37,9 @@ export function BillingPage() {
   const [portalNote, setPortalNote] = useState(false);
   const [ending, setEnding] = useState(false);
   const [reason, setReason] = useState("");
-  if (!hydrated) return <ClientShell active="coach"><div style={{ minHeight: 600 }} /></ClientShell>;
+  if (!hydrated) return <ClientShell active="more"><div style={{ minHeight: 600 }} /></ClientShell>;
   const sub = b.subs.find((s) => s.clientId === ME);
-  if (!sub) return <ClientShell active="coach"><p className="section">No plan found.</p></ClientShell>;
+  if (!sub) return <ClientShell active="more"><p className="section">No plan found.</p></ClientShell>;
   const tier = setup.tiers.find((t) => t.id === sub.tierId);
   const invoices = b.invoices.filter((i) => i.clientId === ME);
   const setSub = (s: typeof sub) => setB((x) => ({ ...x, subs: x.subs.map((y) => (y.clientId === ME ? s : y)) }));
@@ -54,7 +54,7 @@ export function BillingPage() {
   };
 
   return (
-    <ClientShell active="coach">
+    <ClientShell active="more">
       <ProtoBar items={[{ href: "/client/more", label: "← More" }, { href: "/coach/business", label: "Rhys's side →" }]} />
       <BackLink href="/client/more" label="More" />
       <header className="app-top">

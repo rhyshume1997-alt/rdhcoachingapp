@@ -128,13 +128,13 @@ function OwnWin({ w }: { w: MyWin }) {
 
 export function TeamWins({ feed, wins, liftingLab }: { feed: TeamItem[]; wins: MyWin[]; liftingLab: string | null }) {
   return (
-    <ClientShell active="today" live>
+    <ClientShell active="more" live>
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right"><ThemeToggle compact /></div>
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
-        <BackLink href="/app" label="Today" />
+        <BackLink href="/app/more" label="More" />
         <div className="label accent">Team</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Team wins</h1>
         <p className="t-s muted" style={{ margin: "6px 0 0" }}>What other people Rhys coaches have hit in the last two weeks. No names. Only what they chose to put here.</p>

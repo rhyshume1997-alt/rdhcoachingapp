@@ -68,6 +68,12 @@ const tokens = {
   ash: await session(ash.user_id, "client"),
 };
 
+// the sweep isn't about the first-login walkthrough (the live e2e checks it): everyone's is done,
+// so it doesn't open over the pages being swept
+await db.query(`
+  insert into walkthrough (user_id, shows, ended, ended_at) select u, 2, 'done', now() from unnest($1::uuid[]) u
+  on conflict (user_id) do update set ended = 'done', ended_at = now()`, [[rhys.id, sam.user_id, bo.user_id, ash.user_id]]);
+
 // a few finished sessions for Ash, through the real sync API
 const secure = BASE.startsWith("https");
 const cookieName = secure ? "__Host-rdh_s" : "rdh_s";

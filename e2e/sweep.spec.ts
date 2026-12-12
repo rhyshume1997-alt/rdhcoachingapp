@@ -57,14 +57,14 @@ const patternOf = (path: string, patterns: string[]) => {
 
 const ROLES = MODE === "live"
   ? [
-      // the rail's own pages are roots; everything under them needs a back link
-      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/templates", "/rhys/updates", "/rhys/library", "/rhys/proof", "/rhys/automations", "/rhys/setup", "/rhys/exercises", "/rhys/volume", "/rhys/insights", "/rhys/settings"] },
-      { role: "client", prefix: "/app", token: "sam", tabRoots: ["/app", "/app/train", "/app/food", "/app/progress", "/app/check-in"] },
+      // the rail's seven places are roots; everything under them (Set up's pages too) needs a back link
+      { role: "rhys", prefix: "/rhys", token: "rhys", tabRoots: ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings", "/rhys/goals", "/rhys/insights", "/rhys/set-up"] },
+      { role: "client", prefix: "/app", token: "sam", tabRoots: ["/app", "/app/train", "/app/food", "/app/progress", "/app/more"] },
     ]
   : [
       // every demo coach page sits in the workspace rail
       { role: "coach", prefix: "/coach", token: "", tabRoots: ["/coach", "/coach/automations", "/coach/bookings", "/coach/business", "/coach/content", "/coach/goals", "/coach/integrations", "/coach/library", "/coach/onboarding", "/coach/plans", "/coach/setup", "/coach/updates"] },
-      { role: "client", prefix: "/client", token: "", tabRoots: ["/client", "/client/workout", "/client/food", "/client/progress", "/client/coach"] },
+      { role: "client", prefix: "/client", token: "", tabRoots: ["/client", "/client/workout", "/client/food", "/client/progress", "/client/more"] },
     ];
 const VIEWS = [
   { name: "phone", width: 390, height: 844, mobile: true },

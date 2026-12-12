@@ -12,14 +12,24 @@ import { wrappedOnToday } from "@/domain/engagement/hooks";
 import { londonDate } from "@/server/env";
 import { intakePending } from "@/server/live/questions";
 import { openAskCount } from "@/server/live/proof";
+import { myDaily } from "@/server/live/daily";
+import { startsNow } from "@/server/live/walkthrough";
+import { Walkthrough } from "@/components/live/Walkthrough";
+import { CLIENT_WALK } from "@/domain/coaching/walkthrough";
 
 export const metadata = { title: "Today" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tour?: string }> }) {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
   // last month's Wrapped sits on Today for the first week of the month (it stays on Progress all month)
-  const [t, news, booking, unread, m, g, td, w, intake, asks] = await together(who, () => Promise.all([getToday(who), todayAnnouncement(who), bookingSummary(who), unreadCount(who), myMotivation(who), myGame(who), myTrainingDays(who),
-    wrappedOnToday(londonDate()) ? myWrapped(who) : Promise.resolve(null), intakePending(who), openAskCount(who)]));
-  return <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} asks={asks} />;
+  // the first-login walkthrough: whether it starts by itself on this visit (read only), or "Show me round again"
+  const [t, news, booking, unread, m, g, td, w, intake, asks, daily, walk, sp] = await together(who, () => Promise.all([getToday(who), todayAnnouncement(who), bookingSummary(who), unreadCount(who), myMotivation(who), myGame(who), myTrainingDays(who),
+    wrappedOnToday(londonDate()) ? myWrapped(who) : Promise.resolve(null), intakePending(who), openAskCount(who), myDaily(who), startsNow(who, s.tokenHash), searchParams]));
+  return (
+    <>
+      <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} asks={asks} daily={daily} />
+      <Walkthrough steps={CLIENT_WALK} auto={walk} replay={sp.tour === "1"} home="/app" />
+    </>
+  );
 }

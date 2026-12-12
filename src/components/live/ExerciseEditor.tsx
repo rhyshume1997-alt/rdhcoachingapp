@@ -9,6 +9,7 @@ import { blankExercise, MUSCLES, type ExerciseInput } from "@/domain/training/ex
 import { MUSCLE_LABEL, type Muscle } from "@/domain/training/swaps";
 import { parseDemoUrl } from "@/domain/content/demo";
 import { PageHead, SETUP } from "./PageHead";
+import { BACK_TO_SETUP } from "./setup-pages";
 import { exerciseCsvTemplate, exercisesToCsv, importable, previewExerciseCsv, type ImportPreview } from "@/domain/training/exercise-csv";
 
 const LOADINGS: [ExerciseInput["loading"], string][] = [
@@ -81,7 +82,7 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
   const add = () => { setOpen(blankExercise()); setPreview(null); setMsg({}); };
   return (
     <>
-      <PageHead eyebrow={SETUP} title="Exercises" sub={`${exercises.length} exercises. Your own names, cues and demos.`}
+      <PageHead back={BACK_TO_SETUP} eyebrow={SETUP} title="Exercises" sub={`${exercises.length} exercises. Your own names, cues and demos.`}
         action={<button className="btn btn-accent" onClick={add}>Add exercise</button>} />
       <section className="lv-sec">
       <div className="lv-acts" style={{ marginBottom: 12 }}>

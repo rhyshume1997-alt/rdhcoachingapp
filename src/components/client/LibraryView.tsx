@@ -31,9 +31,9 @@ export function LibraryView({ items: mine, hydrated, live = false, protoBar }: L
   const cats = CATEGORIES.filter((k) => mine.some((i) => i.category === k));
 
   return (
-    <ClientShell active={live ? "today" : "coach"} live={live}>
+    <ClientShell active="more" live={live}>
       {protoBar}
-      <PageHeader back={backTo(live ? "today" : "coach", !!live)} eyebrow="Library" title="From Rhys's shelf" lede="Short guides and videos. Picked for where you're at." />
+      <PageHeader back={backTo("more", !!live)} eyebrow="Library" title="From Rhys's shelf" lede="Short guides and videos. Picked for where you're at." />
       <section className="section" aria-label="Find" style={{ paddingBottom: 16 }}>
         <label className="xx-f"><span>Search</span><input type="search" value={q} placeholder="Like 'eating out'" onChange={(e) => setQ(e.target.value)} /></label>
         <div className="xx-chips" role="radiogroup" aria-label="Category" style={{ marginTop: 12 }}>

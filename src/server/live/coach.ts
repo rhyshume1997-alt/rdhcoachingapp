@@ -2,7 +2,8 @@ import "server-only";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { fromDbSetType, programmeProblems, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
-import type { CheckinTemplate, CoachSetup, HabitDef, TierPlan, Versioned } from "@/domain/coaching/plans";
+import type { CheckinTemplate, CoachSetup, DailyQuestions, HabitDef, TierPlan, Versioned } from "@/domain/coaching/plans";
+import { dailyProblems, isDailyBody, tidyDaily } from "@/domain/coaching/daily-questions";
 import type { LibraryExercise } from "@/domain/training/swaps";
 import { exerciseProblems, type ExerciseInput } from "@/domain/training/exercise-input";
 import { MAX_IMPORT_ROWS } from "@/domain/training/exercise-csv";
@@ -495,6 +496,7 @@ export async function loadSetup(coach: Who): Promise<{ setup: CoachSetup; client
     const tiers = await all<{ id: string; name: string; blurb: string }>(c, "select id, name, blurb from coaching_tier where archived_at is null order by sort, name");
     const ctv = await all<{ tier_id: string; version: number; status: string; body: CheckinTemplate; published_at: string | null }>(c, "select tier_id, version, status::text, body, to_char(published_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') published_at from checkin_template_version where status in ('draft', 'published')");
     const hpv = await all<{ tier_id: string; version: number; status: string; body: HabitDef[]; published_at: string | null }>(c, "select tier_id, version, status::text, body, to_char(published_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') published_at from habit_plan_version where status in ('draft', 'published')");
+    const dqv = await all<{ tier_id: string; version: number; status: string; body: DailyQuestions; published_at: string | null }>(c, "select tier_id, version, status::text, body, to_char(published_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') published_at from daily_question_version where status in ('draft', 'published')");
     const clients = await all<{ id: string; name: string; tier_id: string | null }>(c, "select id, preferred_name name, tier_id from client where status <> 'archived' order by preferred_name");
     const versioned = <T,>(rows: { tier_id: string; version: number; status: string; body: T; published_at: string | null }[], tier: string): Versioned<T> => {
       const p = rows.find((r) => r.tier_id === tier && r.status === "published");
@@ -502,7 +504,7 @@ export async function loadSetup(coach: Who): Promise<{ setup: CoachSetup; client
       return { published: p ? { version: p.version, publishedAt: p.published_at!, body: p.body } : null, draft: d ? d.body : null };
     };
     const plans: Record<string, TierPlan> = {};
-    for (const t of tiers) plans[t.id] = { checkin: versioned(ctv, t.id), habits: versioned(hpv, t.id) };
+    for (const t of tiers) plans[t.id] = { checkin: versioned(ctv, t.id), habits: versioned(hpv, t.id), daily: versioned(dqv, t.id) };
     return {
       setup: { tiers, plans, clientTier: Object.fromEntries(clients.filter((x) => x.tier_id).map((x) => [x.id, x.tier_id!])) },
       clients: clients.map(({ id, name }) => ({ id, name })),
@@ -543,6 +545,13 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
       if (!tierId) continue;
       if (await syncVersioned(c, "checkin_template_version", tierId, plan.checkin, validTemplate)) await pruneTierTweaks(c, "checkin", tierId, plan.checkin.published!.body);
       if (await syncVersioned(c, "habit_plan_version", tierId, plan.habits, validHabits)) await pruneTierTweaks(c, "habits", tierId, plan.habits.published!.body);
+      // older editors (and old saved demo setups) have no daily part: leave what's there alone
+      if (plan.daily) {
+        const p = plan.daily.published;
+        // what goes live is tidied here too: never "must answer", nothing filled in for them
+        const daily = p && isDailyBody(p.body) ? { ...plan.daily, published: { ...p, body: tidyDaily(p.body) } } : plan.daily;
+        await syncVersioned(c, "daily_question_version", tierId, daily, (b) => isDailyBody(b) && (b !== daily.published?.body || dailyProblems(b).length === 0));
+      }
     }
     for (const [clientId, oldTier] of Object.entries(next.clientTier ?? {})) {
       const tierId = idMap[oldTier];
@@ -553,7 +562,7 @@ export async function saveSetup(coach: Who, next: CoachSetup): Promise<{ ok: tru
 }
 
 /** Returns true when a new version went live. */
-async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean): Promise<boolean> {
+async function syncVersioned<T>(c: Tx, table: "checkin_template_version" | "habit_plan_version" | "daily_question_version", tierId: string, v: Versioned<T>, valid: (b: unknown) => boolean): Promise<boolean> {
   const live = await one<{ version: number }>(c, `select version from ${table} where tier_id = $1 and status = 'published'`, [tierId]);
   let published = false;
   if (v.published && valid(v.published.body) && v.published.version > (live?.version ?? 0)) {

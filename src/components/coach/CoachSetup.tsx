@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import "./coach.css";
 import "@/components/client/checkin.css";
 import "./setup.css";
+import "@/components/client/daily.css";
 import { CoachRail } from "./CoachRail";
 import { CopyToTiers } from "./CopyToTiers";
 import { Pressable } from "@/components/motion/primitives";
@@ -14,11 +15,12 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { QuestionField } from "@/components/checkin/QuestionField";
 import { spring } from "@/lib/motion/tokens";
 import type { CheckinAnswer } from "@/lib/offline/db";
+import { diffDaily, dailyProblems, discardDailyDraft, EMPTY_DAILY, MAX_DAILY, publishDaily, setDailyDraft } from "@/domain/coaching/daily-questions";
 import {
-  addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, DAY_LONG, DAY_SHORT, daysLabel,
+  addTier, assignTier, blankHabit, blankQuestion, changeKind, checkinProblems, clientsInTier, dailyOf, DAY_LONG, DAY_SHORT, daysLabel,
   diffCheckin, diffHabits, diffIsEmpty, EMPTY_CHECKIN, habitProblems, MAX_HABITS, moveItem, newId, publishCheckin, publishHabits,
   PublishError, questionCount, removeTier, renameTier, setCheckinDraft, setHabitsDraft, weekdayOf, working,
-  type CheckinSection, type CheckinTemplate, type CoachSetup as Setup, type Diff, type HabitDef, type Question, type QuestionKind,
+  type CheckinSection, type CheckinTemplate, type CoachSetup as Setup, type DailyQuestions, type Diff, type HabitDef, type Question, type QuestionKind,
 } from "@/domain/coaching/plans";
 /** Sample numbers for the preview of prefilled questions (the real ones come from each client's week). */
 const PREVIEW_WEEK = { weight_avg: 82.1, steps_avg: 8740 } as const;
@@ -88,7 +90,8 @@ function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) =
 }
 
 
-type Tab = "checkin" | "habits";
+type Tab = "checkin" | "habits" | "daily";
+const TAB_NAME: Record<Tab, string> = { checkin: "Weekly check-in", habits: "Daily habits", daily: "Daily questions" };
 
 export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; demo?: DemoSetupProps }) {
   const live = liveMode;
@@ -116,20 +119,24 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
 
   const ck = working(plan.checkin, EMPTY_CHECKIN);
   const hb = working(plan.habits, [] as HabitDef[]);
+  const dq = dailyOf(plan);
+  const dl = working(dq, EMPTY_DAILY);
   const editCk = (fn: (t: CheckinTemplate) => CheckinTemplate) => update((s) => setCheckinDraft(s, tier.id, fn(structuredClone(working(s.plans[tier.id]!.checkin, EMPTY_CHECKIN)))));
   const editHb = (fn: (h: HabitDef[]) => HabitDef[]) => update((s) => setHabitsDraft(s, tier.id, fn(structuredClone(working(s.plans[tier.id]!.habits, [] as HabitDef[])))));
+  const editDl = (fn: (d: DailyQuestions) => DailyQuestions) => update((s) => setDailyDraft(s, tier.id, fn(structuredClone(working(dailyOf(s.plans[tier.id]), EMPTY_DAILY)))));
 
-  const isDraft = tab === "checkin" ? !!plan.checkin.draft : !!plan.habits.draft;
-  const livePub = tab === "checkin" ? plan.checkin.published : plan.habits.published;
-  const problems = tab === "checkin" ? checkinProblems(ck) : habitProblems(hb);
-  const diff: Diff = tab === "checkin" ? diffCheckin(plan.checkin.published?.body ?? null, ck) : diffHabits(plan.habits.published?.body ?? null, hb);
+  const isDraft = tab === "checkin" ? !!plan.checkin.draft : tab === "habits" ? !!plan.habits.draft : !!dq.draft;
+  const livePub = tab === "checkin" ? plan.checkin.published : tab === "habits" ? plan.habits.published : dq.published;
+  const problems = tab === "checkin" ? checkinProblems(ck) : tab === "habits" ? habitProblems(hb) : dailyProblems(dl);
+  const diff: Diff = tab === "checkin" ? diffCheckin(plan.checkin.published?.body ?? null, ck) : tab === "habits" ? diffHabits(plan.habits.published?.body ?? null, hb) : diffDaily(dq.published?.body ?? null, dl);
 
   const publish = () => {
     try {
-      update((s) => (tab === "checkin" ? publishCheckin(s, tier.id, new Date().toISOString()) : publishHabits(s, tier.id, new Date().toISOString())));
+      const now = new Date().toISOString();
+      update((s) => (tab === "checkin" ? publishCheckin(s, tier.id, now) : tab === "habits" ? publishHabits(s, tier.id, now) : publishDaily(s, tier.id, now)));
       emit("success");
       setConfirm(false);
-      flash(`${tier.name} ${tab === "checkin" ? "check-in" : "habits"} published to ${clients.length} client${clients.length === 1 ? "" : "s"}`);
+      flash(`${tier.name} ${tab === "checkin" ? "check-in" : tab === "habits" ? "habits" : "daily questions"} published to ${clients.length} client${clients.length === 1 ? "" : "s"}`);
     } catch (e) {
       emit("warning");
       if (e instanceof PublishError) flash(e.problems[0]!);
@@ -137,7 +144,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
   };
 
   const discard = () => {
-    update((s) => ({ ...s, plans: { ...s.plans, [tier.id]: { ...s.plans[tier.id]!, [tab]: { ...s.plans[tier.id]![tab], draft: null } } } }));
+    update((s) => (tab === "daily" ? discardDailyDraft(s, tier.id) : { ...s, plans: { ...s.plans, [tier.id]: { ...s.plans[tier.id]!, [tab]: { ...s.plans[tier.id]![tab], draft: null } } } }));
     emit("selection");
     flash("Changes thrown away. Back to what's live.");
   };
@@ -152,7 +159,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
           <div>
             <div className="label">Setup</div>
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Questions &amp; habits</h1>
-            <div className="sub">What each tier gets asked every week and ticks off every day. Nothing changes for a client until you publish.</div>
+            <div className="sub">What each tier gets asked every week, and ticks off and answers every day. Nothing changes for a client until you publish.</div>
           </div>
           {!live && <button className="btn btn-ghost t-xs" onClick={() => { demo?.reset(); flash("Demo setup reset"); }}>Reset demo</button>}
           {live?.extra}
@@ -173,11 +180,11 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
         </section>
 
         <div className="cs-tabs" role="tablist">
-          {(["checkin", "habits"] as Tab[]).map((t) => {
-            const v = t === "checkin" ? plan.checkin : plan.habits;
+          {(["checkin", "habits", "daily"] as Tab[]).map((t) => {
+            const v = t === "checkin" ? plan.checkin : t === "habits" ? plan.habits : dq;
             return (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setOpenQ(null); emit("selection"); }}>
-                {t === "checkin" ? "Weekly check-in" : "Daily habits"}
+                {TAB_NAME[t]}
                 <span className="cs-v">{v.published ? `v${v.published.version}` : "not live"}{v.draft ? " · edited" : ""}</span>
               </button>
             );
@@ -202,15 +209,17 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
 
         {tab === "checkin" ? (
           <CheckinEditor t={ck} edit={editCk} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
-        ) : (
+        ) : tab === "habits" ? (
           <HabitsEditor hs={hb} edit={editHb} emit={emit} />
+        ) : (
+          <DailyEditor d={dl} edit={editDl} openQ={openQ} setOpenQ={setOpenQ} emit={emit} />
         )}
       </main>
 
       <aside className="cs-preview" aria-label="Client preview">
         <div className="label" style={{ marginBottom: 10 }}>What {tier.name} clients see</div>
         <div className="cs-phone">
-          {tab === "checkin" ? <CheckinPreview t={ck} key={`${tier.id}-${questionCount(ck)}`} /> : <HabitsPreview hs={hb} />}
+          {tab === "checkin" ? <CheckinPreview t={ck} key={`${tier.id}-${questionCount(ck)}`} /> : tab === "habits" ? <HabitsPreview hs={hb} /> : <DailyPreview d={dl} key={`${tier.id}-${dl.questions.length}`} />}
         </div>
         <p className="t-xs dim" style={{ marginTop: 10 }}>This is your draft. Tap around, nothing is saved from here.</p>
       </aside>
@@ -221,7 +230,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
             <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
               <CloseX onClose={() => setConfirm(false)} />
-              <div className="label accent">{tier.name} · {tab === "checkin" ? "weekly check-in" : "daily habits"}</div>
+              <div className="label accent">{tier.name} · {TAB_NAME[tab].toLowerCase()}</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(livePub?.version ?? 0) + 1}?</h2>
               {problems.length > 0 ? (
                 <>
@@ -234,7 +243,11 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
                   <p className="t-s muted" style={{ margin: "14px 0 0" }}>
                     {tab === "checkin"
                       ? `${clients.length} client${clients.length === 1 ? "" : "s"} get this from their next check-in. If someone's already started this week's, they finish it on the old questions.`
-                      : `${clients.length} client${clients.length === 1 ? "" : "s"} see the new habits from tomorrow morning. Today's ticks stay as they are.`}
+                      : tab === "habits"
+                        ? `${clients.length} client${clients.length === 1 ? "" : "s"} see the new habits from tomorrow morning. Today's ticks stay as they are.`
+                        : dl.questions.length === 0
+                          ? `Nobody on ${tier.name} gets daily questions after this. Answers already given stay on their page.`
+                          : `${clients.length} client${clients.length === 1 ? "" : "s"} see these on Today straight away. Answers to questions you've kept carry over.`}
                   </p>
                 </>
               )}
@@ -269,11 +282,12 @@ function Tiers({ setup, current, onPick, adding, setAdding, onAdd }: {
       {setup.tiers.map((t) => {
         const n = clientsInTier(setup, t.id).length;
         const p = setup.plans[t.id]!;
-        const edited = !!(p.checkin.draft || p.habits.draft);
+        const edited = !!(p.checkin.draft || p.habits.draft || dailyOf(p).draft);
+        const daily = dailyOf(p).published?.body.questions.length ?? 0;
         return (
           <button key={t.id} role="tab" aria-selected={t.id === current} className="cs-tierbtn" onClick={() => onPick(t.id)}>
             <span className="tn">{t.name || "Untitled tier"}{edited && <span className="dot" aria-label="unpublished changes" />}</span>
-            <span className="tc">{n} client{n === 1 ? "" : "s"} · {p.checkin.published ? questionCount(p.checkin.published.body) : 0} questions · {p.habits.published?.body.length ?? 0} habits</span>
+            <span className="tc">{n} client{n === 1 ? "" : "s"} · {p.checkin.published ? questionCount(p.checkin.published.body) : 0} questions · {p.habits.published?.body.length ?? 0} habits{daily ? ` · ${daily} daily` : ""}</span>
           </button>
         );
       })}
@@ -356,9 +370,11 @@ function CheckinEditor({ t, edit, openQ, setOpenQ, emit }: {
  * just for one client all use this, so they work the same. `single` is one fixed section (no
  * moving, deleting or adding sections); `start` numbers the questions on from an earlier list.
  */
-export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single = false, start = 0, maxQuestions }: {
+export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single = false, start = 0, maxQuestions, flat = false }: {
   sections: CheckinSection[]; edit: (fn: (s: CheckinSection[]) => CheckinSection[]) => void; openQ: string | null; setOpenQ: (id: string | null) => void;
   emit: (k: "selection" | "confirm") => void; single?: boolean; start?: number; maxQuestions?: number;
+  /** one list with no section title or intro, and nothing marked "must answer" (daily questions) */
+  flat?: boolean;
 }) {
   const setQ = (si: number, qi: number, q: Question) => edit((x) => { x[si]!.questions[qi] = q; return x; });
   const addQ = (si: number, kind: QuestionKind) => {
@@ -373,6 +389,7 @@ export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single
     <>
       {sections.map((s, si) => (
         <section key={s.id} className="cs-sec">
+          {!flat && <>
           <div className="cs-sec-head">
             <input className="cs-sec-title" value={s.title} placeholder="Section title" aria-label="Section title" onChange={(e) => edit((x) => { x[si]!.title = e.target.value; return x; })} />
             {!single && (
@@ -384,6 +401,7 @@ export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single
             )}
           </div>
           <input className="cs-sec-intro" value={s.intro ?? ""} placeholder="A line under the title (optional)" aria-label="Section intro" onChange={(e) => edit((x) => { x[si]!.intro = e.target.value; return x; })} />
+          </>}
 
           <ol className="cs-qs">
             {s.questions.map((q, qi) => {
@@ -397,7 +415,7 @@ export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single
                       {q.label || <span className="dim">Untitled question</span>}
                     </button>
                     <span className="cs-tag">{KIND_LABEL[q.kind]}</span>
-                    {q.required && <span className="cs-tag req">Must answer</span>}
+                    {q.required && !flat && <span className="cs-tag req">Must answer</span>}
                     <div className="cs-acts">
                       <button onClick={() => edit((x) => { x[si]!.questions = moveItem(x[si]!.questions, qi, qi - 1); return x; })} disabled={qi === 0} aria-label={`Move "${q.label}" up`}>↑</button>
                       <button onClick={() => edit((x) => { x[si]!.questions = moveItem(x[si]!.questions, qi, qi + 1); return x; })} disabled={qi === s.questions.length - 1} aria-label={`Move "${q.label}" down`}>↓</button>
@@ -407,7 +425,7 @@ export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single
                   <AnimatePresence initial={false}>
                     {open && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={spring.snap} style={{ overflow: "hidden" }}>
-                        <QuestionEditor q={q} onChange={(nq) => setQ(si, qi, nq)} />
+                        <QuestionEditor q={q} onChange={(nq) => setQ(si, qi, nq)} daily={flat} />
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -422,12 +440,12 @@ export function QuestionSections({ sections, edit, openQ, setOpenQ, emit, single
         </section>
       ))}
 
-      {!single && <button className="cs-addsec" onClick={() => { edit((x) => [...x, { id: newId("s"), title: "", questions: [] }]); emit("confirm"); }}>+ Add a section</button>}
+      {!single && !flat && <button className="cs-addsec" onClick={() => { edit((x) => [...x, { id: newId("s"), title: "", questions: [] }]); emit("confirm"); }}>+ Add a section</button>}
     </>
   );
 }
 
-export function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Question) => void }) {
+export function QuestionEditor({ q, onChange, daily = false }: { q: Question; onChange: (q: Question) => void; daily?: boolean }) {
   const set = (patch: Partial<Question>) => onChange({ ...q, ...patch });
   return (
     <div className="cs-qe">
@@ -437,18 +455,18 @@ export function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Que
           {KINDS.map((k) => <button key={k} role="radio" aria-checked={q.kind === k} onClick={() => q.kind !== k && onChange(changeKind(q, k))}>{KIND_LABEL[k]}</button>)}
         </div>
       </div>
-      <label className="cs-check"><input type="checkbox" checked={q.required} onChange={(e) => set({ required: e.target.checked })} /> They have to answer this</label>
+      {!daily && <label className="cs-check"><input type="checkbox" checked={q.required} onChange={(e) => set({ required: e.target.checked })} /> They have to answer this</label>}
 
       {q.kind === "number" && (
         <div className="cs-row2">
-          <label className="cs-field"><span>Unit</span><input value={q.unit ?? ""} placeholder="kg, cm, steps, hours" onChange={(e) => set({ unit: e.target.value })} /></label>
-          <label className="cs-field"><span>Fill it in for them from</span>
+          <label className="cs-field"><span>Unit</span><input value={q.unit ?? ""} placeholder={daily ? "kcal, g, L, hours" : "kg, cm, steps, hours"} onChange={(e) => set({ unit: e.target.value })} /></label>
+          {!daily && <label className="cs-field"><span>Fill it in for them from</span>
             <select value={q.prefillFrom ?? ""} onChange={(e) => set({ prefillFrom: (e.target.value || undefined) as Question["prefillFrom"] })}>
               <option value="">Nothing, they type it</option>
               <option value="weight_avg">Their weigh-ins (weekly average)</option>
               <option value="steps_avg">Their phone (average steps)</option>
             </select>
-          </label>
+          </label>}
         </div>
       )}
       {q.kind === "scale" && (
@@ -474,6 +492,39 @@ export function QuestionEditor({ q, onChange }: { q: Question; onChange: (q: Que
         <label className="cs-field wide"><span>Greyed-out example in the box</span><input value={q.placeholder ?? ""} placeholder="e.g. Work, sleep, the kids" onChange={(e) => set({ placeholder: e.target.value })} /></label>
       )}
       <label className="cs-field wide"><span>Small print under it (optional)</span><input value={q.help ?? ""} placeholder="e.g. Same spot, same time of day" onChange={(e) => set({ help: e.target.value })} /></label>
+    </div>
+  );
+}
+
+/* ------------------------------ daily questions ------------------------------ */
+
+/** The tier's daily questions: one flat list, everything optional, at most MAX_DAILY. */
+function DailyEditor({ d, edit, openQ, setOpenQ, emit }: {
+  d: DailyQuestions; edit: (fn: (d: DailyQuestions) => DailyQuestions) => void; openQ: string | null; setOpenQ: (id: string | null) => void; emit: (k: "selection" | "confirm") => void;
+}) {
+  const sections: CheckinSection[] = [{ id: "daily", title: "", questions: d.questions }];
+  return (
+    <div className="cs-editor">
+      <p className="t-s muted" style={{ margin: "0 0 14px" }}>
+        These sit on their Today screen under the habits, every day. Short is better: up to {MAX_DAILY}. Every one is optional, there are no points for them, and they never count towards anything. Answers show on each client&apos;s page.
+      </p>
+      <QuestionSections sections={sections} flat maxQuestions={MAX_DAILY} openQ={openQ} setOpenQ={setOpenQ} emit={emit}
+        edit={(fn) => edit((x) => ({ ...x, questions: fn([{ id: "daily", title: "", questions: x.questions }])[0]?.questions ?? [] }))} />
+    </div>
+  );
+}
+
+function DailyPreview({ d }: { d: DailyQuestions }) {
+  const [answers, setAnswers] = useState<Record<string, CheckinAnswer>>({});
+  return (
+    <div className="ci cs-ci">
+      <div className="cs-ci-top"><div className="d-s">Rhys&apos;s daily questions</div><div className="t-xs muted">On Today, every day. All optional.</div></div>
+      <section className="ci-sec dq">
+        {d.questions.length === 0 && <p className="t-s muted" style={{ margin: 0 }}>No daily questions. Nothing shows on Today.</p>}
+        {d.questions.map((q) => (
+          <QuestionField key={q.id} idPrefix="pvd-" q={{ ...q, required: false }} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
+        ))}
+      </section>
     </div>
   );
 }

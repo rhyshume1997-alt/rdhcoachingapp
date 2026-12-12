@@ -25,7 +25,7 @@ export function FromRhysPage({ open }: { open?: string }) {
       extra={
         <section className="section" aria-label="With Rhys" style={{ paddingBottom: 18 }}>
           <div className="mo-grid">
-            {MORE.filter((m) => m.group === "coaching").map((m) => (
+            {MORE.filter((m) => m.group === "coaching" && m.href !== "/client/coach").map((m) => (
               <Link key={m.href} href={m.href} className="mo-tile"><b>{m.title}</b><span>{m.sub}</span></Link>
             ))}
           </div>
