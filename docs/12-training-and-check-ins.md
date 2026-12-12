@@ -368,7 +368,7 @@ Logic: `src/domain/content/library.ts`.
 Logic: `src/domain/business/billing.ts` (9 tests).
 - Clients see their plan, the next payment, the card or Direct Debit it comes from, and past payments.
 - **Change card or bank details** opens Stripe's own secure page (the customer portal, or Stripe Checkout for a new Direct Debit if the portal can't; see D-34). Card and bank details go to Stripe, never to the app or to Rhys. In the prototype it says nothing's connected and opens nothing.
-- **Ending coaching:** one step in the app, with an optional reason. It ends at the end of the month already paid for, Rhys is told straight away, and the client can change their mind until then. Cancel is switched off in Stripe's portal, so every ending comes through the app where Rhys sees it. Making clients message Rhys to end it isn't built; see D-33 for why.
+- **Ending coaching:** one step in the app, with an optional reason. Notice is one month: it ends at the end of the first paid month that's at least a month away (or a calendar month on if the app has no billing date), and the date shows before and after they tap. Rhys is told straight away, and the client can change their mind until then. Cancel is switched off in Stripe's portal, so every ending comes through the app where Rhys sees it. Making clients message Rhys to end it isn't built; see D-33 for why.
 - Rhys's page has monthly takings, Stripe fees, failed payments, notices, every client's plan, a price and a Stripe payment link per tier (the app adds the client's id so the payment lands on the right person), and what Rhys keeps after fees on card and on Direct Debit.
 - Prices are placeholders: change them on the page.
 

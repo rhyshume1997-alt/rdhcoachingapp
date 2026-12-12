@@ -19,12 +19,15 @@ export async function pastClients(coach: Who, today = londonDate()): Promise<Pas
       select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.status::text status,
              to_char((cl.archived_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "archivedOn",
              to_char((cl.paused_at at time zone '${TZ}')::date, 'YYYY-MM-DD') "pausedOn",
-             (select to_char(s.ends_on, 'YYYY-MM-DD') from subscription_mirror s where s.client_id = cl.id and s.status in ('ended', 'ending') and s.ends_on < $1::date) "endedOn",
+             to_char(coalesce(
+               (select s.ends_on from subscription_mirror s where s.client_id = cl.id and s.status in ('ended', 'ending') and s.ends_on < $1::date),
+               (select max(n.ends_on) from client_notice n where n.client_id = cl.id and n.withdrawn_at is null and n.ends_on < $1::date)), 'YYYY-MM-DD') "endedOn",
              to_char(coalesce(cl.started_on, (cl.created_at at time zone '${TZ}')::date), 'YYYY-MM-DD') "startOn",
              to_char(w.contacted_on, 'YYYY-MM-DD') "contactedOn", w.note, to_char(w.hidden_until, 'YYYY-MM-DD') "hiddenUntil"
         from client cl left join winback_note w on w.client_id = cl.id
        where cl.status in ('archived', 'paused')
-          or exists (select 1 from subscription_mirror s where s.client_id = cl.id and s.status in ('ended', 'ending') and s.ends_on < $1::date)`, [today]);
+          or exists (select 1 from subscription_mirror s where s.client_id = cl.id and s.status in ('ended', 'ending') and s.ends_on < $1::date)
+          or exists (select 1 from client_notice n where n.client_id = cl.id and n.withdrawn_at is null and n.ends_on < $1::date)`, [today]);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
     // working sets only (the domain drops warm-ups and technique sets); exercise_id is what they actually did

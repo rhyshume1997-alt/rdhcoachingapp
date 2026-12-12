@@ -70,7 +70,10 @@ async function readClients(c: Tx, today: string): Promise<ClientRow[]> {
            to_char(coalesce(cl.started_on, j.joined), 'YYYY-MM-DD') "startOn", to_char(j.joined, 'YYYY-MM-DD') "joinedOn",
            to_char(j.invited, 'YYYY-MM-DD') "invitedOn",
            to_char(case when cl.status = 'archived' then cl.ended_on
-                        when sm.status in ('ending', 'ended') and sm.ends_on <= $1::date then sm.ends_on end, 'YYYY-MM-DD') "endedOn",
+                        when sm.status in ('ending', 'ended') and sm.ends_on <= $1::date then sm.ends_on
+                        -- notice given in the app with no Stripe subscription behind it
+                        else (select n.ends_on from client_notice n where n.client_id = cl.id and n.withdrawn_at is null and n.ends_on <= $1::date
+                               order by n.given_at desc limit 1) end, 'YYYY-MM-DD') "endedOn",
            ${day("cl.paused_at")} "pausedOn", ${day("cl.last_seen_at")} "lastSeenOn",
            least(7, coalesce(
              nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = cl.id and d.day_type = 'training' limit 1), 0),
@@ -256,7 +259,7 @@ const lastEnd = (s: Stint[]) => (s.length && s[s.length - 1]!.to ? s[s.length - 
 
 /* ------------------------------ tier prices ------------------------------ */
 
-/** Rhys's monthly price for a tier, for the revenue estimate. Null clears it. Coach only (RLS too). */
+/** Rhys's monthly price for a tier, for the revenue estimate and the client's Payments page. Null clears it. Coach only (RLS too). */
 export async function setTierPrice(coach: Who, tierId: string, pence: number | null): Promise<{ ok: boolean; error?: string }> {
   if (coach.role !== "coach") return { ok: false, error: "Only Rhys can set prices." };
   if (!isUuid(tierId)) return { ok: false, error: "Pick a tier." };

@@ -1432,7 +1432,7 @@ test("Sam's More tab reaches the rest with a way back; Rhys's Set up reaches his
   await expect(phone).toHaveURL(/\/app\/more$/);
   await expect(tabs.getByRole("link", { name: "More", exact: true })).toHaveAttribute("aria-current", "page");
   const rows = phone.locator(".app-main");
-  for (const name of ["Weekly check-in", "Book a session", "From Rhys", "Goals", "Team wins", "Library", "Reminders", "Your account"]) {
+  for (const name of ["Weekly check-in", "Book a session", "From Rhys", "Goals", "Team wins", "Library", "Reminders", "Payments", "Your account"]) {
     await expect(rows.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
   }
   await rows.getByRole("link", { name: /^Weekly check-in/ }).click();
@@ -1625,4 +1625,79 @@ test("a new client gets the walkthrough on their first two logins, not a third, 
   // and the page works again straight away
   await three.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Food", exact: true }).click();
   await expect(three).toHaveURL(/\/app\/food$/);
+});
+
+test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, sees the end date and withdraws it; Rhys sees it", async () => {
+  test.skip(!phone || !rhys);
+  // no Stripe sync on this server, so notice is a calendar month from today (London)
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const ends = new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+  const words = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const endsForSam = `${words(ends)}${ends.slice(0, 4) === today.slice(0, 4) ? "" : ` ${ends.slice(0, 4)}`}`;
+
+  // Rhys: Set up, Payments. A price and a Stripe link on every tier; anything not Stripe's is turned away
+  await rhys.setViewportSize({ width: 1280, height: 900 });
+  await rhys.goto("/rhys/set-up");
+  await rhys.getByRole("link", { name: /^Payments/ }).click();
+  await expect(rhys.getByRole("heading", { name: "Payments", level: 1 })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "Given notice" })).toContainText("Nobody's given notice.");
+  const rows = rhys.locator("form.pay-tier");
+  await rows.first().getByLabel("Stripe payment link").fill("https://example.test/pay");
+  await rows.first().getByRole("button", { name: "Save" }).click();
+  await expect(rows.first().getByRole("status")).toContainText("buy.stripe.com");
+  const n = await rows.count();
+  for (let i = 0; i < n; i++) {
+    const r = rows.nth(i);
+    await r.getByLabel("Price a month").fill("120");
+    await r.getByLabel("Stripe payment link").fill(`https://buy.stripe.com/test_tier${i}`);
+    await r.getByRole("button", { name: "Save" }).click();
+    await expect(r.getByRole("status")).toContainText("Saved.");
+  }
+  const portal = rhys.getByRole("region", { name: "Customer portal" });
+  await portal.getByLabel("Customer portal link").fill("https://buy.stripe.com/not-the-portal");
+  await portal.getByRole("button", { name: "Save" }).click();
+  await expect(portal.getByRole("status")).toContainText("billing.stripe.com");
+  await portal.getByLabel("Customer portal link").fill("https://billing.stripe.com/p/login/test_portal");
+  await portal.getByRole("button", { name: "Save" }).click();
+  await expect(portal.getByRole("status")).toHaveText("Saved.");
+
+  // Sam: More, Payments. The price, the pay link with Sam's id on it, and Stripe's portal
+  await phone.goto("/app/more");
+  await phone.locator(".app-main").getByRole("link", { name: /^Payments/ }).click();
+  await expect(phone).toHaveURL(/\/app\/payments$/);
+  await expect(phone.getByRole("region", { name: "Your plan" })).toContainText(/£120\s*a month/);
+  await expect(phone.getByRole("link", { name: "Pay with Stripe" })).toHaveAttribute("href", /^https:\/\/buy\.stripe\.com\/test_tier\d\?client_reference_id=[0-9a-f-]{36}$/);
+  await expect(phone.getByRole("link", { name: "Change card or bank details" })).toHaveAttribute("href", "https://billing.stripe.com/p/login/test_portal");
+  // the end date before the tap
+  await expect(phone.getByTestId("notice-preview")).toHaveText(`${endsForSam}.`);
+  await phone.getByRole("button", { name: "Give notice" }).click();
+  // and after it, with a way to take it back
+  await expect(phone.getByTestId("notice-given")).toContainText(`Your coaching ends on ${endsForSam}.`);
+  await expect(phone.locator(".toast").last()).toContainText("Notice given");
+  await expect(phone.getByRole("button", { name: "Withdraw notice" })).toBeVisible();
+  // no card or bank numbers anywhere
+  expect(await phone.locator("body").innerText()).not.toMatch(/ending \d{4}|\d{4} \d{4}|sort code/i);
+
+  // Rhys: on Today, with the end date, and on Sam's page
+  await rhys.goto("/rhys");
+  const notice = rhys.getByRole("region", { name: "Given notice" });
+  await expect(notice).toContainText("Sam");
+  await expect(notice).toContainText(`Coaching ends on ${words(ends)}.`);
+  await expect(notice).toContainText("Stop their payment in Stripe yourself.");
+  await notice.getByRole("link").first().click();
+  await expect(rhys).toHaveURL(/\/rhys\/clients\/[0-9a-f-]{36}#payments$/);
+  await expect(rhys.getByRole("region", { name: "Payments" })).toContainText(`Coaching ends on ${words(ends)}.`);
+
+  // Sam changes their mind
+  await phone.getByRole("button", { name: "Withdraw notice" }).click();
+  await expect(phone.locator(".toast").last()).toContainText("Notice withdrawn");
+  await expect(phone.getByRole("button", { name: "Give notice" })).toBeVisible();
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+  await expect(rhys.getByRole("region", { name: "Given notice" })).toHaveCount(0);
+  await rhys.goto("/rhys/payments");
+  await expect(rhys.getByRole("region", { name: "Given notice" })).toContainText("Nobody's given notice.");
+  await expect(rhys.locator(".pay-past")).toContainText("withdrew it");
 });
