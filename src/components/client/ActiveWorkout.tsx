@@ -29,7 +29,7 @@ import { bestBasis, e1rmWithRir, loadForReps, loadTable } from "@/domain/trainin
 import { plateKind, platesPerSide, type PlateKind } from "@/domain/engagement/hooks";
 import { PlateStackView } from "./PlateStack";
 import { LiftFactLine } from "./LiftFact";
-import { factById, factSlot, pickFact } from "@/domain/engagement/lift-facts";
+import { factById, factSlot, pickFact, pickPrFact } from "@/domain/engagement/lift-facts";
 import { useLiftFactsOn } from "@/lib/facts/pref";
 import type { SessionPlan } from "@/lib/offline/db";
 import { findActiveSession, replanSession, saveExerciseNote, setSessionNotes, swapExercise } from "@/lib/offline/workout-store";
@@ -203,8 +203,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const [now, setNow] = useState(() => Date.now());
   const [kp, setKp] = useState<{ setId: string; field: Field; buf: string } | null>(null);
   const [toast, setToast] = useState<{ text: string; undoSetId?: string; key: number } | null>(null);
-  /** the rest under way, and the "Did you know" fact picked for it (kept with it, so a reload shows the same one) */
-  const [rest, setRest] = useState<{ endsAt: number; total: number; factId?: string } | null>(null);
+  /** the rest under way, and the fact picked for it (kept with it, so a reload shows the same one); `factPr` when it followed a PB */
+  const [rest, setRest] = useState<{ endsAt: number; total: number; factId?: string; factPr?: boolean } | null>(null);
   const [factsOn] = useLiftFactsOn();
   const [prSets, setPrSets] = useState<Record<string, string>>({});
   const [info, setInfo] = useState<string | null>(null);
@@ -285,9 +285,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const workingDone = working.filter((s) => s.completedAt).length;
   const elapsed = session ? Math.floor((now - new Date(session.startedAt).getTime()) / 1000) : 0;
 
-  const startRest = (sec: number, factId?: string) => {
+  const startRest = (sec: number, fact?: { id: string; pr: boolean }) => {
     if (!session || sec <= 0) return setRest(null);
-    const r = { endsAt: Date.now() + sec * 1000, total: sec, factId };
+    const r = { endsAt: Date.now() + sec * 1000, total: sec, factId: fact?.id, factPr: fact?.pr || undefined };
     setRest(r);
     sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
   };
@@ -348,20 +348,21 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     // rest: skip between superset partners
     const nextAfter = ORDER[ORDER.indexOf(id) + 1];
     const partner = nextAfter && p.supersetGroup && planById[parseSetId(nextAfter).exId]?.supersetGroup === p.supersetGroup && parseSetId(nextAfter).exId !== s.exerciseId;
-    startRest(partner ? 0 : s.prescription?.restSeconds ?? 90, partner || !factsOn ? undefined : restFact(id, ref));
+    startRest(partner ? 0 : s.prescription?.restSeconds ?? 90, partner || !factsOn ? undefined : restFact(id, ref, !!rec));
     showToast(`Set logged · ${fmtLoad(v.loadKg, ref.loading === "bodyweight")}${ref.loading === "bodyweight" ? "" : "kg"} × ${v.reps}`, id);
   };
 
-  /** one fact per rest, for the exercise just done; ids shown this session are kept so none repeat */
-  const restFact = (setKey: string, ex: LibraryExercise) => {
+  /** one fact per rest, for the exercise just done (a strength one after a PB); ids shown this session are kept so none repeat */
+  const restFact = (setKey: string, ex: LibraryExercise, pr: boolean) => {
     if (!session) return undefined;
     const key = `rdh:facts:${session.id}`;
     let shown: string[] = [];
     try { shown = JSON.parse(sessionStorage.getItem(key) ?? "[]"); } catch { /* ignore */ }
-    const f = pickFact({ seed: `${session.id}#${setKey}`, slot: factSlot(ex), shown });
+    const input = { seed: `${session.id}#${setKey}`, slot: factSlot(ex), shown };
+    const f = (pr ? pickPrFact(input) : null) ?? pickFact(input);
     if (!f) return undefined;
     try { sessionStorage.setItem(key, JSON.stringify([...shown, f.id])); } catch { /* ignore */ }
-    return f.id;
+    return { id: f.id, pr: !!(pr && f.pr) };
   };
 
   const startWith = async (c: TimeChoice) => {
@@ -610,7 +611,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 <button onClick={() => { emit("selection"); setRest(null); }}>Skip</button>
               </div>
               <div className="rest-bar"><motion.div animate={{ scaleX: Math.max(0, restLeft / rest.total) }} transition={{ duration: 1, ease: "linear" }} /></div>
-              {factsOn && factById(rest.factId) && <LiftFactLine fact={factById(rest.factId)!} variant="rest" />}
+              {factsOn && factById(rest.factId) && <LiftFactLine fact={factById(rest.factId)!} variant="rest" pr={rest.factPr} />}
             </motion.div>
           )}
         </AnimatePresence>

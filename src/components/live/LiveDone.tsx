@@ -23,7 +23,7 @@ import { nextTargets, thenVsNowToday } from "@/domain/engagement/hooks";
 import { biggestMoment, momentFromHighlight, type CelebrationMoment } from "@/domain/engagement/celebrations";
 import { NextTime, SharePr, ThenNowList } from "@/components/client/hooks/Hooks";
 import { LiftFactLine } from "@/components/client/LiftFact";
-import { pickFact } from "@/domain/engagement/lift-facts";
+import { factSlot, pickFact, pickPrFact } from "@/domain/engagement/lift-facts";
 import { useLiftFactsOn } from "@/lib/facts/pref";
 import "@/components/client/complete.css";
 
@@ -102,6 +102,12 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
   const playMarks = useFinishPlay(s ? s.id : null);
   const [factsOn] = useLiftFactsOn();
   const endFact = useMemo(() => (s ? pickFact({ seed: s.id, slot: "end" }) : null), [s]);
+  // a PB gets a fact about strength itself, for the exercise it was on (never the same one as the end fact)
+  const prFact = useMemo(() => {
+    const top = f?.records[0];
+    const ref = top ? ctx.refs[top.exerciseId] : undefined;
+    return s && ref ? pickPrFact({ seed: `${s.id}#pr`, slot: factSlot(ref), shown: endFact ? [endFact.id] : [] }) : null;
+  }, [s, f, ctx.refs, endFact]);
 
   const minutes = s ? Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000)) : 0;
 
@@ -149,6 +155,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
                 {f.records.map((p) => (
                   <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div><SharePr exercise={p.name} loadKg={p.record.loadKg} reps={p.record.reps} date={ctx.today} liftingLab /></div>
                 ))}
+                {factsOn && prFact && <LiftFactLine fact={prFact} variant="inpaper" pr />}
               </motion.section>
             )}
 

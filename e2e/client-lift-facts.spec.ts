@@ -57,3 +57,17 @@ test("switching facts off on More hides them in rests and on the finish screen",
   await page.goto("/client/workout/complete");
   await expect(page.locator(".lf-paper")).toBeVisible();
 });
+
+test("a PB on the finish screen gets a strength fact inside the PB card", async ({ page }) => {
+  await clearLocal(page, "/client/workout/complete");
+  const prs = page.locator(".cp-prs");
+  await expect(prs).toBeVisible();
+  const pb = prs.getByRole("complementary", { name: "Why stronger matters" });
+  await expect(pb).toBeVisible();
+  await expect(pb).toHaveClass(/lf-inpaper/);
+  await expect(pb.getByRole("link", { name: /^Source/ })).toHaveAttribute("href", /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/);
+  // and it's never the same fact as the one at the bottom
+  const end = page.locator(".lf-paper");
+  await expect(end).toBeVisible();
+  expect(await pb.getAttribute("data-fact")).not.toBe(await end.getAttribute("data-fact"));
+});

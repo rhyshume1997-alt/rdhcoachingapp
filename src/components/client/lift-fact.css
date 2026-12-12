@@ -16,3 +16,9 @@
 .lf-paper .lf-t{font-size:15px;line-height:1.45;color:var(--paper-ink);margin-top:6px}
 /* while a rest with a fact is up the dock is taller, so the page gets room to scroll every set clear of it */
 .wk:has(~ .dock .lf-rest){padding-bottom:calc(270px + var(--safe-b))}
+
+/* inside the paper PB card on the finish screen: a hairline, then the fact */
+.lf-inpaper{border-top:1px solid var(--paper-line);padding:12px 0 10px}
+.lf-inpaper .lf-l{color:var(--paper-muted)}
+.lf-inpaper .lf-src{color:var(--paper-accent)}
+.lf-inpaper .lf-t{font-size:14px;line-height:1.45;color:var(--paper-ink);margin-top:5px}

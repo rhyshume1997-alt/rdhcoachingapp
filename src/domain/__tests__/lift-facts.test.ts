@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIFT_FACTS, factPool, factSlot, pickFact, pubmedUrl, type FactSlot, type FactWhen } from "../engagement/lift-facts";
+import { LIFT_FACTS, factLabel, factPool, factSlot, pickFact, pickPrFact, pubmedUrl, type FactSlot, type FactWhen } from "../engagement/lift-facts";
 import { LIBRARY } from "@/prototype/library";
 
 const BANNED = [/calorie/i, /\bburn/i, /weight loss/i, /lose weight/i, /fat loss/i, /you will/i, /guaranteed/i];
@@ -114,5 +114,34 @@ describe("pickFact", () => {
   it("spreads different seeds over the pool", () => {
     const ids = new Set(Array.from({ length: 50 }, (_, i) => pickFact({ seed: `session-${i}`, slot: "end" })!.id));
     expect(ids.size).toBeGreaterThan(3);
+  });
+});
+
+describe("PB facts", () => {
+  it("only ever picks facts about strength itself, never an end-of-session one", () => {
+    for (const slot of ["lower", "grip", "any"] as FactSlot[]) {
+      for (let i = 0; i < 40; i++) {
+        const f = pickPrFact({ seed: `s#${i}`, slot })!;
+        expect(f.pr, f.id).toBe(true);
+        expect(f.when).not.toBe("end");
+      }
+    }
+  });
+  it("puts the exercise's own facts first: grip PBs get grip facts, leg PBs get leg facts", () => {
+    expect(pickPrFact({ seed: "a", slot: "grip" })!.when).toBe("grip");
+    expect(pickPrFact({ seed: "a", slot: "lower" })!.when).toBe("lower");
+    expect(pickPrFact({ seed: "a", slot: "any" })!.when).toBe("any");
+  });
+  it("is the same for the same seed, and skips what was already shown", () => {
+    expect(pickPrFact({ seed: "x", slot: "lower" })).toEqual(pickPrFact({ seed: "x", slot: "lower" }));
+    const first = pickPrFact({ seed: "x", slot: "grip" })!;
+    expect(pickPrFact({ seed: "x", slot: "grip", shown: [first.id] })!.id).not.toBe(first.id);
+  });
+  it("labels a PB fact differently from a plain one", () => {
+    expect(factLabel("pr")).toBe("Why stronger matters");
+    expect(factLabel("plain")).toBe("Did you know");
+  });
+  it("every slot has at least one strength fact", () => {
+    for (const slot of ["lower", "grip", "any"]) expect(LIFT_FACTS.some((f) => f.pr && f.when === slot), slot).toBe(true);
   });
 });
