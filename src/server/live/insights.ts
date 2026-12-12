@@ -70,7 +70,10 @@ async function readClients(c: Tx, today: string): Promise<ClientRow[]> {
            to_char(coalesce(cl.started_on, j.joined), 'YYYY-MM-DD') "startOn", to_char(j.joined, 'YYYY-MM-DD') "joinedOn",
            to_char(j.invited, 'YYYY-MM-DD') "invitedOn",
            to_char(case when cl.status = 'archived' then cl.ended_on
-                        when sm.status in ('ending', 'ended') and sm.ends_on <= $1::date then sm.ends_on end, 'YYYY-MM-DD') "endedOn",
+                        when sm.status in ('ending', 'ended') and sm.ends_on <= $1::date then sm.ends_on
+                        -- notice given in the app with no Stripe subscription behind it
+                        else (select n.ends_on from client_notice n where n.client_id = cl.id and n.withdrawn_at is null and n.ends_on <= $1::date
+                               order by n.given_at desc limit 1) end, 'YYYY-MM-DD') "endedOn",
            ${day("cl.paused_at")} "pausedOn", ${day("cl.last_seen_at")} "lastSeenOn",
            least(7, coalesce(
              nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = cl.id and d.day_type = 'training' limit 1), 0),
@@ -212,6 +215,8 @@ async function build(c: Tx, period: Period, today: string): Promise<Insights> {
      where t.archived_at is null order by t.sort, t.name`);
   const activeNow = clients.filter((cl) => cl.status === "active" || cl.status === "onboarding");
   const prices = Object.fromEntries(tiers.filter((t) => t.pence != null).map((t) => [t.id, t.pence!]));
+  // each client's own price comes first; the tier's is the fallback
+  const own = new Map((await all<{ client_id: string; pence: number }>(c, "select client_id, monthly_pence pence from client_price where monthly_pence is not null")).map((r) => [r.client_id, r.pence]));
   const ten = tenure(stints, today);
 
   return {
@@ -246,7 +251,7 @@ async function build(c: Tx, period: Period, today: string): Promise<Insights> {
     },
     money: {
       tiers: tiers.map((t) => ({ ...t, active: activeNow.filter((cl) => cl.tierId === t.id).length })),
-      estimate: moneyEstimate(activeNow, prices, ten.left),
+      estimate: moneyEstimate(activeNow.map((cl) => ({ tierId: cl.tierId, pence: own.get(cl.id) ?? null })), prices, ten.left),
     },
   };
 }

@@ -211,14 +211,14 @@ export function InsightsPage({ d }: { d: Insights }) {
       </Section>
 
       {/* ---------- money ---------- */}
-      <Section id="ins-money" title="Money" note="Estimate from your tier prices. Payments happen in Stripe, so nothing here comes from real payments.">
+      <Section id="ins-money" title="Money" note="Estimate from each client's price, or their tier's where they have none. Payments happen in Stripe or by hand, so nothing here comes from real payments.">
         <div className="ins-g">
           <Tile label="A month, estimated" value={est.monthlyPence == null ? "–" : money(est.monthlyPence)}>
-            {est.monthlyPence == null ? "Put a price on your tiers below to see this." : `From ${plural(est.priced, "active client")} at your tier prices.${est.unpriced ? ` ${n(est.unpriced)} more on a tier with no price.` : ""}`}
+            {est.monthlyPence == null ? "Put prices on your clients in Set up, Payments, or on your tiers below, to see this." : `From ${plural(est.priced, "active client")} at the prices you've set.${est.unpriced ? ` ${n(est.unpriced)} more with no price.` : ""}`}
           </Tile>
           <Tile label="A client a month" value={est.perClientPence == null ? "–" : money(est.perClientPence)}>Average across the priced active clients.</Tile>
           <Tile label="A client in total" value={est.lifetimePence == null ? "–" : money(est.lifetimePence)}>
-            {est.lifetimePence == null ? "Needs tier prices and someone who's left." : `${est.lifetimeMonths} months, the average stay of those who've left, at ${money(est.perClientPence!)} a month.`}
+            {est.lifetimePence == null ? "Needs prices and someone who's left." : `${est.lifetimeMonths} months, the average stay of those who've left, at ${money(est.perClientPence!)} a month.`}
           </Tile>
         </div>
         <TierPrices tiers={d.money.tiers} />

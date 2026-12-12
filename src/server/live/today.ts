@@ -7,6 +7,7 @@ import { recordsForRhys, type NewRecord } from "./game";
 import { riskList, watchBoard, type ClientPatterns } from "./radar";
 import { pastClients } from "./winback";
 import { movedUpForRhys, type MovedUp } from "./ladder";
+import { openNotices, type NoticeRow } from "./payments";
 import type { RiskRow } from "@/domain/coaching/radar";
 
 /**
@@ -34,6 +35,8 @@ export interface TodayBoard {
   past: number;
   /** who's moved up a tier on their own since Rhys last tapped "Got it" */
   movedUp: MovedUp[];
+  /** who's given notice and when their coaching ends, until it does */
+  notices: NoticeRow[];
 }
 
 const localDate = (col: string) => `to_char((${col} at time zone 'Europe/London')::date, 'YYYY-MM-DD')`;
@@ -64,6 +67,7 @@ async function buildBoard(coach: Who): Promise<TodayBoard> {
       checkins: await waitingCheckins(c),
       goals: await proposedGoals(c),
       movedUp: await movedUpForRhys(c),
+      notices: await openNotices(c, today),
       bookings: await all<TodayBoard["bookings"][number]>(c, `
         select b.id, b.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, t.name session, ${localDate("b.starts_at")} "date", ${localTime("b.starts_at")} "start",
                (extract(epoch from b.ends_at - b.starts_at) / 60)::int minutes

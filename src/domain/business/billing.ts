@@ -3,7 +3,7 @@
  * the app never sees card or bank numbers. Clients change their card or bank details in Stripe's
  * own customer portal. The portal's cancel button is off; ending is a one-step notice in the app
  * that goes straight to Rhys (UK subscription rules expect online sign-ups to be able to end online,
- * easily, with a confirmation). See docs/08 D-33.
+ * easily, with a confirmation). Notice is one month. See docs/08 D-33.
  */
 
 export type PayMethod = { kind: "card"; brand: string; last4: string } | { kind: "bacs"; last4: string };
@@ -35,16 +35,42 @@ export function stripeFee(amountPence: number, method: PayMethod["kind"]): numbe
 
 export const END_REASONS = ["Money's tight", "Going it alone for a bit", "Not getting what I wanted", "Injury or health", "Life's too busy", "Rather not say"] as const;
 
+/** A calendar date n months on, kept to the end of a short month (31 Jan + 1 = 28 Feb), like Stripe and Postgres. */
+export function addMonths(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const first = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, last))).toISOString().slice(0, 10);
+}
+
 /**
- * One step. Coaching ends when the paid period does; no more payments are taken. The client gets a
- * confirmation, Rhys gets told. No retention screens, no "are you really sure" loops.
+ * Notice is one month. With a known billing date (`periodEnd`, the end of the period paid for now,
+ * monthly), coaching ends at the first period end that's at least a month after today, so giving
+ * notice the day before a payment doesn't end it the next day. Period ends are counted from
+ * `periodEnd` itself, so a plan paid on the 31st has its February period end on the 28th and its March one on the 31st.
+ * Without a billing date it ends one calendar month after today. Must match give_notice() in 0034.
+ */
+export function noticeEndDate(today: string, periodEnd?: string | null): { endsOn: string; fromBillingDate: boolean } {
+  const month = addMonths(today, 1);
+  if (!periodEnd) return { endsOn: month, fromBillingDate: false };
+  for (let k = 0; k < 1200; k++) {
+    const end = addMonths(periodEnd, k);
+    if (end >= month) return { endsOn: end, fromBillingDate: true };
+  }
+  return { endsOn: month, fromBillingDate: false };
+}
+
+/**
+ * One step. Coaching ends a month or more from today, at the end of a paid period; no payments are
+ * taken after it. The client gets a confirmation, Rhys gets told. No retention screens, no "are you
+ * really sure" loops.
  */
 export function giveNotice(s: Subscription, today: string, reason?: string): { sub: Subscription; confirmation: string } {
   if (s.status === "ending" || s.status === "ended") return { sub: s, confirmation: `Your coaching already ends on ${s.endsOn}.` };
-  const endsOn = s.nextPaymentOn > today ? s.nextPaymentOn : today;
+  const { endsOn } = noticeEndDate(today, s.nextPaymentOn);
   return {
     sub: { ...s, status: "ending", endsOn, noticeGivenOn: today, endReason: reason },
-    confirmation: `Done. Your coaching ends on ${endsOn} and there are no more payments after that. Rhys has been told.`,
+    confirmation: `Done. Your coaching ends on ${endsOn}. Payments carry on as normal until then and stop after it. Rhys has been told.`,
   };
 }
 
@@ -115,10 +141,22 @@ export function paymentLinkProblem(url: string): string | null {
   if (!url.trim()) return null;
   try {
     const u = new URL(url.trim());
-    if (u.protocol !== "https:" || u.hostname !== "buy.stripe.com") return "Paste a Stripe payment link (https://buy.stripe.com/…).";
+    if (u.protocol !== "https:" || u.hostname !== "buy.stripe.com" || u.pathname.length < 2) return "Paste a Stripe payment link (https://buy.stripe.com/…).";
     return null;
   } catch {
     return "Paste a Stripe payment link (https://buy.stripe.com/…).";
+  }
+}
+
+/** Stripe's customer portal lives on billing.stripe.com. Anything else is refused. */
+export function portalLinkProblem(url: string): string | null {
+  if (!url.trim()) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol !== "https:" || u.hostname !== "billing.stripe.com" || u.pathname.length < 2) return "Paste your Stripe customer portal link (https://billing.stripe.com/…).";
+    return null;
+  } catch {
+    return "Paste your Stripe customer portal link (https://billing.stripe.com/…).";
   }
 }
 

@@ -1,0 +1,63 @@
+/* Payments: the client's plan and notice, and Rhys's prices, links and notices. Tokens only. */
+.pay-plan{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;display:grid;gap:6px}
+.pay-plan p{margin:0}
+.pay-price{font-family:var(--display);font-size:44px;line-height:1;letter-spacing:.01em;color:var(--ink)}
+.pay-price small{font-family:var(--text);font-size:14px;font-weight:600;letter-spacing:0;color:var(--muted);margin-left:8px;text-transform:none}
+.pay-warn{color:var(--attention)}
+.pay-go{display:grid;gap:8px;margin-top:16px}
+.pay-go p,.pay-note{margin:8px 0 0}
+.pay-notice{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raise);padding:16px;display:grid;gap:10px;justify-items:start}
+.pay-notice p{margin:0}
+.pay-ends{font-size:20px;line-height:1.25;font-weight:700;color:var(--ink)}
+.pay-why{width:100%}
+.pay-why select{width:100%}
+.pay-err{color:var(--attention);font-size:14px;margin:10px 0 0}
+
+/* Rhys's page: one row per client. Laptop: one line each under a header. Phone: three short lines. */
+.pay-rows{display:grid;max-width:1000px}
+.pay-row{display:grid;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-2);
+  grid-template-columns:minmax(150px,1fr) 128px minmax(220px,2fr) auto auto;
+  grid-template-areas:"who price link other save" "msg msg msg msg msg"}
+.pay-row.single{grid-template-columns:128px minmax(220px,1fr) auto auto;grid-template-areas:"price link other save" "msg msg msg msg";border-bottom:0;max-width:900px;align-items:end}
+.pay-who{grid-area:who;display:grid;min-width:0}
+.pay-who .t{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-who .s{font-size:12.5px;color:var(--muted-2)}
+.pay-f{display:grid;gap:4px;min-width:0}
+.pay-f .l{font-size:12px;font-weight:700;color:var(--muted-2)}
+.pay-f-price{grid-area:price}
+.pay-f-link{grid-area:link}
+.pay-f-link input{width:100%;min-width:0}
+.pay-other{grid-area:other;display:flex;align-items:center;gap:8px;min-height:44px;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.pay-other input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.pay-row>button{grid-area:save}
+.pay-row .lv-msg{grid-area:msg;margin:0;min-height:0}
+.pay-row .lv-msg:empty{display:none}
+.pay-head{display:grid;gap:12px;grid-template-columns:minmax(150px,1fr) 128px minmax(220px,2fr) auto auto;max-width:1000px;
+  padding:0 0 6px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted-2)}
+/* in the list the header (laptop) or the inline "a month" and placeholder (phone) say what each box is,
+   so each row's own labels are for screen readers only */
+.pay-rows .pay-f .l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pay-per{display:none;font-size:13px;color:var(--muted-2);white-space:nowrap}
+.pay-pound{display:flex;align-items:center;gap:6px}
+.lv .pay-pound input{width:100%;max-width:110px}
+.pay-portal{display:grid;grid-template-columns:minmax(240px,1fr) auto;gap:10px;align-items:end;max-width:900px}
+.pay-portal .lv-msg{grid-column:1/-1;margin:0}
+.pay-portal .lv-msg:empty{display:none}
+.pay-state{font-size:13px;color:var(--muted-2)}
+.pay-state.warn{color:var(--attention)}
+@media (max-width:820px){
+  .pay-head{display:none}
+  /* the link takes the width beside Save; "Pays another way" sits over both */
+  .pay-row,.pay-row.single{grid-template-columns:minmax(0,1fr) auto auto;align-items:end;padding:12px 0;
+    grid-template-areas:"who who who" "price other other" "link link save" "msg msg msg"}
+  .pay-row.single{grid-template-areas:"price other other" "link link save" "msg msg msg"}
+  .pay-other{justify-self:end}
+  .pay-row{gap:8px 10px;padding:10px 0}
+  .pay-row:not(.single){align-items:center}
+  .pay-row>button{justify-self:end;min-width:72px}
+  .pay-rows .pay-per{display:inline}
+  .pay-portal{grid-template-columns:1fr}
+}
+.pay-past{margin-top:12px}
+.pay-past>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--muted)}
+.pay-past>summary:hover{color:var(--ink)}

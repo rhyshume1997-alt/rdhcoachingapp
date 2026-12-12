@@ -15,7 +15,7 @@ import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { spring } from "@/lib/motion/tokens";
-import { END_REASONS, gbp, giveNotice, withdrawNotice } from "@/domain/business/billing";
+import { END_REASONS, gbp, giveNotice, noticeEndDate, withdrawNotice } from "@/domain/business/billing";
 import { TODAY } from "@/prototype/fixtures";
 import { useBusiness } from "@/prototype/business-store";
 import { DEMO_CLIENT_ID, useCoachSetup } from "@/prototype/setup-store";
@@ -106,13 +106,13 @@ export function BillingPage() {
         {sub.status === "ending" ? (
           <div className="rm-phone">
             <b>Your coaching ends on {fmt(sub.endsOn!)}</b>
-            <p className="t-s muted">Rhys has your notice. You keep everything until then. Your logs stay yours, and you can ask for a copy.</p>
+            <p className="t-s muted">Rhys has your notice. Payments carry on until then and stop after it. Your logs stay yours, and you can ask for a copy.</p>
             <button className="btn btn-line" onClick={() => { setSub(withdrawNotice(sub)); emit("confirm"); toast({ title: "You're staying on", body: "Payments carry on as normal. Rhys has been told." }); logActivity("You kept your coaching", "Notice withdrawn"); }}>Keep my coaching</button>
           </div>
         ) : ending ? (
           <motion.div className="bk-confirm" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>
-            <div className="rm-ol">End on {fmt(sub.nextPaymentOn > TODAY ? sub.nextPaymentOn : TODAY)}</div>
-            <p className="t-s muted" style={{ margin: 0 }}>That&apos;s the end of what you&apos;ve paid for. No more payments after it.</p>
+            <div className="rm-ol">End on {fmt(noticeEndDate(TODAY, sub.nextPaymentOn).endsOn)}</div>
+            <p className="t-s muted" style={{ margin: 0 }}>Notice is one month, so that&apos;s the end of the first month you&apos;ve paid for that&apos;s at least a month away. No more payments after it.</p>
             <label className="xx-f"><span>Why (optional)</span>
               <select value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Skip</option>{END_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
             </label>
@@ -123,7 +123,7 @@ export function BillingPage() {
           </motion.div>
         ) : (
           <>
-            <p className="t-s muted" style={{ margin: "0 0 10px" }}>You can end it here any time. It stops at the end of the month you&apos;ve paid for, and Rhys gets told. You can also just <Link href="/client/message" style={{ color: "var(--ink)" }}>message Rhys</Link>.</p>
+            <p className="t-s muted" style={{ margin: "0 0 10px" }}>You can end it here any time. Notice is one month, and Rhys gets told. You can also just <Link href="/client/message" style={{ color: "var(--ink)" }}>message Rhys</Link>.</p>
             <button className="btn btn-line" onClick={() => setEnding(true)}>End my coaching</button>
           </>
         )}

@@ -48,7 +48,9 @@ describe.skipIf(!ADMIN)("Moving up against Postgres", () => {
 
   /** Ten weeks of doing everything: 3 sessions a week, every habit, every check-in on its day, "Bang on most days". */
   async function goodLogs(cid: string, tierId: string) {
-    await su.query("update client set tier_since = now() - interval '70 days' where id = $1", [cid]);
+    // midday on the London date 70 days back, so it's 10 weeks at any hour (now() - 70 days can land
+    // on the next London day late in the evening, across a clock change)
+    await su.query("update client set tier_since = $2::timestamptz where id = $1", [cid, `${day(-70)}T12:00:00Z`]);
     const habits = (await su.query("select id, body from habit_plan_version where tier_id = $1 and status = 'published'", [tierId])).rows[0] as { id: string; body: { id: string }[] } | undefined;
     const form = (await su.query("select id, body from checkin_template_version where tier_id = $1 and status = 'published'", [tierId])).rows[0] as { id: string; body: { dueDay: number } };
     for (let n = 70; n >= 1; n--) {
@@ -190,7 +192,7 @@ describe.skipIf(!ADMIN)("Moving up against Postgres", () => {
     const s = await ladder.ladderSettings(rhys);
     expect(s.settings.on).toBe(true);
     expect((await ladder.saveLadderSettings(rhys, { ...s.settings, on: false })).ok).toBe(true);
-    await su.query("update client set tier_since = now() - interval '70 days' where id = $1", [ids.dee]);
+    await su.query("update client set tier_since = $2::timestamptz where id = $1", [ids.dee, `${day(-70)}T12:00:00Z`]);
     await ladder.setUnderstands(rhys, ids.dee!, true);
     await su.query("delete from client_tier_move where client_id = $1", [ids.dee]); // as if Dee hadn't moved today
     expect(await ladder.ladderTick(rhys, morning)).toEqual({ checked: 0, moved: 0 });

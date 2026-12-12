@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giveNotice, inCoolingOff, paymentLinkFor, paymentLinkProblem, referralCode, referralProblem, referralSummary, rewardDue, stripeFee, ukMobile, whatsAppLink, withdrawNotice, type Subscription } from "../business/billing";
+import { addMonths, giveNotice, inCoolingOff, noticeEndDate, portalLinkProblem, paymentLinkFor, paymentLinkProblem, referralCode, referralProblem, referralSummary, rewardDue, stripeFee, ukMobile, whatsAppLink, withdrawNotice, type Subscription } from "../business/billing";
 
 const sub: Subscription = { clientId: "c1", tierId: "tier_2", amountPence: 15000, nextPaymentOn: "2026-12-14", startedOn: "2025-09-08", method: { kind: "card", brand: "Visa", last4: "4242" }, status: "active" };
 
@@ -10,12 +10,46 @@ describe("billing", () => {
     expect(stripeFee(1000, "bacs")).toBe(20);
     expect(stripeFee(60000, "bacs")).toBe(400);
   });
-  it("ends coaching in one step, at the end of the paid period", () => {
+  it("ends coaching in one step, a month or more on, at the end of a paid period", () => {
+    // paid to 14 Dec; a month from 5 Dec is 5 Jan, so the first period end after that is 14 Jan
     const r = giveNotice(sub, "2026-12-05", "Life's too busy");
-    expect(r.sub).toMatchObject({ status: "ending", endsOn: "2026-12-14", noticeGivenOn: "2026-12-05" });
+    expect(r.sub).toMatchObject({ status: "ending", endsOn: "2027-01-14", noticeGivenOn: "2026-12-05" });
     expect(r.confirmation).toContain("Rhys has been told");
+    expect(r.confirmation).toContain("2027-01-14");
     expect(giveNotice(r.sub, "2026-12-06").sub).toBe(r.sub);
     expect(withdrawNotice(r.sub)).toEqual(sub);
+  });
+  it("never ends it the day after a payment's due: the day before a payment still means a month or more", () => {
+    expect(noticeEndDate("2026-12-13", "2026-12-14")).toEqual({ endsOn: "2027-01-14", fromBillingDate: true });
+    // on the payment day itself, a month on is that day next month, which is a period end
+    expect(noticeEndDate("2026-12-14", "2026-12-14").endsOn).toBe("2027-01-14");
+    // the day after: the next one after a month is February's
+    expect(noticeEndDate("2026-12-15", "2027-01-14").endsOn).toBe("2027-02-14");
+    // a stale billing date in the past still steps on from itself
+    expect(noticeEndDate("2026-12-05", "2026-09-14").endsOn).toBe("2027-01-14");
+    // paid three months ahead: the end of what's paid for is already more than a month away
+    expect(noticeEndDate("2026-12-05", "2027-03-01").endsOn).toBe("2027-03-01");
+  });
+  it("with no billing date, ends one calendar month after the notice day", () => {
+    expect(noticeEndDate("2026-12-12")).toEqual({ endsOn: "2027-01-12", fromBillingDate: false });
+    expect(noticeEndDate("2027-01-31", null)).toEqual({ endsOn: "2027-02-28", fromBillingDate: false });
+    expect(noticeEndDate("2028-01-31").endsOn).toBe("2028-02-29");
+  });
+  it("counts months like Stripe: the 31st stays the 31st where the month has one", () => {
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    expect(addMonths("2027-01-31", 2)).toBe("2027-03-31");
+    expect(addMonths("2026-12-14", 1)).toBe("2027-01-14");
+    expect(addMonths("2026-11-30", 3)).toBe("2027-02-28");
+    // notice on 1 Mar, paid on the 31st: a month on is 1 Apr; 31 Mar is too soon, April has no 31st, so 30 Apr
+    expect(noticeEndDate("2027-03-01", "2027-01-31").endsOn).toBe("2027-04-30");
+  });
+  it("takes only a Stripe portal link for card and bank details", () => {
+    expect(portalLinkProblem("https://billing.stripe.com/p/login/abc123")).toBeNull();
+    expect(portalLinkProblem("")).toBeNull();
+    expect(portalLinkProblem("http://billing.stripe.com/p/login/abc")).not.toBeNull();
+    expect(portalLinkProblem("https://buy.stripe.com/abc")).not.toBeNull();
+    expect(portalLinkProblem("https://billing.stripe.com.evil.test/p")).not.toBeNull();
+    expect(portalLinkProblem("https://billing.stripe.com/")).not.toBeNull();
   });
   it("knows the 14-day window", () => {
     expect(inCoolingOff({ ...sub, startedOn: "2026-11-25" }, "2026-12-05")).toBe(true);

@@ -190,8 +190,10 @@ client's page; clients find theirs under Food).
 
 Reminders are live too (Reminders in the rail; clients open theirs from the bell on Today).
 
-Still demo-only (they live at `/client` and `/coach` in demo mode, not in the live app):
-payments and referrals. Each needs its own server side before real clients use it.
+Payments are live too (**Set up → Payments**; clients find theirs under More). See "Payments
+(Stripe)" below.
+
+Still demo-only (it lives at `/client` and `/coach` in demo mode, not in the live app): referrals.
 
 PDFs are stored under `MEDIA_DIR/pdf`, so the media backup covers them.
 
@@ -254,6 +256,52 @@ EMAIL_REPLY_TO=you@yourdomain.co.uk   # optional
 
 Then `docker compose up -d` to restart the app. Emails never include weights, check-ins, food or
 photos. Without the key, nothing is sent and everything else works as before.
+
+## Payments (Stripe)
+
+Money, cards and bank details stay in Stripe. The app shows each client their own price, their
+Stripe payment link and your customer portal link, and lets them give notice in one tap. Clients
+who pay by bank transfer or cash see their price with no Pay button and no portal link. Notice is
+always a month: coaching ends at the end of the first paid month that's at least a month from the
+day they give it. The app keeps no card or bank numbers.
+
+What you do in Stripe (in test mode first, then again in live mode):
+
+1. **A payment link per client.** Products → add a product with their monthly price → Payment
+   links → Create. Paste it on **Set up → Payments**, on their row, with the monthly price (or on
+   their own page under Payments). For anyone paying by bank transfer or cash, tick **Pays another
+   way** instead and leave the link empty.
+   The app adds the client's id to the link, and clients are told to pay with the email they sign
+   in with, so their payment matches them.
+2. **The customer portal.** Settings → Billing → Customer portal. Let customers update payment
+   methods and see invoices. **Turn off "Cancel subscriptions"**, so notice always comes through the
+   app and you hear about it. Copy the portal's login link (`https://billing.stripe.com/p/login/…`)
+   into **Set up → Payments → Customer portal**.
+
+That's enough to take payments. Without the next part, the app doesn't know anyone's billing date,
+so notice ends one calendar month after the day it's given, and you cancel the subscription in
+Stripe yourself for that date (the app says so on Today and on Payments).
+
+**Optional: connect Stripe to the app**, so notice ends on a billing date and Stripe stops on its own:
+
+1. Developers → Webhooks → Add endpoint: `https://app.yourdomain.co.uk/api/stripe/webhook`. Events:
+   `customer.created`, `customer.updated`, `checkout.session.completed`,
+   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+   `invoice.paid`, `invoice.payment_failed`, `charge.refunded`. Copy its **Signing secret** (`whsec_…`).
+2. Developers → API keys → **Create restricted key**, with Customers: Read and Subscriptions: Write
+   and nothing else. Copy it (`rk_live_…`).
+3. On the homelab, paste both in. Nothing you paste is shown, and nothing goes in the shell history:
+
+   ```sh
+   sh deploy/homelab/set-stripe-keys.sh
+   cd deploy/homelab && docker compose up -d app
+   ```
+
+Then Stripe sends the app each customer, subscription and invoice, matched to clients by email.
+When someone gives notice, the app sets their subscription to stop on the end date (and clears it
+if they withdraw). On **Set up → Payments**, each notice says whether Stripe is set to stop. If it
+says it isn't, check that subscription in Stripe. Never put the keys anywhere else, and if one
+leaks, roll it in Stripe and run the script again.
 
 ## No domain yet
 

@@ -11,6 +11,8 @@ import { startsNow } from "@/server/live/walkthrough";
 import { Drawing } from "@/components/brand/Drawing";
 import { QuietNow } from "@/components/live/Quiet";
 import { MovedUpGotIt } from "@/components/live/LadderButtons";
+import { noticeLines } from "@/components/live/notice-lines";
+import "@/components/live/payments.css";
 
 export const metadata = { title: "Today" };
 
@@ -41,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const todays = b.bookings.filter((x) => x.date === b.today);
   const tomorrows = b.bookings.filter((x) => x.date !== b.today);
   const fresh = b.records.filter((r) => !r.reaction).length;
-  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length && !b.movedUp.length;
+  const nothing = !needs && !b.bookings.length && !b.trained.length && !b.records.length && !b.patterns.length && !b.movedUp.length && !b.notices.length;
 
   return (
     <>
@@ -101,6 +103,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
             </Link>
           ))}
           <div style={{ marginTop: 8 }}><MovedUpGotIt ids={b.movedUp.map((m) => m.id)} /></div>
+        </section>
+      )}
+
+      {b.notices.length > 0 && (
+        <section className="lv-sec" aria-label="Given notice">
+          <h2 className="d-s">Given notice</h2>
+          {b.notices.map((n) => {
+            const l = noticeLines(n, b.today);
+            return (
+              <Link key={n.id} href={`/rhys/clients/${n.clientId}#payments`} className="lv-row">
+                <div><div className="t">{n.name}</div><div className="s">{l.main}</div>{l.stripe && <div className={`pay-state${l.warn ? " warn" : ""}`}>{l.stripe}</div>}</div>
+                <span />
+              </Link>
+            );
+          })}
         </section>
       )}
 

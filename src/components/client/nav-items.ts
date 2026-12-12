@@ -15,6 +15,7 @@ export const LIVE_MORE: MoreItem[] = [
   { href: "/app/team", title: "Team wins", sub: "Wins people chose to share", icon: I.trophy, group: "you" },
   { href: "/app/library", title: "Library", sub: "Guides and videos from Rhys", icon: I.book, group: "coaching" },
   { href: "/app/reminders", title: "Reminders", sub: "What Rhys sends you, and when", icon: I.bell, group: "you" },
+  { href: "/app/payments", title: "Payments", sub: "Your plan and card details", icon: I.calc, group: "account" },
   { href: "/app/account", title: "Your account", sub: "Colour, sign-in and your data", icon: I.user, group: "account" },
 ];
 

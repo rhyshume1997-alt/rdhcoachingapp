@@ -46,6 +46,10 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Payments (optional): Stripe's webhook signing secret and a restricted API key. Without them
+      # the webhook is off and Rhys stops payments in Stripe himself when someone gives notice.
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     volumes:
       - ./data/media:/data/media
     # reachable from the tunnel container and this machine only; never published on the LAN
