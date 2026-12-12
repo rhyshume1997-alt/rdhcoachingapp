@@ -6,6 +6,7 @@ import "./setup.css";
 import "./updates.css";
 import "./automations.css";
 import "./bookings.css";
+import { Drawing } from "@/components/brand/Drawing";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { addDays, slotsForDay, weekdayOf, type BookingSetup, type Hours, type Now, type SessionType } from "@/domain/coaching/booking";
 
@@ -72,7 +73,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                 <span className="label">{fmt(days[0]!, { day: "numeric", month: "short" })} – {fmt(days[6]!, { day: "numeric", month: "short" })}</span>
                 <button className="btn btn-line t-xs" onClick={() => onWeek(week + 1)}>Week after →</button>
               </div>
-              {!pt && <p className="t-s muted">Add a session type in Settings below and your diary shows here.</p>}
+              {!pt && <><Drawing name="calendar" size={96} /><p className="t-s muted">Add a session type in Settings below and your diary shows here.</p></>}
               {pt && <div className="bkc-grid" role="grid" aria-label={`${pt.name}s, week of ${fmt(days[0]!, { day: "numeric", month: "long" })}`} style={{ gridTemplateColumns: `56px repeat(7, minmax(0, 1fr))` }}>
                 <div />
                 {cols.map(({ d, slots }) => {

@@ -73,6 +73,8 @@ export const ui = {
   /** where things enter from, and how far a press goes */
   enterScale: 0.95,
   press: 0.97,
+  /** an icon in a nav tab, rail link or Set up tile, pressed: a touch deeper than the control around it */
+  iconPress: 0.88,
   // the same numbers under the names Rhys's desktop screens use (coach-ui and the calendar)
   panel: 0.2,
   drawer: 0.26,
@@ -125,6 +127,7 @@ export const uiCssVars = {
   "--ui-ease-in-out": bez(curve.inOut),
   "--ui-ease": bez(curve.ease),
   "--ui-press": `${ui.press}`,
+  "--ui-icon-press": `${ui.iconPress}`,
   "--ui-enter": `${ui.enterScale}`,
   "--ui-done": `${submit.doneMs}ms`,
 } as Record<string, string>;
@@ -203,6 +206,42 @@ export const confetti = {
   drag: 0.55,
   /** reduced motion: one soft accent wash instead */
   flash: { peak: 0.14, ms: 420 },
+} as const;
+
+/**
+ * Small drawn moments: a stamp pressing on, a line drawing itself, a drawing wiped in. Each one plays
+ * once, and only because of the person's own tap (logging a set, Send, Agree it, Next). Arriving on a
+ * screen any other way, or with reduced motion / "Less movement", shows the still end state. They
+ * sit in the page, never over it, so nothing waits on them and every tap goes straight through.
+ */
+export const moment = {
+  /** a PR: specks of chalk drift off the PR tag and fade */
+  chalk: { s: 0.32, specks: 7, drift: 14 },
+  /** a line drawing wiped in left to right (the barbell on the finish screen) */
+  wipe: 0.45,
+  /** a stamp or badge pressing down onto the page: from this scale to 1 */
+  stamp: { s: 0.24, from: 1.12 },
+  /** the round seal on a sent check-in */
+  seal: 0.38,
+  /** two hairlines drawing in from a card's ends until they meet (a goal agreed) */
+  meet: 0.35,
+  /** the hairline under "All replied" and "Nobody needs you right now", and their words settling */
+  settle: 0.3,
+  /** the hairline under "Session 01" */
+  underline: 0.28,
+  /** the week's day markers joined by one line ("Week done") */
+  join: 0.34,
+  /** plates sliding onto the bar sleeve: the whole stack, shared out across the plates */
+  plates: 0.2,
+  /** how far a plate slides in from, px */
+  plateFrom: 18,
+  /** a lift's chart line drawing in when it's opened */
+  chart: 0.4,
+  /** one recap card sliding across after Next */
+  recap: 0.22,
+  /** a small gap between one beat and the next (the stamp after the wipe) */
+  gap: 0.06,
+  ease: curve.out,
 } as const;
 
 export const mascot = {

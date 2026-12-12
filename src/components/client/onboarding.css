@@ -76,8 +76,28 @@
 /* Sign-in, invite, setup and welcome on a laptop or desktop: a normal web page (the brand bar across
    the top, the form in a hairline panel in the middle) rather than the phone column on a stage */
 @media (min-width:1024px){
-  body:has(.app:not([data-nav]) main.auth){background:var(--bg)}
+  body:has(.app:not([data-nav]) main.auth){background:var(--page)}
   .app:not([data-nav]):has(main.auth){max-width:none;border:0;min-height:100dvh}
   .app:not([data-nav]):has(main.auth) .app-top{padding:20px 40px;border-bottom:1px solid var(--line)}
   .app:not([data-nav]) main.auth{box-sizing:border-box;width:min(100% - 48px,500px);margin:clamp(40px,11vh,120px) auto 64px;padding:36px 40px 34px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--raise)}
+}
+
+/* The sign-in photo (AuthPhoto.tsx): a chalked bar and plate on a gym floor, light or dark with the
+   theme. Only the current theme's file loads, at the size the screen needs. On a phone it's a short
+   band under the logo; on a laptop it fills the page behind the form, which stays on its solid
+   card (text contrast is the card's, not the photo's), with the bar on the right of the card. */
+:root{
+  --auth-photo:image-set(url(/look/signin-light-900.webp) 1x,url(/look/signin-light-1600.webp) 2x);
+  --auth-photo-wide:url(/look/signin-light-1600.webp);
+}
+:root[data-theme="dark"]{
+  --auth-photo:image-set(url(/look/signin-dark-900.webp) 1x,url(/look/signin-dark-1600.webp) 2x);
+  --auth-photo-wide:url(/look/signin-dark-1600.webp);
+}
+.auth-photo{height:clamp(120px,34vw,160px);background:var(--raise-2) var(--auth-photo) 68% 55%/cover no-repeat;border-block:1px solid var(--line)}
+@media (min-width:1024px){
+  .app:has(.auth-photo){background:none}
+  .auth-photo{position:fixed;inset:0;height:auto;border:0;background-image:var(--auth-photo-wide);background-position:62% 50%}
+  .app:has(.auth-photo) .app-top{position:relative;z-index:1;background:var(--page)}
+  .app:has(.auth-photo) main.auth{position:relative;z-index:1;border-color:var(--line-3);box-shadow:var(--shadow)}
 }

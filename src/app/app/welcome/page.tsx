@@ -3,6 +3,7 @@ import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode } from "@/components/live/LiveAccount";
 import { FirstColour } from "@/components/live/FirstColour";
 import "@/components/client/onboarding.css";
+import { Drawing } from "@/components/brand/Drawing";
 import { requireClient } from "@/server/auth";
 import { together } from "@/server/db";
 import { intakePending } from "@/server/live/questions";
@@ -21,6 +22,7 @@ export default async function Page() {
         {/* a small built-in step before anything of Rhys's: shown once, and skippable */}
         {!pref ? <FirstColour then="refresh" where="Account" /> : (
           <>
+            <Drawing name="trainers" size={96} />
             <div><div className="label accent">You&apos;re in</div><h1 className="d-xl">Welcome, {s.name}.</h1></div>
             <p>One thing first: put the app on your home screen so it&apos;s one tap away. On iPhone, tap Share, then Add to Home Screen. On Android, use the menu and Install app.</p>
             <p>The home-screen app needs signing in once. Get a code below, open the app from your home screen and type it on the sign-in page.</p>

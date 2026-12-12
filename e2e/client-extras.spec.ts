@@ -44,6 +44,8 @@ test("logging cardio counts toward Rhys's number, never past it, and says so pla
 test("a goal is mapped from real sets and sent to Rhys", async ({ page }) => {
   await page.goto("/client/goals");
   await expect(page.getByRole("article", { name: "Hack squat 150kg for 8" })).toContainText("of the way there from where you started");
+  // the chart waits for a tap, then its line draws in once
+  await page.getByRole("article", { name: "Hack squat 150kg for 8" }).getByRole("button", { name: "See the chart" }).click();
   await expect(page.getByRole("img", { name: /Hack squat 150kg for 8: from/ })).toBeVisible();
   await page.getByRole("button", { name: "Add a goal" }).click();
   await page.getByRole("radio", { name: "Something else" }).click();

@@ -265,12 +265,23 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.getByText("That didn't go")).toHaveCount(0);
   await expect(phone).toHaveURL(/\/app\/workout\/done\?s=/);
   await expect(phone.getByRole("heading", { name: "Done." })).toBeVisible();
+  // Sam's first planned session: the barbell wipes in, the stamp settles, and "Session 01" is drawn
+  // under, all because of the Finish tap (the marks say they played)
+  await expect(phone.locator(".fm-stamp")).toHaveText("Session complete");
+  await expect(phone.locator(".fm-stamp")).toHaveAttribute("data-moment", "play");
+  await expect(phone.getByRole("note").filter({ hasText: "Session 01" })).toBeVisible();
+  await phone.waitForTimeout(1200);
+  await phone.screenshot({ path: "test-results/live-session-01.png", fullPage: true });
   await expect(phone.getByRole("region", { name: "What today showed" }).locator("li").first()).toBeVisible();
   await expect(phone.getByRole("region", { name: "What today showed" })).not.toContainText(/volume|bodyweight/i);
   // a planned session earns its fixed points, and the first one unlocks a badge to turn over
   await expect(phone.getByRole("region", { name: "Points" })).toContainText("+10");
   await expect(phone.getByRole("region", { name: "Points" })).toContainText("A planned session done: +10.");
-  await expect(phone.getByRole("button", { name: "New badge. Tap to turn it over" }).first()).toBeVisible();
+  await expect(phone.getByRole("button", { name: "New badge. Tap to see it" }).first()).toBeVisible();
+  // a reload is no tap: the marks are there, still
+  await phone.reload();
+  await expect(phone.locator(".fm-stamp")).toHaveAttribute("data-moment", "still");
+  await expect(phone.getByRole("note").filter({ hasText: "Session 01" })).toBeVisible();
   // the next target comes from Rhys's rep range and the weight Sam just lifted, never made up
   await expect(phone.getByRole("region", { name: "Next time" })).toContainText(/Next session: \d+(\.\d+)?kg × \d+ on Incline Barbell Press/);
   await phone.getByRole("link", { name: "Back to today" }).click();
@@ -337,6 +348,9 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   if (hasPhoto) await front.setInputFiles({ name: "front.png", mimeType: "image/png", buffer: await makePng(phone) });
   await phone.getByRole("button", { name: /Send to Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
+  // the envelope closes and the seal presses on, because of the Send tap; then the receipt
+  await expect(phone.locator(".ci-seal")).toHaveAttribute("data-moment", "play");
+  await expect(phone.getByRole("note").filter({ hasText: /^Sent to Rhys · \d\d:\d\d$/ })).toBeVisible();
   // a small burst from one cannon and the thumbs-up; it never takes taps, and a tap clears it
   const cele = phone.locator('[data-celebration="checkIn"]');
   await expect(cele).toHaveAttribute("data-size", "small");
@@ -378,6 +392,10 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(rhys.getByRole("status").filter({ hasText: "Reply sent" })).toBeVisible();
   // it moves to Replied, folded to one line
   await expect(rhys.getByRole("region", { name: "Replied" }).locator("details")).toHaveCount(1);
+  // that was the last one waiting: the notebook and "All replied · HH:MM" draw in, because of the tap
+  const waitingList = rhys.getByRole("region", { name: "Waiting" });
+  await expect(waitingList.getByText(/^All replied · \d\d:\d\d$/)).toBeVisible();
+  await expect(waitingList.locator(".lv-quiet-line")).toHaveAttribute("data-moment", "play");
 
   await phone.goto("/app");
   const note = phone.getByRole("region", { name: "Rhys's reply" });
@@ -393,6 +411,8 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(phone.getByText("Check-ins on time: 1 of 1")).toBeVisible();
   // the reply is marked as having a video in Rhys's history
   await rhys.goto("/rhys/check-ins");
+  // coming back isn't a tap: all replied, still
+  await expect(rhys.getByRole("region", { name: "Waiting" }).locator(".lv-quiet-line")).toHaveAttribute("data-moment", "still");
   await expect(rhys.getByRole("region", { name: "Replied" }).locator("summary").getByText("Video", { exact: true })).toBeVisible();
 });
 
@@ -723,10 +743,14 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await phone.getByRole("link", { name: "Train" }).first().click();
   await expect(phone).toHaveURL(/\/app\/train$/);
 
-  // the badge cabinet: new ones turn over on a tap, locked ones say how to get them
+  // the badge cabinet: a new one's stamp presses on with a tap, locked ones are faint and say how to get them
   await phone.goto("/app/badges");
-  await phone.getByRole("button", { name: "New badge. Tap to turn it over" }).first().click();
-  await expect(phone.getByRole("button", { name: /^(First session|First check-in), earned/ }).first()).toBeVisible();
+  await phone.getByRole("button", { name: "New badge. Tap to see it" }).first().click();
+  const earnedBadge = phone.getByLabel(/^(First session|First check-in), earned/).first();
+  await expect(earnedBadge).toBeVisible();
+  await expect(earnedBadge.locator(".gm-stamp")).toHaveAttribute("data-moment", "play");
+  await expect(earnedBadge.locator(".bstamp[data-earned]")).toBeVisible();
+  await expect(phone.getByLabel(/^100 sessions, locked/).locator(".bstamp:not([data-earned])")).toBeVisible();
   await expect(phone.getByLabel(/^100 sessions, locked\. Get 100 planned sessions done\.$/)).toBeVisible();
   await expect(phone.getByRole("list", { name: "How points work" })).toContainText("Extra ones don't add any.");
 
@@ -768,11 +792,15 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await rhys.getByLabel(/^Note to Sam/).fill("Good one. Let's go.");
   await rhys.getByRole("button", { name: "Agree it" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Agreed. Sam sees it on their goals." })).toBeVisible();
+  // on Rhys's tap, two hairlines draw in from the ends of the agreed goal and meet
+  await expect(rhys.locator(".cg-meet .draw-line").first()).toHaveAttribute("data-moment", "play");
   await expect(rhys.getByText("Nothing waiting.")).toBeVisible();
 
   await phone.reload();
   const yours = phone.getByRole("region", { name: "Your goals" });
   await expect(yours.getByText("Agreed with Rhys", { exact: true })).toBeVisible();
+  // Sam opening it isn't Rhys's tap: the joined line is there, still
+  await expect(yours.locator(".gl-meet .draw-line").first()).toHaveAttribute("data-moment", "still");
   await expect(yours).toContainText("Good one. Let's go.");
 
   // Rhys sets a date to count down to; Sam sees the weeks left
@@ -783,6 +811,31 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(rhys.getByRole("status").filter({ hasText: "Set. Sam sees it on their goals." })).toBeVisible();
   await phone.reload();
   await expect(phone.getByText(/weeks to go/)).toBeVisible();
+});
+
+test("with reduced motion the drawn moments show their end state, and nothing holds up a tap", async () => {
+  test.skip(!phone);
+  await phone.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    // make Sam's badges new on this phone again, then tap one: the stamp is there at once, still
+    await phone.goto("/app/badges");
+    await phone.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("rdh:badges-seen:")) localStorage.removeItem(k); });
+    await phone.reload();
+    await phone.getByRole("button", { name: "New badge. Tap to see it" }).first().click();
+    const earned = phone.getByLabel(/, earned /).first();
+    await expect(earned.locator(".gm-stamp")).toHaveAttribute("data-moment", "still");
+    await expect(earned.locator(".bstamp[data-earned]")).toBeVisible();
+    // the next tap lands straight away
+    await phone.getByRole("button", { name: "New badge. Tap to see it" }).first().click();
+    await expect(phone.getByRole("button", { name: "New badge. Tap to see it" })).toHaveCount(0);
+    // goals: the agreed line is joined and still
+    await phone.goto("/app/goals");
+    await expect(phone.locator(".gl-meet .draw-line").first()).toHaveAttribute("data-moment", "still");
+    await phone.getByRole("link", { name: /More/ }).first().click();
+    await expect(phone).toHaveURL(/\/app\/more$/);
+  } finally {
+    await phone.emulateMedia({ reducedMotion: null });
+  }
 });
 
 test("Sam adds an off-plan spin class: it shows as Off plan, nothing celebrates, and Rhys sees it", async () => {

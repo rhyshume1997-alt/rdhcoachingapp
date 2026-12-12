@@ -61,7 +61,7 @@ export default async function Page() {
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
         <div className="sec-head"><span className="label">Last 7 days</span></div>
-        {week.length === 0 ? <Empty>Nothing logged yet. Add food above and the week builds up here.</Empty> : (
+        {week.length === 0 ? <Empty drawing="plate">Nothing logged yet. Add food above and the week builds up here.</Empty> : (
           <table className="lv-tab">
             <thead><tr><th>Day</th><th className="r">kcal</th><th className="r">Protein</th><th className="r">Carbs</th><th className="r">Fat</th></tr></thead>
             <tbody>{week.map((d) => <tr key={d.day}><td>{new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })}</td><td className="r">{d.kcal ? d.kcal.toLocaleString("en-GB") : "–"}</td><td className="r">{d.proteinG ?? "–"}</td><td className="r">{d.carbsG ?? "–"}</td><td className="r">{d.fatG ?? "–"}</td></tr>)}</tbody>

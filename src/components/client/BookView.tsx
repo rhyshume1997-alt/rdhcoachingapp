@@ -57,7 +57,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
       <ClientShell active={tab} live={live} wide>
         {protoBar}
         <PageHeader back={backTo("more", !!live)} eyebrow="Book a session" title={`Book with ${coachName}`} />
-        <section className="section"><Empty>{coachName} hasn&apos;t opened any sessions for booking yet. When there are times to book, they&apos;ll show here.</Empty></section>
+        <section className="section"><Empty drawing="calendar">{coachName} hasn&apos;t opened any sessions for booking yet. When there are times to book, they&apos;ll show here.</Empty></section>
       </ClientShell>
     );
   }

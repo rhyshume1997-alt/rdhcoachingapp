@@ -24,3 +24,6 @@
 .cg-agreed ul li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px}
 .lib-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
 .lib-acts{display:flex;gap:6px;justify-content:flex-end}
+/* a goal Rhys has just agreed: two hairlines draw in from the row's ends and meet (MeetLine) */
+.cg-agreed ul li.cg-agreed-li{position:relative}
+.cg-meet{position:absolute;left:0;right:0;bottom:0}

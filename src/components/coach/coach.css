@@ -1,4 +1,4 @@
-.cw{display:grid;grid-template-columns:224px 1fr 380px;min-height:100vh;background:var(--bg)}
+.cw{display:grid;grid-template-columns:224px 1fr 380px;min-height:100vh;background:var(--page)}
 .rail{border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain}  /* a short screen scrolls the rail, nothing gets cut off */
 .rail>*{flex-shrink:0}
 .rail .brand{padding:0 8px 22px}

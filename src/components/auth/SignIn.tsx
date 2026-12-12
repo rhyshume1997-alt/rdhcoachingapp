@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ClientShell, ProtoBar } from "@/components/client/ClientShell";
 import "@/components/client/onboarding.css";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { AuthPhoto } from "@/components/brand/AuthPhoto";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 
@@ -23,6 +24,7 @@ export function SignIn() {
     <ClientShell active="today" hideTabs>
       <ProtoBar items={[{ href: "/join/k7m2q9w4xh3p", label: "Invite link" }, { href: "/client/start", label: "Start here" }, { href: "/coach/onboarding", label: "Rhys's side →" }]} />
       <header className="app-top"><Wordmark height={22} /><div className="right"><ThemeToggle compact /></div></header>
+      <AuthPhoto />
       <main className="auth">
         {!sent ? (
           <>

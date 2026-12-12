@@ -56,7 +56,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
         <>
           <section className="section" aria-label="Announcements">
             <div className="sec-head"><span className="label">Announcements</span></div>
-            {announcements.length === 0 && <Empty>Nothing yet. When Rhys sends something out, it lands here.</Empty>}
+            {announcements.length === 0 && <Empty drawing="envelope">Nothing yet. When Rhys sends something out, it lands here.</Empty>}
             <ul className="fr-anns">
               {announcements.map((a) => {
                 const isOpen = open === a.id;

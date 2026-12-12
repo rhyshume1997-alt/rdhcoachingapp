@@ -42,7 +42,17 @@
 .hk-wr-top{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 0}
 .hk-wr-close{font:inherit;font-weight:700;font-size:14px;color:var(--ink);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:none}
 .hk-wr-stage{position:relative;flex:1;overflow:hidden}
-.hk-wr-card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px 26px 40px}
+/* each card is a sheet of paper (light in both themes), with its drawing in paper ink */
+.hk-wr-card{position:absolute;inset:14px 16px 18px;display:flex;flex-direction:column;justify-content:center;padding:24px 22px 32px;background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-border);border-radius:var(--r-sm);overflow:auto}
+.hk-wr-card .drawing{background-color:var(--paper-ink);opacity:.8}
+.hk-wr-card .bstamp{color:var(--paper-accent)}
+.hk-wr-drawing{margin:0 0 18px}
+.hk-wr-card .hk-wr-eyebrow{color:var(--paper-accent)}
+.hk-wr-card .hk-wr-big{color:var(--paper-ink)}
+.hk-wr-card .hk-wr-big small,.hk-wr-card .hk-wr-say,.hk-wr-card .hk-wr-list li span,.hk-wr-card .hk-wr-jump .a{color:var(--paper-muted)}
+.hk-wr-card .hk-wr-list li{border-top-color:var(--paper-line)}
+.hk-wr-card .hk-wr-jump .b{color:var(--paper-accent)}
+.hk-wr-card .btn-line{color:var(--paper-ink);border-color:var(--paper-line);background:transparent}
 .hk-wr-eyebrow{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-ink)}
 .hk-wr-big{font-family:var(--display);font-size:120px;line-height:.85;letter-spacing:.01em;color:var(--ink);margin:14px 0 8px}
 .hk-wr-big small{font-size:44px;color:var(--muted)}

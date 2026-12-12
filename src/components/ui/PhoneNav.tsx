@@ -40,7 +40,7 @@ export function PhoneNav({ main, groups, footer, label, moreTour }: {
       <nav className="pn-bar" aria-label={label}>
         {main.map((m) => link(m, "pn-tab", <><m.icon size={22} /><span>{m.label}</span>{count(m)}</>))}
         <button type="button" className="pn-tab" aria-haspopup="dialog" aria-expanded={open} data-on={inMore ? "" : undefined} data-tour={moreTour} onClick={() => setOpen(true)}>
-          <I.menu size={22} /><span>More</span>
+          <I.more size={22} /><span>More</span>
         </button>
       </nav>
       {open && (

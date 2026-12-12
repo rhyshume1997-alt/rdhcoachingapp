@@ -8,6 +8,7 @@ import { keepForm } from "./keep-form";
 import { useActionState, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
+import { markTap } from "@/lib/motion/caused";
 import { fmtDate } from "@/lib/dates";
 import { codeAction, createClientAction, inviteAction, replyAction, saveTargetsAction, signOutClientAction, updateClientAction } from "@/server/actions/coach";
 import type { ClientStatus, Targets } from "@/server/live/coach";
@@ -233,6 +234,8 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
       const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
       if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
+      // the last one waiting: the empty list that comes next draws itself in, because of this tap
+      if (!sent && !nextId) markTap("replied");
       toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
       if (nextId) {
         const go = () => document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`)?.focus({ preventScroll: false });

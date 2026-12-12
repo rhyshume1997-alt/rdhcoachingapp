@@ -27,3 +27,6 @@
 .ui-go{color:var(--accent-ink);font-weight:800}
 .ui-row-static{cursor:default}
 .ui-row-static:active{background:none}
+.empty[data-drawn]{display:grid;justify-items:center;gap:14px;padding:24px 0 20px;text-align:center}
+.empty[data-drawn] p{max-width:36ch}
+.empty[data-drawn] .drawing{margin:0}

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
+import { FinishHead, FirstSession, WeekDone, useFinishPlay } from "@/components/client/FinishMarks";
+import { finishMarks } from "@/domain/engagement/session-marks";
 import { HighlightList } from "@/components/client/Highlights";
 import { AnimatedNumber, DrawnCheck } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -92,6 +94,10 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
     celebrate({ level: 4, moment: "badge", eyebrow: "New badge", title: g.unlocked[0]!.title, quiet: true, haptic: false });
   }, [s, g, beat, skip, finale, celebrate]);
 
+  // Session complete, Session 01 and Week done: planned sessions only, from the days before this one
+  const marks = useMemo(() => finishMarks({ trainedDays: ctx.trainedDays, planned: ctx.planned, startedOn: ctx.startedOn, today: ctx.today }), [ctx]);
+  const playMarks = useFinishPlay(s ? s.id : null);
+
   const minutes = s ? Math.max(1, Math.round((new Date(s.finishedAt ?? Date.now()).getTime() - new Date(s.startedAt).getTime()) / 60000)) : 0;
 
   // a target hit, a goal step or a milestone session gets confetti once, after the numbers land.
@@ -118,9 +124,11 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
     <ClientShell active="train" hideTabs live>
       <div className="cp" onPointerDown={skipAll}>
         <BackLink href="/app/train" label="Train" />
+        <FinishHead marks={marks} play={playMarks} />
         <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {s?.title ?? "Done"}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>Done.</motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />
+        <FirstSession marks={marks} play={playMarks} />
 
         {f ? (
           <>
@@ -139,6 +147,8 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
               </motion.section>
             )}
 
+            <WeekDone marks={marks} play={playMarks} />
+
             {hk && <ThenNowList items={hk.thenNow} />}
 
             {g && (
@@ -153,7 +163,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
                 </p>
                 {beat >= 3 && g.unlocked.length > 0 && (
                   <motion.div className="gm-unlocked" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={beats.pop}>
-                    <div className="label accent">{g.unlocked.length === 1 ? "New badge" : `${g.unlocked.length} new badges`} · tap to turn over</div>
+                    <div className="label accent">{g.unlocked.length === 1 ? "New badge" : `${g.unlocked.length} new badges`} · tap to see it</div>
                     <ul className="gm-badges" style={{ marginTop: 10 }}>
                       {g.unlocked.map((b) => <BadgeCard key={b.id} b={b} isNew onSeen={mark} />)}
                     </ul>

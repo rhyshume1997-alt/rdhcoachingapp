@@ -15,7 +15,7 @@ export const SETUP_PAGES: { href: string; name: string; line: string; icon: NavI
   { href: "/rhys/updates", name: "Announcements", line: "News and PDFs for everyone, a tier or one person.", icon: I.megaphone },
   { href: "/rhys/proof", name: "Reviews & wins", line: "Ask for a few words or a review, and use the wins they say yes to.", icon: I.star },
   { href: "/rhys/volume", name: "Weekly sets per muscle", line: "The set ranges behind the marker in the programme editor.", icon: I.layers },
-  { href: "/rhys/settings", name: "Settings", line: "Your own colour, and light or dark.", icon: I.gear },
+  { href: "/rhys/settings", name: "Settings", line: "Your own colour, and light or dark.", icon: I.sliders },
 ];
 
 /** the back link every one of those pages has */

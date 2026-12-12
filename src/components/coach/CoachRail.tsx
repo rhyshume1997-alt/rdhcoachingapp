@@ -14,9 +14,9 @@ const ITEMS: { label: string; icon: (p: { size?: number }) => React.ReactNode; h
   { label: "Today", icon: I.today, href: "/coach", page: "today" },
   { label: "Clients", icon: I.people, count: "38" },
   { label: "Onboarding", icon: I.user, href: "/coach/onboarding", page: "onboarding" },
-  { label: "Check-ins", icon: I.note, count: "7", hot: true },
-  { label: "Bookings", icon: I.clock, href: "/coach/bookings", page: "bookings" },
-  { label: "Goals & cardio", icon: I.target, href: "/coach/goals", page: "goals" },
+  { label: "Check-ins", icon: I.inbox, count: "7", hot: true },
+  { label: "Bookings", icon: I.calClock, href: "/coach/bookings", page: "bookings" },
+  { label: "Goals & cardio", icon: I.flag, href: "/coach/goals", page: "goals" },
   { label: "Questions & habits", icon: I.checklist, href: "/coach/setup", page: "setup" },
   { label: "Messages", icon: I.chat, count: "5", hot: true },
   { label: "Announcements & files", icon: I.megaphone, href: "/coach/updates", page: "updates" },
@@ -30,7 +30,7 @@ const ITEMS: { label: string; icon: (p: { size?: number }) => React.ReactNode; h
 ];
 
 /** on a phone, the four along the bottom (the rest are under More) */
-const PHONE_MAIN: Partial<Record<Page, (p: { size?: number }) => React.ReactNode>> = { today: I.today, bookings: I.clock, goals: I.target, setup: I.checklist };
+const PHONE_MAIN: Partial<Record<Page, (p: { size?: number }) => React.ReactNode>> = { today: I.today, bookings: I.calClock, goals: I.flag, setup: I.checklist };
 
 export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () => void }) {
   const phone = (it: (typeof ITEMS)[number]) => ({ label: it.label, href: it.href ?? "", icon: it.icon, current: it.page === current, off: !it.href });

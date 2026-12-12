@@ -21,7 +21,7 @@ export function FeedbackSwitches() {
         <input id="fb-buzz" type="checkbox" role="switch" checked={settings.haptics} onChange={(e) => { update({ haptics: e.target.checked }); }} />
       </li>
       <li>
-        <label htmlFor="fb-motion"><b>Less movement</b><span className="s">Numbers and bars jump straight to where they end up. Your phone&apos;s own setting does this too.</span></label>
+        <label htmlFor="fb-motion"><b>Less movement</b><span className="s">Numbers and bars jump straight to where they end up, and the page goes plain. Your phone&apos;s own setting does this too.</span></label>
         <input id="fb-motion" type="checkbox" role="switch" checked={settings.reducedMotion} onChange={(e) => { emit("selection"); update({ reducedMotion: e.target.checked }); }} />
       </li>
     </ul>

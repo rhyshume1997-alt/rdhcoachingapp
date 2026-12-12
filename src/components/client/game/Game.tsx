@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
-import { DrawnCheck, Ring } from "@/components/motion/primitives";
+import { DrawnCheck, Ring, Stamp } from "@/components/motion/primitives";
+import { BadgeStamp } from "@/components/brand/BadgeStamp";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
-import { duration, game, ui, curve } from "@/lib/motion/tokens";
+import { game, ui, curve } from "@/lib/motion/tokens";
 import { levelName, levelOf, type Badge } from "@/domain/engagement/game";
 import "./game.css";
 
 /**
- * The game pieces: the level bar, points flying into it, the habit ring and badge cards.
+ * The game pieces: the level bar, points flying into it, the habit ring and badge stamps.
  * Every movement here is a response to something the client did. Nothing idles or loops, and with
  * reduced motion everything jumps straight to where it ends up.
  */
@@ -137,54 +138,53 @@ export function HabitRing({ done, total, closedKey }: { done: number; total: num
 export const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /**
- * One badge. Locked ones are greyed with how to get them. A new one sits face down until it's
- * tapped: the tap turns it over (with its own sound and buzz) and it keeps a "New" tag until next time.
+ * One badge, drawn as a stamp. Locked ones are a faint stamp with how to get them. A new one waits
+ * as a note ("New badge · Tap to see it") until it's tapped: that tap presses the stamp down onto
+ * the card (with its own sound and buzz), and it keeps a "New" tag until next time. Seen ones just
+ * sit there, still. Reduced motion shows the stamp without the press.
  */
 export function BadgeCard({ b, isNew, onSeen }: { b: Badge; isNew: boolean; onSeen?: (id: string) => void }) {
-  const { emit, reduced } = useFeedback();
+  const { emit } = useFeedback();
   const [down, setDown] = useState(isNew);
+  // set only by the tap, so the press never plays on arriving at the page
+  const [pressed, setPressed] = useState(false);
   useEffect(() => setDown(isNew), [isNew]);
   const earned = Boolean(b.earnedOn);
   const turn = () => {
     if (!down) return;
     emit("badge"); // inside the tap
     setDown(false);
+    setPressed(true);
     onSeen?.(b.id);
   };
   if (!earned) {
     return (
       <li className="gm-badge locked" aria-label={`${b.title}, locked. ${b.how}`}>
-        <span className="gm-mark">{b.mark}</span>
+        <BadgeStamp group={b.group} mark={b.mark} size={64} earned={false} />
         <span className="gm-b-t">{b.title}</span>
         <span className="gm-b-how">{b.how}</span>
         {b.need && b.need > 1 && <span className="gm-b-have num">{b.have ?? 0} of {b.need}</span>}
       </li>
     );
   }
-  return (
-    <li className={`gm-badge earned${isNew ? " new" : ""}`}>
-      <motion.button
-        type="button"
-        className="gm-flip"
-        onClick={turn}
-        aria-label={down ? `New badge. Tap to turn it over` : `${b.title}, earned ${shortDay(b.earnedOn!)}`}
-        initial={false}
-        animate={{ rotateY: down ? 180 : 0 }}
-        transition={reduced ? { duration: duration.instant } : game.flip}
-        disabled={!down}
-      >
-        <span className="gm-face front">
-          {isNew && <span className="gm-new">New</span>}
-          <span className="gm-mark">{b.mark}</span>
-          <span className="gm-b-t">{b.title}</span>
-          <span className="gm-b-on">{shortDay(b.earnedOn!)}</span>
-        </span>
-        <span className="gm-face back" aria-hidden={!down}>
+  if (down) {
+    return (
+      <li className="gm-badge earned new">
+        <button type="button" className="gm-note" onClick={turn} aria-label="New badge. Tap to see it">
           <span className="gm-new">New</span>
-          <span className="gm-back-mark">?</span>
-          <span className="gm-b-t">Tap to turn over</span>
-        </span>
-      </motion.button>
+          <span className="gm-note-ring" aria-hidden="true" />
+          <span className="gm-b-t">New badge</span>
+          <span className="gm-b-on">Tap to see it</span>
+        </button>
+      </li>
+    );
+  }
+  return (
+    <li className={`gm-badge earned${isNew ? " new" : ""}`} aria-label={`${b.title}, earned ${shortDay(b.earnedOn!)}`}>
+      {isNew && <span className="gm-new">New</span>}
+      <Stamp play={pressed} className="gm-stamp"><BadgeStamp group={b.group} mark={b.mark} size={64} /></Stamp>
+      <span className="gm-b-t">{b.title}</span>
+      <span className="gm-b-on">{shortDay(b.earnedOn!)}</span>
     </li>
   );
 }
