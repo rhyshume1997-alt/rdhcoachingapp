@@ -5,11 +5,12 @@ import type { Who } from "@/server/db";
 import { londonDate } from "@/server/env";
 import { clientPayments } from "@/server/live/payments";
 import { noticeLines } from "./notice-lines";
+import { PriceRow } from "./PaymentsRhys";
 import "./payments.css";
 
 const STATUS: Record<string, string> = { active: "Paying", past_due: "Last payment failed", ending: "Paying until their notice ends", paused: "Paused in Stripe", ended: "Subscription ended" };
 
-/** The "Payments" section on a client's page: their tier's price, what Stripe says, and any notice. */
+/** The "Payments" section on a client's page: their price and link to set, what Stripe says, and any notice. */
 export async function PaymentsSection({ coach, clientId }: { coach: Who; clientId: string }) {
   const d = await clientPayments(coach, clientId);
   if (!d) return null;
@@ -17,12 +18,14 @@ export async function PaymentsSection({ coach, clientId }: { coach: Who; clientI
   return (
     <section className="lv-sec" id="payments" aria-label="Payments">
       <h2 className="d-s">Payments</h2>
+      <PriceRow client={d.price} single />
       <p className="lv-msg" style={{ margin: 0 }}>
-        {d.pence != null ? `${gbp(d.pence)} a month on their tier.` : "No price on their tier yet."}{" "}
-        {d.subscription
+        {d.price.other
+          ? `${d.price.pence != null ? `${gbp(d.price.pence)} a month, paid` : "Pays"} another way, not through Stripe.`
+          : d.subscription
           ? `${STATUS[d.subscription.status] ?? d.subscription.status}. Paid up to ${fmtDate(d.subscription.periodEnd, "year")}.`
           : d.linked ? "Stripe knows them, with no subscription yet." : "Not linked to Stripe."}
-        {" "}<Link className="lv-link" href="/rhys/payments">Payments</Link>
+        {" "}<Link className="lv-link" href="/rhys/payments">Everyone&apos;s prices</Link>
       </p>
       {d.notices.map((n) => {
         const l = noticeLines(n, today);

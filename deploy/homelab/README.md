@@ -259,15 +259,18 @@ photos. Without the key, nothing is sent and everything else works as before.
 
 ## Payments (Stripe)
 
-Money, cards and bank details stay in Stripe. The app shows each client their tier's price, your
-Stripe payment link and your customer portal link, and lets them give notice in one tap. Notice is
+Money, cards and bank details stay in Stripe. The app shows each client their own price, their
+Stripe payment link and your customer portal link, and lets them give notice in one tap. Clients
+who pay by bank transfer or cash see their price with no Pay button and no portal link. Notice is
 always a month: coaching ends at the end of the first paid month that's at least a month from the
 day they give it. The app keeps no card or bank numbers.
 
 What you do in Stripe (in test mode first, then again in live mode):
 
-1. **A payment link per tier.** Products → add a product with a monthly price → Payment links →
-   Create. Paste each link on **Set up → Payments**, next to the tier, with the monthly price.
+1. **A payment link per client.** Products → add a product with their monthly price → Payment
+   links → Create. Paste it on **Set up → Payments**, on their row, with the monthly price (or on
+   their own page under Payments). For anyone paying by bank transfer or cash, tick **Pays another
+   way** instead and leave the link empty.
    The app adds the client's id to the link, and clients are told to pay with the email they sign
    in with, so their payment matches them.
 2. **The customer portal.** Settings → Billing → Customer portal. Let customers update payment

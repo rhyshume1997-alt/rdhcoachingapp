@@ -1,10 +1,10 @@
 -- Payments in the live app, with a month's notice (docs/08 D-33).
 --
 -- Money, cards and bank details stay in Stripe. What's kept here:
---   tier_price          Rhys's monthly price per tier (0029). Clients read only their own tier's,
---                       through my_payments().
---   payment_link        Rhys's Stripe payment link per tier (0001). Same.
---   billing_setting     Rhys's one Stripe customer portal link (billing.stripe.com). Same.
+--   client_price        each client's own monthly price and Stripe payment link, or that they pay
+--                       another way (bank transfer or cash). Rhys writes it; a client reads only
+--                       their own row. tier_price (0029) stays as Numbers' fallback estimate only.
+--   billing_setting     Rhys's one Stripe customer portal link (billing.stripe.com).
 --   client_notice       every notice a client gives, and whether they took it back. Clients read
 --                       their own, Rhys reads his clients'. Nobody writes it but give_notice() and
 --                       withdraw_notice(), so it works with or without a Stripe subscription.
@@ -14,10 +14,33 @@
 --
 -- Notice is one month. With a billing date (subscription_mirror.current_period_end), coaching ends
 -- at the first period end that's at least a month after the notice day. Without one, it ends one
--- calendar month after the notice day and Rhys stops the payment in Stripe himself. The same rule is
+-- calendar month after the notice day and Rhys stops the payment in Stripe by hand. The same rule is
 -- noticeEndDate() in src/domain/business/billing.ts.
 
--- ───────────────────────── 1. Rhys's portal link ─────────────────────────
+-- ───────────────────────── 1. each client's price, and Rhys's portal link ─────────────────────────
+create table if not exists client_price (
+  client_id         uuid primary key references client(id) on delete cascade,
+  coach_id          uuid not null references coach(user_id),
+  monthly_pence     int check (monthly_pence between 0 and 1000000),
+  pay_url           text check (pay_url ~ '^https://buy\.stripe\.com/.+'),
+  -- bank transfer or cash: the client sees their price, with no Pay button and no portal link
+  pays_another_way  boolean not null default false,
+  updated_at        timestamptz not null default now()
+);
+alter table client_price enable row level security;  alter table client_price force row level security;
+-- a client reads their own row and nobody else's; Rhys reads his own clients'
+drop policy if exists cp_read on client_price;
+create policy cp_read on client_price for select using (can_access_client(client_id));
+-- only Rhys writes, and only for his own clients
+drop policy if exists cp_coach_insert on client_price;
+drop policy if exists cp_coach_update on client_price;
+drop policy if exists cp_coach_delete on client_price;
+create policy cp_coach_insert on client_price for insert with check (is_my_coach_row(coach_id) and can_access_client(client_id));
+create policy cp_coach_update on client_price for update
+  using (is_my_coach_row(coach_id) and can_access_client(client_id)) with check (is_my_coach_row(coach_id) and can_access_client(client_id));
+create policy cp_coach_delete on client_price for delete using (is_my_coach_row(coach_id) and can_access_client(client_id));
+grant select, insert, update, delete on client_price to app_rw;
+
 create table if not exists billing_setting (
   coach_id    uuid primary key references coach(user_id),
   portal_url  text check (portal_url ~ '^https://billing\.stripe\.com/.+'),
@@ -128,16 +151,19 @@ begin
 end $$;
 
 -- ───────────────────────── 3. what a client sees ─────────────────────────
--- Their own tier's name and price, its payment link and Rhys's portal link. Nobody else's, and
--- nothing for anyone who isn't a client.
-create or replace function my_payments()
-returns table (tier_name text, monthly_pence int, pay_url text, portal_url text) language sql stable
+-- Their tier's name, their own price and payment link, and Rhys's portal link. Someone who pays
+-- another way gets no link and no portal. Nothing for anyone who isn't a client.
+drop function if exists my_payments();
+create function my_payments()
+returns table (tier_name text, monthly_pence int, pay_url text, portal_url text, pays_another_way boolean) language sql stable
   security definer set search_path = public as $$
-  select t.name, p.monthly_pence, l.url, b.portal_url
+  select t.name, p.monthly_pence,
+         case when not coalesce(p.pays_another_way, false) then p.pay_url end,
+         case when not coalesce(p.pays_another_way, false) then b.portal_url end,
+         coalesce(p.pays_another_way, false)
     from my_client() me
     left join coaching_tier t on t.id = me.tier_id and t.coach_id = me.coach_id
-    left join tier_price p on p.tier_id = me.tier_id and p.coach_id = me.coach_id
-    left join payment_link l on l.tier_id = me.tier_id and l.coach_id = me.coach_id
+    left join client_price p on p.client_id = me.id and p.coach_id = me.coach_id
     left join billing_setting b on b.coach_id = me.coach_id
    where me.id is not null
 $$;

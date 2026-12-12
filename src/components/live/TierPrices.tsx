@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { setTierPriceAction } from "@/server/actions/insights";
 
-/** One row per tier: Rhys types what a month costs on it. The same price clients on that tier see on Payments. */
+/** One row per tier: Rhys types what a month costs on it. Only used for the estimate on this page. */
 export function TierPrices({ tiers }: { tiers: { id: string; name: string; pence: number | null; active: number }[] }) {
   if (!tiers.length) return <p className="dim">No tiers yet. Add them in Questions &amp; habits.</p>;
   return <div className="ins-prices">{tiers.map((t) => <PriceRow key={t.id} tier={t} />)}</div>;

@@ -7,12 +7,12 @@ import { END_REASONS } from "@/domain/business/billing";
 import { fmtDate } from "@/lib/dates";
 import { requireClient, requireCoach } from "../auth";
 import { isLive } from "../env";
-import { giveMyNotice, savePlan, savePortal, withdrawMyNotice } from "../live/payments";
+import { giveMyNotice, saveClientPrice, savePortal, withdrawMyNotice } from "../live/payments";
 import { notifyCoach } from "../live/reminders";
 import { clearCancelAt, setCancelAt, stripeApiOn } from "../stripe";
 
 /**
- * Payments. Rhys sets prices and Stripe links; a client gives or withdraws notice in one tap. Rhys
+ * Payments. Rhys sets each client's price and Stripe link; a client gives or withdraws notice in one tap. Rhys
  * hears straight away (name and end date only, never the reason). With STRIPE_SECRET_KEY set,
  * Stripe's subscription is told to stop on the end date, or to carry on if they change their mind.
  */
@@ -39,13 +39,14 @@ const touched = () => {
   revalidatePath("/app/payments");
 };
 
-export async function savePlanAction(tierId: string, price: string, url: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveClientPriceAction(clientId: string, price: string, url: string, other: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   const who = await rhys();
   const text = String(price ?? "").trim();
   const pence = text === "" ? null : parsePrice(text);
   if (text !== "" && pence == null) return { ok: false, error: "Put the monthly price in pounds, like 120 or 99.50." };
-  const r = await savePlan(who, String(tierId), pence, String(url ?? ""));
-  if (r.ok) touched();
+  const id = String(clientId);
+  const r = await saveClientPrice(who, id, pence, String(url ?? ""), other === true);
+  if (r.ok) { touched(); revalidatePath(`/rhys/clients/${id}`); }
   return r;
 }
 

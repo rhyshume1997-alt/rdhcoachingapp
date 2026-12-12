@@ -586,9 +586,9 @@ export function riskByWeek(clients: RiskHistoryClient[], mondays: string[]): Wee
 /* ------------------------------ money (an estimate) ------------------------------ */
 
 export interface MoneyEstimate {
-  /** active clients on a tier with a price */
+  /** active clients with a price: their own, else their tier's */
   priced: number;
-  /** active clients on a tier without one */
+  /** active clients with neither */
   unpriced: number;
   monthlyPence: number | null;
   perClientPence: number | null;
@@ -597,10 +597,14 @@ export interface MoneyEstimate {
   lifetimeMonths: number | null;
 }
 
-/** From the prices Rhys typed in per tier. Never from payments: there aren't any in the app. */
-export function moneyEstimate(active: { tierId: string | null }[], prices: Record<string, number>, leftTenure: Tenure): MoneyEstimate {
-  const paying = active.filter((c) => c.tierId && prices[c.tierId] != null);
-  const total = paying.reduce((n, c) => n + prices[c.tierId!]!, 0);
+/**
+ * From the prices Rhys typed in: each client's own (Set up → Payments), else their tier's. Never
+ * from payments: there aren't any in the app.
+ */
+export function moneyEstimate(active: { tierId: string | null; pence?: number | null }[], prices: Record<string, number>, leftTenure: Tenure): MoneyEstimate {
+  const priceOf = (c: { tierId: string | null; pence?: number | null }) => c.pence ?? (c.tierId ? prices[c.tierId] : undefined) ?? null;
+  const paying = active.filter((c) => priceOf(c) != null);
+  const total = paying.reduce((n, c) => n + priceOf(c)!, 0);
   const per = paying.length ? Math.round(total / paying.length) : null;
   const months = leftTenure.count && leftTenure.avgDays != null ? monthsOf(leftTenure.avgDays) : null;
   return {

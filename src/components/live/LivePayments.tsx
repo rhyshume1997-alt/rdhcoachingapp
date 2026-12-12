@@ -20,8 +20,9 @@ export function endDate(iso: string, today: string): string {
 }
 
 /**
- * The client's payments. Their tier's price and Rhys's Stripe link, Stripe's own page for card or
- * bank details, and notice in one tap. The end date shows before they tap and after. Nothing here
+ * The client's payments. Their own price and Stripe link, Stripe's own page for card or bank
+ * details, and notice in one tap. Paying another way (bank transfer or cash) shows the price with
+ * no links; no price set shows only the notice section. The end date shows before they tap and after. Nothing here
  * holds a card or bank number, and nothing asks them to contact Rhys first.
  */
 export function LivePayments({ p }: { p: MyPayments }) {
@@ -38,6 +39,9 @@ export function LivePayments({ p }: { p: MyPayments }) {
   const when = (iso: string) => endDate(iso, p.today);
   const paying = p.subscription && p.subscription.status !== "ended";
   const open = notice && !notice.ended ? notice : null;
+  // how they pay: through Stripe, another way (bank transfer or cash), or no price set yet
+  const how: "stripe" | "other" | "none" = p.other ? "other" : p.pence != null || paying ? "stripe" : "none";
+  const carryOn = how === "other" ? "Pay Rhys as normal until then." : how === "stripe" ? "Rhys will stop your payments in Stripe from then." : null;
 
   const give = () => {
     emit("confirm");
@@ -69,38 +73,53 @@ export function LivePayments({ p }: { p: MyPayments }) {
 
   return (
     <ClientShell active="more" live>
-      <PageHeader back={backTo("more", true)} title="Payments" lede="Payments go through Stripe. Your card and bank details stay with Stripe, and never reach this app or Rhys." />
+      <PageHeader back={backTo("more", true)} title="Payments"
+        lede={how === "stripe" ? "Payments go through Stripe. Your card and bank details stay with Stripe, and never reach this app or Rhys." : undefined} />
 
-      <section className="section" aria-label="Your plan">
-        <div className="pay-plan">
-          <span className="label">{p.tier ?? "Your plan"}</span>
-          {p.pence != null
-            ? <div className="pay-price num">{gbp(p.pence)}<small>a month</small></div>
-            : <p className="t-s muted">Rhys hasn&apos;t put the price in the app yet.</p>}
-          {p.subscription?.status === "past_due" && <p className="t-s pay-warn">Your last payment didn&apos;t go through. Check your card or bank details below.</p>}
-          {paying && p.subscription!.status !== "past_due" && !open && <p className="t-s muted">Your payments are set up in Stripe.</p>}
-        </div>
-        {!paying && p.payUrl && (
-          <div className="pay-go">
-            <a className="btn btn-accent btn-lg btn-block" href={p.payUrl} target="_blank" rel="noopener noreferrer">Pay with Stripe</a>
-            <p className="t-xs dim">Opens Stripe&apos;s page. Use the email you sign in with, so your payment lands on your account.</p>
+      {how === "other" && (
+        <section className="section" aria-label="Your plan">
+          <div className="pay-plan">
+            <span className="label">{p.tier ?? "Your plan"}</span>
+            {p.pence != null && <div className="pay-price num">{gbp(p.pence)}<small>a month</small></div>}
+            <p className="t-s muted">You pay Rhys by bank transfer or cash, so there&apos;s nothing to do here.</p>
           </div>
-        )}
-        {!paying && !p.payUrl && p.pence != null && <p className="t-s muted pay-note">Rhys hasn&apos;t added the payment link yet.</p>}
-      </section>
+        </section>
+      )}
 
-      <div className="sec-gap" />
-      <section className="section" aria-label="Card or bank details">
-        <div className="sec-head"><span className="label">Card or bank details</span></div>
-        {p.portalUrl ? (
-          <>
-            <a className="btn btn-line btn-block" href={p.portalUrl} target="_blank" rel="noopener noreferrer">Change card or bank details</a>
-            <p className="t-xs dim pay-note">Opens Stripe&apos;s page, where you can also get your receipts.</p>
-          </>
-        ) : <p className="t-s muted">The link for this isn&apos;t set up yet.</p>}
-      </section>
+      {how === "stripe" && (
+        <>
+          <section className="section" aria-label="Your plan">
+            <div className="pay-plan">
+              <span className="label">{p.tier ?? "Your plan"}</span>
+              {p.pence != null
+                ? <div className="pay-price num">{gbp(p.pence)}<small>a month</small></div>
+                : <p className="t-s muted">Rhys hasn&apos;t put your price in the app yet.</p>}
+              {p.subscription?.status === "past_due" && <p className="t-s pay-warn">Your last payment didn&apos;t go through. Check your card or bank details below.</p>}
+              {paying && p.subscription!.status !== "past_due" && !open && <p className="t-s muted">Your payments are set up in Stripe.</p>}
+            </div>
+            {!paying && p.payUrl && (
+              <div className="pay-go">
+                <a className="btn btn-accent btn-lg btn-block" href={p.payUrl} target="_blank" rel="noopener noreferrer">Pay with Stripe</a>
+                <p className="t-xs dim">Opens Stripe&apos;s page. Use the email you sign in with, so your payment lands on your account.</p>
+              </div>
+            )}
+            {!paying && !p.payUrl && p.pence != null && <p className="t-s muted pay-note">Rhys hasn&apos;t added your payment link yet.</p>}
+          </section>
 
-      <div className="sec-gap" />
+          <div className="sec-gap" />
+          <section className="section" aria-label="Card or bank details">
+            <div className="sec-head"><span className="label">Card or bank details</span></div>
+            {p.portalUrl ? (
+              <>
+                <a className="btn btn-line btn-block" href={p.portalUrl} target="_blank" rel="noopener noreferrer">Change card or bank details</a>
+                <p className="t-xs dim pay-note">Opens Stripe&apos;s page, where you can also get your receipts.</p>
+              </>
+            ) : <p className="t-s muted">The link for this isn&apos;t set up yet.</p>}
+          </section>
+        </>
+      )}
+
+      {how !== "none" && <div className="sec-gap" />}
       <section className="section" aria-label="Ending your coaching">
         <div className="sec-head"><span className="label">Ending your coaching</span></div>
         {notice?.ended ? (
@@ -114,7 +133,7 @@ export function LivePayments({ p }: { p: MyPayments }) {
             <p className="t-s muted">
               {open.rule === "period"
                 ? "Payments carry on as normal until then, and nothing's taken after it. Rhys has been told."
-                : "Rhys has been told and will stop your payments in Stripe from then."}
+                : `Rhys has been told.${carryOn ? ` ${carryOn}` : ""}`}
             </p>
             {open.endsOn > p.today ? (
               <>
@@ -127,11 +146,13 @@ export function LivePayments({ p }: { p: MyPayments }) {
           <div className="pay-notice">
             <p className="t-s" style={{ margin: 0 }}>Notice is one month. If you give it today, your coaching ends on</p>
             <b className="pay-ends" data-testid="notice-preview">{when(p.preview.endsOn)}.</b>
-            <p className="t-s muted">
-              {p.preview.fromBillingDate
-                ? "That's the end of the first month you've paid for that's at least a month away. Nothing's taken after it."
-                : "Rhys will stop your payments in Stripe from then."}
-            </p>
+            {(p.preview.fromBillingDate || carryOn) && (
+              <p className="t-s muted">
+                {p.preview.fromBillingDate
+                  ? "That's the end of the first month you've paid for that's at least a month away. Nothing's taken after it."
+                  : carryOn}
+              </p>
+            )}
             <label className="xx-f pay-why"><span>Why (optional)</span>
               <select value={reason} onChange={(e) => setReason(e.target.value)}>
                 <option value="">Rather not say</option>

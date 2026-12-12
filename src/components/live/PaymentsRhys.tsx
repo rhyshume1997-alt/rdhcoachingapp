@@ -2,45 +2,68 @@
 
 import { useState } from "react";
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
-import { savePlanAction, savePortalAction } from "@/server/actions/payments";
-import type { PayPlan } from "@/server/live/payments";
+import { saveClientPriceAction, savePortalAction } from "@/server/actions/payments";
+import type { ClientPrice } from "@/server/live/payments";
 import "./payments.css";
 
-/** One row per tier: the monthly price and the Stripe payment link clients pay with. */
-export function PlanRows({ plans }: { plans: PayPlan[] }) {
-  if (!plans.length) return <p className="sub">No tiers yet. Add them in Questions &amp; habits.</p>;
-  return <div className="pay-tiers">{plans.map((p) => <PlanRow key={p.tierId} plan={p} />)}</div>;
+/** Every client on the books, one row each: their price, their Stripe payment link, or that they pay another way. */
+export function PriceRows({ clients }: { clients: ClientPrice[] }) {
+  if (!clients.length) return <p className="sub">No clients yet. Add them on Clients.</p>;
+  const set = clients.filter((c) => c.pence != null).length;
+  return (
+    <>
+      <p className="sub">{set} of {clients.length} have a price.</p>
+      <div className="pay-head" aria-hidden><span>Client</span><span>A month</span><span>Stripe payment link</span><span>Bank transfer or cash</span><span /></div>
+      <div className="pay-rows">{clients.map((c) => <PriceRow key={c.clientId} client={c} />)}</div>
+    </>
+  );
 }
 
 const pounds = (pence: number | null) => (pence == null ? "" : (pence / 100).toFixed(pence % 100 ? 2 : 0));
+const STATUS: Record<string, string> = { invited: "Invited", onboarding: "Starting", active: "Active", paused: "Paused" };
 
-function PlanRow({ plan }: { plan: PayPlan }) {
-  const [price, setPrice] = useState(pounds(plan.pence));
-  const [url, setUrl] = useState(plan.url ?? "");
-  const [saved, setSaved] = useState({ price: pounds(plan.pence), url: plan.url ?? "" });
+/** One client's price, link and "pays another way", with its own Save. Also used on the client's page. */
+export function PriceRow({ client, single = false }: { client: ClientPrice; single?: boolean }) {
+  const start = { price: pounds(client.pence), url: client.url ?? "", other: client.other };
+  const [price, setPrice] = useState(start.price);
+  const [url, setUrl] = useState(start.url);
+  const [other, setOther] = useState(start.other);
+  const [saved, setSaved] = useState(start);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, go] = useSafeTransition();
-  const id = `plan-${plan.tierId}`;
-  const same = price.trim() === saved.price && url.trim() === saved.url;
+  const id = `pr-${client.clientId}`;
+  const same = price.trim() === saved.price && url.trim() === saved.url && other === saved.other;
+  const touch = () => setMsg(null);
   return (
     <form
-      className="pay-tier"
-      aria-label={plan.name}
+      className={`pay-row${single ? " single" : ""}`}
+      aria-label={client.name}
       onSubmit={(e) => {
         e.preventDefault();
         go(async () => {
-          const r = await savePlanAction(plan.tierId, price, url);
-          if (r.ok) { setSaved({ price: price.trim(), url: url.trim() }); setMsg({ ok: true, text: "Saved. Clients on this tier see it now." }); }
+          const r = await saveClientPriceAction(client.clientId, price, url, other);
+          if (r.ok) { setSaved({ price: price.trim(), url: url.trim(), other }); setMsg({ ok: true, text: "Saved." }); }
           else setMsg({ ok: false, text: r.error });
         });
       }}
     >
-      <div><div className="t">{plan.name}</div><div className="s">{plan.clients} {plan.clients === 1 ? "client" : "clients"}</div></div>
-      <label className="lv-f" htmlFor={`${id}-p`}>Price a month
-        <span className="pay-pound"><span aria-hidden>£</span><input id={`${id}-p`} inputMode="decimal" autoComplete="off" placeholder="0" value={price} onChange={(e) => { setPrice(e.target.value); setMsg(null); }} /></span>
+      {!single && (
+        <div className="pay-who">
+          <span className="t">{client.name}</span>
+          <span className="s">{[client.tier, STATUS[client.status]].filter(Boolean).join(" · ")}</span>
+        </div>
+      )}
+      <label className="pay-f pay-f-price" htmlFor={`${id}-p`}>
+        <span className="l">A month</span>
+        <span className="pay-pound"><span aria-hidden>£</span><input id={`${id}-p`} inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder="0" value={price} onChange={(e) => { setPrice(e.target.value); touch(); }} /><span className="pay-per" aria-hidden>a month</span></span>
       </label>
-      <label className="lv-f pay-link" htmlFor={`${id}-u`}>Stripe payment link
-        <input id={`${id}-u`} type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://buy.stripe.com/…" value={url} onChange={(e) => { setUrl(e.target.value); setMsg(null); }} />
+      <label className="pay-f pay-f-link" htmlFor={`${id}-u`}>
+        <span className="l">Stripe payment link</span>
+        <input id={`${id}-u`} type="url" inputMode="url" enterKeyHint="done" autoComplete="off" spellCheck={false} placeholder={other ? "Not needed" : "https://buy.stripe.com/…"} disabled={other} value={other ? "" : url} onChange={(e) => { setUrl(e.target.value); touch(); }} />
+      </label>
+      <label className="pay-other" htmlFor={`${id}-o`}>
+        <input id={`${id}-o`} type="checkbox" checked={other} onChange={(e) => { setOther(e.target.checked); touch(); }} />
+        <span>Pays another way</span>
       </label>
       <button className="btn btn-line btn-sm" disabled={busy || same}>{busy ? "Saving" : "Save"}</button>
       <p className={`lv-msg ${msg?.ok ? "ok" : "err"}`} role="status">{msg?.text ?? ""}</p>

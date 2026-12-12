@@ -194,6 +194,10 @@ describe("money and words", () => {
     expect(e).toEqual({ priced: 3, unpriced: 1, monthlyPence: 40000, perClientPence: 13333, lifetimePence: 159996, lifetimeMonths: 12 });
     expect(moneyEstimate([{ tierId: "a" }], {}, { count: 0, avgDays: null, medianDays: null }).monthlyPence).toBeNull();
   });
+  it("uses a client's own price first, and their tier's only when they have none", () => {
+    const e = moneyEstimate([{ tierId: "a", pence: 15000 }, { tierId: "a", pence: null }, { tierId: null, pence: 9000 }, { tierId: null }], { a: 10000 }, { count: 0, avgDays: null, medianDays: null });
+    expect(e).toMatchObject({ priced: 3, unpriced: 1, monthlyPence: 34000 });
+  });
   it("reads prices typed in pounds", () => {
     expect(parsePrice("£120")).toBe(12000);
     expect(parsePrice("99.50")).toBe(9950);

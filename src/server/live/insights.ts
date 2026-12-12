@@ -215,6 +215,8 @@ async function build(c: Tx, period: Period, today: string): Promise<Insights> {
      where t.archived_at is null order by t.sort, t.name`);
   const activeNow = clients.filter((cl) => cl.status === "active" || cl.status === "onboarding");
   const prices = Object.fromEntries(tiers.filter((t) => t.pence != null).map((t) => [t.id, t.pence!]));
+  // each client's own price comes first; the tier's is the fallback
+  const own = new Map((await all<{ client_id: string; pence: number }>(c, "select client_id, monthly_pence pence from client_price where monthly_pence is not null")).map((r) => [r.client_id, r.pence]));
   const ten = tenure(stints, today);
 
   return {
@@ -249,7 +251,7 @@ async function build(c: Tx, period: Period, today: string): Promise<Insights> {
     },
     money: {
       tiers: tiers.map((t) => ({ ...t, active: activeNow.filter((cl) => cl.tierId === t.id).length })),
-      estimate: moneyEstimate(activeNow, prices, ten.left),
+      estimate: moneyEstimate(activeNow.map((cl) => ({ tierId: cl.tierId, pence: own.get(cl.id) ?? null })), prices, ten.left),
     },
   };
 }
@@ -259,7 +261,7 @@ const lastEnd = (s: Stint[]) => (s.length && s[s.length - 1]!.to ? s[s.length - 
 
 /* ------------------------------ tier prices ------------------------------ */
 
-/** Rhys's monthly price for a tier, for the revenue estimate and the client's Payments page. Null clears it. Coach only (RLS too). */
+/** Rhys's monthly price for a tier, for the revenue estimate. Null clears it. Coach only (RLS too). */
 export async function setTierPrice(coach: Who, tierId: string, pence: number | null): Promise<{ ok: boolean; error?: string }> {
   if (coach.role !== "coach") return { ok: false, error: "Only Rhys can set prices." };
   if (!isUuid(tierId)) return { ok: false, error: "Pick a tier." };

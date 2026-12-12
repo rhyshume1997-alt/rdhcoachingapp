@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PageHead, SETUP } from "@/components/live/PageHead";
 import { BACK_TO_SETUP } from "@/components/live/setup-pages";
-import { PlanRows, PortalForm } from "@/components/live/PaymentsRhys";
+import { PriceRows, PortalForm } from "@/components/live/PaymentsRhys";
 import { noticeLines } from "@/components/live/notice-lines";
 import { requireCoach } from "@/server/auth";
 import { paymentsBoard } from "@/server/live/payments";
@@ -9,8 +9,8 @@ import { paymentsBoard } from "@/server/live/payments";
 export const metadata = { title: "Payments" };
 
 /**
- * Rhys's payments: each tier's monthly price and Stripe payment link, the one customer portal link,
- * and who's given notice. Money and card details stay in Stripe.
+ * Rhys's payments: who's given notice, each client's own monthly price and Stripe payment link (or
+ * that they pay another way), and the one customer portal link. Money and card details stay in Stripe.
  */
 export default async function Page() {
   const s = await requireCoach();
@@ -20,7 +20,7 @@ export default async function Page() {
   return (
     <>
       <PageHead back={BACK_TO_SETUP} eyebrow={SETUP} title="Payments"
-        sub="What each tier costs and the Stripe link clients pay with. Clients only see their own tier's." />
+        sub="What each client pays and the Stripe link they pay with. Each client only sees their own." />
 
       <section className="lv-sec" aria-label="Given notice">
         <h2 className="d-s">Given notice</h2>
@@ -54,8 +54,8 @@ export default async function Page() {
 
       <section className="lv-sec" aria-label="Prices and links">
         <h2 className="d-s">Prices and links</h2>
-        <p className="sub" style={{ marginTop: -6 }}>Make a payment link in Stripe for each tier, then paste it here. The app adds each client&apos;s id to it, so you can see who paid.</p>
-        <PlanRows plans={b.plans} />
+        <p className="sub" style={{ marginTop: -6 }}>Make a payment link in Stripe for each client, then paste it here with their price. The app adds their id to it, so you can see who paid. Tick &ldquo;Pays another way&rdquo; for bank transfer or cash: they see their price, with no Pay button. Anyone with no price sees only how to give notice.</p>
+        <PriceRows clients={b.clients} />
       </section>
 
       <section className="lv-sec" aria-label="Customer portal">

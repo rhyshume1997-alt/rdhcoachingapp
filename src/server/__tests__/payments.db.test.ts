@@ -1,5 +1,6 @@
 /**
- * Payments against a real Postgres: Rhys's prices and Stripe links, what a client can read, a
+ * Payments against a real Postgres: each client's own price and Stripe link (or paying another
+ * way), what a client can read, a
  * month's notice through give_notice() and withdraw_notice() (with and without a billing date),
  * that nobody writes notice or Stripe's mirrors any other way, and the signed Stripe webhook.
  * Needs TEST_DATABASE_URL (see live.db.test.ts). Synthetic data only.
@@ -82,7 +83,7 @@ describe.skipIf(!ADMIN)("Payments against Postgres", () => {
     await db?.pool().end();
   });
 
-  it("sets Rhys up with two clients who've joined", async () => {
+  it("sets Rhys up with three clients who've joined", async () => {
     jar = rhysJar;
     const r = await auth.setupStart({ token: process.env.SETUP_TOKEN!, name: "Rhys", email: "rhys@example.test", password: "a-long-test-password" });
     if (!r.ok) throw new Error(r.error);
@@ -92,7 +93,7 @@ describe.skipIf(!ADMIN)("Payments against Postgres", () => {
     const { setup } = await coach.loadSetup(rhys);
     ids.tier = setup.tiers[0]!.id;
     ids.tier2 = setup.tiers[1]!.id;
-    for (const [k, name, tier] of [["a", "Ash", ids.tier], ["b", "Bea", ids.tier2]] as const) {
+    for (const [k, name, tier] of [["a", "Ash", ids.tier], ["b", "Bea", ids.tier2], ["c", "Cal", ids.tier]] as const) {
       const c = await coach.createClient(rhys, { name, email: `${k}@example.test`, tierId: tier! });
       if (!c.ok) throw new Error(c.error);
       ids[k] = c.id;
@@ -106,34 +107,68 @@ describe.skipIf(!ADMIN)("Payments against Postgres", () => {
     }
   });
 
-  it("saves each tier's price and Stripe payment link, and the portal link; anything else is turned away, by the app and by Postgres", async () => {
-    expect(await pay.savePlan(rhys, ids.tier!, 12000, "https://example.test/pay")).toMatchObject({ ok: false });
-    expect(await pay.savePlan(rhys, ids.tier!, 12000, "https://buy.stripe.com/test_ash")).toEqual({ ok: true });
-    expect(await pay.savePlan(rhys, ids.tier2!, 20000, "https://buy.stripe.com/test_bea")).toEqual({ ok: true });
+  it("saves each client's own price and Stripe payment link, and the portal link; anything else is turned away, by the app and by Postgres", async () => {
+    expect(await pay.saveClientPrice(rhys, ids.a!, 12000, "https://example.test/pay", false)).toMatchObject({ ok: false });
+    expect(await pay.saveClientPrice(rhys, ids.a!, 12000, "https://buy.stripe.com/test_ash", false)).toEqual({ ok: true });
+    expect(await pay.saveClientPrice(rhys, ids.b!, 20000, "https://buy.stripe.com/test_bea", false)).toEqual({ ok: true });
     expect(await pay.savePortal(rhys, "https://buy.stripe.com/nope")).toMatchObject({ ok: false });
     expect(await pay.savePortal(rhys, "https://billing.stripe.com/p/login/test_portal")).toEqual({ ok: true });
     await expect(db.asUser(rhys, (c) => c.query("update billing_setting set portal_url = 'https://evil.test/p' where coach_id = $1", [rhys.userId]))).rejects.toThrow();
-    await expect(db.asUser(rhys, (c) => c.query("update payment_link set url = 'https://evil.test/p' where tier_id = $1", [ids.tier]))).rejects.toThrow();
-    // a client can't set prices or links
-    expect(await pay.savePlan(who.a! as never, ids.tier!, 1, "")).toMatchObject({ ok: false });
+    await expect(db.asUser(rhys, (c) => c.query("update client_price set pay_url = 'https://evil.test/p' where client_id = $1", [ids.a]))).rejects.toThrow();
+    // a client can't set prices or links, their own or anyone's
+    expect(await pay.saveClientPrice(who.a! as never, ids.a!, 1, "", false)).toMatchObject({ ok: false });
+    expect((await db.asUser(who.a!, (c) => c.query("update client_price set monthly_pence = 1"))).rowCount).toBe(0);
+    await expect(db.asUser(who.a!, (c) => c.query("insert into client_price (client_id, coach_id, monthly_pence) values ($1, $2, 1)", [ids.c, rhys.userId]))).rejects.toThrow();
+    expect((await db.asUser(who.a!, (c) => c.query("delete from client_price"))).rowCount).toBe(0);
     await expect(db.asUser(who.a!, (c) => c.query("insert into billing_setting (coach_id, portal_url) values ($1, 'https://billing.stripe.com/p/x')", [rhys.userId]))).rejects.toThrow();
+    expect((await su.query("select monthly_pence from client_price where client_id = $1", [ids.a])).rows[0].monthly_pence).toBe(12000);
+    // the list has everyone on the books, priced or not
     const b = await pay.paymentsBoard(rhys);
-    expect(b.plans.find((p) => p.tierId === ids.tier)).toMatchObject({ pence: 12000, url: "https://buy.stripe.com/test_ash", clients: 1 });
+    expect(b.clients.map((x) => x.clientId).sort()).toEqual([ids.a, ids.b, ids.c].sort());
+    expect(b.clients.find((x) => x.clientId === ids.a)).toMatchObject({ pence: 12000, url: "https://buy.stripe.com/test_ash", other: false });
+    expect(b.clients.find((x) => x.clientId === ids.c)).toMatchObject({ pence: null, url: null, other: false });
     expect(b.portalUrl).toBe("https://billing.stripe.com/p/login/test_portal");
+    expect((await su.query("select count(*)::int n from audit_log where action = 'payments.price'")).rows[0].n).toBe(2);
   });
 
-  it("shows a client only their own tier's price and link, with their id on the link; nobody else's", async () => {
+  it("shows a client only their own price and link, with their id on the link; nobody else's", async () => {
     const p = await pay.myPayments(who.a!);
-    expect(p).toMatchObject({ pence: 12000, portalUrl: "https://billing.stripe.com/p/login/test_portal", subscription: null, notice: null });
+    expect(p).toMatchObject({ pence: 12000, other: false, portalUrl: "https://billing.stripe.com/p/login/test_portal", subscription: null, notice: null });
     expect(p.payUrl).toBe(`https://buy.stripe.com/test_ash?client_reference_id=${ids.a}`);
     expect(p.preview).toEqual({ endsOn: plusMonths(london(), 1), fromBillingDate: false });
     expect((await pay.myPayments(who.b!)).pence).toBe(20000);
-    // the tables themselves stay shut to clients
+    // a client reads their own row and no one else's
+    const rows = (await db.asUser(who.a!, (c) => c.query("select client_id, monthly_pence from client_price"))).rows;
+    expect(rows).toEqual([{ client_id: ids.a, monthly_pence: 12000 }]);
     for (const t of ["tier_price", "payment_link", "billing_setting"]) {
       expect((await db.asUser(who.a!, (c) => c.query(`select * from ${t}`))).rowCount).toBe(0);
     }
     // and Rhys gets nothing from my_payments()
     expect((await db.asUser(rhys, (c) => c.query("select * from my_payments()"))).rowCount).toBe(0);
+  });
+
+  it("with no price set, a client gets no price and no Pay button; paying another way shows the price with no link and no portal", async () => {
+    // a tier price doesn't count: prices are each client's own now
+    await su.query("insert into tier_price (tier_id, coach_id, monthly_pence) values ($1, $2, 9900)", [ids.tier, rhys.userId]);
+    expect(await pay.myPayments(who.c!)).toMatchObject({ pence: null, payUrl: null, other: false });
+    // a link with no price still gives no Pay button
+    expect(await pay.saveClientPrice(rhys, ids.c!, null, "https://buy.stripe.com/test_cal", false)).toEqual({ ok: true });
+    expect((await pay.myPayments(who.c!)).payUrl).toBeNull();
+    expect(await pay.saveClientPrice(rhys, ids.c!, 9000, "https://buy.stripe.com/test_cal", true)).toEqual({ ok: true });
+    expect(await pay.myPayments(who.c!)).toMatchObject({ pence: 9000, other: true, payUrl: null, portalUrl: null });
+    // Postgres hands them no link either
+    expect((await db.asUser(who.c!, (c) => c.query("select pay_url, portal_url, pays_another_way from my_payments()"))).rows[0])
+      .toEqual({ pay_url: null, portal_url: null, pays_another_way: true });
+    // notice works the same, and Rhys reads that there's nothing to stop in Stripe
+    const r = await pay.giveMyNotice(who.c!, null);
+    expect(r).toMatchObject({ ok: true, endsOn: plusMonths(london(), 1), rule: "month" });
+    const n = (await pay.paymentsBoard(rhys)).notices.find((x) => x.clientId === ids.c);
+    expect(n).toMatchObject({ other: true, stripe: { subscription: false } });
+    expect(await pay.withdrawMyNotice(who.c!)).toMatchObject({ ok: true });
+    await su.query("delete from tier_price");
+    // clearing everything removes the row
+    expect(await pay.saveClientPrice(rhys, ids.c!, null, "", false)).toEqual({ ok: true });
+    expect((await su.query("select count(*)::int n from client_price where client_id = $1", [ids.c])).rows[0].n).toBe(0);
   });
 
   it("with no billing date, notice ends a calendar month on; it's one tap, twice changes nothing, and Rhys is told", async () => {

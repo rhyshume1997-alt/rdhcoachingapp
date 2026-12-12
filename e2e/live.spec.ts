@@ -1408,7 +1408,7 @@ test("Rhys opens Numbers: real counts from the app, a period switch, a tier pric
   await expect(rhys.getByRole("link", { name: "12 months" })).toHaveAttribute("aria-current", "page");
   // a tier price turns on the estimate, labelled as one
   const money = rhys.getByRole("region", { name: "Money" });
-  await expect(money).toContainText("Estimate from your tier prices");
+  await expect(money).toContainText("Estimate from each client's price, or their tier's");
   await money.getByRole("textbox").first().fill("120");
   await money.getByRole("button", { name: "Save" }).first().click();
   await expect(money.getByText("Saved.")).toBeVisible();
@@ -1627,7 +1627,7 @@ test("a new client gets the walkthrough on their first two logins, not a third, 
   await expect(three).toHaveURL(/\/app\/food$/);
 });
 
-test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, sees the end date and withdraws it; Rhys sees it", async () => {
+test("Rhys sets Sam's own price and Stripe link; Sam sees them, gives a month's notice, sees the end date and withdraws it; Rhys sees it; paying another way hides the links", async () => {
   test.skip(!phone || !rhys);
   // no Stripe sync on this server, so notice is a calendar month from today (London)
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -1637,24 +1637,30 @@ test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, 
   const words = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const endsForSam = `${words(ends)}${ends.slice(0, 4) === today.slice(0, 4) ? "" : ` ${ends.slice(0, 4)}`}`;
 
-  // Rhys: Set up, Payments. A price and a Stripe link on every tier; anything not Stripe's is turned away
+  // Sam, before Rhys has set a price: no price, no Pay button, only how to give notice
+  await phone.goto("/app/payments");
+  await expect(phone.getByRole("heading", { name: "Payments" })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Ending your coaching" })).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Your plan" })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "Pay with Stripe" })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "Change card or bank details" })).toHaveCount(0);
+
+  // Rhys: Set up, Payments. Every client has a row; Sam gets a price and a Stripe link; anything not Stripe's is turned away
   await rhys.setViewportSize({ width: 1280, height: 900 });
   await rhys.goto("/rhys/set-up");
   await rhys.getByRole("link", { name: /^Payments/ }).click();
   await expect(rhys.getByRole("heading", { name: "Payments", level: 1 })).toBeVisible();
   await expect(rhys.getByRole("region", { name: "Given notice" })).toContainText("Nobody's given notice.");
-  const rows = rhys.locator("form.pay-tier");
-  await rows.first().getByLabel("Stripe payment link").fill("https://example.test/pay");
-  await rows.first().getByRole("button", { name: "Save" }).click();
-  await expect(rows.first().getByRole("status")).toContainText("buy.stripe.com");
-  const n = await rows.count();
-  for (let i = 0; i < n; i++) {
-    const r = rows.nth(i);
-    await r.getByLabel("Price a month").fill("120");
-    await r.getByLabel("Stripe payment link").fill(`https://buy.stripe.com/test_tier${i}`);
-    await r.getByRole("button", { name: "Save" }).click();
-    await expect(r.getByRole("status")).toContainText("Saved.");
-  }
+  const prices = rhys.getByRole("region", { name: "Prices and links" });
+  await expect(prices).toContainText(/0 of \d+ have a price\./);
+  const sam = prices.getByRole("form", { name: "Sam", exact: true });
+  await sam.getByLabel("Stripe payment link").fill("https://example.test/pay");
+  await sam.getByRole("button", { name: "Save" }).click();
+  await expect(sam.getByRole("status")).toContainText("buy.stripe.com");
+  await sam.getByLabel("A month").fill("120");
+  await sam.getByLabel("Stripe payment link").fill("https://buy.stripe.com/test_sam");
+  await sam.getByRole("button", { name: "Save" }).click();
+  await expect(sam.getByRole("status")).toHaveText("Saved.");
   const portal = rhys.getByRole("region", { name: "Customer portal" });
   await portal.getByLabel("Customer portal link").fill("https://buy.stripe.com/not-the-portal");
   await portal.getByRole("button", { name: "Save" }).click();
@@ -1668,7 +1674,7 @@ test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, 
   await phone.locator(".app-main").getByRole("link", { name: /^Payments/ }).click();
   await expect(phone).toHaveURL(/\/app\/payments$/);
   await expect(phone.getByRole("region", { name: "Your plan" })).toContainText(/£120\s*a month/);
-  await expect(phone.getByRole("link", { name: "Pay with Stripe" })).toHaveAttribute("href", /^https:\/\/buy\.stripe\.com\/test_tier\d\?client_reference_id=[0-9a-f-]{36}$/);
+  await expect(phone.getByRole("link", { name: "Pay with Stripe" })).toHaveAttribute("href", /^https:\/\/buy\.stripe\.com\/test_sam\?client_reference_id=[0-9a-f-]{36}$/);
   await expect(phone.getByRole("link", { name: "Change card or bank details" })).toHaveAttribute("href", "https://billing.stripe.com/p/login/test_portal");
   // the end date before the tap
   await expect(phone.getByTestId("notice-preview")).toHaveText(`${endsForSam}.`);
@@ -1689,6 +1695,7 @@ test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, 
   await notice.getByRole("link").first().click();
   await expect(rhys).toHaveURL(/\/rhys\/clients\/[0-9a-f-]{36}#payments$/);
   await expect(rhys.getByRole("region", { name: "Payments" })).toContainText(`Coaching ends on ${words(ends)}.`);
+  const samPage = rhys.url();
 
   // Sam changes their mind
   await phone.getByRole("button", { name: "Withdraw notice" }).click();
@@ -1700,4 +1707,23 @@ test("Rhys sets prices and Stripe links; Sam sees them, gives a month's notice, 
   await rhys.goto("/rhys/payments");
   await expect(rhys.getByRole("region", { name: "Given notice" })).toContainText("Nobody's given notice.");
   await expect(rhys.locator(".pay-past")).toContainText("withdrew it");
+  await expect(rhys.getByRole("region", { name: "Prices and links" })).toContainText(/1 of \d+ have a price\./);
+
+  // Sam pays by bank transfer: Rhys ticks it on Sam's page. Sam sees the price with no Pay button and
+  // no portal link, and notice works the same
+  await rhys.goto(samPage);
+  const pay = rhys.getByRole("region", { name: "Payments" });
+  await pay.getByLabel("Pays another way").check();
+  await pay.getByRole("button", { name: "Save" }).click();
+  await expect(pay.getByRole("status").first()).toHaveText("Saved.");
+  await phone.reload();
+  await expect(phone.getByRole("region", { name: "Your plan" })).toContainText(/£120\s*a month/);
+  await expect(phone.getByRole("region", { name: "Your plan" })).toContainText("bank transfer or cash");
+  await expect(phone.getByRole("link", { name: "Pay with Stripe" })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "Change card or bank details" })).toHaveCount(0);
+  await phone.getByRole("button", { name: "Give notice" }).click();
+  await expect(phone.getByTestId("notice-given")).toContainText(`Your coaching ends on ${endsForSam}.`);
+  await expect(phone.getByTestId("notice-given")).toContainText("Pay Rhys as normal until then.");
+  await rhys.goto("/rhys");
+  await expect(rhys.getByRole("region", { name: "Given notice" })).toContainText("They pay you another way, so there's nothing to stop in Stripe.");
 });
