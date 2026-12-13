@@ -2,7 +2,7 @@
 
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RoadmapEditorView, type LiftOption } from "@/components/coach/RoadmapEditorView";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { roadmapProblems, type Roadmap } from "@/domain/coaching/roadmap";
@@ -18,6 +18,8 @@ export function LiveRoadmapEditor({ clientId, first, saved, lifts }: { clientId:
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [pending, start] = useSafeTransition();
   const change = (r: Roadmap) => { setDraft(r); setDirty(true); setMsg({}); };
+  // a roadmap sheet brought in below replaces the phases: show them, unless Rhys is mid-edit
+  useEffect(() => { if (!dirty) setDraft(saved.roadmap); }, [saved.roadmap]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = () => start(async () => {
     const r = await saveRoadmapAction(clientId, draft);
     if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }

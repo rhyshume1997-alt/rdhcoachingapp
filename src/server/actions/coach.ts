@@ -15,7 +15,7 @@ import {
 } from "../live/coach";
 import { removeClip } from "../live/clips";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
-import { saveRoadmap } from "../live/roadmap";
+import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
 import type { ReplyAttach } from "../live/review";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
@@ -166,6 +166,20 @@ export async function sendWinAction(clientId: string, kind: string, text: string
 export async function saveRoadmapAction(clientId: string, roadmap: unknown) {
   const who = await rhys();
   const r = await saveRoadmap(who, clientId, roadmap);
+  if (r.ok) { revalidatePath(`/rhys/clients/${clientId}/roadmap`); tell(who, [clientId], "plan_changed", "roadmap", { what: "roadmap" }); }
+  return r;
+}
+
+export async function saveRoadmapPlanAction(clientId: string, plan: unknown) {
+  const who = await rhys();
+  const r = await saveRoadmapPlan(who, clientId, plan);
+  if (r.ok) { revalidatePath(`/rhys/clients/${clientId}/roadmap`); tell(who, [clientId], "plan_changed", "roadmap", { what: "roadmap" }); }
+  return r;
+}
+
+export async function importRoadmapSheetAction(clientId: string, csv: string) {
+  const who = await rhys();
+  const r = await importRoadmapSheet(who, clientId, String(csv ?? ""));
   if (r.ok) { revalidatePath(`/rhys/clients/${clientId}/roadmap`); tell(who, [clientId], "plan_changed", "roadmap", { what: "roadmap" }); }
   return r;
 }
