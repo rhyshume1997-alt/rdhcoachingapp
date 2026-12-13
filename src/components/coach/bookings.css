@@ -1,13 +1,17 @@
 /* Bookings (coach). Flat cells on hairlines; booked ones solid with a left rule. */
 .bkc-cols{display:grid;gap:18px;margin-top:8px}
-.bkc-nav{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px}
+.bkc-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:18px 0 12px}
+.bkc-wk{display:grid;justify-items:center;gap:2px;text-align:center}
+.bkc-wk b{font-size:16px;font-weight:800}
+.bkc-wk span{font-size:13.5px;color:var(--muted);white-space:nowrap}
 .bkc-grid{display:grid;gap:0;border-top:1px solid var(--line-2);border-left:1px solid var(--line-2)}
 .bkc-grid>*{border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
-.bkc-dh{display:grid;gap:2px;justify-items:center;padding:6px 2px;font-size:13px;color:var(--muted)}
-.bkc-dh b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bkc-dh{display:grid;gap:2px;justify-items:center;align-content:start;padding:8px 2px 6px;font-size:13px;color:var(--muted)}
+.bkc-dw{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bkc-dn{font-family:var(--display);font-size:22px;line-height:1;font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
 .bkc-dh.today{box-shadow:inset 0 -2px 0 var(--accent)}
-.bkc-dh.today b{color:var(--accent-ink)}
-.bkc-dayb{position:relative;font-size:11px;font-weight:700;color:var(--muted)}
+.bkc-dh.today .bkc-dn,.bkc-dh.today .bkc-dw{color:var(--accent-ink)}
+.bkc-dayb{position:relative;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;text-decoration:underline;text-underline-offset:2px}
 .bkc-dayb::after{content:"";position:absolute;inset:-12px -4px}
 .bkc-dayb:hover{color:var(--ink)}
 .bkc-t{font-size:12px;color:var(--muted-2);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-variant-numeric:tabular-nums}
@@ -28,8 +32,19 @@
 .bkc-type:first-of-type{margin-top:8px}
 .bkc-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 .bkc-nums input{width:100%}
-.bkc-hours{display:grid;grid-template-columns:40px 1fr;gap:8px;align-items:center;margin:4px 0;font-size:13px;font-weight:700}
-.bkc-hours em{grid-column:2;font-style:normal;margin:0}
+/* Your hours: a row per day, ticked open, with times picked from lists */
+.hr-days{display:grid;border-top:1px solid var(--line)}
+.hr-day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line-2)}
+.hr-name{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:800;cursor:pointer}
+.hr-name input{width:20px;height:20px;min-height:0;accent-color:var(--accent)}
+.hr-closed{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--muted)}
+.hr-ranges{display:grid;gap:8px;justify-items:start}
+.hr-range{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.hr-range select{width:96px;min-width:0;min-height:44px;padding-left:10px;padding-right:4px;font-size:15px;font-weight:700}
+.hr-to{font-size:14px;color:var(--muted)}
+.hr-x{width:36px;height:36px;font-size:20px;color:var(--muted);background:none;border:0;cursor:pointer}
+.hr-add{min-height:36px;font-size:14px;font-weight:800;color:var(--accent-ink);background:none;border:0;padding:0;cursor:pointer}
+.hr-ranges em{font-style:normal;font-size:13.5px}
 @media (max-width:1180px){.bkc-set-cols{grid-template-columns:1fr}}
 .bkc-short{display:none}
 /* a phone's day columns are too narrow for "Greyed out" */
@@ -37,3 +52,5 @@
 
 /* a phone: a narrower time column so each day cell is a full-size target */
 @media (max-width:460px){ .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }
+.bkc-nav .cal-arrow{height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2);cursor:pointer}
+.bkc-nav .cal-arrow:disabled{opacity:.35;box-shadow:none;cursor:default}

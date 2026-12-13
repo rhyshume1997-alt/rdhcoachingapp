@@ -33,6 +33,7 @@ export async function DailyAnswersSection({ coach, clientId, name }: { coach: Wh
       {charts.length > 0 && <div className="mc-grid dr-charts">{charts.map((c) => <MiniChart key={c.id} c={c} />)}</div>}
       {grid.length > 0 && (
         <div className="dr-scroll" role="region" aria-label="Answers by day" tabIndex={0}>
+        <p className="swipe-hint">Slide the table sideways to see the rest →</p>
           <table className="dr-grid">
             <thead>
               <tr>

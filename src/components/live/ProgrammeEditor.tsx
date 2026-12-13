@@ -1,5 +1,6 @@
 "use client";
 
+import { GrowText } from "@/components/ui/FoldText";
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
@@ -54,6 +55,9 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const phase = useActionPhase(pending, msg);
   const [which, setWhich] = useState<"draft" | "publish">("publish");
+  // one workout at a time, picked from the tabs along the top
+  const [tab, setTab] = useState(0);
+  const cur = Math.min(tab, Math.max(0, p.workouts.length - 1));
   const known = useMemo(() => new Set(library.map((e) => e.id)), [library]);
   const problems = programmeProblems(p, (id) => known.has(id));
   const byPattern = useMemo(() => {
@@ -108,8 +112,16 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
         <p className="t-xs dim" style={{ marginBottom: 0 }}>Warm-ups and top sets are never cut, and at least two working sets stay.</p>
       </div>
 
-      {p.workouts.map((w, wi) => (
-        <section key={wi} className="pg-w" data-day={(wi % 5) + 1} aria-label={w.title || `Workout ${wi + 1}`}>
+      <div className="wk-tabs" role="tablist" aria-label="Workouts">
+        {p.workouts.map((w, wi) => (
+          <button key={wi} type="button" role="tab" data-day={(wi % 5) + 1} aria-selected={wi === cur} onClick={() => setTab(wi)}>
+            <span className="wk-tab-n" aria-hidden>{wi + 1}</span><span className="wk-tab-t">{w.title || `Workout ${wi + 1}`}</span>
+          </button>
+        ))}
+        <button type="button" className="wk-tab-add" onClick={() => { edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] })); setTab(p.workouts.length); }}>+ Add workout</button>
+      </div>
+      {p.workouts.map((w, wi) => wi !== cur ? null : (
+        <section key={wi} role="tabpanel" className="pg-w" data-day={(wi % 5) + 1} aria-label={w.title || `Workout ${wi + 1}`}>
           <div className="pg-wh">
             <span className="pg-day" aria-hidden>{wi + 1}</span>
             <label className="pg-f pg-wt"><span className="pg-fl">Workout {wi + 1}</span>
@@ -119,8 +131,8 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
               <input aria-label="Subtitle" placeholder="Optional, like Chest and back" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
             </label>
             <div className="pg-tools">
-              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
-              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
+              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => { edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) })); setTab(Math.max(0, wi - 1)); }}><Up /></button>
+              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => { edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) })); setTab(Math.min(p.workouts.length - 1, wi + 1)); }}><Down /></button>
               <button className="lv-x" onClick={async () => { if (await ask({ title: `Remove ${w.title || `Workout ${wi + 1}`}?`, body: "It comes out of this draft. Nothing changes for the client until you publish.", yes: "Remove it", no: "Keep it" })) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove workout</button>
             </div>
           </div>
@@ -158,7 +170,7 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
                 </div>
               )}
               <label className="pg-f pg-note"><span className="pg-fl">Note for {template ? "the client" : clientName.trim().split(/\s+/)[0]}</span>
-                <input placeholder="Optional: tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(ev) => editE(wi, ei, (x) => { x.note = ev.target.value || undefined; })} />
+                <GrowText placeholder="Optional: tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(v) => editE(wi, ei, (x) => { x.note = v || undefined; })} />
               </label>
               <div className="pg-sets">
                 <div className="pg-set pg-hd" aria-hidden><span>Set</span><span>Type</span><span>Reps</span><span>Reps in reserve</span><span>Rest</span><span>Drop from top set</span><span /></div>
@@ -200,7 +212,6 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
           </div>
         </section>
       ))}
-      <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 
       <div className="lv-card pg-savebar" style={{ marginTop: 20 }}>
         {problems.length > 0 && <p className="lv-msg err" style={{ marginTop: 0 }}>{template ? "Before you save a version" : "Before you publish"}: {problems.slice(0, 3).join(" ")}{problems.length > 3 ? ` (+${problems.length - 3} more)` : ""}</p>}

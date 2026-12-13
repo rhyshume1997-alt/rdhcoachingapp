@@ -1,5 +1,6 @@
 "use client";
 
+import { FoldText } from "@/components/ui/FoldText";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
@@ -715,10 +716,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}><I.swap size={15} /> Swap</button>}
         </div>
         {notes[cur.id] && (
-          <button className="ex-mynote" onClick={() => setNoteFor({ exId: cur.id, text: notes[cur.id]! })}><b>Your note</b> {notes[cur.id]}</button>
+          <div className="ex-mynote"><FoldText lead="Your note" text={notes[cur.id]!} /><button type="button" className="ex-mynote-edit" onClick={() => setNoteFor({ exId: cur.id, text: notes[cur.id]! })}>Edit</button></div>
         )}
         {p.note && !swapped && (
-          <div className="ex-cue"><span className="rule-accent" /><span><b>Rhys:</b> {p.note}</span></div>
+          <div className="ex-cue"><span className="rule-accent" /><FoldText lead="Rhys:" text={p.note} /></div>
         )}
         {renderAim(p, exSets)}
         <div className="sets" role="table" aria-label={`${cur.name} sets`}>

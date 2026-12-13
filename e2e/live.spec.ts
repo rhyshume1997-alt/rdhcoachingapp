@@ -322,7 +322,9 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   // today is marked on the week strip, and Train says which workout comes next
   await expect(phone.locator('.day[aria-current="date"]')).toHaveCount(1);
   await phone.getByRole("link", { name: "Train", exact: true }).click();
-  await expect(phone.getByRole("link", { name: /^Next/ })).toHaveCount(1);
+  // the next workout's tab is open, marked Next up, with its Start button
+  await expect(phone.getByRole("tabpanel")).toContainText("Next up");
+  await expect(phone.getByRole("link", { name: /^Start / })).toHaveCount(1);
   await expect(phone.getByRole("link", { name: "Today" }).first()).toBeVisible();
 });
 
@@ -732,15 +734,21 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
   await rhys.getByLabel("PT session: where").fill("The gym");
   await rhys.getByRole("button", { name: "Save session types" }).click();
   await expect(rhys.getByText("Saved. Clients see the change now.")).toBeVisible();
+  // hours are picked, not typed: tick the day open, then choose from and to
   for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
-    await rhys.getByLabel(`${d} hours`).fill("06:00-22:00");
-    await rhys.getByLabel(`${d} hours`).press("Tab");
-    await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
+    await rhys.getByLabel(`${d} open`).check();
+    await rhys.getByLabel(`${d} from`).selectOption("06:00");
+    await rhys.getByLabel(`${d} to`).selectOption("22:00");
+    await expect(rhys.getByLabel(`${d} from`)).toHaveValue("06:00");
+    await expect(rhys.getByLabel(`${d} to`)).toHaveValue("22:00");
   }
-  // typed hours never flick back while they save, and every day's save lands
+  // picked hours never flick back while they save, and every day's save lands
   await expect(rhys.getByText("Saving…")).toHaveCount(0, { timeout: 15_000 });
   await rhys.reload();
-  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await expect(rhys.getByLabel(`${d} hours`)).toHaveValue("06:00-22:00");
+  for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+    await expect(rhys.getByLabel(`${d} from`)).toHaveValue("06:00");
+    await expect(rhys.getByLabel(`${d} to`)).toHaveValue("22:00");
+  }
   await expect(rhys.getByRole("grid")).toBeVisible();
 
   await phone.goto("/app");
@@ -750,10 +758,12 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
   // uses up the rest of it), so book next week. Midweek, not Monday: a new type has 12 hours'
   // notice but 24 to cancel, so on a Sunday next Monday can be booked but is too close to move.
   // Next Wednesday is always over 2 days away, whatever the day.
-  await expect(phone.getByRole("grid", { name: /^Rhys's week/ })).toBeVisible();
+  // pick a day from the strip, then a time from that day's buttons
+  await expect(phone.getByRole("tablist", { name: /^Days, / })).toBeVisible();
   await phone.getByRole("button", { name: "Week after" }).click();
   await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
-  const slot = phone.getByRole("gridcell", { name: /^(Wednesday|Thursday|Friday) .*, Free$/ }).first();
+  await phone.getByRole("tab", { name: /^Wednesday / }).click();
+  const slot = phone.getByRole("button", { name: /^Wednesday .*, Free$/ }).first();
   const when = (await slot.getAttribute("aria-label"))!.match(/(\d{2}:\d{2}) to/)![1]!;
   await slot.click();
   await phone.getByRole("button", { name: "Book it" }).click();
@@ -767,8 +777,9 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
   await phone.getByRole("button", { name: /^Move PT session on / }).click();
   await expect(phone.getByRole("status").filter({ hasText: "Pick a new time." })).toBeVisible();
   await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
-  await expect(phone.getByRole("gridcell", { name: /, Moving$/ })).toHaveCount(1);
-  const target = phone.getByRole("gridcell", { name: /, Free$/ }).last();
+  // the day of the booking opens by itself, with the booking marked
+  await expect(phone.getByRole("img", { name: /, Moving$/ })).toHaveCount(1);
+  const target = phone.getByRole("button", { name: /, Free$/ }).last();
   const to = (await target.getAttribute("aria-label"))!.match(/^(\w+ \d+ \w+) (\d{2}:\d{2}) to/)!;
   await target.click();
   await phone.getByRole("button", { name: "Move it" }).click();
@@ -1373,7 +1384,7 @@ test("Rhys makes a programme template, publishes it to Sam, and Sam's Train scre
   await expect(rhys.getByRole("region", { name: "Who's on it" })).toContainText(/Sam\s*On v1/);
 
   await phone.goto("/app/train");
-  await expect(phone.getByText("Full body T")).toBeVisible();
+  await expect(phone.getByRole("tab", { name: /Full body T/ })).toBeVisible();
   // Sam's programme remembers where it came from
   await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /^Sam/ }).first().click();

@@ -4,7 +4,7 @@ import { backTo } from "@/components/client/ui/Ui";
 import { BackLink } from "@/components/ui/BackLink";
 import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
-import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 import { ClientShell } from "./ClientShell";
 import "./book.css";
@@ -25,7 +25,6 @@ const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:
 const long = (iso: string) => fmt(iso, { weekday: "long", day: "numeric", month: "long" });
 const short = (iso: string) => fmt(iso, { weekday: "short", day: "numeric", month: "short" });
 const CELL_TEXT: Record<CalCell["state"], string> = { free: "Free", yours: "Yours", busy: "Busy", too_soon: "Too soon", past: "Gone" };
-const SWIPE_PX = 56;
 
 export interface BookCalendarProps {
   /** types already narrowed to the ones this client can book */
@@ -63,12 +62,13 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
   const [week, setWeek] = useState(0);
   const [dir, setDir] = useState(0);
   const [picked, setPicked] = useState<{ date: string; start: string } | null>(null);
+  // the day open under the day strip; null means "the first one with something free"
+  const [dayPick, setDayPick] = useState<string | null>(null);
   const [moving, setMoving] = useState<Booking | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sub = useSubmitState();
   const busy = sub.busy;
-  const dragged = useRef(false);
   // after a booking or move the panel stays green for a moment, then goes. Tapping something
   // else in that moment (Move, another time) wins: the timer mustn't wipe what they just chose.
   const settle = useRef<number | undefined>(undefined);
@@ -88,7 +88,8 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
 
   const wk = calendarWeek(s, type.id, addDays(monday, 7 * week), now, me, trainingDays);
   const mine = s.bookings.filter((b) => b.clientId === me && b.status === "booked" && b.date >= now.date).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  const cellAt = (d: CalDay, t: string) => d.cells.find((c) => c.start === t);
+  const freeOn = (d: CalDay) => d.cells.filter((c) => c.state === "free").length;
+  const openDay = wk.days.find((d) => d.date === dayPick) ?? wk.days.find((d) => freeOn(d) > 0) ?? wk.days.find((d) => d.date >= now.date) ?? wk.days[0]!;
   const pickedCell = picked ? wk.days.find((d) => d.date === picked.date)?.cells.find((c) => c.start === picked.start) : undefined;
   const weekLabel = week === 0 ? "This week" : week === 1 ? "Next week" : `${fmt(wk.monday, { day: "numeric", month: "short" })} to ${fmt(addDays(wk.monday, 6), { day: "numeric", month: "short" })}`;
 
@@ -96,12 +97,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
     const next = Math.max(0, Math.min(weeks - 1, week + step));
     if (next === week) return;
     emit("selection");
-    setDir(step); setWeek(next); setPicked(null); setError(null);
-  };
-  const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x <= -SWIPE_PX || info.velocity.x < -500) go(1);
-    else if (info.offset.x >= SWIPE_PX || info.velocity.x > 500) go(-1);
-    window.setTimeout(() => { dragged.current = false; }, 0);
+    setDir(step); setWeek(next); setPicked(null); setError(null); setDayPick(null);
   };
 
   const confirm = async () => {
@@ -135,7 +131,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
     setMoving(b); setTypeId(b.typeId); setPicked(null); setError(null); setConfirmCancel(null);
     // jump to the week the booking is in, so the next free times are right there
     const w = Math.max(0, Math.min(weeks - 1, Math.floor((Date.parse(`${b.date}T12:00:00Z`) - Date.parse(`${monday}T12:00:00Z`)) / (7 * 86_400_000))));
-    setDir(w - week); setWeek(w);
+    setDir(w - week); setWeek(w); setDayPick(b.date);
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   };
 
@@ -150,7 +146,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
         <BackLink {...backTo(tab, !!live)} />
         <div className="label accent">Book a session</div>
         <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Book with {coachName}</h1>
-        <p className="t-s muted" style={{ margin: "6px 0 0" }}>When {coachName}&apos;s free this week. Tap a free time to book it. Busy times never say who.</p>
+        <p className="t-s muted" style={{ margin: "6px 0 0" }}>Pick a day, then a time. Busy times never say who.</p>
       </section>
 
       {types.length > 1 && !moving && (
@@ -183,63 +179,61 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
           </div>
           <button className="cal-arrow" aria-label="Week after" disabled={week >= weeks - 1} onClick={() => go(1)}>›</button>
         </div>
-        <div className="cal-key" aria-hidden>
-          <span><i className="k free" />Free</span><span><i className="k yours" />Yours</span><span><i className="k busy" />Busy</span><span><i className="k train" />Your training day</span>
-        </div>
-
         <motion.div
-          className="cal-swipe"
-          drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.14} dragMomentum={false} dragSnapToOrigin
-          onDragStart={() => { dragged.current = true; }} onDragEnd={onDragEnd}
-          style={{ touchAction: "pan-y" }}
+          key={week}
+          initial={{ opacity: 0, x: reduce || !dir ? 0 : Math.sign(dir) * 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: duration.fast, ease: ease.out }}
         >
-          <motion.div
-            key={week}
-            initial={{ opacity: 0, x: reduce || !dir ? 0 : Math.sign(dir) * 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: duration.fast, ease: ease.out }}
-          >
-            <div className="cal-grid" role="grid" aria-label={`${coachName}'s week, ${long(wk.monday)} to ${long(addDays(wk.monday, 6))}`}>
-              <div role="row" className="cal-row cal-head">
-                <div className="cal-t" />
-                {wk.days.map((d) => (
-                  <div key={d.date} role="columnheader" className={`cal-dh${d.date === now.date ? " today" : ""}${d.training ? " train" : ""}`} aria-current={d.date === now.date ? "date" : undefined}
-                    aria-label={`${long(d.date)}${d.training ? ", your training day" : ""}${d.away ? `, ${coachName}'s away` : ""}`}>
-                    <span className="cal-dw">{fmt(d.date, { weekday: "short" }).slice(0, 3)}</span>
-                    <span className="cal-dn num">{fmt(d.date, { day: "numeric" })}</span>
-                    <span className="cal-dm">{d.away ? "Away" : d.training ? <i className="cal-dot" /> : null}</span>
+          <div className="bd-days" role="tablist" aria-label={`Days, ${long(wk.monday)} to ${long(addDays(wk.monday, 6))}`}>
+            {wk.days.map((d) => {
+              const n = freeOn(d);
+              const gone = d.date < now.date;
+              return (
+                <button key={d.date} type="button" role="tab" aria-selected={d.date === openDay.date} disabled={gone}
+                  className={`bd-day${d.date === now.date ? " today" : ""}${n === 0 ? " none" : ""}`}
+                  aria-label={`${long(d.date)}, ${d.away ? `${coachName}'s away` : n === 0 ? "nothing free" : `${n} free`}${d.training ? ", your training day" : ""}`}
+                  onClick={() => { emit("selection"); setDayPick(d.date); setPicked(null); setError(null); }}>
+                  <span className="bd-dw">{fmt(d.date, { weekday: "short" }).slice(0, 3)}</span>
+                  <span className="bd-dn num">{fmt(d.date, { day: "numeric" })}</span>
+                  <span className="bd-df">{d.away ? "Away" : n ? `${n} free` : "–"}</span>
+                  {d.training && <i className="bd-dot" aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="bd-dayhead" role="tabpanel" aria-label={long(openDay.date)}>
+            <h2 className="bd-dayt">{long(openDay.date)}</h2>
+            {openDay.training && <span className="bd-train"><i className="bd-dot" aria-hidden /> Your training day</span>}
+          </div>
+          {wk.times.length === 0 ? <p className="fr-empty">{coachName} isn&apos;t booking sessions this week.</p>
+            : openDay.away ? <p className="fr-empty">{coachName}&apos;s away this day.</p>
+            : openDay.cells.length === 0 ? <p className="fr-empty">{coachName}&apos;s not in this day. Pick another.</p>
+            : (
+            <div className="bd-slots" role="group" aria-label={`Times on ${long(openDay.date)}`}>
+              {openDay.cells.filter((c) => c.state !== "past").map((c) => {
+                const isMoving = !!moving && c.bookingId === moving.id;
+                const label = `${long(openDay.date)} ${c.start} to ${c.end}, ${isMoving ? "Moving" : CELL_TEXT[c.state]}`;
+                if (c.state === "free") {
+                  const sel = picked?.date === openDay.date && picked.start === c.start;
+                  return (
+                    <button key={c.start} type="button" className={`bd-slot free${sel ? " sel" : ""}`} aria-label={label} aria-pressed={sel}
+                      onClick={() => { emit("selection"); stopSettle(); setPicked({ date: openDay.date, start: c.start }); setError(null); }}>
+                      <b className="num">{c.start}</b>
+                    </button>
+                  );
+                }
+                return (
+                  <div key={c.start} role="img" aria-label={label} className={`bd-slot ${c.state}${isMoving ? " moving" : ""}`}>
+                    <b className="num">{c.start}</b><span>{isMoving ? "Moving" : c.state === "yours" ? "Yours" : c.state === "busy" ? "Busy" : "Too soon"}</span>
                   </div>
-                ))}
-              </div>
-              {wk.times.length === 0 && <p className="fr-empty" style={{ gridColumn: "1 / -1" }}>{coachName} isn&apos;t booking sessions this week.</p>}
-              {wk.times.map((t) => (
-                <div key={t} role="row" className="cal-row">
-                  <div className="cal-t num" role="rowheader">{t}</div>
-                  {wk.days.map((d) => {
-                    const c = cellAt(d, t);
-                    if (!c) return <div key={d.date} role="gridcell" aria-label={`${long(d.date)} ${t}, ${coachName}'s not in`} className={`cal-c none${d.training ? " train" : ""}`} />;
-                    const label = `${long(d.date)} ${c.start} to ${c.end}, ${moving && c.bookingId === moving.id ? "Moving" : CELL_TEXT[c.state]}`;
-                    if (c.state === "free") {
-                      const sel = picked?.date === d.date && picked.start === c.start;
-                      return (
-                        <button key={d.date} role="gridcell" className={`cal-c free${sel ? " sel" : ""}`} aria-label={label} aria-pressed={sel}
-                          onClick={() => { if (dragged.current) return; emit("selection"); stopSettle(); setPicked({ date: d.date, start: c.start }); setError(null); }}>
-                          {sel ? "✓" : ""}
-                        </button>
-                      );
-                    }
-                    return (
-                      <div key={d.date} role="gridcell" aria-label={label} className={`cal-c ${c.state}${moving && c.bookingId === moving.id ? " moving" : ""}`}>
-                        {c.state === "yours" ? "You" : c.state === "busy" ? "Busy" : ""}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+                );
+              })}
             </div>
-          </motion.div>
+          )}
         </motion.div>
-        {wk.times.length > 0 && wk.free === 0 && <p className="t-xs dim" style={{ margin: "10px 0 0" }}>Nothing free this week.{week < weeks - 1 ? " Swipe for next week." : ""}</p>}
+        {wk.times.length > 0 && wk.free === 0 && <p className="t-xs dim" style={{ margin: "10px 0 0" }}>Nothing free this week.{week < weeks - 1 ? " Try the next week with the arrow." : ""}</p>}
 
         <AnimatePresence>
           {picked && pickedCell && (

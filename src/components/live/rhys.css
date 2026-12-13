@@ -1,8 +1,8 @@
 /* Rhys's live workspace: rail + one column */
 .cw.lv{grid-template-columns:224px minmax(0,1fr)}
 .lv .main{max-width:1000px}
-.lv-sec{margin-top:28px}
-.lv-sec h2{margin:0 0 12px}
+.lv-sec{margin-top:36px}
+.lv-sec h2{margin:0 0 14px}
 .lv-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2);text-decoration:none;color:inherit}
 .lv-row:hover{background:var(--raise)}
 .lv-row .t{font-weight:700}
@@ -18,9 +18,9 @@
 .lv-copy{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--raise-2);border-radius:var(--r-xs);padding:8px 10px;word-break:break-all;user-select:all}
 .lv-photos{display:flex;gap:8px;flex-wrap:wrap}
 .lv-photos img{width:140px;height:180px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line)}
-.lv-qa{display:grid;grid-template-columns:minmax(160px,1fr) 2fr;gap:6px 16px;font-size:14px;margin:10px 0}
-.lv-qa dt{color:var(--muted-2)}
-.lv-qa dd{margin:0;white-space:pre-wrap}
+.lv-qa{display:grid;grid-template-columns:minmax(160px,1fr) 2fr;gap:10px 16px;font-size:15px;margin:10px 0;align-items:baseline}
+.lv-qa dt{color:var(--muted);font-size:14px}
+.lv-qa dd{margin:0;white-space:pre-wrap;font-weight:700;color:var(--ink)}
 .lv-card{border:1px solid var(--line);border-radius:var(--r-sm);padding:16px;background:var(--raise);margin-bottom:14px}
 .lv-msg{font-size:14px}
 .lv-msg.err{color:var(--attention)}
@@ -72,9 +72,10 @@
   .cw.lv{grid-template-columns:1fr}
   .cw.lv .rail{display:none}  /* the phone nav (PhoneNav) takes over: four places and More along the bottom */
   .lv .main{padding:18px 16px 60px}
-  .pg-wh{grid-template-columns:auto minmax(0,1fr) auto}
+  /* the workout's name gets the whole line; subtitle under it, then move and remove */
+  .pg-wh{grid-template-columns:auto minmax(0,1fr)}
   .pg-ws{grid-column:2/-1}
-  .pg-wh .pg-tools{grid-row:1;grid-column:3}
+  .pg-wh .pg-tools{grid-column:1/-1;justify-content:flex-end}
   .pg-exh{grid-template-columns:auto minmax(0,1fr) auto}
   .pg-exn{grid-row:1;grid-column:1}
   .pg-exs{grid-column:2/-1;grid-row:1}
@@ -98,7 +99,9 @@
   .pg-reps{gap:4px}
   .pg-sets>div:last-child{border:0;padding:0}
   .pg-set .pg-off{display:none}
-  .lv-qa{grid-template-columns:1fr}
+  /* on a phone: the question, its answer in bold under it, then a gap before the next */
+  .lv-qa{grid-template-columns:1fr;gap:2px}
+  .lv-qa dd{margin-bottom:12px}
 }
 .lv-check{display:inline-flex;gap:6px;align-items:center;min-height:24px;font-size:14px;color:var(--ink)}
 .lv-check input[type=checkbox],.lv-check input[type=radio]{width:18px;min-height:18px;margin:0;accent-color:var(--accent)}

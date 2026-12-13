@@ -139,9 +139,10 @@
   .cs .cs-tier-name{width:100%}
   .cs .cs-tier-blurb{flex:1 1 100%;min-width:0}
   .cs-acts{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
-  /* a client's page tabs scroll sideways instead of squashing to two lines */
-  .cs-tabs{overflow-x:auto;scrollbar-width:none}
-  .cs-tabs a,.cs-tabs button{flex:none;white-space:nowrap}
+  /* on a phone the tabs are boxes, two to a row, so every one is on screen */
+  .cs-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-bottom:0}
+  .cs-tabs a,.cs-tabs button{display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0 8px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);white-space:nowrap;text-align:center}
+  .cs-tabs button[aria-selected="true"],.cs-tabs a[aria-current="page"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   /* a question's words get the line; its tags and buttons go underneath */
   .cs-q-row{flex-wrap:wrap;row-gap:0;padding:4px 6px 6px 10px}
   .cs-q-label{flex:1 1 calc(100% - 40px);min-width:0}
