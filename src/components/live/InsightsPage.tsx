@@ -138,7 +138,7 @@ export function InsightsPage({ d }: { d: Insights }) {
             {ck.now.medianHours == null ? `No replies ${w.now}.` : line(`Median ${ck.now.medianHours}h, and 9 in 10 within ${ck.now.p90Hours}h`, ck.now.medianHours, ck.before.medianHours, "h")}
           </Tile>
           <Tile label="Waiting now" value={n(ck.waiting)} tone={ck.oldest && ck.oldest.hours >= 48 ? "attention" : undefined}>
-            {ck.oldest ? <>Oldest: <Link href={`/rhys/clients/${ck.oldest.clientId}`}>{ck.oldest.name}</Link>, sent {ck.oldest.hours}h ago. <Link href="/rhys/check-ins">Check-ins</Link></> : "Nothing waiting."}
+            {ck.oldest ? <>Oldest: <Link href={`/rhys/clients/${ck.oldest.clientId}`} prefetch={false}>{ck.oldest.name}</Link>, sent {ck.oldest.hours}h ago. <Link href="/rhys/check-ins">Check-ins</Link></> : "Nothing waiting."}
           </Tile>
           <Tile label="Replies with extras" value={pctOr(ck.now.anyExtraPct)} unit={ck.now.anyExtraPct == null ? undefined : "%"}>
             {ck.now.replies ? `Of ${plural(ck.now.replies, "reply", "replies")}: Loom ${pctOr(ck.now.loomPct)}%, numbers ${pctOr(ck.now.numbersPct)}%, photos ${pctOr(ck.now.photosPct)}%.` : "No replies yet."}
@@ -186,7 +186,7 @@ export function InsightsPage({ d }: { d: Insights }) {
             {d.risk.now.length > 0 && (
               <ul className="ins-risk">
                 {d.risk.now.slice(0, 12).map((x) => (
-                  <li key={x.clientId}><Link href={`/rhys/clients/${x.clientId}`}>{x.name}</Link><span className="dim">{x.signals[0]?.text}{x.signals.length > 1 ? ` And ${x.signals.length - 1} more.` : ""}</span></li>
+                  <li key={x.clientId}><Link href={`/rhys/clients/${x.clientId}`} prefetch={false}>{x.name}</Link><span className="dim">{x.signals[0]?.text}{x.signals.length > 1 ? ` And ${x.signals.length - 1} more.` : ""}</span></li>
                 ))}
                 {d.risk.now.length > 12 && <li><Link href="/rhys">{d.risk.now.length - 12} more on Today</Link></li>}
               </ul>

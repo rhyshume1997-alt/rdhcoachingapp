@@ -318,3 +318,6 @@ html[data-motion=less] :active svg.ic{scale:none}
 .bstamp-art{display:block;width:calc(var(--bs) * .36);height:calc(var(--bs) * .19);background-color:currentColor;-webkit-mask:var(--dw-src) center/contain no-repeat;mask:var(--dw-src) center/contain no-repeat}
 .bstamp-mark{font-family:var(--display);font-size:calc(var(--bs) * .21);line-height:.9;letter-spacing:.03em;white-space:nowrap}
 .bstamp:not([data-earned]){color:var(--muted);opacity:.4}
+
+/* a link that's been tapped, while its page loads (LinkPending) */
+a:has(> .link-pending[data-pending]) { opacity: 0.55; cursor: progress; }

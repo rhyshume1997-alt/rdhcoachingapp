@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LinkPending } from "@/components/live/LinkPending";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -56,6 +57,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
       <Link key={it.href} href={it.href} className="nav-i nav-ico nav-big" aria-current={current(it)} data-tour={it.tour}>
         <span className="nav-ico-w"><it.icon size={20} /><span>{it.label}</span></span>
         {n > 0 && <span className="c hot" title={WHAT[it.count!](n)}><span aria-hidden>{n}</span><span className="sr-only">, {WHAT[it.count!](n)}</span></span>}
+        <LinkPending />
       </Link>
     );
   };

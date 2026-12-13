@@ -29,7 +29,7 @@ export default async function Page() {
         {open.map((n) => {
           const l = noticeLines(n, b.today);
           return (
-            <Link key={n.id} href={`/rhys/clients/${n.clientId}`} className="lv-row">
+            <Link key={n.id} href={`/rhys/clients/${n.clientId}`} prefetch={false} className="lv-row">
               <div>
                 <div className="t">{n.name}</div>
                 <div className="s">{l.main}{n.reason ? ` They said: ${n.reason}.` : ""}</div>
@@ -43,7 +43,7 @@ export default async function Page() {
           <details className="pay-past">
             <summary>Ended or withdrawn in the last 60 days ({past.length})</summary>
             {past.map((n) => (
-              <Link key={n.id} href={`/rhys/clients/${n.clientId}`} className="lv-row">
+              <Link key={n.id} href={`/rhys/clients/${n.clientId}`} prefetch={false} className="lv-row">
                 <div><div className="t">{n.name}</div><div className="s">{noticeLines(n, b.today).main}</div></div>
                 <span />
               </Link>
