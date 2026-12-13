@@ -14,19 +14,6 @@ import { addDays, slotsForDay, weekdayOf, type BookingSetup, type Hours, type No
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const hoursText = (hours: Hours[], weekday: number) => hours.filter((h) => h.weekday === weekday).map((h) => `${h.from}-${h.to}`).join(", ");
-function parseHours(text: string, weekday: number): Hours[] | null {
-  if (!text.trim()) return [];
-  const out: Hours[] = [];
-  for (const part of text.split(",")) {
-    const m = part.trim().match(/^([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)$/);
-    if (!m) return null;
-    const from = `${m[1]}:${m[2]}`, to = `${m[3]}:${m[4]}`;
-    if (to <= from) return null;
-    out.push({ weekday, from, to });
-  }
-  return out;
-}
 
 export interface CoachBookingsViewProps {
   setup: BookingSetup;
@@ -69,9 +56,12 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
           <div className="bkc-cols">
             <div>
               <div className="bkc-nav">
-                <button className="btn btn-line t-xs" disabled={week <= 0} onClick={() => onWeek(week - 1)}>← Week before</button>
-                <span className="label">{fmt(days[0]!, { day: "numeric", month: "short" })} – {fmt(days[6]!, { day: "numeric", month: "short" })}</span>
-                <button className="btn btn-line t-xs" onClick={() => onWeek(week + 1)}>Week after →</button>
+                <button className="cal-arrow" aria-label="Week before" disabled={week <= 0} onClick={() => onWeek(week - 1)}>‹</button>
+                <div className="bkc-wk">
+                  <b>{week === 0 ? "This week" : week === 1 ? "Next week" : week === -1 ? "Last week" : `In ${week} weeks`}</b>
+                  <span className="num">{fmt(days[0]!, { day: "numeric", month: "short" })} – {fmt(days[6]!, { day: "numeric", month: "short" })}</span>
+                </div>
+                <button className="cal-arrow" aria-label="Week after" onClick={() => onWeek(week + 1)}>›</button>
               </div>
               {!pt && <><Drawing name="calendar" size={96} /><p className="t-s muted">Add a session type in Settings below and your diary shows here.</p></>}
               {pt && <div className="bkc-grid" role="grid" aria-label={`${pt.name}s, week of ${fmt(days[0]!, { day: "numeric", month: "long" })}`} style={{ gridTemplateColumns: `56px repeat(7, minmax(0, 1fr))` }}>
@@ -80,10 +70,11 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                   const dayBlocked = s.blocks.some((b) => b.date === d && !b.from);
                   return (
                     <div key={d} className={`bkc-dh${d === now.date ? " today" : ""}`} role="columnheader" aria-current={d === now.date ? "date" : undefined}>
-                      <b>{DAY_NAMES[weekdayOf(d) - 1]} {fmt(d, { day: "numeric" })}</b>
+                      <span className="bkc-dw">{DAY_NAMES[weekdayOf(d) - 1]}</span>
+                      <b className="bkc-dn">{fmt(d, { day: "numeric" })}</b>
                       {slots.length > 0 && d >= now.date && (
                         <button className="bkc-dayb" onClick={() => { emit("selection"); onToggleDay(d); }}>
-                          {dayBlocked ? "Open day" : "Grey out day"}
+                          {dayBlocked ? "Open" : "Grey out"}
                         </button>
                       )}
                     </div>
@@ -162,49 +153,72 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
   );
 }
 
+// times to pick from, every half hour
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+const sameHours = (a: Hours[], b: Hours[]) => a.length === b.length && a.every((h, i) => h.from === b[i]!.from && h.to === b[i]!.to);
+const okHours = (hs: Hours[]) => hs.every((h, i) => h.to > h.from && (i === 0 || h.from >= hs[i - 1]!.to));
+const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h! % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h! < 12 ? "am" : "pm"}`; };
+
 function HoursBox({ hours, onSave }: { hours: Hours[]; onSave: (weekday: number, hs: Hours[]) => void | Promise<unknown> }) {
-  // what Rhys typed stays on screen while it saves, and until the saved hours come back the same;
+  // what Rhys picked stays on screen while it saves, and until the saved hours come back the same;
   // it never flicks back to the old hours in between
-  const [draft, setDraft] = useState<Record<number, string>>({});
+  const [draft, setDraft] = useState<Record<number, Hours[]>>({});
   const [saving, setSaving] = useState<Record<number, boolean>>({});
-  const drop = (wd: number) => setDraft((d) => { const { [wd]: _, ...rest } = d; return rest; });
+  const savedFor = (wd: number) => hours.filter((h) => h.weekday === wd).sort((a, b) => a.from.localeCompare(b.from));
   useEffect(() => {
     setDraft((d) => {
       let changed = false;
       const next = { ...d };
       for (const [k, v] of Object.entries(d)) {
-        const wd = Number(k), parsed = parseHours(v, wd);
-        if (!saving[wd] && parsed && hoursText(parsed, wd) === hoursText(hours, wd)) { delete next[wd]; changed = true; }
+        const wd = Number(k);
+        if (!saving[wd] && sameHours(v, savedFor(wd))) { delete next[wd]; changed = true; }
       }
       return changed ? next : d;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hours, saving]);
-  const save = (wd: number, parsed: Hours[]) => {
+  const change = (wd: number, hs: Hours[]) => {
+    setDraft((d) => ({ ...d, [wd]: hs }));
+    if (!okHours(hs)) return; // shown as a problem; saved once it's fixed
     setSaving((x) => ({ ...x, [wd]: true }));
-    Promise.resolve(onSave(wd, parsed)).catch(() => undefined).finally(() => {
-      setSaving((x) => ({ ...x, [wd]: false }));
-      // a demo save (no promise) has already changed the hours: nothing to wait for
-    });
+    Promise.resolve(onSave(wd, hs)).catch(() => undefined).finally(() => setSaving((x) => ({ ...x, [wd]: false })));
   };
   return (
     <section className="au-box" aria-label="Your hours">
       <div className="label">Your hours</div>
-      <p className="t-xs dim" style={{ margin: "6px 0 10px" }}>When you&apos;re in and clients can book. Like 06:00-10:00, 16:00-20:00. Blank means closed.</p>
-      {DAY_NAMES.map((n, i) => {
-        const wd = i + 1;
-        const v = draft[wd] ?? hoursText(hours, wd);
-        const parsed = parseHours(v, wd);
-        return (
-          <label key={n} className="bkc-hours">
-            <span>{n}</span>
-            <input value={v} aria-label={`${n} hours`} onChange={(e) => setDraft((d) => ({ ...d, [wd]: e.target.value }))} onBlur={() => { if (parsed && draft[wd] !== undefined) { if (hoursText(parsed, wd) === hoursText(hours, wd)) drop(wd); else save(wd, parsed); } }} />
-            {!parsed && <em className="co-bad">Use HH:MM-HH:MM</em>}
-            {parsed && saving[wd] && <em className="t-xs dim" role="status">Saving…</em>}
-          </label>
-        );
-      })}
+      <p className="t-xs dim" style={{ margin: "6px 0 12px" }}>When you&apos;re in and clients can book. Tick a day to open it, then pick the times.</p>
+      <div className="hr-days">
+        {DAY_NAMES.map((n, i) => {
+          const wd = i + 1;
+          const hs = draft[wd] ?? savedFor(wd);
+          const open = hs.length > 0;
+          const set = (k: number, part: "from" | "to", v: string) => change(wd, hs.map((h, x) => x === k ? { ...h, [part]: v } : h));
+          return (
+            <div key={n} className={`hr-day${open ? " open" : ""}`}>
+              <label className="hr-name"><input type="checkbox" checked={open} aria-label={`${n} open`} onChange={(e) => change(wd, e.target.checked ? [{ weekday: wd, from: "09:00", to: "17:00" }] : [])} /><span>{n}</span></label>
+              {!open ? <span className="hr-closed">Closed</span> : (
+                <div className="hr-ranges">
+                  {hs.map((h, k) => (
+                    <div key={k} className="hr-range">
+                      <select aria-label={`${n} from${k ? ` ${k + 1}` : ""}`} value={h.from} onChange={(e) => set(k, "from", e.target.value)}>{TIMES.map((t) => <option key={t} value={t}>{fmtTime(t)}</option>)}</select>
+                      <span className="hr-to">to</span>
+                      <select aria-label={`${n} to${k ? ` ${k + 1}` : ""}`} value={h.to} onChange={(e) => set(k, "to", e.target.value)}>{TIMES.filter((t) => t !== "00:00").map((t) => <option key={t} value={t}>{fmtTime(t)}</option>)}</select>
+                      {hs.length > 1 && <button type="button" className="hr-x" aria-label={`Remove ${n} ${fmtTime(h.from)} to ${fmtTime(h.to)}`} onClick={() => change(wd, hs.filter((_, x) => x !== k))}>×</button>}
+                    </div>
+                  ))}
+                  {!okHours(hs) && <em className="co-bad">Each time has to end after it starts, and not overlap the one before.</em>}
+                  {okHours(hs) && saving[wd] && <em className="t-xs dim" role="status">Saving…</em>}
+                  {hs.length < 3 && <button type="button" className="hr-add" onClick={() => { const last = hs[hs.length - 1]!; const from = TIMES.find((t) => t > last.to) ?? "20:00"; const to = TIMES.find((t) => t > from && t >= addHours(from, 2)) ?? "23:30"; change(wd, [...hs, { weekday: wd, from, to }]); }}>+ Add another time</button>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
+
+const addHours = (t: string, n: number) => `${String(Math.min(23, Number(t.slice(0, 2)) + n)).padStart(2, "0")}:${t.slice(3)}`;
 
 const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;

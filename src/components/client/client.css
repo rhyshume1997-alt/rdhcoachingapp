@@ -15,8 +15,8 @@
 /* the current tab's highlight is in layout.css (bottom tabs on a phone, the side nav on a laptop) */
 
 .section{padding:0 20px}
-.sec-gap{height:28px}
-.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.sec-gap{height:36px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
 .sec-head a,.sec-head button{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;margin:-14px -10px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
 
 /* phase strip */

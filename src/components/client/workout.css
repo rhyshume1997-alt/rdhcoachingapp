@@ -17,7 +17,8 @@
 .ex-plan{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 20px 0}
 .ex-plan-t{font-size:13.5px;color:var(--muted);padding:0 4px}
 .ex-more{width:40px;height:40px;display:grid;place-items:center;color:var(--muted);border-radius:var(--r-sm);margin-top:-6px}
-.ex-cue{display:flex;gap:12px;margin:12px 20px 4px;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.ex-cue{display:flex;gap:12px;margin:12px 20px 4px;font-size:14px;line-height:1.45;color:var(--muted)}
+.ex-cue .fold{flex:1}
 .ex-cue b{color:var(--ink)}
 .ss{position:relative}
 .ss::before{content:"";position:absolute;left:8px;top:28px;bottom:10px;width:2px;background:var(--accent-ink)}
@@ -100,7 +101,9 @@
 .ex-tools{display:flex;gap:5px;margin:12px 16px 0 60px;flex-wrap:wrap}
 .ex-tools button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12.5px;font-weight:700;color:var(--muted);background:var(--raise)}
 .ex-tools button:hover{color:var(--ink);border-color:var(--line-3)}
-.ex-mynote{display:block;width:calc(100% - 80px);margin:10px 20px 0 60px;text-align:left;font-size:13.5px;line-height:1.45;padding:9px 12px;border-radius:var(--r-sm);background:var(--raise);border:1px dashed var(--line-3);color:var(--ink)}
+.ex-mynote{display:flex;align-items:baseline;gap:10px;width:calc(100% - 80px);margin:10px 20px 0 60px;text-align:left;font-size:14px;line-height:1.45;padding:9px 12px;border-radius:var(--r-sm);background:var(--raise);border:1px dashed var(--line-3);color:var(--ink)}
+.ex-mynote .fold{flex:1}
+.ex-mynote-edit{flex:none;min-height:32px;font-size:13px;font-weight:800;color:var(--muted);background:none;border:0;cursor:pointer}
 .ex-mynote b{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);margin-right:6px}
 .ex-aim{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:12px 20px 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--accent-wash);font-size:13px}
 .ex-aim .label{color:var(--accent-ink)}

@@ -1,5 +1,6 @@
 import { ClientShell } from "@/components/client/ClientShell";
 import { LiveOffPlan } from "@/components/live/LiveOffPlan";
+import { TrainTabs } from "@/components/live/TrainTabs";
 import "@/components/client/off-plan.css";
 import { mergeHistory } from "@/domain/engagement/off-plan";
 import { requireClient } from "@/server/auth";
@@ -15,7 +16,7 @@ const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [{ workouts, nextId, activeTemplateId }, recent, offPlan] = await together(who, () => Promise.all([trainList(who), recentSessions(who, 12), myOffPlan(who)]));
+  const [{ workouts, plans, nextId, activeTemplateId }, recent, offPlan] = await together(who, () => Promise.all([trainList(who), recentSessions(who, 12), myOffPlan(who)]));
   // plan sessions and off-plan ones in one list; off-plan ones say so, and never count toward the plan
   const history = mergeHistory(recent.map((r) => ({ id: r.id, date: r.date, title: r.title, sub: r.status === "active" ? "in progress" : "", offPlan: false, finished: r.status === "finished" })), offPlan).slice(0, 16);
   const byId = new Map(recent.map((r) => [r.id, r]));
@@ -27,20 +28,7 @@ export default async function Page() {
       <section className="section" aria-label="Your workouts">
         <div className="sec-head"><span className="label">Your programme</span></div>
         {workouts.length === 0 ? <Empty>Rhys hasn&apos;t published your programme yet. It&apos;ll show up here as soon as it&apos;s ready.</Empty> : (
-          <List>
-            {workouts.map((w, i) => {
-              const going = w.id === activeTemplateId;
-              // each workout keeps its colour and number, the same as in Rhys's editor
-              const Day = () => <span className="tr-day" data-day={(i % 5) + 1}>{i + 1}</span>;
-              return (
-                <ListRow key={w.id} href={`/app/workout/${w.id}`} icon={Day}
-                  eyebrow={going ? "In progress" : w.id === nextId && !activeTemplateId ? "Next" : undefined}
-                  title={w.title}
-                  sub={`${w.subtitle ? `${w.subtitle} · ` : ""}${w.exercises} exercises`}
-                  trailing={going ? <span className="ui-go">Carry on</span> : "Start"} />
-              );
-            })}
-          </List>
+          <TrainTabs workouts={workouts} plans={plans} nextId={nextId} activeId={activeTemplateId} />
         )}
       </section>
       <div className="sec-gap" />

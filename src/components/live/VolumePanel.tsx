@@ -78,6 +78,7 @@ export function LoggedVolume({ weeks, sets, planned, muscles, ranges, name }: {
   if (!shown.length) return <p className="sub">Nothing logged in the last 4 weeks, and nothing planned yet.</p>;
   return (
     <div className="vol-weeks" role="region" aria-label={`${name}'s last 4 weeks, sets per muscle`}>
+    <p className="swipe-hint">Slide the table sideways to see the rest →</p>
       <table className="lv-tab vol-wt">
         <thead>
           <tr><th scope="col">Muscle</th><th scope="col" className="num">Planned</th>{weeks.map((w) => <th key={w} scope="col" className="num">w/c {fmtDate(w)}</th>)}</tr>

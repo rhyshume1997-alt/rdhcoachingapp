@@ -45,3 +45,30 @@
 .cal-moving .st-later{flex:none}
 .rm-list li.cal-li-moving{box-shadow:inset 3px 0 0 var(--accent-ink)}
 @media (prefers-reduced-motion: reduce){.cal-c.free,.cal-arrow{transition:none}.cal-c.free:active,.cal-arrow:active:not(:disabled){transform:none}}
+
+/* Booking: a strip of the week's days (how many times are free on each), then that day's times as
+   big buttons. Free is a button; busy, yours and too soon are shown but can't be tapped. */
+.bd-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:6px 0 18px}
+.bd-day{position:relative;display:grid;justify-items:center;gap:2px;padding:9px 2px 8px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--ink);font:inherit;cursor:pointer}
+.bd-day:disabled{opacity:.4;cursor:default}
+.bd-day.none:not([aria-selected="true"]){background:transparent;border-style:dashed}
+.bd-day[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.bd-day.today .bd-dw{text-decoration:underline;text-underline-offset:3px}
+.bd-dw{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.bd-dn{font-family:var(--display);font-size:24px;line-height:1}
+.bd-df{font-size:11px;font-weight:700;opacity:.8;white-space:nowrap}
+.bd-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--warm)}
+.bd-dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.bd-dayt{margin:0;font-family:var(--display);font-size:24px;line-height:1;font-weight:400;letter-spacing:.02em;text-transform:uppercase}
+.bd-train{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.bd-train .bd-dot{position:static}
+.bd-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.bd-slot{display:grid;justify-items:center;align-content:center;gap:1px;min-height:54px;padding:6px 4px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--ink);font:inherit;text-align:center}
+.bd-slot b{font-size:17px;font-weight:800}
+.bd-slot span{font-size:12px;font-weight:700}
+.bd-slot.free{cursor:pointer;box-shadow:inset 0 -2px 0 var(--line-2)}
+.bd-slot.free:hover{border-color:var(--ink)}
+.bd-slot.free.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
+.bd-slot.busy,.bd-slot.too_soon{background:transparent;border-style:dashed;color:var(--muted)}
+.bd-slot.yours{background:var(--accent-wash);border-color:var(--accent-ink);color:var(--accent-ink)}
+.bd-slot.moving{outline:2px dashed var(--accent-ink);outline-offset:1px}

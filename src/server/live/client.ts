@@ -6,7 +6,7 @@ import { londonDate } from "../env";
 import { listExercises, loadTargets, readVersion, type LiveExercise, type Targets } from "./coach";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
 import { checkinDueDates, habitsForDay, weekdayOf } from "@/domain/coaching/plans";
-import { fromDbSetType, toDbSetType } from "@/domain/coaching/programme";
+import { fromDbSetType, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
 import type { ExercisePlan } from "@/domain/training/session-plan";
 import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
 import type { PrevSet, SwapRule } from "@/domain/training/swaps";
@@ -72,12 +72,24 @@ async function activeSession(c: Tx) {
   return one<{ id: string; title: string; templateId: string }>(c, "select id, title_snapshot title, workout_template_id \"templateId\" from workout_session where status = 'active' and started_at > now() - interval '18 hours' order by started_at desc limit 1");
 }
 
+/** One workout's exercises as planned, for the Train tabs. */
+export interface TrainWorkoutPlan { id: string; items: { name: string; sets: ProgrammeBody["workouts"][number]["exercises"][number]["sets"]; supersetGroup?: string }[] }
+
 /** The Train tab: the programme, which workout is next, and which one is in progress. */
 export async function trainList(who: ClientWho) {
   return asUser(who, async (c) => {
     const workouts = await myWorkouts(c);
     const [next, active] = [await nextWorkout(c, workouts), await activeSession(c)];
-    return { workouts, nextId: next?.id ?? null, activeTemplateId: active?.templateId ?? null };
+    // what's in each workout, for the tabs on Train: names and planned sets, nothing logged
+    const v = await one<{ id: string; name: string; time_fit: ProgrammeBody["timeFit"] }>(c, `
+      select v.id, p.name, p.time_fit from programme_version v join programme p on p.id = v.programme_id and p.active where v.status = 'published' limit 1`);
+    const body = v ? await readVersion(c, v.id, v.name, v.time_fit) : null;
+    const names = new Map((body ? await listExercises(who, c) : []).map((e) => [e.id, e.name]));
+    const plans: TrainWorkoutPlan[] = workouts.map((w, i) => ({
+      id: w.id,
+      items: (body?.workouts[i]?.exercises ?? []).filter((e) => names.has(e.exerciseId)).map((e) => ({ name: names.get(e.exerciseId)!, sets: e.sets, ...(e.supersetGroup ? { supersetGroup: e.supersetGroup } : {}) })),
+    }));
+    return { workouts, plans, nextId: next?.id ?? null, activeTemplateId: active?.templateId ?? null };
   });
 }
 
