@@ -691,6 +691,39 @@ test("Rhys plans a roadmap; Sam sees the phase, without the weight aim Rhys hid"
   await expect(phone.getByText("Weight trend")).toHaveCount(0);
 });
 
+test("Rhys brings in a roadmap sheet; Sam sees this week's goals and the bigger picture, without the targets Rhys hid", async () => {
+  test.skip(!phone);
+  const day = (n: number) => { const d = new Date(Date.now() + n * 86_400_000); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
+  const row = (...c: string[]) => c.map((x) => `"${x}"`).join(",");
+  const csv = [",,Client Roadmap", "Month,Week Beginning,Phase,Phase Goal,ROG / ROL,Target Bodyweight,Weekly Goals,Monthly Goals,Quarterly Goals,Yearly Goals",
+    row("This month", day(-7), "FAT LOSS", "DEFICIT", "0.5", "80", "• Weigh in daily • Hit your steps", "• Month one is about the habit", "• Quarter one is routine", "• A stronger year"),
+    row("", day(0), "FAT LOSS", "DEFICIT", "0.5", "79.5", "• Plan your food on a Sunday • Check in on time"),
+    row("", day(7), "MAINTENANCE", "MAINTENANCE", "0", "79.5", "• Eat at maintenance")].join("\n");
+  await rhys.goto("/rhys/clients");
+  await rhys.getByRole("link", { name: /Sam/ }).first().click();
+  await rhys.getByRole("link", { name: "Roadmap" }).click();
+  await rhys.getByLabel("Roadmap sheet").setInputFiles({ name: "Sam Phase Map.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const from = rhys.getByRole("region", { name: "From the sheet" });
+  await expect(from).toContainText(/2 phases · 3 weeks · 3 month, quarter and year blocks/);
+  await from.getByRole("button", { name: "Replace Sam's roadmap with this" }).click();
+  await rhys.getByRole("alertdialog", { name: "Replace Sam's roadmap?" }).getByRole("button", { name: "Replace it" }).click();
+  await expect(rhys.getByText("Brought in 2 phases and 3 weeks. Sam sees it now.")).toBeVisible();
+  // the week by week editor has it, target weights included
+  await expect(rhys.getByLabel(/Goals, week of/).nth(1)).toHaveValue("Plan your food on a Sunday\nCheck in on time");
+  await expect(rhys.getByLabel(/Target weight, week of/).first()).toHaveValue("80");
+
+  await phone.goto("/app/roadmap");
+  const week = phone.getByRole("region", { name: "This week" });
+  await expect(week).toContainText("Week 2 of 2");
+  await expect(week).toContainText("Plan your food on a Sunday");
+  // Rhys hid the weight trend from Sam, so the targets stay off Sam's phone
+  await expect(phone.getByText(/Aiming for about/)).toHaveCount(0);
+  await expect(phone.getByText("79.5kg")).toHaveCount(0);
+  const big = phone.getByRole("region", { name: "The bigger picture" });
+  await expect(big).toContainText("Month one is about the habit");
+  await expect(big).toContainText("A stronger year");
+});
+
 test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it, and Rhys sees the new time", async () => {
   test.skip(!phone);
   await rhys.goto("/rhys/bookings");

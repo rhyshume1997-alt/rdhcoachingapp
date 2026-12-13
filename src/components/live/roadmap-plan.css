@@ -1,0 +1,24 @@
+/* Rhys's week-by-week roadmap editor. A phase's colour comes from data-phase (globals.css). */
+.rp-prev{margin:6px 0 10px;padding:0;list-style:none;display:grid;gap:6px}
+.rp-prev li{padding:6px 10px;border-left:3px solid var(--ph);font-size:14px}
+.rp-ph{border:1px solid var(--line);border-left:4px solid var(--ph);border-radius:var(--r-sm);background:var(--raise);margin-top:12px}
+.rp-ph>summary{padding:14px 16px;cursor:pointer;font-size:15px;list-style-position:inside}
+.rp-ph-t{font-weight:700}
+.rp-wk{display:grid;grid-template-columns:120px 130px minmax(0,1fr);gap:14px;align-items:start;padding:12px 16px;border-top:1px solid var(--line-2)}
+.rp-wk-d{display:grid;gap:2px;font-size:14px;padding-top:22px}
+.rp-wk-d span{color:var(--muted);font-size:13px}
+.rp-f{display:grid;gap:5px;min-width:0}
+.rp-f>span:first-child{font-size:12px;font-weight:700;color:var(--muted-2)}
+.rp-unit{display:flex;align-items:center;gap:6px}
+.rp-unit i{font-style:normal;font-size:13px;color:var(--muted-2)}
+.lv .rp-unit input{max-width:84px}
+.lv .rp-goals textarea{min-height:76px}
+.rp-span-top{display:grid;grid-template-columns:120px minmax(0,1fr) 150px 80px auto;gap:10px;align-items:end;margin-bottom:10px}
+.rp-save{margin-top:20px}
+@media (min-width:821px){ .rp-save{position:sticky;bottom:10px;background:var(--bg);padding:8px 0} }
+@media (max-width:820px){
+  .rp-wk{grid-template-columns:1fr 1fr}
+  .rp-wk-d{grid-column:1/-1;padding-top:0;display:flex;gap:8px;align-items:baseline}
+  .rp-goals{grid-column:1/-1}
+  .rp-span-top{grid-template-columns:1fr 1fr}
+}

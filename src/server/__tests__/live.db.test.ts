@@ -704,6 +704,15 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
       await db.asUser(wa, (c) => c.query("insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,$4,$5) on conflict (client_id, day) do nothing", [ids.a, day(-20), tg.proteinG, tg.carbsG, tg.fatG]));
     }
 
+    // nothing from before Alex joined is judged: joined today, so it's all too early
+    expect((await rm.clientRoadmap(rhys, ids.a!))?.results.every((r) => r.status === "early")).toBe(true);
+    // ...so for the rest, Alex joined two months ago (put back at the end)
+    const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await su.connect();
+    const was = (await su.query("select i.used_at, u.created_at from client cl left join app_user u on u.id = cl.user_id left join client_invite i on i.client_id = cl.id and i.used_at is not null where cl.id = $1", [ids.a])).rows[0];
+    await su.query("update client_invite set used_at = now() - interval '60 days' where client_id = $1 and used_at is not null", [ids.a]);
+    await su.query("update app_user set created_at = now() - interval '60 days' where id = (select user_id from client where id = $1)", [ids.a]);
+
     // Rhys sees every aim, weight included, and a judged status after three finished weeks
     const forRhys = await rm.clientRoadmap(rhys, ids.a!);
     expect(forRhys?.current?.title).toBe("Cut");
@@ -731,6 +740,45 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // showing it again brings the weight aim back for Alex
     expect((await rm.saveRoadmap(rhys, ids.a!, { ...forRhys!.roadmap!, showWeight: true })).ok).toBe(true);
     expect((await rm.myRoadmap(wa)).results.map((r) => r.aim.kind)).toContain("weight");
+
+    // week by week: goals and a target for a week, and a month block
+    const plan = { weeks: [{ weekStart: day(-21), targetKg: 80.5, points: ["Log every meal", "Hit your steps"] }], spans: [{ kind: "month", startsOn: day(-21), weeks: 4, title: "This one", points: ["Build the habit"] }] };
+    expect((await rm.saveRoadmapPlan(rhys, ids.a!, { ...plan, weeks: [{ ...plan.weeks[0], targetKg: 900 }] })).ok).toBe(false);
+    expect((await rm.saveRoadmapPlan(rhys, ids.a!, { ...plan, spans: [{ ...plan.spans[0], kind: "decade" }] })).ok).toBe(false);
+    expect(await rm.saveRoadmapPlan(rhys, ids.a!, plan)).toEqual({ ok: true });
+    let p = (await rm.myRoadmap(wa)).plan;
+    expect(p.weeks).toEqual([{ weekStart: day(-21), targetKg: 80.5, points: ["Log every meal", "Hit your steps"] }]);
+    expect(p.spans.map((x) => x.points)).toEqual([["Build the habit"]]);
+    // hiding the weight hides the targets too, in Postgres, but not the goals
+    expect((await rm.saveRoadmap(rhys, ids.a!, { ...forRhys!.roadmap!, showWeight: false })).ok).toBe(true);
+    p = (await rm.myRoadmap(wa)).plan;
+    expect(p.weeks).toEqual([{ weekStart: day(-21), targetKg: null, points: ["Log every meal", "Hit your steps"] }]);
+    expect((await db.asUser(wa, (c) => db.one<{ n: number }>(c, "select count(*)::int n from roadmap_week_target")))?.n).toBe(0);
+    expect((await rm.clientRoadmap(rhys, ids.a!))?.plan.weeks[0]?.targetKg).toBe(80.5);
+    // Bo sees none of it, and Alex can't write any
+    expect((await db.asUser(wb, (c) => db.one<{ n: number }>(c, "select ((select count(*) from roadmap_week) + (select count(*) from roadmap_span))::int n")))?.n).toBe(0);
+    await expect(db.asUser(wa, (c) => c.query("insert into roadmap_week (client_id, week_start, points) values ($1, current_date, '{mine}')", [ids.a]))).rejects.toThrow();
+
+    // a roadmap sheet brings in phases and weeks together, and keeps Rhys's weight setting
+    const row = (d: string, ph: string, g: string, rate: string, kg: string, wk: string, mo = "") => [d, ph, g, rate, kg, wk, mo].map((c) => `"${c}"`).join(",");
+    const dmy = (iso: string) => iso.split("-").reverse().map((x) => String(Number(x))).join("/");
+    const csv = ["Week Beginning,Phase,Phase Goal,ROG / ROL,Target Bodyweight,Weekly Goals,Monthly Goals",
+      row(dmy(day(-14)), "FAT LOSS", "DEFICIT", "0.5", "82", "• Weigh in daily", "• Month one"), row(dmy(day(-7)), "FAT LOSS", "DEFICIT", "0.5", "81.5", "• Same again"),
+      row(dmy(day(0)), "MAINTENANCE", "MAINTENANCE", "0", "81.5", "• Hold")].join("\n");
+    expect((await rm.importRoadmapSheet(rhys, ids.a!, "nothing,useful")).ok).toBe(false);
+    expect(await rm.importRoadmapSheet(rhys, ids.a!, csv)).toEqual({ ok: true, phases: 2, weeks: 3 });
+    const after = await rm.clientRoadmap(rhys, ids.a!);
+    expect(after?.roadmap?.phases.map((x) => [x.title, x.kind, x.weeks])).toEqual([["Fat loss", "fat_loss", 2], ["Maintenance", "maintenance", 1]]);
+    expect(after?.roadmap?.showWeight).toBe(false);
+    expect(after?.plan.weeks.map((w) => w.targetKg)).toEqual([82, 81.5, 81.5]);
+    expect((await rm.myRoadmap(wa)).plan.weeks.map((w) => w.targetKg)).toEqual([null, null, null]);
+
+    // put things back for the tests after this one
+    expect((await rm.saveRoadmap(rhys, ids.a!, { ...forRhys!.roadmap!, showWeight: true })).ok).toBe(true);
+    expect((await rm.saveRoadmapPlan(rhys, ids.a!, { weeks: [], spans: [] })).ok).toBe(true);
+    await su.query("update client_invite set used_at = $2 where client_id = $1 and used_at is not null", [ids.a, was?.used_at]);
+    await su.query("update app_user set created_at = $2 where id = (select user_id from client where id = $1)", [ids.a, was?.created_at]);
+    await su.end();
   });
 
   it("books sessions through Postgres's rules and never shows a client who else is booked", async () => {
