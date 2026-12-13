@@ -685,12 +685,14 @@ test("Rhys opens sessions for booking; Sam books one from Rhys's week, moves it,
   await phone.goto("/app");
   await phone.getByRole("link", { name: /Book a session with Rhys/ }).click();
   await expect(phone.getByRole("heading", { name: "Book with Rhys" })).toBeVisible();
-  // Rhys's week as a calendar. Next week is always far enough ahead, whatever the time of day.
+  // Rhys's week as a calendar. This week can have nothing free (on a Sunday the 12 hours' notice
+  // uses up the rest of it), so book next week. Midweek, not Monday: a new type has 12 hours'
+  // notice but 24 to cancel, so on a Sunday next Monday can be booked but is too close to move.
+  // Next Wednesday is always over 2 days away, whatever the day.
   await expect(phone.getByRole("grid", { name: /^Rhys's week/ })).toBeVisible();
-  await expect(phone.getByRole("gridcell", { name: /, Free$/ }).first()).toBeVisible();
   await phone.getByRole("button", { name: "Week after" }).click();
   await expect(phone.getByText("Next week", { exact: true })).toBeVisible();
-  const slot = phone.getByRole("gridcell", { name: /, Free$/ }).first();
+  const slot = phone.getByRole("gridcell", { name: /^(Wednesday|Thursday|Friday) .*, Free$/ }).first();
   const when = (await slot.getAttribute("aria-label"))!.match(/(\d{2}:\d{2}) to/)![1]!;
   await slot.click();
   await phone.getByRole("button", { name: "Book it" }).click();
