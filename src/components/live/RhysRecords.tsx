@@ -28,7 +28,7 @@ export function RhysRecords({ records, today }: { records: NewRecord[]; today: s
       {error && <p className="lv-err">{error}</p>}
       {list.map((x) => (
         <div key={keyOf(x)} className="lv-row rr-row">
-          <Link href={`/rhys/clients/${x.clientId}`} style={{ textDecoration: "none", color: "inherit" }}>
+          <Link href={`/rhys/clients/${x.clientId}`} prefetch={false} style={{ textDecoration: "none", color: "inherit" }}>
             <div className="t">{x.name} · {x.exercise}</div>
             <div className="s"><span className="num">{x.text}</span> · {day(x.day, today)}</div>
           </Link>

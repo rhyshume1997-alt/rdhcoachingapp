@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/components/live/LinkPending";
 import { AddClient } from "@/components/live/RhysForms";
 import { ClientImport } from "@/components/live/ClientImport";
 import { DAILY, PageHead } from "@/components/live/PageHead";
@@ -22,7 +23,7 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   const planned = c.plannedWeek * 2;
   const notes = [!c.joined ? "Hasn't joined yet" : null, c.status === "paused" ? "Paused" : null, c.joined && !c.hasProgramme ? "No programme" : null, c.joined && !c.hasTargets ? "No food targets" : null].filter(Boolean);
   return (
-    <Link href={`/rhys/clients/${c.id}`} className="cl-tr">
+    <Link href={`/rhys/clients/${c.id}`} prefetch={false} className="cl-tr">
       <span><div className="nm">{c.fullName}</div>{notes.length > 0 && <div className="s">{notes.join(" · ")}</div>}</span>
       <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
       <span>{c.joined ? ago(c.lastSession, today) ?? <span className="dim">Not yet</span> : <span className="dim">–</span>}</span>
@@ -31,6 +32,7 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
         {c.checkinWaiting > 0 ? <span className="chip accent">{c.checkinWaiting === 1 ? "Waiting" : `${c.checkinWaiting} waiting`}</span>
           : c.lastCheckin ? <span className="muted">Last sent {fmtDate(c.lastCheckin)}</span> : <span className="dim">None yet</span>}
       </span>
+      <LinkPending />
     </Link>
   );
 }
@@ -77,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       {archived.length > 0 && (
         <section className="lv-sec">
           <h2 className="d-s">Archived</h2>
-          {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} className="lv-row"><div className="t">{c.fullName}</div><span className="lv-pill">Archived</span></Link>)}
+          {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} prefetch={false} className="lv-row"><div className="t">{c.fullName}</div><span className="lv-pill">Archived</span></Link>)}
         </section>
       )}
       </>}

@@ -101,7 +101,7 @@ export function TemplateUsers({ kind, usage, version }: { kind: TemplateKind; us
   return (
     <div className="lv-list-top">
       {usage.clients.map((c) => (
-        <Link key={c.clientId} href={`/rhys/clients/${c.clientId}${kind === "programme" ? "/programme" : ""}`} className="lv-row">
+        <Link key={c.clientId} href={`/rhys/clients/${c.clientId}${kind === "programme" ? "/programme" : ""}`} prefetch={false} className="lv-row">
           <div>
             <div className="t">{c.name}</div>
             <div className="s">{c.version != null ? `On v${c.version}${c.older ? `, v${version} is out` : ""}` : "Not published yet"}</div>

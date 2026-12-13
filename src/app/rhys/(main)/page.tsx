@@ -97,7 +97,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <h2 className="d-s">Moved up</h2>
           <p className="sub" style={{ marginTop: -6 }}>Met every rule, so the app moved them up a tier. Their new check-in and habits are theirs now.</p>
           {b.movedUp.map((m) => (
-            <Link key={m.id} href={`/rhys/clients/${m.clientId}#moving-up`} className="lv-row">
+            <Link key={m.id} href={`/rhys/clients/${m.clientId}#moving-up`} prefetch={false} className="lv-row">
               <div><div className="t">{m.name} moved up to {m.tier}.</div><div className="s">{fmtDate(m.on, "day")}</div></div>
               <span />
             </Link>
@@ -112,7 +112,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           {b.notices.map((n) => {
             const l = noticeLines(n, b.today);
             return (
-              <Link key={n.id} href={`/rhys/clients/${n.clientId}#payments`} className="lv-row">
+              <Link key={n.id} href={`/rhys/clients/${n.clientId}#payments`} prefetch={false} className="lv-row">
                 <div><div className="t">{n.name}</div><div className="s">{l.main}</div>{l.stripe && <div className={`pay-state${l.warn ? " warn" : ""}`}>{l.stripe}</div>}</div>
                 <span />
               </Link>
@@ -127,7 +127,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <section className="lv-sec" aria-label="Worth a message">
           <h2 className="d-s">Worth a message</h2>
           {people.map((p) => (
-            <Link key={p.id} href={`/rhys/clients/${p.id}`} className="lv-row">
+            <Link key={p.id} href={`/rhys/clients/${p.id}`} prefetch={false} className="lv-row">
               <div><div className="t">{p.name}</div>{p.lines.map((l) => <div key={l} className="s">{l}</div>)}</div>
               <span />
             </Link>
@@ -184,7 +184,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <section className="lv-sec" aria-label="Trained today">
           <h2 className="d-s">Trained today</h2>
           {b.trained.map((t) => (
-            <Link key={t.id} href={`/rhys/clients/${t.clientId}`} className="lv-row">
+            <Link key={t.id} href={`/rhys/clients/${t.clientId}`} prefetch={false} className="lv-row">
               <div><div className="t">{t.name}</div><div className="s">{t.title}</div></div>
               <span />
             </Link>
