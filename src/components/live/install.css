@@ -1,0 +1,9 @@
+/* Putting the app on the home screen (InstallApp). Tokens only, hairlines, small radii. Nothing moves. */
+.ia{display:grid;gap:12px}
+.ia-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ia-steps li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;font-size:16px;line-height:1.45;color:var(--ink)}
+.ia-pic{width:44px;height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);display:grid;place-items:center;color:var(--accent-ink)}
+.ia-note{margin:0;font-size:14px;line-height:1.45;color:var(--muted-2)}
+.ia-warn{margin:0;font-size:16px;line-height:1.5;color:var(--ink);border-left:3px solid var(--accent);padding-left:12px}
+.ia-done{display:flex;align-items:center;gap:10px;margin:0;font-size:16px;line-height:1.45;color:var(--ink)}
+.ia-done svg{color:var(--accent-ink);flex:none}

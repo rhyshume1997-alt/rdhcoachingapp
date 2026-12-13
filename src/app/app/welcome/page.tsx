@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode } from "@/components/live/LiveAccount";
 import { FirstColour } from "@/components/live/FirstColour";
+import { InstallApp } from "@/components/live/InstallApp";
 import "@/components/client/onboarding.css";
 import { Drawing } from "@/components/brand/Drawing";
 import { requireClient } from "@/server/auth";
@@ -24,8 +25,9 @@ export default async function Page() {
           <>
             <Drawing name="trainers" size={96} />
             <div><div className="label accent">You&apos;re in</div><h1 className="d-xl">Welcome, {s.name}.</h1></div>
-            <p>One thing first: put the app on your home screen so it&apos;s one tap away. On iPhone, tap Share, then Add to Home Screen. On Android, use the menu and Install app.</p>
-            <p>The home-screen app needs signing in once. Get a code below, open the app from your home screen and type it on the sign-in page.</p>
+            <p>First, put the app on your home screen so it&apos;s one tap away.</p>
+            <InstallApp codeBelow />
+            <p>Then open it from your home screen. If it asks you to sign in, get a code below and type it in.</p>
             <DeviceCode />
             {intake && <Link href="/app/questions" className="btn btn-line btn-lg btn-block" style={{ textDecoration: "none" }}>Answer Rhys&apos;s questions</Link>}
             <Link href="/app" className="btn btn-accent btn-lg btn-block" data-back="" style={{ textDecoration: "none" }}>Skip for now</Link>

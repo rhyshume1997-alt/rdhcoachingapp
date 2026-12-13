@@ -24,6 +24,7 @@ import { FoodBars } from "@/components/client/FoodBars";
 import { dayTypeFor } from "@/domain/nutrition/food-left";
 import { weekdayOf } from "@/domain/coaching/plans";
 import { MovedUpNote } from "@/components/live/MovedUpNote";
+import { InstallRow } from "@/components/live/InstallApp";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -289,6 +290,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         <List>
           {news && <ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "From Rhys · pinned" : "New from Rhys"} title={news.title} />}
           {intake && <ListRow href="/app/questions" title="Answer Rhys's questions" sub="So Rhys knows where you're starting from. It saves as you go" />}
+          <InstallRow />
           {booking && (booking.next || booking.bookable) && (
             <ListRow href="/app/book"
               title={booking.next ? `Next session: ${new Date(`${booking.next.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${booking.next.start}` : "Book a session with Rhys"}

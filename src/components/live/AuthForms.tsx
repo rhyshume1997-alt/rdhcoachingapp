@@ -1,6 +1,7 @@
 "use client";
 
 import { keepForm } from "./keep-form";
+import { InAppWarning } from "./InstallApp";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -151,6 +152,7 @@ export function InviteLive({ token, name }: { token: string; name: string | null
   return (
     <Frame>
       <div><div className="label accent">Invite from Rhys</div><h1 className="d-xl">Hi {name}.</h1></div>
+      <InAppWarning />
       <p>Rhys has set up your account. Tap below to join. This link works once, on this phone.</p>
       <form onSubmit={keepForm(act)} style={{ display: "grid", gap: 12 }}>
         <input type="hidden" name="token" value={token} />
