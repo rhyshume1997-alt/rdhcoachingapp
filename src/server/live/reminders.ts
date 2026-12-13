@@ -405,7 +405,7 @@ export async function coachNoteInTx(c: Tx, coachUserId: string, clientId: string
   const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
   const key = `${n.id}:${clientId}:${ref}`;
   const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
-  const url = n.id === "coach_intake_answered" || n.id === "coach_moved_up" || n.id === "coach_notice" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys";
+  const url = n.id === "coach_intake_answered" || n.id === "coach_moved_up" || n.id === "coach_notice" || n.id === "coach_session_done" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys";
   return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url } : null;
 }
 

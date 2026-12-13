@@ -99,6 +99,12 @@ describe("moving a booking", () => {
     const n = coachEventNotification(DEFAULT_AUTOMATIONS, { kind: "moved", name: "Sam Taylor", session: "PT session", when: "Thu 17 Dec, 10:00", to: shortWhen("2026-12-17", "10:00") });
     expect(n).toEqual({ id: "coach_booking", title: "Sam moved their session to Thu 10:00", body: "PT session, Thu 17 Dec, 10:00." });
   });
+  it("tells Rhys a workout's done: the name and the workout, nothing lifted", () => {
+    const n = coachEventNotification(DEFAULT_AUTOMATIONS, { kind: "session_done", name: "Sam Taylor", session: "Lower B" });
+    expect(n).toEqual({ id: "coach_session_done", title: "Sam finished Lower B", body: "It's on their page." });
+    const off = DEFAULT_AUTOMATIONS.map((a) => (a.id === "coach_session_done" ? { ...a, on: false } : a));
+    expect(coachEventNotification(off, { kind: "session_done", name: "Sam", session: "Lower B" })).toBeNull();
+  });
 });
 
 describe("Rhys's calendar feed", () => {

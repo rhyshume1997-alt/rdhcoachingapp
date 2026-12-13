@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addTier, assignTier, blankQuestion, changeKind, checkinProblems, clientsInTier, daysLabel, diffCheckin, habitProblems,
-  habitsForDay, moveItem, planForClient, publishCheckin, publishHabits, PublishError, removeTier, setCheckinDraft,
+  habitDoneBy, habitsForDay, moveItem, planForClient, publishCheckin, publishHabits, PublishError, removeTier, setCheckinDraft,
   setHabitsDraft, weekdayOf, working, EMPTY_CHECKIN, type CheckinTemplate,
 } from "../coaching/plans";
 import { DEFAULT_SETUP } from "@/prototype/coach-setup";
@@ -130,5 +130,25 @@ describe("tiers, check-ins and habits", () => {
   it("moveItem keeps everything and ignores moves off the end", () => {
     expect(moveItem([1, 2, 3], 0, 2)).toEqual([2, 3, 1]);
     expect(moveItem([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("habits with a number", () => {
+  const steps = { id: "h_steps", label: "Steps", kind: "target" as const, target: 10000, unit: "steps", days: [] };
+  const weigh = { id: "h_weigh", label: "Weigh in", kind: "log" as const, unit: "kg", days: [] };
+  it("a target counts once it's reached, and going over earns nothing more", () => {
+    expect(habitDoneBy(steps, 8000)).toBe(false);
+    expect(habitDoneBy(steps, 10000)).toBe(true);
+    expect(habitDoneBy(steps, 25000)).toBe(true);
+    expect(habitDoneBy(steps, null)).toBe(false);
+  });
+  it("a weigh-in counts as soon as it's written down, whatever it says", () => {
+    expect(habitDoneBy(weigh, 82.4)).toBe(true);
+    expect(habitDoneBy(weigh, null)).toBe(false);
+    expect(habitDoneBy(weigh, Number.NaN)).toBe(false);
+  });
+  it("a number to write down needs a unit, and no target", () => {
+    expect(habitProblems([{ ...weigh, unit: "" }])).toEqual(['"Weigh in" needs a unit (kg, cm).']);
+    expect(habitProblems([weigh])).toEqual([]);
   });
 });

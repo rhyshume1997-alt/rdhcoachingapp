@@ -24,6 +24,7 @@ export const EMPTY_HABIT_TWEAK: HabitTweak = { hidden: [], extra: [], edits: {} 
 const FIELDS_FOR: Record<HabitDef["kind"], readonly (keyof HabitEdit)[]> = {
   tick: ["label", "detail"],
   target: ["label", "detail", "target", "unit"],
+  log: ["label", "detail", "unit"],
 };
 
 /** A habit with this client's wording on it. Id, kind and days stay the tier's. */
@@ -122,6 +123,7 @@ function tidyHabit(h: HabitDef): HabitDef {
   const out: HabitDef = { id: h.id, label: h.label.trim(), kind: h.kind, days: [...new Set(h.days)].sort((a, b) => a - b) };
   if (h.detail?.trim()) out.detail = h.detail.trim();
   if (h.kind === "target") { out.target = Number(h.target) || 0; out.unit = (h.unit ?? "").trim(); }
+  if (h.kind === "log") out.unit = (h.unit ?? "").trim();
   return out;
 }
 
@@ -149,7 +151,7 @@ const ID = /^[A-Za-z0-9_-]{1,60}$/;
 
 export function isHabit(h: unknown): h is HabitDef {
   const x = h as HabitDef;
-  return !!x && typeof x === "object" && str(x.id, 60) && ID.test(x.id) && str(x.label, 120) && (x.kind === "tick" || x.kind === "target")
+  return !!x && typeof x === "object" && str(x.id, 60) && ID.test(x.id) && str(x.label, 120) && (x.kind === "tick" || x.kind === "target" || x.kind === "log")
     && (x.detail === undefined || str(x.detail, 200)) && (x.unit === undefined || str(x.unit, 20))
     && (x.target === undefined || (typeof x.target === "number" && Number.isFinite(x.target) && x.target >= 0 && x.target <= 10_000_000))
     && Array.isArray(x.days) && x.days.length <= 7 && x.days.every((d) => Number.isInteger(d));

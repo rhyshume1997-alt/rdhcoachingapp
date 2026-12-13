@@ -24,7 +24,7 @@ export type ClientAutomationId =
   | "session_morning" | "habits_evening" | "onboarding_nudge"
   | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
-  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof" | "coach_moved_up" | "coach_notice";
+  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof" | "coach_moved_up" | "coach_notice" | "coach_session_done";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
 export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
@@ -98,6 +98,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_intake_answered: { audience: "coach", when: "event", name: "Q&A answered", rule: "Straight away when someone sends your Initial Q&A. Never what they wrote", placeholders: [], priority: 0 },
   coach_proof: { audience: "coach", when: "event", name: "Proof answers", rule: "Straight away when someone answers an ask, or changes what you can use", placeholders: [], priority: 0 },
   coach_moved_up: { audience: "coach", when: "event", name: "Moved up", rule: "When someone meets your rules and moves up a tier on their own. Just their name and the tier", placeholders: [], priority: 0 },
+  coach_session_done: { audience: "coach", when: "event", name: "Workout done", rule: "Straight away when someone finishes a workout. Their name and the workout, nothing they lifted", placeholders: [], priority: 0 },
   coach_notice: { audience: "coach", when: "event", name: "Notice", rule: "Straight away when someone gives notice or takes it back. Their name and the end date, never the reason", placeholders: [], priority: 0 },
 };
 
@@ -130,6 +131,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "coach_proof", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_moved_up", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_notice", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_session_done", on: true, title: "", body: "", emailIfNoPush: false },
 ];
 
 /* ---------------- dates ---------------- */
@@ -360,7 +362,9 @@ export type CoachEvent =
   | { kind: "moved_up"; name: string; tier: string }
   /** gave notice, or took it back. `ends` is written out, like "Sunday 14 February". Never the reason */
   | { kind: "notice_given"; name: string; ends: string }
-  | { kind: "notice_withdrawn"; name: string };
+  | { kind: "notice_withdrawn"; name: string }
+  /** finished a workout. The workout's name and nothing else: no sets, loads or how long it took */
+  | { kind: "session_done"; name: string; session: string };
 
 export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
   const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed"
@@ -368,6 +372,7 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
     : e.kind === "proof_answered" || e.kind === "proof_changed" ? "coach_proof"
     : e.kind === "moved_up" ? "coach_moved_up"
     : e.kind === "notice_given" || e.kind === "notice_withdrawn" ? "coach_notice"
+    : e.kind === "session_done" ? "coach_session_done"
     : "coach_booking";
   if (!autos.find((x) => x.id === id && x.on)) return null;
   const name = first(e.name);
@@ -377,6 +382,7 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
   if (e.kind === "moved_up") return { id, title: `${name} moved up to ${e.tier}.`.slice(0, 60), body: "Their new check-in and habits start now." };
   if (e.kind === "notice_given") return { id, title: `${name} has given notice`.slice(0, 60), body: `Their coaching ends on ${e.ends}.` };
   if (e.kind === "notice_withdrawn") return { id, title: `${name} has withdrawn their notice`.slice(0, 60), body: "Their coaching carries on as normal." };
+  if (e.kind === "session_done") return { id, title: `${name} finished ${e.session}`.slice(0, 60), body: "It's on their page." };
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals." };
   if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"

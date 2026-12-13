@@ -43,7 +43,8 @@ export interface CheckinTemplate {
   photos: { slots: PhotoSlot[]; extras: number };
 }
 
-export type HabitKind = "tick" | "target";
+/** tick: done or not. target: a number to hit (steps). log: a number to write down, no target (a weigh-in). */
+export type HabitKind = "tick" | "target" | "log";
 
 export interface HabitDef {
   id: string;
@@ -51,7 +52,7 @@ export interface HabitDef {
   detail?: string;
   kind: HabitKind;
   target?: number; // target habits
-  unit?: string; // target habits, e.g. "steps", "L"
+  unit?: string; // target and log habits, e.g. "steps", "L", "kg"
   /** 1 = Monday ... 7 = Sunday. Empty means every day. */
   days: number[];
 }
@@ -180,6 +181,7 @@ export function habitProblems(hs: HabitDef[]): string[] {
     if (!h.label.trim()) out.push(`${name} has no wording.`);
     if (h.kind === "target" && !(h.target && h.target > 0)) out.push(`${name} needs a target above 0.`);
     if (h.kind === "target" && !h.unit?.trim()) out.push(`${name} needs a unit (steps, L, g).`);
+    if (h.kind === "log" && !h.unit?.trim()) out.push(`${name} needs a unit (kg, cm).`);
     if (h.days.some((d) => d < 1 || d > 7)) out.push(`${name} has a day that doesn't exist.`);
   });
   return out;
@@ -327,6 +329,17 @@ export function planForClient(setup: CoachSetup, clientId: string): ClientPlan |
 /** Habits due on a given weekday (1 = Monday). */
 export function habitsForDay(hs: HabitDef[], weekday: number): HabitDef[] {
   return hs.filter((h) => h.days.length === 0 || h.days.includes(weekday));
+}
+
+/**
+ * Whether a typed number ticks a habit off. A target counts once it's reached (going over earns
+ * nothing more); a written-down number like a weigh-in counts as soon as there is one, whatever it says.
+ * Tick habits have no number. Null means no number, so not done.
+ */
+export function habitDoneBy(h: HabitDef, value: number | null): boolean {
+  if (value == null || !Number.isFinite(value)) return false;
+  if (h.kind === "target") return value >= (h.target ?? Infinity);
+  return h.kind === "log";
 }
 
 export function weekdayOf(isoDate: string): number {

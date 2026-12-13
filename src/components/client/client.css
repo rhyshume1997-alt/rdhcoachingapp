@@ -131,3 +131,10 @@
 /* a 44px hit area without a 44px blob: the avatar's visual stays small, the target doesn't */
 .app .avatar{position:relative;width:34px;height:34px;margin:5px}
 .app .avatar::before{content:"";position:absolute;inset:-5px}
+/* a habit with a number: steps against a target, or a weigh-in. Type it in; the box ticks itself */
+.habit-n label{min-width:0;cursor:text}
+.hn-box{display:flex;align-items:center;gap:6px}
+.hn-box input{width:96px;min-height:44px;padding:0 10px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--ink);font-size:17px;font-weight:700;text-align:right}
+.hn-box input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hn-unit{font-size:13px;font-weight:700;color:var(--muted);min-width:2ch}
+.habit .hn-err{color:var(--rag-red,var(--warm))}

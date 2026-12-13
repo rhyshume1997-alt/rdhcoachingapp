@@ -22,7 +22,7 @@ import type { MyDaily } from "@/server/live/daily";
 import { DailyQuestionsCard } from "@/components/client/DailyQuestions";
 import { FoodBars } from "@/components/client/FoodBars";
 import { dayTypeFor } from "@/domain/nutrition/food-left";
-import { weekdayOf } from "@/domain/coaching/plans";
+import { habitDoneBy, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
 import { MovedUpNote } from "@/components/live/MovedUpNote";
 import { InstallRow } from "@/components/live/InstallApp";
 
@@ -30,10 +30,46 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
+const fmtNum = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
+
+/**
+ * A habit with a number: steps against a target, or a weigh-in written down. Saves when they leave
+ * the box or press Enter; the box ticks itself once the number counts.
+ */
+function HabitNumber({ def, on, value, onSave }: { def: HabitDef; on: boolean; value: number | null; onSave: (v: number | null, el: HTMLElement) => void }) {
+  const [buf, setBuf] = useState(value == null ? "" : String(value));
+  const [err, setErr] = useState<string | null>(null);
+  const save = (el: HTMLInputElement) => {
+    const raw = buf.trim().replace(/,/g, "");
+    const v = raw === "" ? null : Number(raw);
+    if (v != null && !(Number.isFinite(v) && v >= 0 && v <= 100_000)) { setErr("That number doesn't look right."); return; }
+    setErr(null);
+    if (v === value) return;
+    onSave(v, el.closest(".habit") as HTMLElement ?? el);
+  };
+  const hint = def.detail ?? (def.kind === "target" ? `Target ${fmtNum(def.target ?? 0)} ${def.unit ?? ""}`.trim() : null);
+  return (
+    <div className={`habit habit-n ${on ? "on" : ""}`}>
+      <span className="box" aria-hidden><DrawnCheck done={on} size={18} stroke={3} /></span>
+      <label htmlFor={`hn-${def.id}`}>
+        <span className="ht" style={{ display: "block" }}>{def.label}</span>
+        {hint && <span className="hd" style={{ display: "block" }}>{hint}</span>}
+        {err && <span className="hd hn-err" role="alert" style={{ display: "block" }}>{err}</span>}
+      </label>
+      <span className="hn-box">
+        <input id={`hn-${def.id}`} className="num" inputMode="decimal" enterKeyHint="done" autoComplete="off" value={buf} placeholder="–"
+          aria-label={`${def.label}${def.unit ? ` in ${def.unit}` : ""}`} onChange={(e) => setBuf(e.target.value)}
+          onBlur={(e) => save(e.currentTarget)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+        {def.unit && <span className="hn-unit">{def.unit}</span>}
+      </span>
+    </div>
+  );
+}
+
 export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null }: { t: Today; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
   const [, start] = useSafeTransition();
-  const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done } : h)));
+  const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean; value?: number | null }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done, ...(upd.value !== undefined ? { value: upd.value } : {}) } : h)));
   // points shown on the bar, and points including any still flying towards it
   const [points, setPoints] = useState(g?.level.points ?? 0);
   const pending = useRef(g?.level.points ?? 0);
@@ -43,8 +79,17 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
   const { seen } = useSeenBadges(owner ?? "");
   const fresh = seen && g ? g.badges.filter((b) => b.earnedOn && !seen.has(b.id)).length : 0;
 
-  const toggle = (id: string, was: boolean, el: HTMLElement) => {
-    const on = !was;
+  const toggle = (id: string, was: boolean, el: HTMLElement) => mark(id, was, !was, el, null);
+  /** a number typed into a habit (steps, a weigh-in): whether it counts is worked out the same way the server does */
+  const typed = (def: HabitDef, was: boolean, value: number | null, el: HTMLElement) => mark(def.id, was, habitDoneBy(def, value), el, value);
+  const mark = (id: string, was: boolean, on: boolean, el: HTMLElement, value: number | null) => {
+    if (on === was) {
+      start(async () => {
+        setOptimistic({ id, done: on, value });
+        await setHabitAction(id, on, value);
+      });
+      return;
+    }
     const doneAfter = habits.filter((h) => h.done).length + (on ? 1 : -1);
     const closes = on && habits.length > 0 && doneAfter === habits.length;
     const tick = habitTick(pending.current, on);
@@ -60,8 +105,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       setPoints(tick.points);
     }
     start(async () => {
-      setOptimistic({ id, done: on });
-      await setHabitAction(id, on, null);
+      setOptimistic({ id, done: on, value });
+      await setHabitAction(id, on, value);
     });
   };
   const land = useCallback((fid: number) => {
@@ -221,7 +266,9 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
               </div>
             </div>
             <div className="habits">
-              {habits.map(({ def, done: on }) => (
+              {habits.map(({ def, done: on, value }) => def.kind !== "tick" ? (
+                <HabitNumber key={def.id} def={def} on={on} value={value} onSave={(v, el) => typed(def, on, v, el)} />
+              ) : (
                 <Pressable key={def.id} className={`habit ${on ? "on" : ""}`} onClick={(e) => toggle(def.id, on, e.currentTarget)} aria-pressed={on} feedback={null} size="large">
                   <span className="box"><DrawnCheck done={on} size={18} stroke={3} /></span>
                   <span>

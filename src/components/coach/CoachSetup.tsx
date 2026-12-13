@@ -559,8 +559,14 @@ export function HabitsEditor({ hs, edit, emit, max = MAX_HABITS, start = 0, intr
             <div className="cs-habit-kind">
               <div className="seg" role="radiogroup" aria-label={`How "${h.label}" is tracked`}>
                 <button role="radio" aria-checked={h.kind === "tick"} onClick={() => set(i, { kind: "tick", target: undefined, unit: undefined })}>Tick</button>
-                <button role="radio" aria-checked={h.kind === "target"} onClick={() => set(i, { kind: "target", target: h.target ?? 0, unit: h.unit ?? "" })}>Number</button>
+                <button role="radio" aria-checked={h.kind === "target"} onClick={() => set(i, { kind: "target", target: h.target ?? 0, unit: h.unit ?? "" })}>Number to hit</button>
+                <button role="radio" aria-checked={h.kind === "log"} onClick={() => set(i, { kind: "log", target: undefined, unit: h.unit ?? "" })}>Write a number</button>
               </div>
+              {h.kind === "log" && (
+                <span className="cs-target">
+                  <input value={h.unit ?? ""} placeholder="unit, like kg" aria-label={`Unit for ${h.label}`} onChange={(e) => set(i, { unit: e.target.value })} />
+                </span>
+              )}
               {h.kind === "target" && (
                 <span className="cs-target">
                   <input type="number" min={0} step="any" value={h.target ?? 0} aria-label={`Target for ${h.label}`} onChange={(e) => set(i, { target: Number(e.target.value) })} />
@@ -653,6 +659,7 @@ export function HabitsPreview({ hs, weekday }: { hs: HabitDef[]; weekday?: numbe
             {h.detail && <span className="hd">{h.detail}</span>}
           </span>
           {h.kind === "target" && <span className="hv num">0 / {h.target?.toLocaleString("en-GB")} {h.unit}</span>}
+          {h.kind === "log" && <span className="hv num">– {h.unit}</span>}
         </div>
       ))}
       {hidden > 0 && <p className="t-xs dim" style={{ padding: "10px 16px 0" }}>{hidden} more on other days</p>}
