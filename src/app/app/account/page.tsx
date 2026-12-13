@@ -2,6 +2,7 @@ import { List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 import { ColourPicker } from "@/components/theme/ColourPicker";
 import { ClientShell } from "@/components/client/ClientShell";
 import { DeviceCode, SignOutButton } from "@/components/live/LiveAccount";
+import { InstallApp } from "@/components/live/InstallApp";
 import { PasskeyList } from "@/components/live/Passkeys";
 import { FeedbackSwitches } from "@/components/client/game/FeedbackSwitches";
 import { myPasskeys, requireClient } from "@/server/auth";
@@ -24,7 +25,8 @@ export default async function Page() {
         <PasskeyList keys={keys} />
         <div className="sec-gap" />
         <div className="sec-head"><span className="label">Add the app to your home screen</span></div>
-        <p className="t-s muted">On iPhone: Share, then Add to Home Screen. The home-screen app signs in separately, so get a code here and type it in there.</p>
+        <InstallApp codeBelow />
+        <p className="t-s muted">On iPhone the home-screen app signs in separately, so get a code here and type it in there.</p>
         <DeviceCode />
         <div className="sec-gap" />
         <div className="sec-head"><span className="label">On this phone</span></div>

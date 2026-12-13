@@ -38,6 +38,8 @@ const LOOM_ID = "0123456789abcdef0123456789abcdef";
  * the tests that check it.
  */
 const walkthrough = (p: Page) => p.getByRole("dialog", { name: "Tour of the app" });
+const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const IPHONE_INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101 (iPhone15,2; iOS 18_1; en_GB)";
 const closeWalkthrough = (p: Page) => p.addLocatorHandler(walkthrough(p), async () => { await p.keyboard.press("Escape"); });
 const mobile = async (browser: Browser, { walk = false } = {}) => {
   const p = await (await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true })).newPage();
@@ -150,8 +152,18 @@ test("Rhys imports exercises from a spreadsheet; a clip that isn't a video is tu
 test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   test.skip(!invite);
   phone = await mobile(browser, { walk: true });
+  // opened from Instagram on an iPhone: told to open it in Safari first, and looking doesn't spend the link
+  const insta = await (await browser.newContext({ userAgent: IPHONE_INSTAGRAM, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await insta.goto(new URL(invite).pathname);
+  await expect(insta.getByText(/inside Instagram, which can't add apps/)).toBeVisible();
+  await expect(insta.getByRole("button", { name: "Copy the link" })).toBeVisible();
+  // the Open in Safari button only appears on https (the real site), never for a plain http page
+  if (insta.url().startsWith("https:")) expect(await insta.getByRole("link", { name: "Open in Safari" }).getAttribute("href")).toBe(`x-safari-${insta.url()}`);
+  else await expect(insta.getByRole("link", { name: "Open in Safari" })).toHaveCount(0);
+  await insta.context().close();
   await phone.goto(new URL(invite).pathname);
   await expect(phone.getByRole("heading", { name: "Hi Sam." })).toBeVisible();
+  await expect(phone.getByText(/can't add apps/)).toHaveCount(0);
   await phone.getByRole("button", { name: "Join" }).click();
   await expect(phone).toHaveURL(/\/app\/welcome$/);
   // the link is spent
@@ -201,6 +213,22 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await expect(phone.getByRole("heading", { name: "Upper A" })).toBeVisible();
   await phone.waitForTimeout(1000);
   await expect(walk).toHaveCount(0);
+  // on a laptop-like browser the welcome screen says to do it on the phone, and Today has no install row
+  await expect(phone.getByRole("link", { name: /Put the app on your home screen/ })).toHaveCount(0);
+  // the same account in Safari on an iPhone: a row on Today, then the taps as pictures; Not now hides the row
+  const iphone = await (await browser.newContext({ storageState: await phone.context().storageState(), userAgent: IPHONE_SAFARI, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await closeWalkthrough(iphone);
+  await iphone.goto("/app");
+  await iphone.getByRole("link", { name: /Put the app on your home screen/ }).click();
+  await expect(iphone).toHaveURL(/\/app\/install$/);
+  await expect(iphone.getByText("On iPhone, in Safari")).toBeVisible();
+  await expect(iphone.getByText("Scroll down and tap Add to Home Screen.")).toBeVisible();
+  await expect(iphone.getByRole("button", { name: "Get a sign-in code" })).toBeVisible();
+  await iphone.getByRole("button", { name: "Not now" }).click();
+  await expect(iphone).toHaveURL(/\/app$/);
+  await expect(iphone.getByRole("heading", { name: "Upper A" })).toBeVisible();
+  await expect(iphone.getByRole("link", { name: /Put the app on your home screen/ })).toHaveCount(0);
+  await iphone.context().close();
   // Rhys's choice is Rhys's: his own page is still rose
   await rhys.reload();
   expect(await accentOf(rhys)).toBe("#D68AA4");
