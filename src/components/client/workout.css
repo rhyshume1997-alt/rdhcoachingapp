@@ -9,11 +9,13 @@
 .wk-status{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 0;font-size:12px;color:var(--dim)}
 .wk-status .sv{display:inline-flex;align-items:center;gap:6px}
 
-.ex{padding:26px 0 6px;border-bottom:1px solid var(--line)}
+.ex{padding:32px 0 12px;border-bottom:1px solid var(--line)}
 .ex-head{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:0 20px;align-items:start}
 .ex-n{font-family:var(--display);font-size:28px;line-height:1;color:var(--accent-ink);padding-top:2px;min-width:28px}
 .ex-name{font-family:var(--display);font-size:30px;line-height:.95;letter-spacing:.012em;text-transform:uppercase}
-.ex-sub{font-size:12.5px;color:var(--muted-2);margin-top:5px}
+.ex-sub{font-size:13px;color:var(--muted-2);margin-top:6px}
+.ex-plan{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 20px 0}
+.ex-plan-t{font-size:13.5px;color:var(--muted);padding:0 4px}
 .ex-more{width:40px;height:40px;display:grid;place-items:center;color:var(--muted);border-radius:var(--r-sm);margin-top:-6px}
 .ex-cue{display:flex;gap:12px;margin:12px 20px 4px;font-size:13.5px;line-height:1.45;color:var(--muted)}
 .ex-cue b{color:var(--ink)}
@@ -21,21 +23,21 @@
 .ss::before{content:"";position:absolute;left:8px;top:28px;bottom:10px;width:2px;background:var(--accent-ink)}
 .ss-label{padding:16px 20px 0;display:flex;gap:10px;align-items:center}
 
-.sets{margin-top:14px}
-.set-h,.set{display:grid;grid-template-columns:52px 1fr 64px 52px 36px 52px;align-items:center;gap:6px;padding:0 14px 0 20px}
-.set-h{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);height:26px}
+.sets{margin-top:16px}
+.set-h,.set{display:grid;grid-template-columns:50px 1fr 64px 52px 50px 48px;align-items:center;gap:8px;padding:0 14px 0 20px}
+.set-h{font-size:12px;font-weight:700;line-height:1.15;color:var(--muted-2);min-height:34px;padding-bottom:6px;align-items:end;border-bottom:1px solid var(--line-2)}
 .set-h span:nth-child(n+3){text-align:center}
-.set{min-height:56px;position:relative}
+.set-h span:last-child{text-align:right}
+.set{min-height:62px;position:relative}
 .set+.set{border-top:1px solid var(--line-2)}
 .set .bg{position:absolute;inset:0;background:var(--accent-wash);pointer-events:none;opacity:0}
 .set.next{background:linear-gradient(90deg,var(--accent-wash),transparent 70%)}
 .set.next::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:var(--accent)}
-.st{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:34px;padding:0 5px;border-radius:var(--r-xs);font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--muted-2);background:var(--raise-2)}
-.st.top{background:var(--accent);color:var(--on-accent)}
-.st.backoff{background:var(--accent-wash);color:var(--accent-ink)}
-.st.warmup{background:transparent;color:var(--dim);border:1px dashed var(--line-3)}
+/* the kind of set, in its colour (data-set, globals.css): warm-ups, top sets, back-offs look different at a glance */
+.st{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:38px;padding:0 6px;border-radius:var(--r-xs);font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--k);background:var(--kw)}
+.st.warmup{border:1px dashed var(--k)}
 .prev{font-size:13px;color:var(--dim);white-space:nowrap}
-.cell{height:44px;border-radius:var(--r-sm);background:var(--raise);display:grid;place-items:center;font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.01em;color:var(--muted-2);border:1px solid transparent;touch-action:manipulation}
+.cell{height:48px;border-radius:var(--r-sm);background:var(--raise);display:grid;place-items:center;font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.01em;color:var(--muted-2);border:1px solid transparent;touch-action:manipulation}
 .cell.entered{color:var(--ink)}
 .cell.suggested{color:var(--muted-2)}
 .cell.active{border-color:var(--accent);background:var(--accent-wash);color:var(--ink)}
@@ -139,6 +141,15 @@
 .tf{padding:calc(22px + var(--safe-t)) 20px calc(120px + var(--safe-b))}
 .tf-sec{margin-top:26px}
 .tf-h{font-family:var(--display);font-size:26px;line-height:1;letter-spacing:.012em;text-transform:uppercase;margin:0 0 12px;font-weight:400}
+/* what's in the workout, before they start: one row per exercise, its kinds of set in their colours */
+.tf-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.tf-list li{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.tf-n{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line-3);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--muted)}
+.tf-ex{display:grid;gap:7px;min-width:0}
+.tf-exn{font-size:17px;font-weight:700;line-height:1.25;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tf-ss{font-size:11.5px;font-weight:700;color:var(--muted-2);border:1px solid var(--line-3);border-radius:var(--r-xs);padding:2px 6px}
+.tf-sets{display:flex;flex-wrap:wrap;gap:6px}
+.tf-meta{font-size:14px;color:var(--muted)}
 .tf-chips{display:flex;flex-wrap:wrap;gap:8px}
 .tf-chip{min-height:44px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);font-weight:700;font-size:14.5px;background:var(--raise)}
 .tf-chip[aria-checked="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}

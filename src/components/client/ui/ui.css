@@ -30,3 +30,6 @@
 .empty[data-drawn]{display:grid;justify-items:center;gap:14px;padding:24px 0 20px;text-align:center}
 .empty[data-drawn] p{max-width:36ch}
 .empty[data-drawn] .drawing{margin:0}
+
+/* a workout's number in its colour (Train) */
+.tr-day{width:30px;height:30px;border-radius:var(--r-sm);background:var(--d);color:var(--bg);display:grid;place-items:center;font-family:var(--display);font-size:20px;line-height:1}

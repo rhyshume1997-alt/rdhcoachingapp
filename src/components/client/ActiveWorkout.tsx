@@ -23,6 +23,7 @@ import type { SwapRule } from "@/domain/training/swaps";
 import type { FitExercise, FitMethod } from "@/domain/training/time-fit";
 
 import { TimeFitPanel, ChangeList, type TimeChoice } from "./TimeFit";
+import { summariseSets } from "@/domain/training/set-summary";
 import { DemoPlayer } from "./DemoPlayer";
 import { parseDemoUrl } from "@/domain/content/demo";
 import { bestBasis, e1rmWithRir, loadForReps, loadTable } from "@/domain/training/load-calc";
@@ -697,6 +698,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           </div>
           <Pressable className="ex-more" aria-label={`${cur.name}: cues, demo and swaps`} onClick={() => setInfo(p.ref.id)} size="small"><I.info /></Pressable>
         </div>
+        {(() => {
+          const sum = summariseSets(p.sets);
+          return (
+            <div className="ex-plan" aria-label={`${cur.name}: what Rhys has planned`}>
+              {sum.kinds.map((k) => <span key={k.type} className="set-chip" data-set={k.type}>{k.text}</span>)}
+              {(sum.reps || sum.rest) && <span className="ex-plan-t">{[sum.reps, sum.rest].filter(Boolean).join(" · ")}</span>}
+            </div>
+          );
+        })()}
         <ul className="ex-cues" aria-label={`How to do ${cur.name}`}>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ul>
         <div className="ex-tools">
           <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
@@ -712,7 +722,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         )}
         {renderAim(p, exSets)}
         <div className="sets" role="table" aria-label={`${cur.name} sets`}>
-          <div className="set-h" role="row"><span>Set</span><span>Last time</span><span>{bw ? "+kg" : "kg"}</span><span>Reps</span><span>RIR</span><span /></div>
+          <div className="set-h" role="row"><span>Set</span><span>Last time</span><span>{bw ? "Added kg" : "Weight kg"}</span><span>Reps</span><span title="Reps in reserve: how many more you could have done">In the tank</span><span>Done</span></div>
           {exSets.map((s) => {
             const v = valuesOf(s, sets, ctx);
             const last = lastOf(d, p, s);
@@ -722,7 +732,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             return (
               <Fragment key={s.id}>
               <SetRow done={done} isNext={isNext}>
-                <span className={`st ${s.type}`}>{s.type === "top" ? "TOP" : s.type === "backoff" ? "B/O" : s.type === "warmup" ? `W${s.setIndex + 1}` : s.type === "amrap" ? "MAX" : s.type === "restpause" ? "RP" : s.type === "cluster" ? "CL" : labelFor(s).replace("Set ", "")}</span>
+                <span className={`st ${s.type}`} data-set={s.type}>{s.type === "top" ? "TOP" : s.type === "backoff" ? "B/O" : s.type === "warmup" ? `W${s.setIndex + 1}` : s.type === "amrap" ? "MAX" : s.type === "restpause" ? "RP" : s.type === "cluster" ? "CL" : labelFor(s).replace("Set ", "")}</span>
                 <span className="prev num">{s.prescription?.technique ? techShort(s) : last ? `${fmtLoad(last.loadKg, sbw)} × ${last.reps}` : "—"}</span>
                 <button className={`cell num ${v.enteredLoad ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "load" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "load", buf: "" }); }} aria-label={v.needsLoad ? "Load, not set yet" : `Load, ${v.loadKg} kilograms${v.enteredLoad ? "" : " suggested"}`}>
                   {v.needsLoad ? "?" : fmtLoad(v.loadKg, sbw)}

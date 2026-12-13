@@ -10,6 +10,7 @@ import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
 import { blankProgramme, programmeProblems, SET_TYPES, workingSet, type ProgrammeBody, type ProgrammeExercise, type ProgrammeSet } from "@/domain/coaching/programme";
 import { FIT_ORDER } from "@/domain/training/time-fit";
+import { summariseSets } from "@/domain/training/set-summary";
 import { discardDraftAction, saveProgrammeAction } from "@/server/actions/coach";
 import { discardTemplateDraftAction, saveProgrammeTemplateAction } from "@/server/actions/templates";
 
@@ -108,61 +109,96 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
       </div>
 
       {p.workouts.map((w, wi) => (
-        <div key={wi} className="pg-w">
+        <section key={wi} className="pg-w" data-day={(wi % 5) + 1} aria-label={w.title || `Workout ${wi + 1}`}>
           <div className="pg-wh">
-            <input aria-label="Workout name" placeholder={`Workout ${wi + 1}`} value={w.title} maxLength={60} onChange={(e) => editW(wi, (x) => { x.title = e.target.value; })} />
-            <input aria-label="Subtitle" placeholder="Subtitle (optional)" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
-            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
-            <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
-            <button className="lv-x" onClick={async () => { if (await ask({ title: `Remove ${w.title || `Workout ${wi + 1}`}?`, body: "It comes out of this draft. Nothing changes for the client until you publish.", yes: "Remove it", no: "Keep it" })) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove workout</button>
+            <span className="pg-day" aria-hidden>{wi + 1}</span>
+            <label className="pg-f pg-wt"><span className="pg-fl">Workout {wi + 1}</span>
+              <input aria-label="Workout name" placeholder={`Workout ${wi + 1}`} value={w.title} maxLength={60} onChange={(e) => editW(wi, (x) => { x.title = e.target.value; })} />
+            </label>
+            <label className="pg-f pg-ws"><span className="pg-fl">Subtitle</span>
+              <input aria-label="Subtitle" placeholder="Optional, like Chest and back" value={w.subtitle ?? ""} maxLength={60} onChange={(e) => editW(wi, (x) => { x.subtitle = e.target.value || undefined; })} />
+            </label>
+            <div className="pg-tools">
+              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} up`} title="Move up" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, -1) }))}><Up /></button>
+              <button className="lv-ico" aria-label={`Move ${w.title || `Workout ${wi + 1}`} down`} title="Move down" onClick={() => edit((b) => ({ ...b, workouts: move(b.workouts, wi, 1) }))}><Down /></button>
+              <button className="lv-x" onClick={async () => { if (await ask({ title: `Remove ${w.title || `Workout ${wi + 1}`}?`, body: "It comes out of this draft. Nothing changes for the client until you publish.", yes: "Remove it", no: "Keep it" })) edit((b) => ({ ...b, workouts: b.workouts.filter((_, i) => i !== wi) })); }}>Remove workout</button>
+            </div>
           </div>
-          {w.exercises.map((e, ei) => (
+          {w.exercises.length === 0 && <p className="pg-empty">No exercises yet. Add the first one below.</p>}
+          {w.exercises.map((e, ei) => {
+            const sum = summariseSets(e.sets);
+            return (
             <div key={ei} className="pg-ex">
               <div className="pg-exh">
-                <select aria-label="Exercise" value={e.exerciseId} onChange={(ev) => editE(wi, ei, (x) => { x.exerciseId = ev.target.value; })}>
-                  {!known.has(e.exerciseId) && <option value={e.exerciseId}>Pick an exercise</option>}
-                  {byPattern.map(([pat, exs]) => (
-                    <optgroup key={pat} label={PATTERN_LABEL[pat] ?? pat}>{exs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
-                  ))}
-                </select>
-                <select aria-label="Superset" value={e.supersetGroup ?? ""} onChange={(ev) => editE(wi, ei, (x) => { x.supersetGroup = ev.target.value || undefined; })}>
-                  <option value="">Solo</option>{["A", "B", "C", "D", "E", "F"].map((g) => <option key={g} value={g}>SS {g}</option>)}
-                </select>
-                <div className="lv-acts" style={{ gap: 0 }}>
+                <span className="pg-exn" aria-hidden>{ei + 1}</span>
+                <label className="pg-f pg-exs"><span className="pg-fl">Exercise {ei + 1}</span>
+                  <select aria-label="Exercise" value={e.exerciseId} onChange={(ev) => editE(wi, ei, (x) => { x.exerciseId = ev.target.value; })}>
+                    {!known.has(e.exerciseId) && <option value={e.exerciseId}>Pick an exercise</option>}
+                    {byPattern.map(([pat, exs]) => (
+                      <optgroup key={pat} label={PATTERN_LABEL[pat] ?? pat}>{exs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label className="pg-f pg-ssg"><span className="pg-fl">Superset</span>
+                  <select aria-label="Superset" value={e.supersetGroup ?? ""} onChange={(ev) => editE(wi, ei, (x) => { x.supersetGroup = ev.target.value || undefined; })}>
+                    <option value="">None</option>{["A", "B", "C", "D", "E", "F"].map((g) => <option key={g} value={g}>Group {g}</option>)}
+                  </select>
+                </label>
+                <div className="pg-tools">
                   <button className="lv-ico" aria-label="Move up" title="Move up" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, -1); })}><Up /></button>
                   <button className="lv-ico" aria-label="Move down" title="Move down" onClick={() => editW(wi, (x) => { x.exercises = move(x.exercises, ei, 1); })}><Down /></button>
                   <button className="lv-x" onClick={() => editW(wi, (x) => { x.exercises = x.exercises.filter((_, i) => i !== ei); })}>Remove</button>
                 </div>
               </div>
-              <input style={{ marginTop: 6 }} placeholder="Note for them (optional): tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(ev) => editE(wi, ei, (x) => { x.note = ev.target.value || undefined; })} />
+              {e.sets.length > 0 && (
+                <div className="pg-sum" aria-label="Summary">
+                  {sum.kinds.map((k) => <span key={k.type} className="set-chip" data-set={k.type}>{k.text}</span>)}
+                  {sum.reps && <span className="pg-sumt">{sum.reps}</span>}
+                  {sum.rest && <span className="pg-sumt">{sum.rest}</span>}
+                </div>
+              )}
+              <label className="pg-f pg-note"><span className="pg-fl">Note for {template ? "the client" : clientName.trim().split(/\s+/)[0]}</span>
+                <input placeholder="Optional: tempo, setup, what to feel" value={e.note ?? ""} maxLength={300} onChange={(ev) => editE(wi, ei, (x) => { x.note = ev.target.value || undefined; })} />
+              </label>
               <div className="pg-sets">
-                <div className="pg-set pg-hd" aria-hidden><span>#</span><span>Type</span><span>Reps</span><span>RIR</span><span>Rest (s)</span><span>Drop %</span><span /></div>
+                <div className="pg-set pg-hd" aria-hidden><span>Set</span><span>Type</span><span>Reps</span><span>Reps in reserve</span><span>Rest</span><span>Drop from top set</span><span /></div>
                 {e.sets.map((s, si) => (
-                  <div key={si} className="pg-set">
-                    <span className="num dim">{si + 1}</span>
-                    <select aria-label="Set type" value={s.type} onChange={(ev) => editS(wi, ei, si, (x) => { x.type = ev.target.value as ProgrammeSet["type"]; if (x.type !== "backoff") delete x.loadDropFromTop; })}>
-                      {SET_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                    </select>
-                    <span className="pg-reps">
-                      <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
-                      <span aria-hidden>–</span>
-                      <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
-                    </span>
-                    <input aria-label="Reps in reserve" inputMode="decimal" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
-                    <input aria-label="Rest seconds" inputMode="numeric" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })} />
-                    <input aria-label="Drop from top set, percent" inputMode="numeric" disabled={s.type !== "backoff"} value={s.loadDropFromTop != null ? Math.round(-s.loadDropFromTop * 100) : ""}
-                      onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.loadDropFromTop; else x.loadDropFromTop = -Math.abs(v) / 100; })} />
-                    <button className="lv-ico" aria-label={`Remove set ${si + 1}`} title="Remove set" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}><Cross /></button>
+                  <div key={si} className="pg-set" data-set={s.type}>
+                    <span className="pg-sn"><span className="pg-snl">Set </span>{si + 1}</span>
+                    <label className="pg-f pg-type"><span className="pg-fl">Type</span>
+                      <select aria-label="Set type" value={s.type} onChange={(ev) => editS(wi, ei, si, (x) => { x.type = ev.target.value as ProgrammeSet["type"]; if (x.type !== "backoff") delete x.loadDropFromTop; })}>
+                        {SET_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                      </select>
+                    </label>
+                    <div className="pg-f pg-rp"><span className="pg-fl">Reps</span>
+                      <span className="pg-reps">
+                        <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
+                        <span aria-hidden>to</span>
+                        <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                      </span>
+                    </div>
+                    <label className="pg-f pg-rir"><span className="pg-fl">Reps in reserve</span>
+                      <input aria-label="Reps in reserve" className="num" inputMode="decimal" placeholder="–" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
+                    </label>
+                    <label className="pg-f pg-rest"><span className="pg-fl">Rest</span>
+                      <span className="pg-unit"><input aria-label="Rest seconds" className="num" inputMode="numeric" placeholder="–" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })} /><i aria-hidden>sec</i></span>
+                    </label>
+                    <label className={`pg-f pg-drop ${s.type !== "backoff" ? "pg-off" : ""}`}><span className="pg-fl">Drop from top set</span>
+                      <span className="pg-unit"><input aria-label="Drop from top set, percent" className="num" inputMode="numeric" disabled={s.type !== "backoff"} placeholder={s.type === "backoff" ? "10" : "–"} value={s.loadDropFromTop != null ? Math.round(-s.loadDropFromTop * 100) : ""}
+                        onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.loadDropFromTop; else x.loadDropFromTop = -Math.abs(v) / 100; })} /><i aria-hidden>%</i></span>
+                    </label>
+                    <button className="lv-ico pg-rm" aria-label={`Remove set ${si + 1}`} title="Remove set" onClick={() => editE(wi, ei, (x) => { x.sets = x.sets.filter((_, i) => i !== si); })}><Cross /></button>
                   </div>
                 ))}
-                <div><button className="lv-x" onClick={() => editE(wi, ei, (x) => { x.sets.push(x.sets.length ? { ...x.sets[x.sets.length - 1]! } : workingSet()); })}>+ Add set</button></div>
+                <div><button className="lv-x pg-add" onClick={() => editE(wi, ei, (x) => { x.sets.push(x.sets.length ? { ...x.sets[x.sets.length - 1]! } : workingSet()); })}>+ Add set</button></div>
               </div>
             </div>
-          ))}
-          <div style={{ padding: 10 }}>
+            );
+          })}
+          <div className="pg-wf">
             <button className="btn btn-line" onClick={() => editW(wi, (x) => { x.exercises.push({ exerciseId: "", sets: [workingSet(), workingSet(), workingSet()] }); })}>+ Add exercise</button>
           </div>
-        </div>
+        </section>
       ))}
       <button className="btn btn-line" onClick={() => edit((b) => ({ ...b, workouts: [...b.workouts, { title: `Workout ${b.workouts.length + 1}`, exercises: [] }] }))}>+ Add workout</button>
 

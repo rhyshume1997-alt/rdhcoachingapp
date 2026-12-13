@@ -1,5 +1,6 @@
 "use client";
 
+import { summariseSets } from "@/domain/training/set-summary";
 import { BackLink } from "@/components/ui/BackLink";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
@@ -65,9 +66,28 @@ export function TimeFitPanel({
       {back && <BackLink href={back.href} label={back.label} />}
       <div className="tf-head">
         <div className="label accent">Before you start</div>
-        <h1 className="d-l" style={{ margin: "6px 0 6px" }}>{title} · {subtitle}</h1>
+        <h1 className="d-l" style={{ margin: "6px 0 6px" }}>{subtitle ? `${title} · ${subtitle}` : title}</h1>
         <div className="muted t-s">Planned <b className="num" style={{ color: "var(--ink)" }}>~{planned} min</b> · {base.length} exercises · {working} working sets</div>
       </div>
+
+      <section className="tf-sec" aria-label="In this workout">
+        <h2 className="tf-h">In this workout</h2>
+        <ol className="tf-list">
+          {base.map((e, i) => {
+            const sum = summariseSets(e.sets);
+            return (
+              <li key={e.id}>
+                <span className="tf-n" aria-hidden>{i + 1}</span>
+                <span className="tf-ex">
+                  <span className="tf-exn">{e.name}{e.supersetGroup && <span className="tf-ss">Superset {e.supersetGroup}</span>}</span>
+                  <span className="tf-sets">{sum.kinds.map((k) => <span key={k.type} className="set-chip" data-set={k.type}>{k.text}</span>)}</span>
+                  {(sum.reps || sum.rest) && <span className="tf-meta">{[sum.reps, sum.rest].filter(Boolean).join(" · ")}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       <section className="tf-sec">
         <h2 className="tf-h">How long have you got?</h2>

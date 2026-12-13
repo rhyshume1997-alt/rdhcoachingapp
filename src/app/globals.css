@@ -61,6 +61,15 @@
   --rag-amber-wash:rgba(176,122,16,.14);
   --rag-green:#3B6E4F;
   --rag-green-wash:rgba(59,110,79,.12);
+  /* kinds of set (programmes, the logger): ink for words, wash behind. Never blue: blue means action */
+  --set-warmup:#8F5530;  --set-warmup-wash:rgba(227,165,126,.24);
+  --set-working:#4D5560; --set-working-wash:rgba(77,85,96,.10);
+  --set-top:#A8432F;     --set-top-wash:rgba(168,67,47,.12);
+  --set-backoff:#2F6B66; --set-backoff-wash:rgba(47,107,102,.12);
+  --set-drop:#7A5A12;    --set-drop-wash:rgba(176,138,46,.16);
+  --set-amrap:#4D6A2A;   --set-amrap-wash:rgba(79,107,42,.13);
+  /* one colour per workout in a programme, in order (Upper A, Lower A...) */
+  --day-1:#B4654A; --day-2:#4F8466; --day-3:#A6802A; --day-4:#3F7F7A; --day-5:#9A5F5A;
   --scrim:rgba(37,30,22,.38);
   --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
@@ -123,6 +132,13 @@
   --rag-amber-wash:rgba(227,187,106,.13);
   --rag-green:#9DC9A9;
   --rag-green-wash:rgba(157,201,169,.12);
+  --set-warmup:#E8AE88;  --set-warmup-wash:rgba(232,174,136,.16);
+  --set-working:#C6BEB2; --set-working-wash:rgba(198,190,178,.10);
+  --set-top:#EE8D78;     --set-top-wash:rgba(238,141,120,.15);
+  --set-backoff:#7CC4BB; --set-backoff-wash:rgba(124,196,187,.13);
+  --set-drop:#DDBB62;    --set-drop-wash:rgba(221,187,98,.14);
+  --set-amrap:#AECB82;   --set-amrap-wash:rgba(174,203,130,.13);
+  --day-1:#E0907A; --day-2:#8CC2A0; --day-3:#D9B860; --day-4:#7FC0B9; --day-5:#D69A94;
   --scrim:rgba(0,0,0,.55);
   --stage:#121110;
   --logo-filter:brightness(0) invert(1) opacity(.95);
@@ -321,3 +337,19 @@ html[data-motion=less] :active svg.ic{scale:none}
 
 /* a link that's been tapped, while its page loads (LinkPending) */
 a:has(> .link-pending[data-pending]) { opacity: 0.55; cursor: progress; }
+
+/* a kind of set, anywhere: data-set="warmup|straight|top|backoff|drop|amrap|restpause|cluster" sets --k (ink) and --kw (wash) */
+[data-set]{--k:var(--set-working);--kw:var(--set-working-wash)}
+[data-set="warmup"]{--k:var(--set-warmup);--kw:var(--set-warmup-wash)}
+[data-set="top"]{--k:var(--set-top);--kw:var(--set-top-wash)}
+[data-set="backoff"]{--k:var(--set-backoff);--kw:var(--set-backoff-wash)}
+[data-set="drop"],[data-set="restpause"],[data-set="cluster"]{--k:var(--set-drop);--kw:var(--set-drop-wash)}
+[data-set="amrap"]{--k:var(--set-amrap);--kw:var(--set-amrap-wash)}
+.set-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:var(--r-xs);background:var(--kw);color:var(--k);font-size:12.5px;font-weight:700;white-space:nowrap}
+.set-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k)}
+/* a workout's colour, by its place in the programme: data-day="1".."5" (and round again) sets --d */
+[data-day]{--d:var(--day-1)}
+[data-day="2"]{--d:var(--day-2)}
+[data-day="3"]{--d:var(--day-3)}
+[data-day="4"]{--d:var(--day-4)}
+[data-day="5"]{--d:var(--day-5)}

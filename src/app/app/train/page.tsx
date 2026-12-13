@@ -28,10 +28,12 @@ export default async function Page() {
         <div className="sec-head"><span className="label">Your programme</span></div>
         {workouts.length === 0 ? <Empty>Rhys hasn&apos;t published your programme yet. It&apos;ll show up here as soon as it&apos;s ready.</Empty> : (
           <List>
-            {workouts.map((w) => {
+            {workouts.map((w, i) => {
               const going = w.id === activeTemplateId;
+              // each workout keeps its colour and number, the same as in Rhys's editor
+              const Day = () => <span className="tr-day" data-day={(i % 5) + 1}>{i + 1}</span>;
               return (
-                <ListRow key={w.id} href={`/app/workout/${w.id}`}
+                <ListRow key={w.id} href={`/app/workout/${w.id}`} icon={Day}
                   eyebrow={going ? "In progress" : w.id === nextId && !activeTemplateId ? "Next" : undefined}
                   title={w.title}
                   sub={`${w.subtitle ? `${w.subtitle} · ` : ""}${w.exercises} exercises`}
