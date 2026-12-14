@@ -200,21 +200,21 @@ const inner: CheckinTemplate = {
 const h = (id: string, rest: Omit<HabitDef, "id" | "days"> & { days?: number[] }): HabitDef => ({ id, days: [], ...rest });
 
 const habits1: HabitDef[] = [
-  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "tick" }),
+  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "log", unit: "kg" }),
   h("h_steps", { label: "Steps", kind: "target", target: 8000, unit: "steps" }),
   h("h_water", { label: "Water", kind: "target", target: 2, unit: "L" }),
   h("h_protein", { label: "Protein at every meal", kind: "tick" }),
 ];
 
 const habits2: HabitDef[] = [
-  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "tick" }),
+  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "log", unit: "kg" }),
   h("h_creatine", { label: "Creatine", detail: "5g, any time", kind: "tick" }),
   h("h_steps", { label: "Steps", kind: "target", target: 10000, unit: "steps" }),
   h("h_bed", { label: "In bed by 23:00", kind: "tick", days: [7, 1, 2, 3, 4] }),
 ];
 
 const habits3: HabitDef[] = [
-  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "tick" }),
+  h("h_weigh", { label: "Weigh in", detail: "First thing, after the toilet, before food", kind: "log", unit: "kg" }),
   h("h_creatine", { label: "Creatine", detail: "5g, any time", kind: "tick" }),
   h("h_steps", { label: "Steps", kind: "target", target: 12000, unit: "steps" }),
   h("h_water", { label: "Water", kind: "target", target: 3, unit: "L" }),

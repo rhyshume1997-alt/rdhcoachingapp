@@ -179,7 +179,8 @@ export async function logFood(who: ClientWho, v: { proteinG: number | null; carb
 
 export interface FoodDay { today: string; entries: FoodEntry[] }
 
-const ENTRY_COLS = `id, kind, protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", kcal, to_char(created_at at time zone 'Europe/London', 'HH24:MI') "at"`;
+export const ENTRY_COLS = `id, kind, protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", kcal, to_char(created_at at time zone 'Europe/London', 'HH24:MI') "at",
+  food_name "name", amount, amount_unit "unit", source_ref "code"`;
 
 /** Today's entries, oldest first. A day copied in before entries existed shows as one total. */
 export async function foodDay(who: ClientWho): Promise<FoodDay> {
@@ -202,7 +203,9 @@ export async function foodDay(who: ClientWho): Promise<FoodDay> {
  * `id` is made on the phone, so a retried add (a lost reply, a double tap) gives back the entry it
  * already made instead of adding a second one.
  */
-export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null },
+  /** set only by addScannedFood (server side): the packet the numbers came from */
+  scanned?: { name: string; amount: number; unit: "g" | "ml"; code: string }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const kind = v?.kind === "kcal" ? "kcal" : "macros";
   const problem = entryProblems({ ...v, kind });
   if (problem) return { ok: false, error: problem };
@@ -222,9 +225,10 @@ export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind
         from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
          and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
          and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, today]);
-    const row = await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
-      values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing returning ${ENTRY_COLS}`,
-      [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, v.id ?? null]);
+    const row = await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal, food_name, amount, amount_unit, source, source_ref)
+      values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $9, $10, $11, $12, $13) on conflict (id) do nothing returning ${ENTRY_COLS}`,
+      [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, v.id ?? null,
+        scanned?.name ?? null, scanned?.amount ?? null, scanned?.unit ?? null, scanned ? "off" : null, scanned?.code ?? null]);
     // the id is someone else's (their own retry is caught above): refuse it rather than guess
     if (!row) return { ok: false as const, error: "That didn't go through. Try again." };
     return { ok: true as const, entry: row };

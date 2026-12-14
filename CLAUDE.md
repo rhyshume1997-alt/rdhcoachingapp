@@ -10,6 +10,8 @@
 - Use synthetic data only (`src/prototype/fixtures.ts`). Never commit real client information.
 - Authorisation happens on the server and is repeated in Postgres RLS. Never put DB, storage or admin credentials in client code.
 - Never invent nutritional values. Every food row needs a source. Do not use MyFitnessPal.
+- Barcode food (`domain/nutrition/barcode.ts`, `server/live/food-scan.ts`, `components/live/ScanFood.tsx`, migration 0037): a scan or a typed barcode (check digit checked on the phone) is looked up on Open Food Facts by the server, sending only the barcode with a plain app User-Agent (`OFF_BASE` points tests at a stub). No macro is ever filled in: a product missing one can't be scanned in. The server works out the grams from Open Food Facts' per-100 numbers and the amount, never the phone's numbers, and stores the name, amount and `source = 'off'` with the barcode. The camera runs only while the Scan tab is open (native BarcodeDetector, else zxing loaded on demand) and the screen credits Open Food Facts (ODbL).
+- Notifications on Today (`PushAuto.tsx`): a browser only asks inside a tap, so Today (client and Rhys) shows one "Turn on" card until they're on; "Not now" hides it for 7 days. Once allowed, every visit re-subscribes silently (`keepPushOn`). Blocked, or an iPhone still in Safari, shows nothing there.
 - Do not scrape proprietary exercise libraries or media (e.g. ExerciseDB terms forbid storage).
 - Bodyweight, photos and nutrition are never shareable (`ShareCardData` in `share-card.ts` has no fields for them).
 - Check-in images are re-encoded on the device (no EXIF/GPS) before they are stored. Never store or upload the original file.

@@ -386,3 +386,11 @@ textarea.grow.open{white-space:pre-wrap;overflow:auto}
 /* above a wide table on a phone: it slides sideways inside its own box */
 .swipe-hint{display:none;position:sticky;left:0;margin:6px 0;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
 @media (max-width:820px){.swipe-hint{display:block}}
+/* "Turn on notifications" on Today: one line of why, one button */
+.push-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center;padding:14px 16px;margin:0 0 18px;border:1px solid var(--line-3);border-left:3px solid var(--accent);border-radius:var(--r-sm);background:var(--raise)}
+.push-ask b{display:block;font-size:16px;font-weight:800;color:var(--ink)}
+.push-ask p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--muted)}
+.push-ask .push-err{color:var(--rag-red)}
+.push-acts{display:flex;align-items:center;gap:12px}
+.push-later{font-size:14px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:2px;min-height:44px}
+@media (max-width:560px){.push-ask{grid-template-columns:1fr}.push-acts .btn{flex:1}}

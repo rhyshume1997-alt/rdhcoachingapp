@@ -566,6 +566,28 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   if (process.env.SHOTS_DIR) await phone.getByRole("region", { name: "Daily habits" }).screenshot({ path: `${process.env.SHOTS_DIR}/c-habits.png` });
 });
 
+test("Today asks once to turn on notifications, for Sam and for Rhys; Not now hides it", async ({ browser }) => {
+  // only with push keys on the test server (PUSH_E2E=1 and VAPID_* set)
+  test.skip(!samPage || !process.env.PUSH_E2E);
+  for (const [from, path] of [[phone, "/app"], [rhys, "/rhys"]] as const) {
+    // headless Chromium always says notifications are blocked, where the card rightly says nothing,
+    // so these windows say "not asked yet", like a phone that's never been asked
+    const ctx = await browser.newContext({ storageState: await from.context().storageState(), viewport: from.viewportSize() ?? undefined });
+    await ctx.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
+    const p = await ctx.newPage();
+    await p.goto(path);
+    const ask = p.getByRole("region", { name: "Notifications" });
+    await expect(ask).toContainText("Turn on notifications");
+    await expect(ask.getByRole("button", { name: "Turn on" })).toBeVisible();
+    if (from === phone && process.env.SHOTS_DIR) await ask.screenshot({ path: `${process.env.SHOTS_DIR}/c-push.png` });
+    await ask.getByRole("button", { name: "Not now" }).click();
+    await expect(ask).toHaveCount(0);
+    await p.reload();
+    await expect(p.getByRole("region", { name: "Notifications" })).toHaveCount(0);
+    await ctx.close();
+  }
+});
+
 test("Rhys publishes daily questions for Sam's tier; Sam answers on Today; Rhys sees them on Sam's page", async () => {
   test.skip(!samPage);
   await rhys.goto("/rhys/setup");
@@ -1040,6 +1062,57 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0));
   // and it's gone on the server too, once the undo has landed
   await expect.poll(async () => { await phone.reload(); return left("kcal"); }).toBe(kcal0);
+});
+
+test("Sam scans a packet; the numbers are Open Food Facts', it shows by name, and undo takes it off", async () => {
+  // the server is started with OFF_BASE pointing here, so nothing goes to the real Open Food Facts
+  test.skip(!process.env.OFF_STUB_PORT);
+  const http = await import("node:http");
+  const stub = http.createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (req.url?.startsWith("/api/v2/product/5000157024671.json")) res.end(JSON.stringify({ status: 1, product: { product_name: "Beanz", brands: "Heinz", nutrition_data_per: "100g", serving_quantity: 200, nutriments: { proteins_100g: 4.8, carbohydrates_100g: 15.5, fat_100g: 0.4 } } }));
+    else res.end(JSON.stringify({ status: 0 }));
+  });
+  await new Promise<void>((r) => stub.listen(Number(process.env.OFF_STUB_PORT), "127.0.0.1", r));
+  try {
+    await phone.goto("/app/food");
+    const meter = (n: string) => phone.locator(`.fb-row[data-nutrient=${n}] .fb-track`);
+    const kcal0 = Number(await meter("kcal").getAttribute("aria-valuenow"));
+    await phone.getByRole("button", { name: "Add food" }).click();
+    const sheet = phone.getByRole("dialog", { name: "Add food" });
+    await sheet.getByRole("radio", { name: "Scan" }).click();
+    const typed = sheet.getByLabel("Or type the barcode");
+    // a wrong check digit never leaves the phone
+    await typed.fill("5000157024672");
+    await sheet.getByRole("button", { name: "Look up" }).click();
+    await expect(sheet.getByRole("alert")).toContainText("doesn't look right");
+    // one Open Food Facts hasn't got
+    await typed.fill("4006381333931");
+    await sheet.getByRole("button", { name: "Look up" }).click();
+    await expect(sheet).toContainText("doesn't have this one yet");
+    await expect(sheet.getByRole("button", { name: "Type it in" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Scan another" }).click();
+    await sheet.getByLabel("Or type the barcode").fill("5000157024671");
+    await sheet.getByRole("button", { name: "Look up" }).click();
+    await expect(sheet).toContainText("Beanz");
+    await expect(sheet).toContainText("Per 100g: 4.8g protein · 15.5g carbs · 0.4g fat");
+    const amount = sheet.getByLabel("How much you had (g)");
+    await expect(amount).toHaveValue("200");
+    await expect(sheet).toContainText("That's 10g protein, 31g carbs, 1g fat, 173 kcal.");
+    await amount.fill("100");
+    await expect(sheet).toContainText("That's 5g protein, 16g carbs, 0g fat, 84 kcal.");
+    if (process.env.SHOTS_DIR) await sheet.screenshot({ path: `${process.env.SHOTS_DIR}/c-scan.png` });
+    const action = () => phone.waitForResponse((r) => r.request().method() === "POST" && !!r.request().headers()["next-action"], { timeout: 30_000 });
+    await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+    await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0 - 84), { timeout: 15_000 });
+    const row = phone.getByRole("list", { name: "Logged today" }).getByRole("listitem").filter({ hasText: "Beanz (Heinz)" });
+    await expect(row).toContainText("100g");
+    await row.getByRole("button", { name: /^Undo 84 kcal/ }).click();
+    await expect(meter("kcal")).toHaveAttribute("aria-valuenow", String(kcal0));
+    await expect.poll(async () => { await phone.reload(); return Number(await meter("kcal").getAttribute("aria-valuenow")); }).toBe(kcal0);
+  } finally {
+    stub.close();
+  }
 });
 
 test("Rhys changes a reminder; Sam picks training days and sees Rhys's reply in the list", async ({ request }) => {

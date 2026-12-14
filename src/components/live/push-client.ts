@@ -45,3 +45,18 @@ export async function turnOffPush(): Promise<void> {
   await removePushAction(sub.endpoint).catch(() => {});
   await sub.unsubscribe().catch(() => {});
 }
+
+/**
+ * Once someone's said yes on this phone, keep it on without asking again: subscribe if the phone
+ * lost its subscription and tell the server again (it upserts by endpoint). Needs no tap, because
+ * the phone only lets this run once permission's already granted.
+ */
+export async function keepPushOn(vapidKey: string): Promise<boolean> {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return false;
+  if (Notification.permission !== "granted") return false;
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidKey) }));
+  const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  return (await savePushAction({ endpoint: j.endpoint, keys: j.keys })).ok;
+}

@@ -1,8 +1,9 @@
 /**
  * Food "left" bars: what's left of today's targets as the client logs what they've eaten.
  *
- * Numbers here are only ever what the client typed (grams of protein, carbs and fat, or calories).
- * There's no food database and nothing is estimated. Calories from macros use 4/4/9.
+ * Numbers here are only ever what the client typed (grams of protein, carbs and fat, or calories),
+ * or a scanned packet's Open Food Facts numbers for the amount they had (nutrition/barcode.ts).
+ * Nothing is estimated. Calories from macros use 4/4/9.
  *
  * Tone: under target is just "x left", however far under, at any time of day. Never praised.
  * At zero it's "On target". Over is "Over by x", said once, calmly. Protein over target is fine,
@@ -16,7 +17,11 @@ export interface DayTarget { proteinG: number; carbsG: number; fatG: number; day
 export interface Targets { training: DayTarget; rest: DayTarget }
 
 export type EntryKind = "macros" | "kcal" | "total";
-export interface FoodEntry { id: string; kind: EntryKind; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number; at: string }
+export interface FoodEntry {
+  id: string; kind: EntryKind; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number; at: string;
+  /** a scanned packet: what it was, how much, and its barcode (the numbers are Open Food Facts') */
+  name?: string | null; amount?: number | null; unit?: "g" | "ml" | null; code?: string | null;
+}
 export interface Eaten { kcal: number; proteinG: number; carbsG: number; fatG: number }
 
 export const kcalOf = (p: number, c: number, f: number) => p * 4 + c * 4 + f * 9;
