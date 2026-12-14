@@ -213,7 +213,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [online, setOnline] = useState(true);
-  const [setup, setSetup] = useState<null | "new" | "replan">(null);
+  /** "Short on time?" open: the time-fit choices for a session that's started but has no sets logged */
+  const [replanning, setReplanning] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [noteFor, setNoteFor] = useState<{ exId: string; text: string } | null>(null);
   const [calcFor, setCalcFor] = useState<string | null>(null);
@@ -230,9 +231,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     (async () => {
       const saved = await db.notes.toArray();
       if (alive) setNotes(Object.fromEntries(saved.map((n) => [n.exerciseId, n.text])));
-      const s = await findActiveSession(db);
+      let s = await findActiveSession(db);
       if (!alive) return;
-      if (!s) { setSetup("new"); return; }
+      // Start means start: the full session Rhys planned, straight away. "Short on time?" in the
+      // header changes it until the first set's logged. Starting is one transaction, so a double
+      // mount (or a second tab) gets the same session rather than two.
+      if (!s) {
+        s = (await resumeOrStartSession(db, { ownerKey: OWNER, workoutId: d.workout.id, prescriptionVersion: d.workout.version, title: d.workout.title, sets: initialSets(buildCtx(d).plans) })).session;
+        if (!alive) return;
+      }
       const resumed = s.sets.some((x) => x.completedAt);
       setSession(s);
       setSessionNote(s.notes ?? "");
@@ -375,23 +382,19 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return { id: f.id, pr: !!(pr && f.pr) };
   };
 
+  /** "Short on time?": swap the session's plan for the chosen version (or back to the full one) before any set's logged */
   const startWith = async (c: TimeChoice) => {
-    if (!db) return;
+    if (!db || !session) return;
     const plan = planFromChoice(c);
     const fresh = initialSets(buildCtx(d, plan).plans);
-    if (setup === "replan" && session) {
-      try {
-        const saved = await replanSession(db, session.id, plan, fresh);
-        setSession(saved);
-      } catch (e) {
-        emit("warning");
-        showToast(e instanceof Error ? e.message : "Couldn't change the plan");
-      }
-    } else {
-      const r = await resumeOrStartSession(db, { ownerKey: OWNER, workoutId: d.workout.id, prescriptionVersion: d.workout.version, title: d.workout.title, sets: fresh, plan });
-      setSession(r.session);
+    try {
+      const saved = await replanSession(db, session.id, plan, fresh);
+      setSession(saved);
+    } catch (e) {
+      emit("warning");
+      showToast(e instanceof Error ? e.message : "Couldn't change the plan");
     }
-    setSetup(null);
+    setReplanning(false);
     window.scrollTo({ top: 0 });
     if (plan) showToast(`${plan.minutes}-min version · ${plan.changes.length} change${plan.changes.length === 1 ? "" : "s"}`);
   };
@@ -527,7 +530,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     else if (swapFor) setSwapFor(null);
   });
 
-  if (setup) {
+  if (replanning && session) {
     return (
       <ClientShell active="train" hideTabs>
         {proto}
@@ -537,11 +540,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           minMinutes={d.timeFit.minMinutes}
           title={d.workout.title}
           subtitle={d.workout.subtitle}
-          initial={setup === "replan" && session?.plan ? { minutes: session.plan.minutes, methods: session.plan.methods } : undefined}
+          initial={session.plan ? { minutes: session.plan.minutes, methods: session.plan.methods } : undefined}
           onStart={startWith}
-          onCancel={setup === "replan" ? () => setSetup(null) : () => router.push(d.paths.today)}
-          startLabel={setup === "replan" ? "Use this version" : "Start workout"}
-          back={setup === "replan" ? undefined : { href: d.paths.today, label: "Today" }}
+          onCancel={() => setReplanning(false)}
+          startLabel="Use this version"
         />
       </ClientShell>
     );
@@ -566,7 +568,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 {session.plan ? (
                   <> · <button className="ver" onClick={() => { emit("selection"); setPlanSheet(true); }}>{session.plan.minutes}-min version</button></>
                 ) : !locked ? (
-                  <> · <button className="ver" onClick={() => { emit("selection"); setSetup("replan"); }}><I.clock size={13} /> Short on time?</button></>
+                  <> · <button className="ver" onClick={() => { emit("selection"); setReplanning(true); }}><I.clock size={13} /> Short on time?</button></>
                 ) : null}
               </div>
             </div>
@@ -957,7 +959,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         {locked ? (
           <p className="t-xs dim" style={{ marginTop: 10 }}>Locked once you&apos;ve logged a set, so your log matches what you actually did.</p>
         ) : (
-          <button className="btn btn-line btn-block" style={{ marginTop: 12 }} onClick={() => { setPlanSheet(false); setSetup("replan"); }}>Change time or options</button>
+          <button className="btn btn-line btn-block" style={{ marginTop: 12 }} onClick={() => { setPlanSheet(false); setReplanning(true); }}>Change time or options</button>
         )}
       </>
     ));

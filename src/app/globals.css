@@ -182,6 +182,8 @@ input,select,textarea,img,video{max-width:100%}
 /* ---------- type ---------- */
 .d-xxl{font-family:var(--display);font-size:96px;line-height:.86;letter-spacing:.005em;text-transform:uppercase}
 .d-xl{font-family:var(--display);font-size:64px;line-height:.88;letter-spacing:.008em;text-transform:uppercase}
+/* a phone: the biggest display size would take two or three lines of the screen for a workout name */
+@media (max-width:599px){.d-xxl{font-size:56px}}
 .d-l{font-family:var(--display);font-size:44px;line-height:.9;letter-spacing:.01em;text-transform:uppercase}
 .d-m{font-family:var(--display);font-size:32px;line-height:.92;letter-spacing:.012em;text-transform:uppercase}
 .d-s{font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.02em;text-transform:uppercase}

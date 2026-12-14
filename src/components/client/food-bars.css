@@ -54,3 +54,52 @@
 .scan-src{margin:4px 0 0;font-size:12px;color:var(--dim)}
 .scan-src a{color:inherit}
 .fl-list .m b{display:block;color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Add food: what they've scanned lately, one tap each (RecentFoods.tsx). Swipes sideways on a phone. */
+.fl-recent{margin:10px 0 2px}
+.fl-recent-h{display:block;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.fl-recent-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px;touch-action:pan-x pan-y}
+.fl-recent-row::-webkit-scrollbar{display:none}
+.fl-chip{flex:none;display:inline-flex;align-items:center;gap:8px;max-width:220px;min-height:44px;padding:0 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.fl-chip .n{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fl-chip .a{flex:none;color:var(--muted);font-weight:700}
+.fl-chip:disabled{opacity:.55}
+.fl-chip[aria-busy=true]{opacity:1;border-color:var(--accent-ink)}
+
+/* Add food: four ways in, side by side */
+.fl-sheet .seg{display:flex;width:100%}
+.fl-sheet .seg button{flex:1 1 auto;justify-content:center;padding:0 8px}
+.fl-sheet .info{touch-action:pan-y;overscroll-behavior:contain}
+
+/* Copy yesterday, under Add food */
+.fl-copy-y{margin-top:10px}
+.fl-copy-y .dim{font-weight:600}
+
+/* Save these as a meal */
+.fl-save{min-height:44px;padding:0;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fl-savemeal{display:grid;gap:12px;margin:6px 0 14px;padding:12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise)}
+.fl-pick{list-style:none;margin:0;padding:0}
+.fl-pick label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink);cursor:pointer}
+.fl-pick input{width:20px;height:20px;accent-color:var(--ink)}
+.fl-pick span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-save-acts{display:flex;gap:10px;flex-wrap:wrap}
+
+/* saved meals in Add food */
+.fl-meals-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fl-edit{min-height:32px;padding:0 4px;background:none;border:0;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fl-chip[data-remove]{border-color:var(--warm)}
+.fl-chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--raise-2)}
+
+/* search by name (FoodSearch.tsx) */
+.fs{display:grid;gap:12px}
+.fs input[type=search]{-webkit-appearance:none;appearance:none}
+.fs-sec{display:grid;gap:4px}
+.fs-h{font-size:12.5px;font-weight:700;color:var(--muted)}
+.fs-list{list-style:none;margin:0;padding:0}
+.fs-row{display:grid;gap:2px;width:100%;min-height:52px;padding:8px 2px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer}
+.fs-row .n{font-size:15px;font-weight:700;line-height:1.3}
+.fs-row .s{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fs-none{margin:0;font-size:14px;color:var(--muted)}
+.fs-back{justify-self:start;min-height:44px;padding:0;background:none;border:0;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fs-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fs-chips .fl-chip .n{color:var(--muted);font-weight:600;font-size:12.5px}

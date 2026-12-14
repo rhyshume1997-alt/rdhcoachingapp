@@ -15,6 +15,7 @@ import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-q
 import { habitsFor, readTweak } from "./questions";
 import { notifyCoach } from "./reminders";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
+import { RECENT_DAYS, recentFoods, type RecentFood, type RecentRow } from "@/domain/nutrition/recent-foods";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -47,7 +48,8 @@ export interface WorkoutSummary { id: string; title: string; subtitle: string | 
 export interface Today {
   name: string; today: string; status: string;
   plan: MyPlan;
-  habits: { def: HabitDef; done: boolean; value: number | null }[];
+  /** `last`: the number they wrote on an earlier day (a weigh-in, steps), to start the box from. It isn't saved for today until they tap. */
+  habits: { def: HabitDef; done: boolean; value: number | null; last: number | null }[];
   workouts: WorkoutSummary[];
   next: WorkoutSummary | null;
   doneToday: { id: string; title: string } | null;
@@ -113,9 +115,14 @@ export async function getToday(who: ClientWho): Promise<Today> {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
     const plan = await myPlan(c, who.clientId);
     const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
+    // the last number written for each habit before today (their own rows only), to start the box from
+    const lasts = await all<{ habit_key: string; value: string }>(c, `
+      select distinct on (habit_key) habit_key, value::text from habit_log
+       where client_id = $1 and day < $2 and day > $2::date - 90 and value is not null order by habit_key, day desc`, [who.clientId, today]);
     const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
       const l = logs.find((x) => x.habit_key === def.id);
-      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null };
+      const prev = def.kind === "tick" ? undefined : lasts.find((x) => x.habit_key === def.id);
+      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null, last: prev ? Number(prev.value) : null };
     }) : [];
     const workouts = await myWorkouts(c);
     const next = await nextWorkout(c, workouts);
@@ -193,7 +200,7 @@ export async function logFood(who: ClientWho, v: { proteinG: number | null; carb
 export interface FoodDay { today: string; entries: FoodEntry[] }
 
 export const ENTRY_COLS = `id, kind, protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", kcal, to_char(created_at at time zone 'Europe/London', 'HH24:MI') "at",
-  food_name "name", amount, amount_unit "unit", source_ref "code"`;
+  food_name "name", amount, amount_unit "unit", source_ref "code", source`;
 
 /** Today's entries, oldest first. A day copied in before entries existed shows as one total. */
 export async function foodDay(who: ClientWho): Promise<FoodDay> {
@@ -217,8 +224,8 @@ export async function foodDay(who: ClientWho): Promise<FoodDay> {
  * already made instead of adding a second one.
  */
 export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null },
-  /** set only by addScannedFood (server side): the packet the numbers came from */
-  scanned?: { name: string; amount: number; unit: "g" | "ml"; code: string }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  /** set only on the server (food-scan.ts, food-search.ts): the food the numbers came from */
+  sourced?: SourcedFood): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const kind = v?.kind === "kcal" ? "kcal" : "macros";
   const problem = entryProblems({ ...v, kind });
   if (problem) return { ok: false, error: problem };
@@ -226,26 +233,51 @@ export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind
   const e = toEntry({ ...v, kind });
   const today = londonDate();
   return asUser(who, async (c) => {
-    // one add at a time per client and day (the same lock the day-total trigger takes)
-    await c.query("select pg_advisory_xact_lock(hashtext('rdh.food'), hashtext($1::uuid::text || $2::date::text))", [who.clientId, today]);
-    if (v.id) {
-      const had = await one<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where id = $1 and client_id = $2`, [v.id, who.clientId]);
-      if (had) return { ok: true as const, entry: had };
-    }
-    // a day total copied in before entries existed becomes the first entry, so it isn't lost
-    await c.query(`insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
-      select gen_random_uuid(), l.client_id, l.day, 'total', l.protein_g, l.carbs_g, l.fat_g, coalesce(l.protein_g,0)*4 + coalesce(l.carbs_g,0)*4 + coalesce(l.fat_g,0)*9
-        from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
-         and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
-         and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, today]);
-    const row = await one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal, food_name, amount, amount_unit, source, source_ref)
-      values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $9, $10, $11, $12, $13) on conflict (id) do nothing returning ${ENTRY_COLS}`,
-      [who.clientId, today, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, v.id ?? null,
-        scanned?.name ?? null, scanned?.amount ?? null, scanned?.unit ?? null, scanned ? "off" : null, scanned?.code ?? null]);
-    // the id is someone else's (their own retry is caught above): refuse it rather than guess
+    const row = await insertFoodEntry(c, who, today, e, v.id ?? null, sourced);
+    // the id is someone else's (their own retry is caught in there): refuse it rather than guess
     if (!row) return { ok: false as const, error: "That didn't go through. Try again." };
     return { ok: true as const, entry: row };
   });
+}
+
+/** A food the numbers came from: Open Food Facts by barcode, or UK CoFID by food code. Server side only. */
+export interface SourcedFood { name: string; amount: number; unit: "g" | "ml"; source: "off" | "cofid"; ref: string }
+
+/**
+ * One entry into a day, inside the caller's transaction. Takes the day's food lock, gives back the
+ * entry already made with this id (a retry), and turns a day total copied in before entries existed
+ * into the first entry. Null if the id belongs to someone else.
+ */
+export async function insertFoodEntry(c: Tx, who: ClientWho, day: string, e: ReturnType<typeof toEntry>, id: string | null, sourced?: SourcedFood): Promise<FoodEntry | null> {
+  // one add at a time per client and day (the same lock the day-total trigger takes)
+  await c.query("select pg_advisory_xact_lock(hashtext('rdh.food'), hashtext($1::uuid::text || $2::date::text))", [who.clientId, day]);
+  if (id) {
+    const had = await one<FoodEntry>(c, `select ${ENTRY_COLS} from nutrition_entry where id = $1 and client_id = $2`, [id, who.clientId]);
+    if (had) return had;
+  }
+  // a day total copied in before entries existed becomes the first entry, so it isn't lost
+  await c.query(`insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal)
+    select gen_random_uuid(), l.client_id, l.day, 'total', l.protein_g, l.carbs_g, l.fat_g, coalesce(l.protein_g,0)*4 + coalesce(l.carbs_g,0)*4 + coalesce(l.fat_g,0)*9
+      from nutrition_log l where l.client_id = $1 and l.day = $2 and l.source <> 'entries'
+       and (l.protein_g is not null or l.carbs_g is not null or l.fat_g is not null)
+       and not exists (select 1 from nutrition_entry x where x.client_id = $1 and x.day = $2)`, [who.clientId, day]);
+  return one<FoodEntry>(c, `insert into nutrition_entry (id, client_id, day, kind, protein_g, carbs_g, fat_g, kcal, food_name, amount, amount_unit, source, source_ref)
+    values (coalesce($8::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $9, $10, $11, $12, $13) on conflict (id) do nothing returning ${ENTRY_COLS}`,
+    [who.clientId, day, e.kind as EntryKind, e.proteinG, e.carbsG, e.fatG, e.kcal, id,
+      sourced?.name ?? null, sourced?.amount ?? null, sourced?.unit ?? null, sourced?.source ?? null, sourced?.ref ?? null]);
+}
+
+/**
+ * The foods they've scanned or picked in the last 30 days, one per food, newest first: the chips at
+ * the top of Add food. Their own rows only (RLS, and the client id). Name and amount only; tapping one
+ * sends the source, ref and amount back, and the server works the numbers out again.
+ */
+export async function recentScans(who: ClientWho): Promise<RecentFood[]> {
+  const today = londonDate();
+  return asUser(who, async (c) => recentFoods(await all<RecentRow>(c, `
+    select source, source_ref code, food_name "name", amount, amount_unit unit, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "at"
+      from nutrition_entry where client_id = $1 and source is not null and day > $2::date - ${RECENT_DAYS}
+     order by created_at desc limit 200`, [who.clientId, today])));
 }
 
 /** Undo: take an entry off today. Only today's, and only their own (RLS). */

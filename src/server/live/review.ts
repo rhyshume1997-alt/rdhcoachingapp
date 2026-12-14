@@ -6,6 +6,7 @@ import { addDays } from "@/domain/coaching/roadmap";
 import { offPlanForCheckin, type CheckinOffPlan } from "./off-plan";
 import { habitsFor } from "./questions";
 import { buildReview, CHART_POINTS, WINDOW_WEEKS, type ReplyExtras, type Review, type ReviewFacts } from "@/domain/coaching/checkin-insights";
+import { weekNumbers, type WeekFacts, type WeekNumbers } from "@/domain/coaching/review";
 
 /**
  * "Their last 4 weeks" beside a check-in, and what Rhys attaches to his reply. Everything is worked
@@ -133,4 +134,61 @@ export async function buildReplyExtras(c: Tx, checkinId: string, attach: ReplyAt
     if (items.length) out.photos = { slot: want.photos.slot.slice(0, 20), items };
   }
   return Object.keys(out).length ? out : null;
+}
+
+/* ------------------------------ the week's numbers strip ------------------------------ */
+
+/** Check-ins on the page that get the strip; the rest get it once they move up the list. */
+const MAX_STRIPS = 40;
+
+async function weekFacts(c: Tx, checkinId: string): Promise<WeekFacts | null> {
+  const k = await one<{ client_id: string; sent: string; started: string; tier_id: string | null }>(c, `
+    select k.client_id, to_char((coalesce(k.submitted_at, now()) at time zone 'Europe/London')::date, 'YYYY-MM-DD') sent,
+           to_char(coalesce(cl.started_on, (cl.created_at at time zone 'Europe/London')::date), 'YYYY-MM-DD') started, cl.tier_id
+      from checkin k join client cl on cl.id = k.client_id where k.id = $1 and k.status = 'submitted'`, [checkinId]);
+  if (!k) return null;
+  const cid = k.client_id, end = k.sent;
+  // last week too, for the weigh-in average beside this one
+  const from = addDays(end, -13), next = addDays(end, 1);
+  const planned = await one<{ n: number }>(c, `
+    select least(7, coalesce(
+      nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = $1 and d.day_type = 'training' limit 1), 0),
+      (select count(*)::int from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published' join programme p on p.id = v.programme_id and p.active where p.client_id = $1)))::int n`, [cid]);
+  const sessionDates = (await all<{ d: string }>(c, `
+    select to_char((started_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') d from workout_session
+     where client_id = $1 and status = 'finished' and started_at >= $2::date - 1 and started_at < $3::date + 1`, [cid, from, next]))
+    .map((r) => r.d).filter((d) => d >= from && d <= end);
+  const habits = k.tier_id ? (await habitsFor(c, cid))?.body ?? [] : [];
+  const logs = await all<{ day: string; key: string; done: boolean; value: number | null }>(c, `
+    select to_char(day, 'YYYY-MM-DD') "day", habit_key "key", done, value::float8 "value" from habit_log
+     where client_id = $1 and day between $2 and $3`, [cid, from, end]);
+  const food = await all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null }>(c, `
+    select to_char(day, 'YYYY-MM-DD') "day", protein_g "proteinG", carbs_g "carbsG", fat_g "fatG" from nutrition_log where client_id = $1 and day between $2 and $3`, [cid, from, end]);
+  const tg = await all<{ dayType: string; proteinG: number; carbsG: number; fatG: number }>(c, `
+    select d.day_type "dayType", d.protein_g "proteinG", d.carbs_g "carbsG", d.fat_g "fatG"
+      from nutrition_target_version v join nutrition_day_target d on d.version_id = v.id where v.status = 'published' and v.client_id = $1`, [cid]);
+  const t = (k: string) => { const x = tg.find((y) => y.dayType === k); return { proteinG: x?.proteinG ?? 0, carbsG: x?.carbsG ?? 0, fatG: x?.fatG ?? 0 }; };
+  const steps: Record<string, number> = {};
+  for (const r of await all<{ d: string; s: number }>(c,
+    "select to_char(day, 'YYYY-MM-DD') d, steps s from body_metric where client_id = $1 and steps is not null and day between $2 and $3", [cid, from, end])) steps[r.d] = r.s;
+  return {
+    end, startedOn: k.started, plannedPerWeek: planned?.n ?? 0, sessionDates, habits,
+    habitDone: logs.filter((l) => l.done).map(({ day, key }) => ({ day, key })),
+    habitValues: logs.filter((l): l is typeof l & { value: number } => l.value != null).map(({ day, key, value }) => ({ day, key, value })),
+    food, targets: tg.length ? { training: t("training"), rest: t("rest") } : null, steps,
+  };
+}
+
+/** The numbers strip for each check-in, from that client's logs for the week it covers. Rhys only (RLS). */
+export async function weekStrips(coach: Who, checkinIds: string[]): Promise<Map<string, WeekNumbers>> {
+  const out = new Map<string, WeekNumbers>();
+  const ids = checkinIds.filter(isUuid).slice(0, MAX_STRIPS);
+  if (!ids.length || coach.role !== "coach") return out;
+  await asUser(coach, async (c) => {
+    for (const id of ids) {
+      const f = await weekFacts(c, id);
+      if (f) out.set(id, weekNumbers(f));
+    }
+  });
+  return out;
 }

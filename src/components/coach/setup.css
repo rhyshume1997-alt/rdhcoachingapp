@@ -33,6 +33,10 @@
 .cs-status{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:10px 12px;border-radius:var(--r-sm);background:var(--bg-2);font-size:13.5px;color:var(--muted);min-height:52px}
 .cs-status>span{flex:1}
 .cs-status.draft{background:var(--attention-wash);color:var(--ink)}
+/* while there's a draft, "Publish" and "Throw away changes" stay at the top of the screen as Rhys
+   scrolls the editor. The wash is see-through, so it's laid over the page colour (an inset shadow,
+   not a gradient) to keep the rows scrolling under it from showing through. */
+.cs-status.draft{position:sticky;top:0;z-index:25;background:var(--bg);box-shadow:inset 0 0 0 999px var(--attention-wash),0 1px 0 var(--line)}
 
 .cs-editor{margin-top:16px}
 .cs-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -88,6 +92,12 @@
 .cs-target{display:flex;gap:4px}
 .cs .cs-target input{width:78px}
 .cs .cs-target input+input{width:66px}
+/* a unit: a short list, and a box to type one after "Other…" */
+.cs-unit{display:inline-flex;gap:4px;align-items:center;min-width:0}
+:is(.cs,.lv) .cs-unit select{width:auto;min-width:96px}
+.cs .cs-unit input,.lv .cs-unit input{width:78px}
+.cs-field .cs-unit{display:flex}
+:is(.cs,.lv) .cs-field .cs-unit select{flex:1}
 .cs-days{display:flex;gap:2px;align-items:center}
 .cs-days button{width:28px;height:30px;border:1px solid var(--line);border-radius:var(--r-xs);font-size:12px;font-weight:800;color:var(--dim)}
 .cs-days button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -151,3 +161,9 @@
   .cs-newtier{flex-wrap:wrap;width:100%}
   .cs-newtier input,.cs-newtier select{flex:1 1 100%;min-width:0}
 }
+
+/* Publish all changes: one line under the header while any tier has a draft, and its list of what goes out */
+.cs-allbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:14px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raise);font-size:14px}
+.cs-all{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);font-size:14px}
+.cs-all li{padding:8px 0;border-bottom:1px solid var(--line-2)}
+.cs-all-p{display:block;margin-top:2px;font-size:13px;color:var(--attention)}

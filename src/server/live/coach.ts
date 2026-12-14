@@ -426,24 +426,31 @@ export interface CheckinRow {
   photos: { id: string; slot: string; caption: string | null }[];
   /** the client's previous submitted check-in, for the change in number answers */
   prevDueOn: string | null; prevAnswers: Record<string, unknown> | null;
+  /** the questions the previous one was asked (with Rhys's changes for them then), and its photos */
+  prevTemplate: CheckinTemplate | null;
+  prevPhotos: { id: string; slot: string; caption: string | null }[];
   /** what Rhys attached to his reply, as sent */
   extras: ReplyExtras | null;
 }
 
 /** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
 export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number } = {}): Promise<CheckinRow[]> {
-  const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null }>(c, `
+  const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null; prevTweak: QuestionTweak | null }>(c, `
     select k.id, k.client_id "clientId", cl.preferred_name "clientName", coalesce(cl.full_name, cl.preferred_name) "clientFullName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
            to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
            to_char(k.reviewed_at, 'YYYY-MM-DD') "reviewedAt", to_char(k.reviewed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "repliedAt",
            coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
                        from media m where m.checkin_id = k.id and m.deleted_at is null), '[]') photos,
-           to_char(prev.due_on, 'YYYY-MM-DD') "prevDueOn", prev.answers "prevAnswers", k.reply_extras extras
+           to_char(prev.due_on, 'YYYY-MM-DD') "prevDueOn", prev.answers "prevAnswers", k.reply_extras extras,
+           prev.template "prevTemplate", prev.tweak "prevTweak",
+           case when prev.id is null then '[]'::json else coalesce((select json_agg(json_build_object('id', m.id, 'slot', coalesce(m.pose, 'extra'), 'caption', m.caption) order by m.created_at)
+                       from media m where m.checkin_id = prev.id and m.deleted_at is null), '[]') end "prevPhotos"
       from checkin k join client cl on cl.id = k.client_id join checkin_template_version v on v.id = k.template_version_id
-      left join lateral (select p.due_on, p.answers from checkin p where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by p.due_on desc limit 1) prev on true
+      left join lateral (select p.id, p.due_on, p.answers, p.tweak, pv.body template from checkin p join checkin_template_version pv on pv.id = p.template_version_id
+                          where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by p.due_on desc limit 1) prev on true
      where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and (not $2 or k.coach_reply is null)
      order by (k.coach_reply is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50]));
-  return rows.map(({ tweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak) }));
+  return rows.map(({ tweak, prevTweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak), prevTemplate: r.prevTemplate ? mergeForm(r.prevTemplate, prevTweak) : null }));
 }
 
 /**

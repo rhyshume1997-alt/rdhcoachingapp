@@ -14,7 +14,9 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { moment, spring, ui } from "@/lib/motion/tokens";
 import { openOfflineDB, type CheckinAnswer, type OfflineCheckin } from "@/lib/offline/db";
 import { addImage, getOrCreateDraft, missingRequired, removeImage, saveDraft, submitCheckin } from "@/lib/offline/checkin-store";
-import { DAY_LONG, requiredIds, type CheckinTemplate } from "@/domain/coaching/plans";
+import { DAY_LONG, requiredIds, type CheckinTemplate, type PrefillSource, type Question } from "@/domain/coaching/plans";
+import { fillRestFromLastWeek, lastWeekAnswer, prefillFromKnown, prefillFromLogs, startBoxes, weekLines, type Fill, type WeekLogs } from "@/domain/coaching/checkin-prefill";
+import { useToast } from "@/components/feedback/Toast";
 import { QuestionField } from "@/components/checkin/QuestionField";
 import { CountUp, LevelBar } from "@/components/client/game/Game";
 import { levelName, levelOf, POINTS } from "@/domain/engagement/game";
@@ -47,8 +49,12 @@ export interface CheckInFormProps {
   formId: string;
   ownerKey: string;
   dueOn: string;
-  /** numbers the app already knows (weekly averages), to prefill "prefillFrom" questions */
-  prefill: Partial<Record<string, number | null>>;
+  /** numbers the app already knows (weekly averages), to prefill "prefillFrom" questions. Used when there's no `week`. */
+  prefill?: Partial<Record<PrefillSource, number | null>>;
+  /** the last 7 days from the client's own logs (live): the strip at the top and the number boxes it can answer */
+  week?: WeekLogs | null;
+  /** last week's answers (live), for "Same as last week" on choice and scale questions */
+  lastAnswers?: Record<string, unknown> | null;
   todayHref: string;
   demo?: boolean;
   /** check-ins sent before this one (live), for "That's check-in 12 sent". It only counts up. */
@@ -57,8 +63,23 @@ export interface CheckInFormProps {
   points?: number;
 }
 
-export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known, todayHref, demo = false, sentBefore, points }: CheckInFormProps) {
+const NO_PREFILL: Partial<Record<PrefillSource, number | null>> = {};
+const allQuestions = (f: CheckinTemplate) => f.sections.flatMap((s) => s.questions);
+
+/** Which number boxes this device has started with a number, per draft, so a box the client cleared stays clear. */
+const offeredKey = (draftId: string) => `rdh-ci-offered:${draftId}`;
+function readOffered(draftId: string): Record<string, number> {
+  try { const v = JSON.parse(localStorage.getItem(offeredKey(draftId)) ?? "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+}
+function writeOffered(draftId: string, v: Record<string, number>) {
+  try { localStorage.setItem(offeredKey(draftId), JSON.stringify(v)); } catch { /* private mode: the box may fill again next time, never over typing */ }
+}
+
+export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefill: known = NO_PREFILL, week = null, lastAnswers = null, todayHref, demo = false, sentBefore, points }: CheckInFormProps) {
   const { emit, celebrate } = useFeedback();
+  const toast = useToast();
+  /** the numbers the logs can put in this form's boxes (3+ days only), by question id */
+  const fillsFor = useCallback((qs: Question[]): Record<string, Fill> => (week ? prefillFromLogs(qs, week) : prefillFromKnown(qs, known)), [week, known]);
   // set by the send tap, so the points only play straight after sending, never on a revisit
   const [gain, setGain] = useState<"none" | "sent" | "filled">("none");
   // set by the send tap too: the envelope closes and the seal presses on only straight after sending
@@ -80,8 +101,16 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
     let alive = true;
     (async () => {
       const prefill: Record<string, CheckinAnswer> = {};
-      for (const q of published.sections.flatMap((s) => s.questions)) if (q.kind === "number" && q.prefillFrom && known[q.prefillFrom] != null) prefill[q.id] = known[q.prefillFrom]!;
-      const draft = await getOrCreateDraft(db, { formId, formVersion: version, form: published, dueOn, prefill });
+      for (const [id, f] of Object.entries(fillsFor(allQuestions(published)))) prefill[id] = f.value;
+      let draft = await getOrCreateDraft(db, { formId, formVersion: version, form: published, dueOn, prefill });
+      // a draft started earlier in the week: empty number boxes get this week's logs, and an untouched
+      // one moves on with them. Never over something typed, and never back into a box they cleared.
+      if (draft.status === "draft") {
+        const fills = fillsFor(allQuestions((draft.form as CheckinTemplate | undefined) ?? published));
+        const r = startBoxes(draft.answers, fills, readOffered(draft.id));
+        if (Object.keys(r.set).length) draft = await saveDraft(db, draft.id, { answers: { ...draft.answers, ...r.set } });
+        writeOffered(draft.id, r.offered);
+      }
       const map: Record<string, string> = {};
       for (const m of draft.media) {
         const rec = await db.media.get(m.id);
@@ -90,12 +119,15 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       if (alive) { latest.current = draft; setC(draft); setUrls(map); }
     })();
     return () => { alive = false; };
-  }, [db, published, version, formId, dueOn, known]);
+  }, [db, published, version, formId, dueOn, fillsFor]);
 
   // a started check-in keeps the questions it opened with, even if Rhys publishes new ones
   const form = (c?.form as CheckinTemplate | undefined) ?? published;
   const questions = form.sections.flatMap((s) => s.questions);
   const REQUIRED = requiredIds(form);
+  /** what the logs put in, so a box still holding it says where it came from */
+  const fills = useMemo(() => fillsFor(allQuestions(form)), [fillsFor, form]);
+  const lines = week ? weekLines(week) : [];
 
   // revoke object URLs only when leaving the screen (they are still on show until then)
   const urlsRef = useRef(urls);
@@ -175,6 +207,29 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
 
   const missing = c ? missingRequired(c, REQUIRED) : REQUIRED;
   const answered = c ? questions.filter((q) => c.answers[q.id] != null && c.answers[q.id] !== "").length : 0;
+
+  /** last week's answers for the scores and choices still empty. Never text, numbers or photos. */
+  const rest = c ? fillRestFromLastWeek(questions, c.answers, lastAnswers) : {};
+  const restIds = Object.keys(rest);
+  const fillRest = () => {
+    if (!restIds.length) return;
+    emit("confirm");
+    void patch((cur) => ({ answers: { ...cur.answers, ...rest } }));
+    toast({
+      title: `${restIds.length} ${restIds.length === 1 ? "answer" : "answers"} filled in from last week`,
+      body: "Change any that are different this week.",
+      action: { label: "Undo", onClick: () => {
+        emit("selection");
+        // only the ones still as filled: anything changed since stays
+        void patch((cur) => ({ answers: { ...cur.answers, ...Object.fromEntries(restIds.filter((id) => cur.answers[id] === rest[id]).map((id) => [id, null])) } }));
+      } },
+    });
+  };
+  const toMissing = () => {
+    emit("selection");
+    setShowMissing(true);
+    document.getElementById(`q-${missing[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   const sub = useSubmitState();
   const send = async () => {
@@ -278,13 +333,45 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
         {/* the start of the form: a clipboard over the first section */}
         <Drawing name="clipboard" size={80} className="ci-drawing ci-intro" />
 
+        {(lines.length > 0 || restIds.length > 0) && (
+          <section className="ci-logs" aria-label="From your logs this week">
+            {lines.length > 0 && <>
+              <div className="ci-logs-h"><h2>From your logs this week</h2><span>Last 7 days</span></div>
+              <ul className="ci-logs-list">
+                {lines.map((l) => (
+                  <li key={l.id}><span>{l.label}</span><b className="num">{l.value}</b>{l.note && <small>{l.note}</small>}</li>
+                ))}
+              </ul>
+            </>}
+            {restIds.length > 0 && (
+              <div className="ci-rest">
+                <button type="button" className="btn btn-line btn-sm" onClick={fillRest}>Fill the rest from last week</button>
+                <span>{restIds.length} {restIds.length === 1 ? "score or choice" : "scores and choices"}. Never your written answers or photos.</span>
+              </div>
+            )}
+          </section>
+        )}
+
         {form.sections.map((sec) => (
           <section key={sec.id} className="ci-sec">
             <h2 className="ci-h">{sec.title}</h2>
             {sec.intro && <p className="t-xs muted" style={{ margin: "-6px 0 12px" }}>{sec.intro}</p>}
-            {sec.questions.map((q) => (
-              <QuestionField key={q.id} q={q} value={c.answers[q.id]} onChange={(v) => answer(q.id, v)} onTap={() => emit("selection")} missing={showMissing && missing.includes(q.id)} />
-            ))}
+            {sec.questions.map((q) => {
+              const v = c.answers[q.id];
+              const fill = fills[q.id];
+              const prev = lastAnswers ? lastWeekAnswer(q, lastAnswers[q.id]) : null;
+              return (
+                <div key={q.id} className="ci-qwrap">
+                  <QuestionField q={q} value={v} onChange={(x) => answer(q.id, x)} onTap={() => emit("selection")} missing={showMissing && missing.includes(q.id)} />
+                  {fill && v === fill.value && <p className="ci-from">From your logs{fill.days ? ` (${fill.days} days)` : ""}.</p>}
+                  {prev != null && v !== prev && (
+                    <button type="button" className="ci-same" onClick={() => { emit("selection"); void answer(q.id, prev); }}>
+                      Same as last week <span>({prev})</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </section>
         ))}
 
@@ -345,7 +432,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
 
       <div className="ci-go">
         <div className="t-xs muted" style={{ flex: 1 }}>
-          {missing.length ? <>{missing.length} required left</> : <>Ready to send</>}
+          {missing.length ? <button type="button" className="ci-left" onClick={toMissing}>{missing.length} required left</button> : <>Ready to send</>}
         </div>
         <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
           Send to Rhys <I.arrow />

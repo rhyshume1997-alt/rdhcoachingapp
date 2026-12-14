@@ -10,13 +10,16 @@ export async function clearLocal(page: Page, path: string) {
   await page.reload();
 }
 
-/** Fresh session through the "How long have you got?" screen. Full session unless minutes is given. */
+/** Fresh session: it opens straight on the full workout; "Short on time?" picks a shorter one. */
 export async function freshWorkout(page: Page, minutes?: number) {
   await clearLocal(page, "/client/workout");
-  await expect(page.getByRole("heading", { name: "How long have you got?" })).toBeVisible();
-  if (minutes) await page.getByRole("radio", { name: `${minutes} min`, exact: true }).click();
-  await page.getByRole("button", { name: /Start workout/ }).click();
   await expect(page.locator(".log-btn")).toBeVisible();
+  if (minutes) {
+    await page.getByRole("button", { name: "Short on time?" }).click();
+    await page.getByRole("radio", { name: `${minutes} min`, exact: true }).click();
+    await page.getByRole("button", { name: "Use this version" }).click();
+    await expect(page.locator(".log-btn")).toBeVisible();
+  }
 }
 
 /** A real PNG drawn in the page (a plain shape, not a photo of anyone). */

@@ -6,6 +6,7 @@ import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { requireClient } from "@/server/auth";
 import { together } from "@/server/db";
 import { getCheckinContext, myCheckins } from "@/server/live/client";
+import { checkinHelp } from "@/server/live/checkin-prefill";
 import { ownerKeyFor } from "@/server/live/owner";
 import { checkinsSent } from "@/server/live/motivation";
 import { myGame } from "@/server/live/game";
@@ -19,7 +20,11 @@ export const metadata = { title: "Check-in" };
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [ctx, sent, g] = await together(who, () => Promise.all([getCheckinContext(who), checkinsSent(who), myGame(who)]));
+  const [{ ctx, help }, sent, g] = await together(who, () => Promise.all([
+    // the form's own logs and last week's answers, only while there's one to fill in
+    getCheckinContext(who).then(async (ctx) => ({ ctx, help: ctx && !ctx.sent ? await checkinHelp(who, ctx.dueOn) : null })),
+    checkinsSent(who), myGame(who),
+  ]));
   if (!ctx || ctx.sent) {
     const past = ctx ? await myCheckins(who) : [];
     return (
@@ -46,7 +51,8 @@ export default async function Page() {
   return (
     <CheckInForm
       published={ctx.plan.body} version={ctx.plan.version} formId={ctx.plan.versionId} ownerKey={ownerKeyFor(s.userId)}
-      dueOn={ctx.dueOn} prefill={ctx.prefill} todayHref="/app" sentBefore={sent} points={g.level.points}
+      dueOn={ctx.dueOn} prefill={ctx.prefill} week={help?.week ?? null} lastAnswers={help?.last?.answers ?? null}
+      todayHref="/app" sentBefore={sent} points={g.level.points}
     />
   );
 }

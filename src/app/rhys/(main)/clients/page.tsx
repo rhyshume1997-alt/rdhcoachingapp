@@ -5,7 +5,7 @@ import { ClientImport } from "@/components/live/ClientImport";
 import { DAILY, PageHead } from "@/components/live/PageHead";
 import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
-import { requireCoach } from "@/server/auth";
+import { canEmailSignIn, requireCoach } from "@/server/auth";
 import { together } from "@/server/db";
 import { listClients, loadSetup, type ClientRow } from "@/server/live/coach";
 import { pastClients } from "@/server/live/winback";
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         <Link href="/rhys/clients?past" aria-current={sp.past != null ? "page" : undefined}>Past clients<span className="n num">{past.length}</span></Link>
       </nav>
       {sp.past != null ? <PastClients rows={past} today={today} /> : <>
-      {adding && <section className="lv-sec"><AddClient tiers={tiers} /></section>}
+      {adding && <section className="lv-sec"><AddClient tiers={tiers} canEmail={canEmailSignIn()} /></section>}
       {importing && (
         <section className="lv-sec lv-narrow" aria-label="Bring clients across">
           <div className="ck-h"><h2 className="d-s" style={{ margin: 0 }}>Bring clients across</h2><Link className="btn btn-ghost btn-sm" href="/rhys/clients">Close</Link></div>

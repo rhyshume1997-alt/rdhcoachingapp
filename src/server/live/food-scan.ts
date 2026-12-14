@@ -1,6 +1,7 @@
 import "server-only";
 import { amountProblem, cleanBarcode, portion, productFrom, type ScannedProduct } from "@/domain/nutrition/barcode";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
+import { offEntryName } from "@/domain/nutrition/food-search";
 import { addFoodEntry, type ClientWho } from "./client";
 
 /**
@@ -9,7 +10,9 @@ import { addFoodEntry, type ClientWho } from "./client";
  * Answers are kept in memory for a day (not found for an hour) so a packet scanned every day
  * doesn't ask them every time.
  */
-const OFF = () => process.env.OFF_BASE ?? "https://world.openfoodfacts.org";
+export const OFF = () => process.env.OFF_BASE ?? "https://world.openfoodfacts.org";
+/** A plain app name, as Open Food Facts ask. Nothing about the client. */
+export const OFF_UA = "RDH-Coaching-App/1.0";
 const FIELDS = "product_name,product_name_en,generic_name,brands,nutriments,nutrition_data_per,serving_quantity";
 const DAY = 24 * 3600_000;
 
@@ -32,7 +35,7 @@ export async function lookupBarcode(raw: string, fetcher: Fetcher = fetch): Prom
   let res: Response;
   try {
     res = await fetcher(`${OFF()}/api/v2/product/${code}.json?fields=${FIELDS}`, {
-      headers: { "User-Agent": "RDH-Coaching-App/1.0", Accept: "application/json" },
+      headers: { "User-Agent": OFF_UA, Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
@@ -59,7 +62,14 @@ export async function addScannedFood(who: ClientWho, v: { id?: string | null; co
   const p = found.product;
   const m = portion(p.per100, v.amount!);
   if (m.proteinG + m.carbsG + m.fatG === 0) return { ok: false, error: "That's 0g of protein, carbs and fat, so there's nothing to add." };
-  return addFoodEntry(who, { id: v.id ?? null, kind: "macros", ...m }, { name: p.brand ? `${p.name} (${p.brand})`.slice(0, 120) : p.name, amount: v.amount!, unit: p.unit, code: p.code });
+  return addFoodEntry(who, { id: v.id ?? null, kind: "macros", ...m }, { name: offEntryName(p), amount: v.amount!, unit: p.unit, source: "off", ref: p.code });
+}
+
+/** A product that came back from an Open Food Facts search: kept as if it had been looked up, so adding it doesn't ask them again. */
+export function rememberProduct(p: ScannedProduct) {
+  const hit = cache.get(p.code);
+  if (hit && hit.v.ok && Date.now() - hit.at < hit.ttl) return;
+  remember(p.code, { ok: true, product: p }, DAY);
 }
 
 /** Tests only. */

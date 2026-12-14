@@ -8,13 +8,20 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { submit, tween } from "@/lib/motion/tokens";
 import { bar, canSwitchDay, eatenFrom, entryProblems, kcalOf, targetKcal, type DayType, type FoodEntry, type Targets } from "@/domain/nutrition/food-left";
-import { addFoodAction, addScannedFoodAction, removeFoodAction } from "@/server/actions/client";
+import { addFoodAction, addSourcedFoodAction, copyYesterdayAction, removeFoodAction, removeFoodEntriesAction, saveMealAction } from "@/server/actions/client";
 import { ScanFood } from "./ScanFood";
+import { FoodSearch } from "./FoodSearch";
+import { RecentChips, SavedMealChips } from "./RecentFoods";
+import type { RecentFood } from "@/domain/nutrition/recent-foods";
+import type { PickFood } from "@/domain/nutrition/food-search";
+import { MAX_ITEMS, MAX_NAME, type SavedMeal } from "@/domain/nutrition/saved-meals";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import "@/components/client/workout.css";
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
+const NO_FOODS: PickFood[] = [];
+const NO_MEALS: SavedMeal[] = [];
 /** An id made on the phone, so a send that's retried after a lost reply is still one entry (the server dedupes on it) */
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
 const intOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
@@ -25,7 +32,14 @@ const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.pr
  * entries with undo, and the day type (training or rest) with a switch when Rhys set both.
  * Every add and undo buzzes in the tap; nothing here ever praises eating less.
  */
-export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested }: { today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType }) {
+export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested, recent = [], openAdd = false, past = NO_FOODS, cofid = NO_FOODS, meals: savedMeals = NO_MEALS, yesterday = 0 }: {
+  today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType; recent?: RecentFood[]; openAdd?: boolean;
+  /** their own named foods from the last 90 days, and every UK CoFID food: searched on the phone */
+  past?: PickFood[]; cofid?: PickFood[];
+  meals?: SavedMeal[];
+  /** how many things they logged yesterday, for Copy yesterday */
+  yesterday?: number;
+}) {
   const { emit } = useFeedback();
   const toast = useToast();
   // What the server last said, plus what this phone has done since and the server hasn't shown yet.
@@ -47,7 +61,12 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
     if (saved === "training" || saved === "rest") setDay(saved);
   }, [key]);
   const pick = (d: DayType) => { emit("selection"); setDay(d); try { localStorage.setItem(key, d); } catch { /* fine */ } };
-  const [open, setOpen] = useState(false);
+  // Today's "Add food" lands here with ?add=1: the sheet's already open. The address loses it, so a
+  // refresh or Back doesn't open it again.
+  const [open, setOpen] = useState(openAdd);
+  useEffect(() => {
+    if (openAdd) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [openAdd]);
 
   const target = targets[day];
   const eaten = eatenFrom(entries);
@@ -55,7 +74,7 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
 
   const putBack = async (e: FoodEntry) => {
     const r = await (e.code && e.amount
-      ? addScannedFoodAction({ id: newId(), code: e.code, amount: e.amount })
+      ? addSourcedFoodAction({ id: newId(), source: e.source ?? "off", ref: e.code, amount: e.amount })
       : addFoodAction({ id: newId(), kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null })).catch(() => null);
     if (r?.ok) { added.current.set(r.entry.id, r.entry); refresh(); }
     else toast({ title: "Couldn't put that back", body: r && !r.ok ? r.error : "Try again in a moment.", tone: "problem" });
@@ -84,6 +103,46 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
     toast({ title: "Added", body: `${fmt(e.kcal)} kcal. ${left([...entries, e])}.`, action: { label: "Undo", onClick: () => { emit("confirm"); void remove(e, false); } } });
   };
 
+  // several at once (Copy yesterday, a saved meal): one toast, and Undo takes them all back off
+  const removeMany = async (list: FoodEntry[], undone?: () => void) => {
+    for (const e of list) removing.current.add(e.id);
+    refresh();
+    const r = await removeFoodEntriesAction(list.map((e) => e.id)).catch(() => ({ ok: false, removed: 0 }));
+    if (!r.ok) {
+      for (const e of list) removing.current.delete(e.id);
+      refresh();
+      toast({ title: "Couldn't take those off", body: "Try again in a moment.", tone: "problem" });
+    } else {
+      for (const e of list) added.current.delete(e.id);
+      undone?.();
+    }
+  };
+  const onAddedMany = (list: FoodEntry[], skipped: number, what: string, undone?: () => void) => {
+    for (const e of list) added.current.set(e.id, e);
+    refresh();
+    const kcal = list.reduce((a, e) => a + e.kcal, 0);
+    const not = skipped ? ` ${skipped === 1 ? "1 thing" : `${skipped} things`} couldn't be added.` : "";
+    toast({ title: `${what} added`, body: `${list.length === 1 ? "1 thing" : `${list.length} things`}, ${fmt(kcal)} kcal. ${left([...entries, ...list])}.${not}`, action: { label: "Undo", onClick: () => { emit("confirm"); void removeMany(list, undone); } } });
+  };
+
+  // Copy yesterday: one tap, one server call. The id makes a retried tap the same copy.
+  const [copied, setCopied] = useState(false);
+  const copyBatch = useRef<string | null>(null);
+  const copySub = useSubmitState();
+  const copyYesterday = async () => {
+    if (copySub.busy) return;
+    copyBatch.current ??= newId();
+    const r = await copySub.run(() => copyYesterdayAction(copyBatch.current ?? "").catch(() => ({ ok: false as const, error: "Couldn't copy yesterday. Try again." })));
+    if (!r) return;
+    if (r.ok) { copyBatch.current = null; setCopied(true); onAddedMany(r.entries, r.skipped, "Yesterday's food", () => setCopied(false)); }
+    else toast({ title: "Couldn't copy yesterday", body: r.error, tone: "problem" });
+  };
+
+  const [meals, setMeals] = useState(savedMeals);
+  useEffect(() => setMeals(savedMeals), [savedMeals]);
+  const [saving, setSaving] = useState(false);
+  const canSave = entries.some((e) => e.id !== "legacy");
+
   return (
     // on a laptop the bars and the add button sit beside what's been logged (layout.css)
     <div className="fl-grid">
@@ -99,11 +158,21 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
       </div>
       <FoodBars target={target} eaten={eaten} />
       <Pressable className="btn btn-accent btn-lg btn-block fl-add" feedback="selection" onClick={() => setOpen(true)}>Add food</Pressable>
+      {yesterday > 0 && !copied && (
+        <SubmitButton phase={copySub.phase} type="button" haptic="confirm" className="btn btn-lg btn-block fl-copy-y" busyLabel="Copying…" doneLabel="Copied" onClick={() => void copyYesterday()}>
+          Copy yesterday <span className="dim num">· {yesterday === 1 ? "1 thing" : `${yesterday} things`}</span>
+        </SubmitButton>
+      )}
       </div>
 
       {entries.length > 0 && (
         <div className="fl-side">
           <div className="sec-head" style={{ marginTop: 22 }}><span className="label">Logged today</span><span className="t-xs dim num">{fmt(eaten.kcal)} kcal</span></div>
+          {saving ? (
+            <SaveMeal entries={entries.filter((e) => e.id !== "legacy")} onCancel={() => setSaving(false)} onSaved={(m) => { setSaving(false); setMeals((ms) => [...ms.filter((x) => x.id !== m.id), m]); toast({ title: "Meal saved", body: `${m.name} is in Add food now. One tap adds it.` }); }} />
+          ) : canSave && (
+            <button type="button" className="fl-save" onClick={() => { emit("selection"); setSaving(true); }}>Save these as a meal</button>
+          )}
           <ul className="fl-list" aria-label="Logged today">
             {entries.map((e) => (
               <li key={e.id}>
@@ -117,17 +186,26 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
         </div>
       )}
 
-      <AddSheet open={open} onClose={() => setOpen(false)} onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }} />
+      <AddSheet open={open} recent={recent} past={past} cofid={cofid} meals={meals} onClose={() => setOpen(false)}
+        onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }}
+        onAddedMany={(list, skipped, name) => { onAddedMany(list, skipped, name); window.setTimeout(() => setOpen(false), submit.seeMs); }}
+        onMealRemoved={(id) => setMeals((ms) => ms.filter((m) => m.id !== id))} />
     </div>
   );
 }
 
-function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (e: FoodEntry) => void }) {
+type Mode = "search" | "scan" | "macros" | "kcal";
+const MODES: { m: Mode; label: string }[] = [{ m: "search", label: "Search" }, { m: "scan", label: "Scan" }, { m: "macros", label: "Macros" }, { m: "kcal", label: "Calories only" }];
+
+function AddSheet({ open, recent, past, cofid, meals, onClose, onAdded, onAddedMany, onMealRemoved }: {
+  open: boolean; recent: RecentFood[]; past: PickFood[]; cofid: PickFood[]; meals: SavedMeal[]; onClose: () => void;
+  onAdded: (e: FoodEntry) => void; onAddedMany: (list: FoodEntry[], skipped: number, name: string) => void; onMealRemoved: (id: string) => void;
+}) {
   const { emit } = useFeedback();
-  const [mode, setModeRaw] = useState<"scan" | "macros" | "kcal">("macros");
+  const [mode, setModeRaw] = useState<Mode>("search");
   // the sheet opens how they last added food, so someone who scans goes straight to the camera
-  useEffect(() => { try { const m = localStorage.getItem("rdh:food-mode"); if (m === "scan" || m === "kcal") setModeRaw(m); } catch { /* fine */ } }, []);
-  const setMode = (m: "scan" | "macros" | "kcal") => { setModeRaw(m); try { localStorage.setItem("rdh:food-mode", m); } catch { /* fine */ } };
+  useEffect(() => { try { const m = localStorage.getItem("rdh:food-mode"); if (m === "scan" || m === "kcal" || m === "macros" || m === "search") setModeRaw(m); } catch { /* fine */ } }, []);
+  const setMode = (m: Mode) => { setModeRaw(m); try { localStorage.setItem("rdh:food-mode", m); } catch { /* fine */ } };
   const [p, setP] = useState(""), [c, setC] = useState(""), [f, setF] = useState(""), [k, setK] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const sub = useSubmitState();
@@ -165,12 +243,15 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
             <CloseX onClose={onClose} />
             <div className="info">
               <div className="label">Add food</div>
+              <SavedMealChips meals={meals} onAdded={onAddedMany} onRemoved={onMealRemoved} />
+              <RecentChips foods={recent} onAdded={onAdded} />
               <div className="seg" role="radiogroup" aria-label="What you know">
-                <button type="button" role="radio" aria-checked={mode === "scan"} onClick={() => { emit("selection"); setMode("scan"); setErr(null); }}>Scan</button>
-                <button type="button" role="radio" aria-checked={mode === "macros"} onClick={() => { emit("selection"); setMode("macros"); setErr(null); }}>Macros</button>
-                <button type="button" role="radio" aria-checked={mode === "kcal"} onClick={() => { emit("selection"); setMode("kcal"); setErr(null); }}>Calories only</button>
+                {MODES.map(({ m, label }) => (
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => { emit("selection"); setMode(m); setErr(null); }}>{label}</button>
+                ))}
               </div>
-              {mode === "scan" ? <ScanFood onAdded={onAdded} onTypeInstead={() => setMode("macros")} /> : (
+              {mode === "search" ? <FoodSearch past={past} cofid={cofid} onAdded={onAdded} />
+                : mode === "scan" ? <ScanFood onAdded={onAdded} onTypeInstead={() => setMode("macros")} /> : (
               <form onSubmit={(e) => { e.preventDefault(); void add(); }}>
                 {mode === "macros" ? (
                   <div className="lv-grid3">
@@ -191,5 +272,49 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
         </>
       )}
     </AnimatePresence>
+  );
+}
+
+/** "Save these as a meal": everything logged today is ticked; untick what isn't part of it, name it, save. */
+function SaveMeal({ entries, onCancel, onSaved }: { entries: FoodEntry[]; onCancel: () => void; onSaved: (m: SavedMeal) => void }) {
+  const { emit } = useFeedback();
+  const [name, setName] = useState("");
+  const [off, setOff] = useState<Set<string>>(() => new Set());
+  const [err, setErr] = useState<string | null>(null);
+  const sub = useSubmitState();
+  const id = useRef(newId());
+  const picked = entries.filter((e) => !off.has(e.id));
+
+  const save = async () => {
+    if (sub.busy) return;
+    const problem = name.trim() === "" ? "Give it a name." : picked.length === 0 ? "Tick at least one thing to save." : picked.length > MAX_ITEMS ? `A meal can have up to ${MAX_ITEMS} things in it.` : null;
+    if (problem) { emit("warning"); setErr(problem); sub.show(false); return; }
+    setErr(null);
+    const r = await sub.run(() => saveMealAction({ id: id.current ?? "", name, entryIds: picked.map((e) => e.id) }).catch(() => ({ ok: false as const, error: "Couldn't save that. Try again." })));
+    if (!r) return;
+    if (r.ok) onSaved(r.meal);
+    else { emit("warning"); setErr(r.error); }
+  };
+
+  return (
+    <form className="fl-savemeal" aria-label="Save these as a meal" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label className="st-field"><span>Name it</span><input name="meal-name" maxLength={MAX_NAME} autoComplete="off" placeholder="Breakfast" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      <ul className="fl-pick" aria-label="What's in it">
+        {entries.map((e) => (
+          <li key={e.id}>
+            <label>
+              <input type="checkbox" checked={!off.has(e.id)} onChange={() => { emit("selection"); setOff((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; }); }} />
+              <span>{e.name ? `${e.name} ${e.amount}${e.unit}` : e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
+              <span className="num dim">{fmt(e.kcal)} kcal</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {err && <p className="lv-err" role="alert">{err}</p>}
+      <div className="fl-save-acts">
+        <SubmitButton phase={sub.phase} className="btn btn-accent btn-lg" busyLabel="Saving…" doneLabel="Saved">Save meal</SubmitButton>
+        <button type="button" className="btn btn-lg" onClick={() => { emit("selection"); onCancel(); }}>Cancel</button>
+      </div>
+    </form>
   );
 }

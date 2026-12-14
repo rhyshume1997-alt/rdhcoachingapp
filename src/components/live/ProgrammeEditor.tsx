@@ -5,7 +5,7 @@ import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { METHOD_COPY } from "@/components/client/TimeFit";
@@ -21,6 +21,27 @@ const PATTERN_LABEL: Record<string, string> = { push: "Push", pull: "Pull", legs
 const Up = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 10 8 5.5l4.5 4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Down = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3.5 6 8 10.5 12.5 6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Cross = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="m4.5 4.5 7 7m0-7-7 7" strokeLinecap="round" /></svg>;
+
+/** Rest picks, in seconds. A value typed before (or from a template) that isn't here is added to the list. */
+const RESTS = [30, 45, 60, 90, 120, 150, 180, 240];
+const restWord = (sec: number) => {
+  if (sec < 60) return `${sec} sec`;
+  const m = Math.floor(sec / 60), r = sec % 60;
+  return r ? `${m} min ${r}` : `${m} min`;
+};
+
+/** − and + either side of a number box: one tap each way, kept inside min and max. */
+function Step({ label, value, min, max, onSet, children }: { label: string; value: number | undefined; min: number; max: number; onSet: (v: number) => void; children: ReactNode }) {
+  const { emit } = useFeedback();
+  const tap = (v: number) => { emit("selection"); onSet(Math.min(max, Math.max(min, v))); };
+  return (
+    <span className="pg-step">
+      <button type="button" className="pg-stb" aria-label={`${label}, one less`} disabled={value == null || value <= min} onClick={() => tap((value ?? min) - 1)}>−</button>
+      {children}
+      <button type="button" className="pg-stb" aria-label={`${label}, one more`} disabled={value != null && value >= max} onClick={() => tap(value == null ? 1 : value + 1)}>+</button>
+    </span>
+  );
+}
 
 const move = <T,>(xs: T[], i: number, d: -1 | 1): T[] => {
   const j = i + d;
@@ -184,16 +205,25 @@ export function ProgrammeEditor({ clientId, clientName, library, initial, publis
                     </label>
                     <div className="pg-f pg-rp"><span className="pg-fl">Reps</span>
                       <span className="pg-reps">
-                        <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
+                        <Step label="Reps from" value={s.repsMin} min={1} max={100} onSet={(v) => editS(wi, ei, si, (x) => { x.repsMin = v; if (x.repsMax < v) x.repsMax = v; })}>
+                          <input aria-label="Reps from" className="num" inputMode="numeric" value={s.repsMin} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMin = Number(ev.target.value) || 0; })} />
+                        </Step>
                         <span aria-hidden>to</span>
-                        <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                        <Step label="Reps to" value={s.repsMax} min={1} max={100} onSet={(v) => editS(wi, ei, si, (x) => { x.repsMax = v; if (x.repsMin > v) x.repsMin = v; })}>
+                          <input aria-label="Reps to" className="num" inputMode="numeric" value={s.repsMax} onChange={(ev) => editS(wi, ei, si, (x) => { x.repsMax = Number(ev.target.value) || 0; })} />
+                        </Step>
                       </span>
                     </div>
-                    <label className="pg-f pg-rir"><span className="pg-fl">Reps in reserve</span>
-                      <input aria-label="Reps in reserve" className="num" inputMode="decimal" placeholder="–" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
-                    </label>
+                    <div className="pg-f pg-rir"><span className="pg-fl">Reps in reserve</span>
+                      <Step label="Reps in reserve" value={s.rir} min={0} max={6} onSet={(v) => editS(wi, ei, si, (x) => { x.rir = v; })}>
+                        <input aria-label="Reps in reserve" className="num" inputMode="decimal" placeholder="–" value={s.rir ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.rir; else x.rir = v; })} />
+                      </Step>
+                    </div>
                     <label className="pg-f pg-rest"><span className="pg-fl">Rest</span>
-                      <span className="pg-unit"><input aria-label="Rest seconds" className="num" inputMode="numeric" placeholder="–" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })} /><i aria-hidden>sec</i></span>
+                      <select aria-label="Rest" value={s.restSeconds ?? ""} onChange={(ev) => editS(wi, ei, si, (x) => { const v = num(ev.target.value); if (v == null) delete x.restSeconds; else x.restSeconds = v; })}>
+                        <option value="">–</option>
+                        {[...new Set([...RESTS, ...(s.restSeconds != null ? [s.restSeconds] : [])])].sort((a, b) => a - b).map((r) => <option key={r} value={r}>{restWord(r)}</option>)}
+                      </select>
                     </label>
                     <label className={`pg-f pg-drop ${s.type !== "backoff" ? "pg-off" : ""}`}><span className="pg-fl">Drop from top set</span>
                       <span className="pg-unit"><input aria-label="Drop from top set, percent" className="num" inputMode="numeric" disabled={s.type !== "backoff"} placeholder={s.type === "backoff" ? "10" : "–"} value={s.loadDropFromTop != null ? Math.round(-s.loadDropFromTop * 100) : ""}

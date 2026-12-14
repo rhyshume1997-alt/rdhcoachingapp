@@ -25,7 +25,7 @@ export interface TimeChoice {
 }
 
 /**
- * "How long have you got?" Shown before a session starts (and until the first set is logged).
+ * "How long have you got?" Opened from "Short on time?" on the workout, until the first set is logged.
  * Everything is computed on the device from the prescription; nothing changes until Start.
  */
 export function TimeFitPanel({
