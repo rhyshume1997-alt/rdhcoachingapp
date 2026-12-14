@@ -459,7 +459,7 @@ export function QuestionEditor({ q, onChange, daily = false }: { q: Question; on
 
       {q.kind === "number" && (
         <div className="cs-row2">
-          <label className="cs-field"><span>Unit</span><input value={q.unit ?? ""} placeholder={daily ? "kcal, g, L, hours" : "kg, cm, steps, hours"} onChange={(e) => set({ unit: e.target.value })} /></label>
+          <div className="cs-field"><span>Unit</span><UnitPicker label="Unit" value={q.unit ?? ""} onChange={(v) => set({ unit: v })} /></div>
           {!daily && <label className="cs-field"><span>Fill it in for them from</span>
             <select value={q.prefillFrom ?? ""} onChange={(e) => set({ prefillFrom: (e.target.value || undefined) as Question["prefillFrom"] })}>
               <option value="">Nothing, they type it</option>
@@ -529,6 +529,36 @@ function DailyPreview({ d }: { d: DailyQuestions }) {
   );
 }
 
+/* ------------------------------ units ------------------------------ */
+
+/** The units Rhys uses most. Anything else goes in through "Other…", typed. */
+export const UNITS = ["kg", "cm", "steps", "hours", "litres", "mins", "g", "kcal"] as const;
+const OTHER = "__other";
+
+/**
+ * A unit picked from a short list, or typed after "Other…". A unit that isn't on the list (one
+ * typed before, or "L") shows as Other with what was typed.
+ */
+export function UnitPicker({ value, onChange, label, placeholder = "Type it", className }: { value: string; onChange: (v: string) => void; label: string; placeholder?: string; className?: string }) {
+  const known = (UNITS as readonly string[]).includes(value);
+  const [other, setOther] = useState(!known && value !== "");
+  const typing = other || (!known && value !== "");
+  return (
+    <span className={`cs-unit${className ? ` ${className}` : ""}`}>
+      <select aria-label={label} value={typing ? OTHER : value} onChange={(e) => {
+        if (e.target.value === OTHER) { setOther(true); if (known) onChange(""); return; }
+        setOther(false);
+        onChange(e.target.value);
+      }}>
+        <option value="">Pick a unit</option>
+        {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+        <option value={OTHER}>Other…</option>
+      </select>
+      {typing && <input value={value} maxLength={20} autoFocus={other && value === ""} placeholder={placeholder} aria-label={`Other ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onChange={(e) => onChange(e.target.value)} />}
+    </span>
+  );
+}
+
 /* ------------------------------ habits editor ------------------------------ */
 
 export function HabitsEditor({ hs, edit, emit, max = MAX_HABITS, start = 0, intro }: {
@@ -564,13 +594,13 @@ export function HabitsEditor({ hs, edit, emit, max = MAX_HABITS, start = 0, intr
               </div>
               {h.kind === "log" && (
                 <span className="cs-target">
-                  <input value={h.unit ?? ""} placeholder="unit, like kg" aria-label={`Unit for ${h.label}`} onChange={(e) => set(i, { unit: e.target.value })} />
+                  <UnitPicker label={`Unit for ${h.label}`} value={h.unit ?? ""} onChange={(v) => set(i, { unit: v })} />
                 </span>
               )}
               {h.kind === "target" && (
                 <span className="cs-target">
                   <input type="number" min={0} step="any" value={h.target ?? 0} aria-label={`Target for ${h.label}`} onChange={(e) => set(i, { target: Number(e.target.value) })} />
-                  <input value={h.unit ?? ""} placeholder="unit" aria-label={`Unit for ${h.label}`} onChange={(e) => set(i, { unit: e.target.value })} />
+                  <UnitPicker label={`Unit for ${h.label}`} value={h.unit ?? ""} onChange={(v) => set(i, { unit: v })} />
                 </span>
               )}
             </div>

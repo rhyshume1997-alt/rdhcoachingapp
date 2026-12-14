@@ -236,8 +236,6 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await phone.goto("/app");
   await expect(phone.getByRole("heading", { name: "Upper A" })).toBeVisible();
   await phone.getByRole("link", { name: /Start workout/ }).click();
-  await expect(phone.getByRole("heading", { name: "How long have you got?" })).toBeVisible();
-  await phone.getByRole("button", { name: /Start workout/ }).click();
   const log = phone.locator(".log-btn");
   await expect(log).toBeVisible();
   // first time on these: the app asks for a weight rather than log 0kg
@@ -541,7 +539,7 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await sec.getByRole("button", { name: "+ Add a habit" }).click();
   await sec.getByLabel("Habit 6", { exact: true }).fill("Morning weight");
   await sec.getByRole("radiogroup", { name: 'How "Morning weight" is tracked' }).getByRole("radio", { name: "Write a number" }).click();
-  await sec.getByLabel("Unit for Morning weight").fill("kg");
+  await sec.getByLabel("Unit for Morning weight").selectOption("kg");
   const preview = sec.getByLabel("Sam's habits");
   await expect(preview).toContainText("Knee rehab");
   await expect(preview).not.toContainText("Water");
@@ -564,6 +562,17 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await expect(phone.getByRole("region", { name: "Daily habits" }).getByLabel("Morning weight in kg")).toHaveValue("82.4");
   await expect(phone.getByRole("region", { name: "Daily habits" }).locator(".habit-n", { hasText: "Morning weight" })).toHaveClass(/\bon\b/);
   if (process.env.SHOTS_DIR) await phone.getByRole("region", { name: "Daily habits" }).screenshot({ path: `${process.env.SHOTS_DIR}/c-habits.png` });
+  // what a phone sees on Today without scrolling, in both themes
+  if (process.env.SHOTS_DIR) {
+    await phone.goto("/app");
+    await phone.screenshot({ path: `${process.env.SHOTS_DIR}/c-today.png` });
+    await phone.emulateMedia({ colorScheme: "dark" });
+    await phone.reload();
+    await phone.waitForTimeout(800);
+    await phone.screenshot({ path: `${process.env.SHOTS_DIR}/c-today-dark.png` });
+    await phone.emulateMedia({ colorScheme: "light" });
+    await phone.reload();
+  }
 });
 
 test("Today asks once to turn on notifications, for Sam and for Rhys; Not now hides it", async ({ browser }) => {
@@ -1053,6 +1062,7 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /^Sam/ }).first().click();
   await expect(rhys.getByTestId("food-so-far")).toContainText("2 entries");
+  if (process.env.SHOTS_DIR) await rhys.screenshot({ path: `${process.env.SHOTS_DIR}/r-client.png` });
 
   // undo, one at a time, refills the bars exactly
   await phone.getByRole("button", { name: /^Undo 250 kcal/ }).click();

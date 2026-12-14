@@ -7,7 +7,7 @@ import type { ClientEventId } from "@/domain/coaching/automations";
 import type { CoachSetup } from "@/domain/coaching/plans";
 import type { ClientImportInput } from "@/domain/coaching/client-import";
 import type { ProgrammeBody } from "@/domain/coaching/programme";
-import { emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
+import { canEmailSignIn, emailInvite, endClientSessions, makeCodeForClient, makeInvite, requireCoach } from "../auth";
 import { appUrl, isLive } from "../env";
 import {
   createClient, discardProgrammeDraft, importClients, importExercises, replyToCheckin, saveExercise, saveProgramme, saveSetup, saveTargets, updateClient,
@@ -38,10 +38,18 @@ const tell = (who: { userId: string; role: "coach" }, ids: string[] | (() => Pro
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").slice(0, max);
 
 export async function createClientAction(_: { error?: string }, f: FormData): Promise<{ error?: string }> {
-  const r = await createClient(await rhys(), { name: str(f, "name", 60), email: str(f, "email"), tierId: str(f, "tierId", 40) || null });
+  const who = await rhys();
+  const r = await createClient(who, { name: str(f, "name", 60), email: str(f, "email"), tierId: str(f, "tierId", 40) || null });
   if (!r.ok) return { error: r.error };
+  // ticked "Email the invite now": the same invite as the Access panel's button, sent in the same tap.
+  // The client page says whether it went (the link itself is never put in the URL).
+  let sent = "";
+  if (f.get("emailInvite") === "1" && canEmailSignIn()) {
+    const e = await emailInvite(who, r.id).catch(() => null);
+    sent = e?.ok && e.emailed ? "?invite=emailed" : "?invite=failed";
+  }
   revalidatePath("/rhys", "layout");
-  redirect(`/rhys/clients/${r.id}`);
+  redirect(`/rhys/clients/${r.id}${sent}`);
 }
 
 export async function updateClientAction(id: string, patch: { name?: string; email?: string; tierId?: string; status?: ClientStatus }) {
@@ -215,6 +223,8 @@ export async function agreeGoalAction(id: string, note: string) {
   const r = await agreeGoal(who, String(id), String(note ?? "").slice(0, 400));
   if (r.ok) tell(who, [r.clientId], "goal_agreed", String(id));
   revalidatePath("/rhys/goals");
+  // Today and the rail's counts (a goal can be agreed straight from Today)
+  revalidatePath("/rhys", "layout");
   return r.ok ? { ok: true as const } : r;
 }
 

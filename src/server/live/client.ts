@@ -15,6 +15,7 @@ import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-q
 import { habitsFor, readTweak } from "./questions";
 import { notifyCoach } from "./reminders";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
+import { RECENT_DAYS, recentFoods, type RecentFood, type RecentRow } from "@/domain/nutrition/recent-foods";
 
 /**
  * Everything a client reads and writes. Every function runs through asUser(client): RLS limits
@@ -47,7 +48,8 @@ export interface WorkoutSummary { id: string; title: string; subtitle: string | 
 export interface Today {
   name: string; today: string; status: string;
   plan: MyPlan;
-  habits: { def: HabitDef; done: boolean; value: number | null }[];
+  /** `last`: the number they wrote on an earlier day (a weigh-in, steps), to start the box from. It isn't saved for today until they tap. */
+  habits: { def: HabitDef; done: boolean; value: number | null; last: number | null }[];
   workouts: WorkoutSummary[];
   next: WorkoutSummary | null;
   doneToday: { id: string; title: string } | null;
@@ -113,9 +115,14 @@ export async function getToday(who: ClientWho): Promise<Today> {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
     const plan = await myPlan(c, who.clientId);
     const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
+    // the last number written for each habit before today (their own rows only), to start the box from
+    const lasts = await all<{ habit_key: string; value: string }>(c, `
+      select distinct on (habit_key) habit_key, value::text from habit_log
+       where client_id = $1 and day < $2 and day > $2::date - 90 and value is not null order by habit_key, day desc`, [who.clientId, today]);
     const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
       const l = logs.find((x) => x.habit_key === def.id);
-      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null };
+      const prev = def.kind === "tick" ? undefined : lasts.find((x) => x.habit_key === def.id);
+      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null, last: prev ? Number(prev.value) : null };
     }) : [];
     const workouts = await myWorkouts(c);
     const next = await nextWorkout(c, workouts);
@@ -246,6 +253,19 @@ export async function addFoodEntry(who: ClientWho, v: { id?: string | null; kind
     if (!row) return { ok: false as const, error: "That didn't go through. Try again." };
     return { ok: true as const, entry: row };
   });
+}
+
+/**
+ * The packets they've scanned in the last 30 days, one per barcode, newest first: the chips at the
+ * top of Add food. Their own rows only (RLS, and the client id). Name and amount only; tapping one
+ * sends the barcode and amount back through addScannedFood, which works the numbers out again.
+ */
+export async function recentScans(who: ClientWho): Promise<RecentFood[]> {
+  const today = londonDate();
+  return asUser(who, async (c) => recentFoods(await all<RecentRow>(c, `
+    select source_ref code, food_name "name", amount, amount_unit unit, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "at"
+      from nutrition_entry where client_id = $1 and source = 'off' and day > $2::date - ${RECENT_DAYS}
+     order by created_at desc limit 200`, [who.clientId, today])));
 }
 
 /** Undo: take an entry off today. Only today's, and only their own (RLS). */

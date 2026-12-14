@@ -54,3 +54,14 @@
 .scan-src{margin:4px 0 0;font-size:12px;color:var(--dim)}
 .scan-src a{color:inherit}
 .fl-list .m b{display:block;color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Add food: what they've scanned lately, one tap each (RecentFoods.tsx). Swipes sideways on a phone. */
+.fl-recent{margin:10px 0 2px}
+.fl-recent-h{display:block;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.fl-recent-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px;touch-action:pan-x pan-y}
+.fl-recent-row::-webkit-scrollbar{display:none}
+.fl-chip{flex:none;display:inline-flex;align-items:center;gap:8px;max-width:220px;min-height:44px;padding:0 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.fl-chip .n{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fl-chip .a{flex:none;color:var(--muted);font-weight:700}
+.fl-chip:disabled{opacity:.55}
+.fl-chip[aria-busy=true]{opacity:1;border-color:var(--accent-ink)}

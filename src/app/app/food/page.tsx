@@ -5,7 +5,7 @@ import { LiveFoodLog } from "@/components/live/LiveFoodLog";
 import "@/components/client/onboarding.css";
 import { requireClient } from "@/server/auth";
 import { together } from "@/server/db";
-import { foodDay, foodWeek, getToday } from "@/server/live/client";
+import { foodDay, foodWeek, getToday, recentScans } from "@/server/live/client";
 import { hasMealPlan } from "@/server/live/meals";
 import { myTrainingDays } from "@/server/live/reminders";
 import { dayTypeFor, targetKcal } from "@/domain/nutrition/food-left";
@@ -13,17 +13,18 @@ import { weekdayOf } from "@/domain/coaching/plans";
 
 export const metadata = { title: "Food" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [t, day, week, plan, td] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who)]));
+  const [t, day, week, plan, td, recent, sp] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who), recentScans(who), searchParams]));
   const dayType = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays: td, trainedToday: !!(t.doneToday || t.active) }) : "training";
   return (
     <ClientShell active="food" live wide>
       <PageHeader title="Food" />
       <section className="section" aria-label="Today">
         {!t.targets ? <Empty>Rhys hasn&apos;t set your targets yet. Your bars show here once they&apos;re in.</Empty> : (
-          <LiveFoodLog today={day.today} entries={day.entries} targets={t.targets} dayType={dayType} />
+          // ?add=1 (Today's "Add food") opens the Add food sheet straight away
+          <LiveFoodLog today={day.today} entries={day.entries} targets={t.targets} dayType={dayType} recent={recent} openAdd={sp.add === "1"} />
         )}
         <details className="fl-copy" style={{ marginTop: 18 }}>
           <summary>Or copy the day&apos;s totals</summary>

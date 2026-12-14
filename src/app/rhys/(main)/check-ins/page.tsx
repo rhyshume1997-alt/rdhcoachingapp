@@ -20,7 +20,7 @@ export default async function Page() {
   const reviews = await checkinReviews(s, waiting.slice(0, REVIEWED).map((r) => r.id));
   return (
     <>
-      <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Ctrl + Enter sends and takes you to the next one.` : "Nothing waiting for a reply."} />
+      <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Send & next (or Ctrl + Enter) takes you to the next one.` : "Nothing waiting for a reply."} />
       <section className="lv-sec" aria-label="Waiting">
         <h2 className="d-s">Waiting</h2>
         {waiting.length === 0 && <AllReplied lastReplyAt={lastReplyAt} />}

@@ -10,6 +10,8 @@ import { submit, tween } from "@/lib/motion/tokens";
 import { bar, canSwitchDay, eatenFrom, entryProblems, kcalOf, targetKcal, type DayType, type FoodEntry, type Targets } from "@/domain/nutrition/food-left";
 import { addFoodAction, addScannedFoodAction, removeFoodAction } from "@/server/actions/client";
 import { ScanFood } from "./ScanFood";
+import { RecentChips } from "./RecentFoods";
+import type { RecentFood } from "@/domain/nutrition/recent-foods";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import "@/components/client/workout.css";
@@ -25,7 +27,7 @@ const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.pr
  * entries with undo, and the day type (training or rest) with a switch when Rhys set both.
  * Every add and undo buzzes in the tap; nothing here ever praises eating less.
  */
-export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested }: { today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType }) {
+export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested, recent = [], openAdd = false }: { today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType; recent?: RecentFood[]; openAdd?: boolean }) {
   const { emit } = useFeedback();
   const toast = useToast();
   // What the server last said, plus what this phone has done since and the server hasn't shown yet.
@@ -47,7 +49,12 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
     if (saved === "training" || saved === "rest") setDay(saved);
   }, [key]);
   const pick = (d: DayType) => { emit("selection"); setDay(d); try { localStorage.setItem(key, d); } catch { /* fine */ } };
-  const [open, setOpen] = useState(false);
+  // Today's "Add food" lands here with ?add=1: the sheet's already open. The address loses it, so a
+  // refresh or Back doesn't open it again.
+  const [open, setOpen] = useState(openAdd);
+  useEffect(() => {
+    if (openAdd) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [openAdd]);
 
   const target = targets[day];
   const eaten = eatenFrom(entries);
@@ -117,12 +124,12 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
         </div>
       )}
 
-      <AddSheet open={open} onClose={() => setOpen(false)} onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }} />
+      <AddSheet open={open} recent={recent} onClose={() => setOpen(false)} onAdded={(e) => { onAdded(e); window.setTimeout(() => setOpen(false), submit.seeMs); }} />
     </div>
   );
 }
 
-function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (e: FoodEntry) => void }) {
+function AddSheet({ open, recent, onClose, onAdded }: { open: boolean; recent: RecentFood[]; onClose: () => void; onAdded: (e: FoodEntry) => void }) {
   const { emit } = useFeedback();
   const [mode, setModeRaw] = useState<"scan" | "macros" | "kcal">("macros");
   // the sheet opens how they last added food, so someone who scans goes straight to the camera
@@ -165,6 +172,7 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
             <CloseX onClose={onClose} />
             <div className="info">
               <div className="label">Add food</div>
+              <RecentChips foods={recent} onAdded={onAdded} />
               <div className="seg" role="radiogroup" aria-label="What you know">
                 <button type="button" role="radio" aria-checked={mode === "scan"} onClick={() => { emit("selection"); setMode("scan"); setErr(null); }}>Scan</button>
                 <button type="button" role="radio" aria-checked={mode === "macros"} onClick={() => { emit("selection"); setMode("macros"); setErr(null); }}>Macros</button>

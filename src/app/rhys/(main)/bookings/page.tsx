@@ -8,10 +8,11 @@ import { listTimeOff } from "@/server/live/calendar";
 
 export const metadata = { title: "Bookings" };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ week?: string; booking?: string }> }) {
   const s = await requireCoach();
   const who = { userId: s.userId, role: "coach" as const };
-  const w = Math.max(0, Math.min(52, Math.trunc(Number((await searchParams).week ?? 0)) || 0));
+  const sp = await searchParams;
+  const w = Math.max(0, Math.min(52, Math.trunc(Number(sp.week ?? 0)) || 0));
   const today = londonNow().date;
   const monday = addDays(addDays(today, 1 - weekdayOf(today)), 7 * w);
   // four weeks of bookings, so one can be moved a few weeks on from here
@@ -19,7 +20,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
   return (
     <>
       <PageHead eyebrow={DAILY} title="Bookings" sub={<>Click a free slot to grey it out, click it again to open it. Click a booking to move or cancel it. Clients see greyed-out time as busy, never why. Greying out never cancels a booking. Holidays go in Time off, under Settings.</>} />
-      <LiveDiary diary={diary} week={w} timeOff={timeOff} feedMadeAt={feedMadeAt} />
+      {/* ?booking=<id> (from Today) opens that booking straight away, if it's in the diary Rhys can see */}
+      <LiveDiary diary={diary} week={w} timeOff={timeOff} feedMadeAt={feedMadeAt} openBooking={typeof sp.booking === "string" ? sp.booking : undefined} />
     </>
   );
 }

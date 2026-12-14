@@ -16,17 +16,23 @@ import { CalendarFeedBox, TimeOffBox } from "./RhysAvailability";
 const blank = (): SessionType => ({ id: `new_${Date.now().toString(36)}`, name: "PT session", minutes: 60, where: "", noticeHours: 12, cancelHours: 24, perWeek: 2, tierIds: [], on: true });
 
 /** Rhys's live diary. Greying out and hours save straight away; session types save with the button. */
-export function LiveDiary({ diary, week, timeOff, feedMadeAt }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null }) {
+export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null; openBooking?: string }) {
   const router = useRouter();
   const { emit } = useFeedback();
   const [pending, start] = useSafeTransition();
   const [types, setTypes] = useState(diary.setup.types);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
-  const [open, setOpen] = useState<{ id: string; label: string } | null>(null);
+  const nameOf = (id?: string) => (id && diary.names[id]) || "Client";
+  // a booking opened from a link (Today's sessions): its move-or-cancel drawer is open from the start
+  const [open, setOpen] = useState<{ id: string; label: string } | null>(() => {
+    const bk = openBooking ? diary.setup.bookings.find((b) => b.id === openBooking && b.status === "booked") : undefined;
+    if (!bk) return null;
+    const day = new Date(`${bk.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+    return { id: bk.id, label: `${nameOf(bk.clientId)}, ${diary.setup.types.find((t) => t.id === bk.typeId)?.name ?? "Session"}, ${day} ${bk.start}` };
+  });
   useEffect(() => { if (!dirty) setTypes(diary.setup.types); }, [diary.setup.types, dirty]);
   const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
-  const nameOf = (id?: string) => (id && diary.names[id]) || "Client";
 
   return (
     <div className="cs cu au bkc">

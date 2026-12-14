@@ -3,9 +3,10 @@ import { clearLocal, freshWorkout, makePng, outboxKinds } from "./helpers";
 
 test("short on time: a 35 minute version adapts the plan and says what changed", async ({ page }) => {
   await clearLocal(page, "/client/workout");
+  await page.getByRole("button", { name: "Short on time?" }).click();
   await page.getByRole("radio", { name: "35 min", exact: true }).click();
   await expect(page.getByText(/become a superset/).first()).toBeVisible();
-  await page.getByRole("button", { name: /Start workout/ }).click();
+  await page.getByRole("button", { name: "Use this version" }).click();
   await expect(page.getByRole("button", { name: "35-min version" })).toBeVisible();
   await expect(page.locator(".tech-hint").first()).toBeVisible();
   // the chosen version survives a reload

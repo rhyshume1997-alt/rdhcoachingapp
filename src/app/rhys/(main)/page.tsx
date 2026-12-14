@@ -14,6 +14,7 @@ import { pushConfigured, vapidPublicKey } from "@/server/push";
 import { QuietNow } from "@/components/live/Quiet";
 import { MovedUpGotIt } from "@/components/live/LadderButtons";
 import { noticeLines } from "@/components/live/notice-lines";
+import { TodayGoalRow } from "@/components/live/TodayGoals";
 import "@/components/live/payments.css";
 
 export const metadata = { title: "Today" };
@@ -28,7 +29,7 @@ const ago = (iso: string) => {
 const longDate = (iso: string) => fmtDate(iso, "long");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Rhys's first screen: who needs Rhys today, then what's booked and who's trained. */
+/** Rhys's first screen: who needs Rhys today, then what's booked and who's trained, then PRs and the rest. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ tour?: string }> }) {
   const s = await requireCoach();
   // the first-login walkthrough: whether it starts by itself on this visit (read only), or "Show me round again"
@@ -86,12 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       {b.goals.length > 0 && (
         <section className="lv-sec" aria-label="Goals to agree">
           <h2 className="d-s">Goals to agree</h2>
-          {b.goals.map((g) => (
-            <Link key={g.id} href="/rhys/goals" className="lv-row">
-              <div><div className="t">{g.name}</div><div className="s">{g.title}</div></div>
-              <span className="btn btn-line btn-sm">Have a look</span>
-            </Link>
-          ))}
+          {b.goals.map((g) => <TodayGoalRow key={g.id} g={g} />)}
         </section>
       )}
 
@@ -138,6 +134,35 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         </section>
       )}
 
+      {b.bookings.length > 0 && (
+        <section className="lv-sec" aria-label="Sessions">
+          <h2 className="d-s">Sessions</h2>
+          {[["Today", todays], ["Tomorrow", tomorrows]].map(([label, list]) => (list as typeof todays).length > 0 && (
+            <div key={label as string}>
+              <div className="label" style={{ margin: "14px 0 2px" }}>{label as string}</div>
+              {(list as typeof todays).map((x) => (
+                <Link key={x.id} href={`/rhys/bookings?booking=${x.id}`} prefetch={false} className="lv-row">
+                  <div><div className="t"><span className="num">{x.start}</span> · {x.name}</div><div className="s">{x.session} · {x.minutes} min</div></div>
+                  <span />
+                </Link>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {b.trained.length > 0 && (
+        <section className="lv-sec" aria-label="Trained today">
+          <h2 className="d-s">Trained today</h2>
+          {b.trained.map((t) => (
+            <Link key={t.id} href={`/rhys/clients/${t.clientId}`} prefetch={false} className="lv-row">
+              <div><div className="t">{t.name}</div><div className="s">{t.title}</div></div>
+              <span />
+            </Link>
+          ))}
+        </section>
+      )}
+
       {b.records.length > 0 && (
         <section className="lv-sec" aria-label="New PRs">
           <h2 className="d-s">New PRs</h2>
@@ -157,41 +182,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         </section>
       )}
 
-      {b.bookings.length > 0 && (
-        <section className="lv-sec" aria-label="Sessions">
-          <h2 className="d-s">Sessions</h2>
-          {[["Today", todays], ["Tomorrow", tomorrows]].map(([label, list]) => (list as typeof todays).length > 0 && (
-            <div key={label as string}>
-              <div className="label" style={{ margin: "14px 0 2px" }}>{label as string}</div>
-              {(list as typeof todays).map((x) => (
-                <Link key={x.id} href="/rhys/bookings" className="lv-row">
-                  <div><div className="t"><span className="num">{x.start}</span> · {x.name}</div><div className="s">{x.session} · {x.minutes} min</div></div>
-                  <span />
-                </Link>
-              ))}
-            </div>
-          ))}
-        </section>
-      )}
-
       {proof > 0 && (
         <section className="lv-sec" aria-label="Reviews and wins">
           <Link href="/rhys/proof" className="lv-row">
             <div><div className="t">Reviews &amp; wins</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
             <span className="lv-pill hot">{proof}</span>
           </Link>
-        </section>
-      )}
-
-      {b.trained.length > 0 && (
-        <section className="lv-sec" aria-label="Trained today">
-          <h2 className="d-s">Trained today</h2>
-          {b.trained.map((t) => (
-            <Link key={t.id} href={`/rhys/clients/${t.clientId}`} prefetch={false} className="lv-row">
-              <div><div className="t">{t.name}</div><div className="s">{t.title}</div></div>
-              <span />
-            </Link>
-          ))}
         </section>
       )}
       </div>

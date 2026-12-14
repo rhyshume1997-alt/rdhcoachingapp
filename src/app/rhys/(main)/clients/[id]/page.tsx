@@ -8,6 +8,7 @@ import { LadderSection } from "@/components/live/LadderRhys";
 import { PaymentsSection } from "@/components/live/PaymentsClientSection";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
+import { JumpMenu } from "@/components/live/JumpMenu";
 import { goalLine } from "@/components/coach/goal-text";
 import { chunkText, summariseSets } from "@/domain/training/log-summary";
 import { fmtDate } from "@/lib/dates";
@@ -23,13 +24,21 @@ import { foodSoFar } from "@/server/live/client";
 
 export const metadata = { title: "Client" };
 
+const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+/** Sessions drawn in full; the rest of the 15 open from "Show all". */
+const SHOWN = 3;
+
 /**
  * A client at a glance, in the order Rhys deals with them: a check-in waiting, what they've
- * trained, food targets, programme, goals, a win to send, then settings and access.
+ * trained, food targets, programme, goals, a win to send, then settings and access. Someone who
+ * hasn't joined yet gets Access first, since the invite is the only thing to do. A row of links
+ * along the top jumps to each part.
  */
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string }> }) {
   const s = await requireCoach();
   const { id } = await params;
+  const invite = (await searchParams).invite;
   const c = await getClient(s, id);
   if (!c) notFound();
   const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin, soFar] = await together(s, () => Promise.all([
@@ -41,57 +50,82 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const goals = board.goals.filter((g) => g.clientId === id);
   const proposed = goals.filter((g) => g.status === "proposed").length;
   const agreed = goals.filter((g) => g.status !== "proposed");
+  const session = (x: (typeof sessions)[number]) => {
+    const lines = summariseSets(x.sets);
+    return (
+      <div key={x.id} className="lv-session">
+        <div className="ck-h">
+          <b>{x.title}</b>
+          <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? " · in progress" : x.status === "abandoned" ? " · stopped" : ""}{x.minutes ? ` · fitted to ${x.minutes} min` : ""}</span>
+        </div>
+        {lines.length > 0 ? (
+          <table className="lv-tab lv-log" style={{ marginTop: 6 }}>
+            <tbody>
+              {lines.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.exercise}{l.swappedFrom ? <span className="t-xs dim" style={{ fontWeight: 400 }}> (swapped from {l.swappedFrom})</span> : null}</td>
+                  <td className="lv-sets">
+                    {l.chunks.map((ch, j) => (
+                      <span key={j}>
+                        {j > 0 && <span className="sep">·</span>}
+                        {chunkText(ch).split(", ").map((part, k) => <span key={k} data-set>{k > 0 ? ", " : ""}{part}</span>)}
+                        {ch.rir.some((r) => r != null) && <span className="rir">RIR {ch.rir.map((r) => r ?? "–").join(", ")}</span>}
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="t-xs dim" style={{ margin: "6px 0 0" }}>No sets logged yet.</p>}
+        {x.notes && <p className="lv-msg" style={{ whiteSpace: "pre-wrap" }}>Note: {x.notes}</p>}
+      </div>
+    );
+  };
+
+  const access = (
+    <section className="lv-sec" aria-label="Access" id="access"><h2 className="d-s">Access</h2>
+      {invite === "emailed" && <p className="lv-msg ok" role="status" style={{ marginTop: 0 }}>Invite emailed to {c.email || c.name}. It works once, for 7 days.</p>}
+      {invite === "failed" && <p className="lv-msg err" role="alert" style={{ marginTop: 0 }}>The invite email didn&apos;t go. Make a link below and send it yourself, or try the email again.</p>}
+      <AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} />
+    </section>
+  );
+  const jumps = [
+    ...(c.joined ? [] : [{ id: "access", label: "Access" }]),
+    { id: "checkins", label: "Check-ins" }, { id: "training", label: "Training" }, { id: "daily", label: "Daily answers" }, { id: "off-plan", label: "Off plan" },
+    { id: "food", label: "Food" }, { id: "goals", label: "Goals" }, { id: "moving-up", label: "Moving up" },
+    { id: "payments", label: "Payments" }, { id: "win", label: "Send a win" }, { id: "questions", label: "Their questions" }, { id: "settings", label: "Settings" },
+    ...(c.joined ? [{ id: "access", label: "Access" }] : []),
+  ];
 
   return (
-    <>
-      <section className="lv-sec" aria-label="Check-ins">
+    <div className="cl-page">
+      <JumpMenu items={jumps} label={`Jump to part of ${c.name}'s page`} />
+      {!c.joined && access}
+
+      <section className="lv-sec" aria-label="Check-ins" id="checkins">
         <h2 className="d-s">{waiting ? "Check-in to reply to" : "Check-ins"}</h2>
         {checkins.length === 0 && <p className="sub">None yet.</p>}
         {checkins.slice(0, 1).map((k) => <CheckinView key={k.id} c={k} review={review} />)}
         {checkins.length > 1 && <div className="lv-list-top" style={{ marginTop: 6 }}>{checkins.slice(1).map((k) => <CheckinView key={k.id} c={k} folded />)}</div>}
       </section>
 
-      <section className="lv-sec" aria-label="Training log">
+      <section className="lv-sec" aria-label="Training log" id="training">
         <h2 className="d-s">Training log</h2>
         {sessions.length === 0 && <p className="sub">No sessions yet.</p>}
-        {sessions.map((x) => {
-          const lines = summariseSets(x.sets);
-          return (
-            <div key={x.id} className="lv-session">
-              <div className="ck-h">
-                <b>{x.title}</b>
-                <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? " · in progress" : x.status === "abandoned" ? " · stopped" : ""}{x.minutes ? ` · fitted to ${x.minutes} min` : ""}</span>
-              </div>
-              {lines.length > 0 ? (
-                <table className="lv-tab lv-log" style={{ marginTop: 6 }}>
-                  <tbody>
-                    {lines.map((l, i) => (
-                      <tr key={i}>
-                        <td>{l.exercise}{l.swappedFrom ? <span className="t-xs dim" style={{ fontWeight: 400 }}> (swapped from {l.swappedFrom})</span> : null}</td>
-                        <td className="lv-sets">
-                          {l.chunks.map((ch, j) => (
-                            <span key={j}>
-                              {j > 0 && <span className="sep">·</span>}
-                              {chunkText(ch).split(", ").map((part, k) => <span key={k} data-set>{k > 0 ? ", " : ""}{part}</span>)}
-                              {ch.rir.some((r) => r != null) && <span className="rir">RIR {ch.rir.map((r) => r ?? "–").join(", ")}</span>}
-                            </span>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : <p className="t-xs dim" style={{ margin: "6px 0 0" }}>No sets logged yet.</p>}
-              {x.notes && <p className="lv-msg" style={{ whiteSpace: "pre-wrap" }}>Note: {x.notes}</p>}
-            </div>
-          );
-        })}
+        {sessions.slice(0, SHOWN).map(session)}
+        {sessions.length > SHOWN && (
+          <details className="lv-disc">
+            <summary><Chevron />Show all ({sessions.length - SHOWN} more)</summary>
+            {sessions.slice(SHOWN).map(session)}
+          </details>
+        )}
       </section>
 
-      <DailyAnswersSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} />
-      <OffPlanSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} />
+      <div id="daily"><DailyAnswersSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} /></div>
+      <div id="off-plan"><OffPlanSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} /></div>
 
-      <section className="lv-sec" aria-label="Food targets">
+      <section className="lv-sec" aria-label="Food targets" id="food">
         <h2 className="d-s">Food targets</h2>
         <TargetDraft clientId={c.id} name={c.name} draft={tOrigin?.draft ?? null} />
         <div className="lv-card" style={{ maxWidth: 640 }}>
@@ -104,7 +138,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </section>
 
-      <section className="lv-sec" aria-label="Programme">
+      <section className="lv-sec" aria-label="Programme" id="programme">
         <h2 className="d-s">Programme</h2>
         <div className="lv-card">
           {prog.published ? (
@@ -114,7 +148,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </section>
 
-      <section className="lv-sec" aria-label="Goals">
+      <section className="lv-sec" aria-label="Goals" id="goals">
         <h2 className="d-s">Goals</h2>
         <p className="lv-msg" style={{ margin: 0 }}>
           {agreed.length ? agreed.map(goalLine).join("; ") : "No goals yet."}
@@ -127,10 +161,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <PaymentsSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} />
 
-      <section className="lv-sec" aria-label="Send a win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
-      <ClientQuestions clientId={c.id} name={c.name} />
-      <section className="lv-sec" aria-label="Settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} name={c.fullName} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
-      <section className="lv-sec" aria-label="Access"><h2 className="d-s">Access</h2><AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} /></section>
-    </>
+      <section className="lv-sec" aria-label="Send a win" id="win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
+      <div id="questions"><ClientQuestions clientId={c.id} name={c.name} /></div>
+      <section className="lv-sec" aria-label="Settings" id="settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} name={c.fullName} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
+      {c.joined && access}
+    </div>
   );
 }

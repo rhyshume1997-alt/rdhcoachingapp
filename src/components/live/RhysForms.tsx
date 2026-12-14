@@ -5,7 +5,7 @@ import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedb
 import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
 import { keepForm } from "./keep-form";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { markTap } from "@/lib/motion/caused";
@@ -17,6 +17,9 @@ import { parseLoomUrl } from "@/domain/coaching/loom";
 import { LoomField } from "./LoomField";
 
 export interface AttachOptions { thisId: string; charts: { id: string; label: string; weight?: boolean }[]; photoSets: PhotoSet[] }
+
+/** fired on the page when a reply goes, so the other reply boxes can recheck whether one is still waiting after them */
+const REPLIED = "rdh:replied";
 
 const slotWord = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -70,9 +73,11 @@ function AttachPicker({ o, value, onChange }: { o: AttachOptions; value: ReplyAt
   );
 }
 
-export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) {
+/** One submit: the client's added and, when email's set up and the box is ticked, their invite goes straight out. */
+export function AddClient({ tiers, canEmail = false }: { tiers: { id: string; name: string }[]; canEmail?: boolean }) {
   const [s, act, pending] = useActionState(createClientAction, {});
   const phase = useActionPhase(pending, s);
+  const [mail, setMail] = useState(true);
   return (
     <form onSubmit={keepForm(act)} className="lv-card lv-narrow lv-panel" aria-label="Add a client">
       <div className="lv-fields">
@@ -80,8 +85,13 @@ export function AddClient({ tiers }: { tiers: { id: string; name: string }[] }) 
         <label>Email<input name="email" type="email" required autoComplete="off" /></label>
         <label>Tier<select name="tierId" defaultValue={tiers[0]?.id}>{tiers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </div>
+      {canEmail && (
+        <label className="lv-check" style={{ marginTop: 12 }}>
+          <input type="checkbox" name="emailInvite" value="1" checked={mail} onChange={(e) => setMail(e.target.checked)} />Email the invite now
+        </label>
+      )}
       <div className="lv-acts" style={{ marginTop: 12 }}>
-        <SubmitButton phase={phase} busyLabel="Adding…" doneLabel="Added">Add client</SubmitButton>
+        <SubmitButton phase={phase} busyLabel={canEmail && mail ? "Adding and emailing…" : "Adding…"} doneLabel="Added">Add client</SubmitButton>
         <Link className="btn btn-ghost" href="/rhys/clients">Cancel</Link>
       </div>
       {s.error && <p className="lv-msg err">{s.error}</p>}
@@ -221,26 +231,51 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   const sent = initial != null;
   const loomOk = !loom.trim() || !!parseLoomUrl(loom);
   const ready = (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
-  const send = () => {
+  // "Send & next" shows while another check-in on the page is still waiting; every send rechecks
+  const [hasNext, setHasNext] = useState(false);
+  const [which, setWhich] = useState<"one" | "next">("one");
+  // this one's sent: it stops counting as waiting straight away, before the page redraws
+  const [gone, setGone] = useState(false);
+  useEffect(() => { if (gone) window.dispatchEvent(new Event(REPLIED)); }, [gone]);
+  useEffect(() => {
+    if (sent) return;
+    const check = () => setHasNext([...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-waiting]")].some((x) => x !== box.current));
+    check();
+    window.addEventListener(REPLIED, check);
+    return () => window.removeEventListener(REPLIED, check);
+  }, [sent]);
+  const send = (goNext: boolean) => {
     if (pending || !ready) return;
     emit("confirm");
     setMsg({});
+    setWhich(goNext ? "next" : "one");
     // the next reply box still waiting, found now, before this one moves to Replied
     const waiting = [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-waiting]")];
     const next = waiting[waiting.indexOf(box.current!) + 1] ?? waiting.find((x) => x !== box.current);
-    const nextId = next?.dataset.replyFor;
+    const nextId = goNext ? next?.dataset.replyFor : undefined;
     void sub.run(async () => {
       // a sent reply being edited keeps what it had; a new one sends what's ticked
       const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
       if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
       // the last one waiting: the empty list that comes next draws itself in, because of this tap
-      if (!sent && !nextId) markTap("replied");
+      if (!sent && !next) markTap("replied");
       toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
+      if (!sent) setGone(true);
       if (nextId) {
-        const go = () => document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`)?.focus({ preventScroll: false });
-        go();
-        setTimeout(() => { if ((document.activeElement as HTMLElement | null)?.dataset?.replyFor !== nextId) go(); }, 250);
+        // the next check-in jumps to the top of the screen (no smooth scroll) and its reply box gets the
+        // cursor. Checked again once the list has redrawn without this one, but only scrolled back if
+        // it's gone off screen, so Rhys reading down it isn't pulled back.
+        const go = (first = false) => {
+          const card = document.getElementById(`ck-${nextId}`);
+          const r = card?.getBoundingClientRect();
+          if (card && r && (first || r.bottom < 80 || r.top > innerHeight - 120)) card.scrollIntoView({ block: "start" });
+          const t = document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`);
+          if (t && document.activeElement !== t && (first || !document.activeElement || document.activeElement === document.body)) t.focus({ preventScroll: true });
+        };
+        go(true);
+        setTimeout(go, 250);
+        setTimeout(go, 900);
       }
       return r;
     });
@@ -248,13 +283,16 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach }: { check
   return (
     <div>
       <textarea ref={box} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder="Your reply. They see it on Today." aria-label="Reply" maxLength={4000}
-        data-reply-for={checkinId} data-waiting={sent ? undefined : ""}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        data-reply-for={checkinId} data-waiting={sent || gone ? undefined : ""}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); } }} />
       {!sent && <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />}
       {attach && !sent && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
       <div className="lv-acts" style={{ marginTop: 8 }}>
-        <SubmitButton type="button" phase={sub.phase} haptic={null} disabled={!ready && sub.phase === "idle"} onClick={send} busyLabel="Sending…" doneLabel={sent ? "Updated" : "Sent"}>{sent ? "Update reply" : "Send reply"}</SubmitButton>
-        <span className="t-xs dim">or Ctrl + Enter</span>
+        {!sent && hasNext && (
+          <SubmitButton type="button" phase={which === "next" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "next") || (!ready && sub.phase === "idle")} onClick={() => send(true)} busyLabel="Sending…" doneLabel="Sent">Send &amp; next</SubmitButton>
+        )}
+        <SubmitButton type="button" className={!sent && hasNext ? "btn btn-line" : "btn btn-accent"} phase={which === "one" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "one") || (!ready && sub.phase === "idle")} onClick={() => send(false)} busyLabel="Sending…" doneLabel={sent ? "Updated" : "Sent"}>{sent ? "Update reply" : "Send reply"}</SubmitButton>
+        <span className="t-xs dim">{!sent && hasNext ? "Ctrl + Enter sends and goes to the next" : "or Ctrl + Enter"}</span>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Sent.</span>}
       </div>
