@@ -2523,6 +2523,45 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
   });
 
+  it("rolls on to the next workout in order, including one left without tapping Finish", async () => {
+    const wa = await who(jars.a);
+    const cur = (await coach.loadProgramme(rhys, ids.a!)).published!.body;
+    const exs = cur.workouts[0]!.exercises;
+    expect((await coach.saveProgramme(rhys, ids.a!, { ...cur, workouts: ["A", "B", "C"].map((title) => ({ title, exercises: exs })) }, true)).ok).toBe(true);
+    const title = async () => (await client.getToday(wa)).next?.title;
+    const byTitle = async (t: string) => (await client.getToday(wa)).workouts.find((w) => w.title === t)!.id;
+    const ex = (await client.getWorkoutData(wa, await byTitle("A")))!.workout.exercises[0]!.ref.id;
+    const log = async (t: string, hoursAgo: number, status: "active" | "finished", sets = 1) => {
+      const sid = crypto.uuid();
+      const at = new Date(Date.now() - hoursAgo * 3600_000).toISOString();
+      const s = { id: sid, workoutId: await byTitle(t), prescriptionVersion: 1, title: t, status, startedAt: at, finishedAt: status === "finished" ? at : null, notes: "", rev: 1,
+        sets: Array.from({ length: sets }, (_, i) => ({ id: `${ex}#${i}`, exerciseId: ex, setIndex: i, type: "straight" as const, loadKg: 50, reps: 8, rir: 2, completedAt: at })) };
+      expect(await client.applyOp(wa, op(status === "finished" ? "session.finish" : "session.start", sid), s)).toBe("applied");
+    };
+    // the old programme's last finished workout sat first, so this one carries on from the first
+    expect(await title()).toBe("B");
+    // everything logged earlier in this file happened "now": move it back a few days
+    const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await su.connect();
+    await su.query("update workout_session set started_at = started_at - interval '4 days' where client_id = $1", [ids.a]);
+    await su.end();
+    expect(await title()).toBe("B");
+    await log("B", 30, "finished");
+    expect(await title()).toBe("C");
+    // started C a day ago, logged sets, never tapped Finish: it still counts
+    await log("C", 20, "active");
+    expect(await title()).toBe("A");
+    // one opened and left with nothing logged doesn't move it on
+    await log("B", 19, "active", 0);
+    expect(await title()).toBe("A");
+    // one going right now doesn't either (it's the one to carry on with)
+    await log("A", 1, "active");
+    expect(await title()).toBe("A");
+    // picked out of order on Train: the order goes on from there, and wraps round
+    await log("C", 0.5, "finished");
+    expect(await title()).toBe("A");
+  });
+
   it("keeps the first-login walkthrough to each person: their own row only, two logins at most, and Rhys's switch for clients", async () => {
     const wt = await import("../live/walkthrough");
     const wb = await who(jars.b);

@@ -60,12 +60,25 @@ export interface Today {
   foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number | null } | null;
 }
 
-/** The workout after the last one finished, going round the programme in order. */
+/**
+ * The workout after the last one done, going round the programme in order (A, B, C, back to A).
+ * "Done" is finished, or left without tapping Finish for 18 hours with sets logged, so forgetting
+ * to tap Finish never keeps someone on the same workout. Picking one out of order on Train moves
+ * the order on from there.
+ */
 async function nextWorkout(c: Tx, workouts: WorkoutSummary[]): Promise<WorkoutSummary | null> {
+  if (!workouts.length) return null;
   const last = await one<{ position: number | null; title: string }>(c, `
     select t.position, s.title_snapshot title from workout_session s left join workout_template t on t.id = s.workout_template_id
-     where s.status = 'finished' order by s.started_at desc limit 1`);
-  return workouts.length ? workouts[last?.position != null ? (workouts.findIndex((w) => w.position === last.position) + 1) % workouts.length : 0] ?? workouts[0]! : null;
+     where s.status = 'finished'
+        or (s.status = 'active' and s.started_at <= now() - interval '18 hours'
+            and exists (select 1 from logged_set l where l.session_id = s.id and l.completed_at is not null))
+     order by s.started_at desc limit 1`);
+  if (!last) return workouts[0]!;
+  // by place in the programme; a workout from an older version that's gone is matched by name
+  let i = last.position != null ? workouts.findIndex((w) => w.position === last.position) : -1;
+  if (i < 0) i = workouts.findIndex((w) => w.title === last.title);
+  return i < 0 ? workouts[0]! : workouts[(i + 1) % workouts.length]!;
 }
 
 /** A session started in the last 18 hours and not finished: the one to carry on with. */
