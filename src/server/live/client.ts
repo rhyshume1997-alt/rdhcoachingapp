@@ -5,7 +5,7 @@ import { isUuid, uuidFrom } from "../crypto";
 import { londonDate } from "../env";
 import { listExercises, loadTargets, readVersion, type LiveExercise, type Targets } from "./coach";
 import type { CheckinTemplate, HabitDef } from "@/domain/coaching/plans";
-import { checkinDueDates, habitsForDay, weekdayOf } from "@/domain/coaching/plans";
+import { checkinDueDates, habitDoneBy, habitsForDay, weekdayOf } from "@/domain/coaching/plans";
 import { fromDbSetType, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
 import type { ExercisePlan } from "@/domain/training/session-plan";
 import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/types";
@@ -13,6 +13,7 @@ import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
 import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
 import { habitsFor, readTweak } from "./questions";
+import { notifyCoach } from "./reminders";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
 
 /**
@@ -144,10 +145,14 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
   const today = londonDate();
   return asUser(who, async (c) => {
     const plan = await myPlan(c, who.clientId);
-    if (!plan.habits?.body.some((h) => h.id === habitKey)) return { ok: false, error: "That habit isn't on your plan any more." };
+    const def = plan.habits?.body.find((h) => h.id === habitKey);
+    if (!def) return { ok: false, error: "That habit isn't on your plan any more." };
+    // a number decides it for number habits: the target reached, or a weigh-in written down
+    if (def.kind !== "tick") done = habitDoneBy(def, value);
+    else value = null;
     await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
       on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
-      [who.clientId, today, habitKey, plan.habits.versionId, done, value]);
+      [who.clientId, today, habitKey, plan.habits!.versionId, done, value]);
     return { ok: true };
   });
 }
@@ -353,7 +358,8 @@ const SET_TYPES: SetType[] = ["warmup", "top", "backoff", "straight", "drop", "r
 /** Applies one op from the phone's outbox. Safe to repeat: an op id is processed once. */
 export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession): Promise<"applied" | "duplicate"> {
   if (!isUuid(op.opId)) throw new SyncRefused("bad op id");
-  return asUser(who, async (c) => {
+  let finished: { coachId: string; name: string; title: string; sessionId: string } | null = null;
+  const result = await asUser(who, async (c): Promise<"applied" | "duplicate"> => {
     const seen = await c.query("insert into processed_op (op_id, client_id, kind) values ($1,$2,$3) on conflict do nothing", [op.opId, who.clientId, String(op.kind).slice(0, 30)]);
     if (seen.rowCount === 0) {
       // already processed, unless it belongs to someone else (RLS hides it and the insert still conflicts)
@@ -361,7 +367,10 @@ export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession)
     }
     if (op.kind.startsWith("session.") || op.kind.startsWith("set.")) {
       if (!session) throw new SyncRefused("session snapshot missing");
-      await saveSession(c, who, session);
+      if (await saveSession(c, who, session)) {
+        const me = await one<{ coach_id: string; name: string }>(c, "select coach_id, preferred_name name from client where id = $1", [who.clientId]);
+        if (me) finished = { coachId: me.coach_id, name: me.name, title: String(session.title ?? "").slice(0, 40) || "a workout", sessionId: session.id };
+      }
     } else if (op.kind === "note.upsert") {
       const p = op.payload as { exerciseId?: unknown; text?: unknown };
       if (!isUuid(p.exerciseId) || typeof p.text !== "string" || p.text.length > 500) throw new SyncRefused("bad note");
@@ -375,9 +384,14 @@ export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession)
     }
     return "applied";
   });
+  // once the session's saved: Rhys hears it's done (once per session, by its id). A failed note never fails the sync.
+  const f = finished as { coachId: string; name: string; title: string; sessionId: string } | null;
+  if (f) await notifyCoach(f.coachId, who.clientId, { kind: "session_done", name: f.name, session: f.title }, f.sessionId).catch((e) => console.error("session note failed", (e as Error).message));
+  return result;
 }
 
-async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
+/** Saves the phone's snapshot. True when this save is the one that finished the session. */
+async function saveSession(c: Tx, who: ClientWho, s: SyncSession): Promise<boolean> {
   if (!isUuid(s.id) || !isUuid(s.workoutId)) throw new SyncRefused("bad session");
   if (!Array.isArray(s.sets) || s.sets.length > 200) throw new SyncRefused("too many sets");
   const t = await one<{ programme_version_id: string }>(c, "select programme_version_id from workout_template where id = $1", [s.workoutId]);
@@ -388,6 +402,7 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
   if (known !== exIds.length) throw new SyncRefused("unknown exercise");
   const status = s.status === "finished" ? "finished" : s.status === "discarded" ? "abandoned" : "active";
   const rev = Math.trunc(num(s.rev, 0, 1e7) ?? 0);
+  const before = await one<{ status: string }>(c, "select status::text status from workout_session where id = $1", [s.id]);
   const res = await c.query(`
     insert into workout_session (id, client_id, workout_template_id, programme_version_id, title_snapshot, status, started_at, finished_at, client_notes, adapted_plan, device_rev)
     values ($1,$2,$3,$4,$5,$6::session_status,$7,$8,$9,$10,$11)
@@ -399,7 +414,7 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
   if (res.rowCount === 0) {
     const mine = await one(c, "select 1 from workout_session where id = $1", [s.id]);
     if (!mine) throw new SyncRefused("not your session");
-    return; // an older snapshot than the one we have: nothing to do
+    return false; // an older snapshot than the one we have: nothing to do
   }
   // every set in one statement: a snapshot can hold dozens, and a round trip each was the slow part
   const rows = new Map<string, Record<string, unknown>>();
@@ -424,6 +439,7 @@ async function saveSession(c: Tx, who: ClientWho, s: SyncSession) {
       [JSON.stringify([...rows.values()]), s.id, who.clientId]);
   }
   await c.query("delete from logged_set where session_id = $1 and not (device_key = any($2::text[]))", [s.id, keys]);
+  return status === "finished" && before?.status !== "finished";
 }
 
 async function saveCheckin(c: Tx, who: ClientWho, payload: unknown) {

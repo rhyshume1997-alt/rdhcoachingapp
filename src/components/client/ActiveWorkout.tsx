@@ -350,6 +350,14 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     // rest: skip between superset partners
     const nextAfter = ORDER[ORDER.indexOf(id) + 1];
     const partner = nextAfter && p.supersetGroup && planById[parseSetId(nextAfter).exId]?.supersetGroup === p.supersetGroup && parseSetId(nextAfter).exId !== s.exerciseId;
+    // that was this exercise's last set: bring the next one up, so nobody has to scroll for it.
+    // Only from this tap, and never between superset partners, which sit together anyway.
+    const upNext = ORDER.find((x) => x !== id && byId[x] && !byId[x]!.completedAt && !claimed.current.has(x));
+    const nextEx = upNext ? parseSetId(upNext).exId : null;
+    if (nextEx && nextEx !== s.exerciseId && !(p.supersetGroup && planById[nextEx]?.supersetGroup === p.supersetGroup)) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`ex-${nextEx}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
     startRest(partner ? 0 : s.prescription?.restSeconds ?? 90, partner || !factsOn ? undefined : restFact(id, ref, !!rec));
     showToast(`Set logged · ${fmtLoad(v.loadKg, ref.loading === "bodyweight")}${ref.loading === "bodyweight" ? "" : "kg"} × ${v.reps}`, id);
   };
@@ -690,7 +698,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const bw = cur.loading === "bodyweight";
     const canSwap = exSets.some((s) => !s.completedAt);
     return (
-      <div key={p.ref.id} style={inSuperset ? { paddingTop: 18 } : undefined}>
+      <div key={p.ref.id} id={`ex-${p.ref.id}`} className="ex-anchor" style={inSuperset ? { paddingTop: 18 } : undefined}>
         <div className="ex-head">
           <div className="ex-n">{num.toUpperCase()}</div>
           <div>

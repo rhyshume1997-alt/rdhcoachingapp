@@ -101,7 +101,7 @@ export function HabitTweaks({ clientId, name, tierName, list, initial }: {
                 <li key={h.id} className={`cs-q ${isOpen ? "open" : ""} ${off ? "qt-off" : ""}`}>
                   <div className="cs-q-row">
                     <span className="cs-n num">{i + 1}</span>
-                    <span className="qt-label">{shown.label}{shown.kind === "target" && <span className="dim" style={{ fontWeight: 400 }}> · {shown.target?.toLocaleString("en-GB")} {shown.unit}</span>}</span>
+                    <span className="qt-label">{shown.label}{shown.kind === "target" && <span className="dim" style={{ fontWeight: 400 }}> · {shown.target?.toLocaleString("en-GB")} {shown.unit}</span>}{shown.kind === "log" && <span className="dim" style={{ fontWeight: 400 }}> · write {shown.unit}</span>}</span>
                     <span className="cs-tag">{h.days.length ? daysLabel(h.days) : "Every day"}</span>
                     {changed && !off && <span className="cs-tag qt-changed">Changed for {first}</span>}
                     {off && <span className="cs-tag">Hidden</span>}
@@ -160,6 +160,9 @@ function HabitEditFields({ h, edit, onChange }: { h: HabitDef; edit: HabitEdit; 
           <label className="cs-field"><span>Target</span><input type="number" min={0} step="any" value={cur.target ?? 0} onChange={(e) => set({ target: Number(e.target.value) })} /></label>
           <label className="cs-field"><span>Unit</span><input value={cur.unit ?? ""} onChange={(e) => set({ unit: e.target.value })} /></label>
         </div>
+      )}
+      {h.kind === "log" && (
+        <label className="cs-field"><span>Unit</span><input value={cur.unit ?? ""} onChange={(e) => set({ unit: e.target.value })} /></label>
       )}
       <label className="cs-field wide"><span>Detail (optional)</span><input value={cur.detail ?? ""} onChange={(e) => set({ detail: e.target.value })} /></label>
       <p className="t-xs dim" style={{ margin: 0, gridColumn: "1 / -1" }}>Tick or number stays as it is on the tier, and so do the days.</p>

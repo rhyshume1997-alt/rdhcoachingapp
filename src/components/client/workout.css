@@ -196,3 +196,5 @@
 .pm-plates{position:relative;display:flex;align-items:center;gap:2px;margin-left:2px}
 .pm-plate{display:block;width:10px;border-radius:2px;background:var(--ink);border:1px solid var(--ink)}
 .pm-plate[data-kg="5"],.pm-plate[data-kg="2.5"],.pm-plate[data-kg="1.25"]{width:7px}
+/* the next exercise is brought up under the sticky top bar, not behind it */
+.ex-anchor{scroll-margin-top:calc(76px + var(--safe-t, 0px))}

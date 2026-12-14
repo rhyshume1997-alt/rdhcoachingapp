@@ -330,6 +330,12 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await client.applyOp(wa, op("session.finish", sid), swapped)).toBe("applied");
     rows = await coach.listSessions(rhys, ids.a!);
     expect(rows[0]!.status).toBe("finished");
+    // Rhys hears it's done, once: the name and the workout, nothing lifted
+    const done = async () => (await db.asUser(rhys, (c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where kind = 'coach_session_done' and dedupe_key like $1", [`%${sid}`])));
+    expect((await done()).map((x) => x.body)).toEqual(["It's on their page."]);
+    expect((await done())[0]!.title).toMatch(/ finished Upper$/);
+    expect(await client.applyOp(wa, op("session.finish", sid), { ...swapped, rev: 5 })).toBe("applied");
+    expect(await done()).toHaveLength(1);
     const after = (await coach.listClients(rhys)).find((x) => x.id === ids.a)!;
     expect(after.lastSession).not.toBeNull();
     expect(after.sessions14).toBe(1);

@@ -83,7 +83,7 @@ export function PhonePush({ ready, vapidKey, who = "client" }: { ready: boolean;
       {state === null ? <div style={{ minHeight: 60 }} /> : state === "on" ? (
         <>
           <div className="rm-ol">On for this phone</div>
-          <p className="t-s muted">{who === "rhys" ? "Your morning list comes as a notification." : "Reminders come as notifications. They show in the list below too."}</p>
+          <p className="t-s muted">{who === "rhys" ? "Your morning list, and a note when someone finishes a workout, books or answers you." : "Reminders come as notifications. They show in the list below too."}</p>
           <button className="st-later" disabled={busy} onClick={async () => { setBusy(true); try { await turnOffPush(); setState("off"); } catch { setErr("Couldn't turn them off. Try again."); } finally { setBusy(false); } }}>Turn off on this phone</button>
         </>
       ) : state === "ios-browser" ? (
@@ -104,7 +104,7 @@ export function PhonePush({ ready, vapidKey, who = "client" }: { ready: boolean;
       ) : (
         <>
           <div className="rm-ol">Get them on this phone</div>
-          <p className="t-s muted">{who === "rhys" ? "One notification a morning, only if someone needs you." : "So you know when your check-in's due. Nothing at night."}</p>
+          <p className="t-s muted">{who === "rhys" ? "Your morning list, plus a note when someone finishes a workout, books or answers you." : "So you know when your check-in's due. Nothing at night."}</p>
           <Pressable className="btn btn-accent btn-lg" feedback={null} disabled={busy} onClick={() => {
             setBusy(true); setErr(null);
             void turnOnPush(vapidKey).then((r) => { setState(r.state); if (r.ok) emit("success"); else if (r.error) setErr(r.error); }).catch(() => setErr("Couldn't turn them on. Try again.")).finally(() => setBusy(false));

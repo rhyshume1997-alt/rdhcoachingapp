@@ -537,6 +537,11 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await sec.getByRole("button", { name: 'Hide "Water"' }).click();
   await sec.getByRole("button", { name: "+ Add a habit" }).click();
   await sec.getByLabel("Habit 5", { exact: true }).fill("Knee rehab");
+  // a number to write down: a weigh-in, in kg, with no target
+  await sec.getByRole("button", { name: "+ Add a habit" }).click();
+  await sec.getByLabel("Habit 6", { exact: true }).fill("Morning weight");
+  await sec.getByRole("radiogroup", { name: 'How "Morning weight" is tracked' }).getByRole("radio", { name: "Write a number" }).click();
+  await sec.getByLabel("Unit for Morning weight").fill("kg");
   const preview = sec.getByLabel("Sam's habits");
   await expect(preview).toContainText("Knee rehab");
   await expect(preview).not.toContainText("Water");
@@ -549,6 +554,16 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await expect(habits).toContainText("Knee rehab");
   await expect(habits).toContainText("Weigh in");
   await expect(habits).not.toContainText("Water");
+  // Sam types the weight in; the box ticks itself, and it's still there after a reload
+  const weight = habits.getByLabel("Morning weight in kg");
+  await weight.fill("82.4");
+  await weight.press("Enter");
+  await expect(habits.locator(".habit-n", { hasText: "Morning weight" })).toHaveClass(/\bon\b/);
+  await phone.waitForTimeout(800);
+  await phone.reload();
+  await expect(phone.getByRole("region", { name: "Daily habits" }).getByLabel("Morning weight in kg")).toHaveValue("82.4");
+  await expect(phone.getByRole("region", { name: "Daily habits" }).locator(".habit-n", { hasText: "Morning weight" })).toHaveClass(/\bon\b/);
+  if (process.env.SHOTS_DIR) await phone.getByRole("region", { name: "Daily habits" }).screenshot({ path: `${process.env.SHOTS_DIR}/c-habits.png` });
 });
 
 test("Rhys publishes daily questions for Sam's tier; Sam answers on Today; Rhys sees them on Sam's page", async () => {

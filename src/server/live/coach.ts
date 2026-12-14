@@ -590,5 +590,5 @@ function validTemplate(b: unknown): boolean {
     && !!t.photos && Array.isArray(t.photos.slots) && JSON.stringify(t).length < 100_000;
 }
 function validHabits(b: unknown): boolean {
-  return Array.isArray(b) && b.length <= 12 && b.every((h: HabitDef) => typeof h.id === "string" && typeof h.label === "string" && (h.kind === "tick" || h.kind === "target") && Array.isArray(h.days));
+  return Array.isArray(b) && b.length <= 12 && b.every((h: HabitDef) => typeof h.id === "string" && typeof h.label === "string" && (h.kind === "tick" || h.kind === "target" || h.kind === "log") && Array.isArray(h.days));
 }
