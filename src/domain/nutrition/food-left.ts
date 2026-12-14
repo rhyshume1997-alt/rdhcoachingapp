@@ -19,8 +19,10 @@ export interface Targets { training: DayTarget; rest: DayTarget }
 export type EntryKind = "macros" | "kcal" | "total";
 export interface FoodEntry {
   id: string; kind: EntryKind; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number; at: string;
-  /** a scanned packet: what it was, how much, and its barcode (the numbers are Open Food Facts') */
+  /** a sourced food: what it was, how much, and its barcode or CoFID code (the numbers are the source's) */
   name?: string | null; amount?: number | null; unit?: "g" | "ml" | null; code?: string | null;
+  /** where the numbers came from: Open Food Facts or UK CoFID. Null for what they typed. */
+  source?: "off" | "cofid" | null;
 }
 export interface Eaten { kcal: number; proteinG: number; carbsG: number; fatG: number }
 

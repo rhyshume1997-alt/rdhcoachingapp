@@ -392,6 +392,8 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
 
   await rhys.goto("/rhys/check-ins");
   await expect.poll(async () => { await rhys.reload(); return rhys.locator(".lv-card").count(); }, { timeout: 20_000 }).toBe(1);
+  await expect(rhys.getByRole("group", { name: "Their week" })).toBeVisible();
+  if (process.env.SHOTS_DIR) await rhys.locator(".lv-card").first().screenshot({ path: `${process.env.SHOTS_DIR}/r-review.png` });
   if (hasPhoto) {
     // the photo uploads from the phone's outbox on its own, so it can land just after the answers
     await expect.poll(async () => {
@@ -572,6 +574,9 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
     await phone.screenshot({ path: `${process.env.SHOTS_DIR}/c-today-dark.png` });
     await phone.emulateMedia({ colorScheme: "light" });
     await phone.reload();
+    await phone.goto("/app/check-in");
+    await phone.screenshot({ path: `${process.env.SHOTS_DIR}/c-checkin.png` });
+    await phone.goto("/app");
   }
 });
 
@@ -1038,6 +1043,7 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
 
   await phone.getByRole("button", { name: "Add food" }).click();
   const sheet = phone.getByRole("dialog", { name: "Add food" });
+  await sheet.getByRole("radio", { name: "Macros" }).click();
   await sheet.getByLabel("Protein (g)").fill("30");
   await sheet.getByLabel("Carbs (g)").fill("50");
   await sheet.getByLabel("Fat (g)").fill("10");
@@ -1072,6 +1078,23 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0));
   // and it's gone on the server too, once the undo has landed
   await expect.poll(async () => { await phone.reload(); return left("kcal"); }).toBe(kcal0);
+
+  // search by name: an everyday UK CoFID food, 50g, the server works out the numbers
+  await phone.getByRole("button", { name: "Add food" }).first().click();
+  await sheet.getByRole("radio", { name: "Search" }).click();
+  await sheet.getByLabel("Search foods").fill("oats");
+  if (process.env.SHOTS_DIR) await sheet.screenshot({ path: `${process.env.SHOTS_DIR}/c-search.png` });
+  await sheet.getByRole("list", { name: "Everyday foods" }).getByRole("button", { name: /Porridge oats, dry/ }).click();
+  await sheet.getByLabel("How much you had (g)").fill("50");
+  await Promise.all([action(), sheet.getByRole("button", { name: "Add it" }).click()]);
+  const logged = phone.getByRole("list", { name: "Logged today" });
+  await expect(logged).toContainText("Porridge oats, dry");
+  await expect(logged).toContainText("50g");
+  // 10.9g protein per 100g in CoFID, so about 5g for 50g
+  await expect.poll(async () => protein0 - (await left("protein"))).toBeGreaterThanOrEqual(5);
+  expect(protein0 - (await left("protein"))).toBeLessThanOrEqual(6);
+  await phone.getByRole("button", { name: /^Undo/ }).first().click();
+  await expect(meter("protein")).toHaveAttribute("aria-valuenow", String(protein0));
 });
 
 test("Sam scans a packet; the numbers are Open Food Facts', it shows by name, and undo takes it off", async () => {

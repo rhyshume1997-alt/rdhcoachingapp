@@ -8,6 +8,8 @@ import { addFoodEntry, logFood, removeFoodEntry, setHabit } from "../live/client
 import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
 import { addScannedFood, lookupBarcode, type Lookup } from "../live/food-scan";
+import { addSavedMeal, addSourcedFood, copyYesterday, deleteSavedMeal, removeFoodEntries, saveMeal, searchOff, type OffSearch } from "../live/food-search";
+import type { SavedMeal } from "@/domain/nutrition/saved-meals";
 import { saveDaily } from "../live/daily";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
@@ -150,4 +152,57 @@ export async function markRemindersReadAction() {
   const who = await me();
   await markAllRead(who);
   revalidatePath("/app");
+}
+
+/* ------------------------------ food search, Copy yesterday, saved meals ------------------------------ */
+
+const foodChanged = () => { revalidatePath("/app"); revalidatePath("/app/food"); };
+type Many = { ok: true; entries: FoodEntry[]; skipped: number } | { ok: false; error: string };
+
+/** Search Open Food Facts by name, on a tap. Only the words typed leave the app. */
+export async function searchOffAction(term: string): Promise<OffSearch> {
+  await me();
+  return searchOff(String(term ?? "").slice(0, 100));
+}
+
+/** Add a food picked from search: which food and how much. The server works the numbers out from the source. */
+export async function addSourcedFoodAction(v: { id?: string | null; source: string; ref: string; amount: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  const amount = v?.amount == null || (v.amount as unknown) === "" ? null : Number(v.amount);
+  const r = await addSourcedFood(await me(), { id: v?.id == null ? null : String(v.id), source: String(v?.source ?? ""), ref: String(v?.ref ?? ""), amount });
+  foodChanged();
+  return r;
+}
+
+/** Yesterday's food, added to today in one go. `batchId` (made on the phone) makes a retry safe. */
+export async function copyYesterdayAction(batchId: string): Promise<Many> {
+  const r = await copyYesterday(await me(), String(batchId ?? ""));
+  foodChanged();
+  return r;
+}
+
+/** Undo several at once (after Copy yesterday or a saved meal). */
+export async function removeFoodEntriesAction(ids: string[]): Promise<{ ok: boolean; removed: number }> {
+  const r = await removeFoodEntries(await me(), Array.isArray(ids) ? ids.map(String) : []);
+  foodChanged();
+  return r;
+}
+
+/** Save today's entries (the ones picked, or all) as a meal with a name. */
+export async function saveMealAction(v: { id: string; name: string; entryIds?: string[] | null }): Promise<{ ok: true; meal: SavedMeal } | { ok: false; error: string }> {
+  const r = await saveMeal(await me(), { id: String(v?.id ?? ""), name: String(v?.name ?? ""), entryIds: Array.isArray(v?.entryIds) ? v.entryIds.map(String) : null });
+  revalidatePath("/app/food");
+  return r;
+}
+
+/** Add every item of a saved meal to today. */
+export async function addSavedMealAction(mealId: string, batchId: string): Promise<Many> {
+  const r = await addSavedMeal(await me(), String(mealId ?? ""), String(batchId ?? ""));
+  foodChanged();
+  return r;
+}
+
+export async function deleteSavedMealAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await deleteSavedMeal(await me(), String(id ?? ""));
+  revalidatePath("/app/food");
+  return r;
 }

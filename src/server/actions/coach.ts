@@ -17,6 +17,7 @@ import { removeClip } from "../live/clips";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
 import type { ReplyAttach } from "../live/review";
+import { deleteSnippet, saveSnippet } from "../live/snippets";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
@@ -110,6 +111,21 @@ export async function replyAction(checkinId: string, text: string, clientId: str
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");
   revalidatePath("/rhys", "layout");
+  return r;
+}
+
+/** Saved replies: add one (no id) or change one's title and words. */
+export async function saveSnippetAction(input: { id?: string | null; title: string; body: string }) {
+  const r = await saveSnippet(await rhys(), input);
+  revalidatePath("/rhys/check-ins");
+  revalidatePath("/rhys/set-up");
+  return r;
+}
+
+export async function deleteSnippetAction(id: string) {
+  const r = await deleteSnippet(await rhys(), id);
+  revalidatePath("/rhys/check-ins");
+  revalidatePath("/rhys/set-up");
   return r;
 }
 

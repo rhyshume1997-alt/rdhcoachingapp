@@ -55,7 +55,7 @@ export default async function Page() {
       <section className="lv-sec" aria-label="Prices and links">
         <h2 className="d-s">Prices and links</h2>
         <p className="sub" style={{ marginTop: -6 }}>Make a payment link in Stripe for each client, then paste it here with their price. The app adds their id to it, so you can see who paid. Tick &ldquo;Pays another way&rdquo; for bank transfer or cash: they see their price, with no Pay button. Anyone with no price sees only how to give notice.</p>
-        <PriceRows clients={b.clients} />
+        <PriceRows clients={b.clients} noticeIds={open.map((n) => n.clientId)} />
       </section>
 
       <section className="lv-sec" aria-label="Customer portal">

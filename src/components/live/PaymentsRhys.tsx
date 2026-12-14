@@ -2,19 +2,50 @@
 
 import { useState } from "react";
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { saveClientPriceAction, savePortalAction } from "@/server/actions/payments";
 import type { ClientPrice } from "@/server/live/payments";
 import "./payments.css";
 
-/** Every client on the books, one row each: their price, their Stripe payment link, or that they pay another way. */
-export function PriceRows({ clients }: { clients: ClientPrice[] }) {
+type Filter = "all" | "none" | "other" | "notice";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" }, { id: "none", label: "No price" }, { id: "other", label: "Pays another way" }, { id: "notice", label: "Notice given" },
+];
+
+/**
+ * Every client on the books, one row each: their price, their Stripe payment link, or that they pay
+ * another way. Chips narrow the list; `noticeIds` are the clients with notice running.
+ */
+export function PriceRows({ clients, noticeIds = [] }: { clients: ClientPrice[]; noticeIds?: string[] }) {
+  const { emit } = useFeedback();
+  const [filter, setFilter] = useState<Filter>("all");
   if (!clients.length) return <p className="sub">No clients yet. Add them on Clients.</p>;
   const set = clients.filter((c) => c.pence != null).length;
+  const notice = new Set(noticeIds);
+  const test: Record<Filter, (c: ClientPrice) => boolean> = {
+    all: () => true, none: (c) => c.pence == null, other: (c) => c.other, notice: (c) => notice.has(c.clientId),
+  };
+  const shown = clients.filter(test[filter]);
+  const empty: Record<Filter, string> = { all: "", none: "Everyone has a price.", other: "Nobody pays another way.", notice: "Nobody's given notice." };
   return (
     <>
       <p className="sub">{set} of {clients.length} have a price.</p>
-      <div className="pay-head" aria-hidden><span>Client</span><span>A month</span><span>Stripe payment link</span><span>Bank transfer or cash</span><span /></div>
-      <div className="pay-rows">{clients.map((c) => <PriceRow key={c.clientId} client={c} />)}</div>
+      <div className="pay-chips" role="group" aria-label="Show">
+        {FILTERS.map((f) => {
+          const n = clients.filter(test[f.id]).length;
+          return (
+            <button key={f.id} type="button" className="pay-chip" aria-pressed={filter === f.id} onClick={() => { emit("selection"); setFilter(f.id); }}>
+              {f.label}<span className="num">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+      {shown.length === 0 ? <p className="sub">{empty[filter]}</p> : (
+        <>
+          <div className="pay-head" aria-hidden><span>Client</span><span>A month</span><span>Stripe payment link</span><span>Bank transfer or cash</span><span /></div>
+          <div className="pay-rows">{shown.map((c) => <PriceRow key={c.clientId} client={c} />)}</div>
+        </>
+      )}
     </>
   );
 }

@@ -10,6 +10,7 @@ import "./setup.css";
 import "@/components/client/daily.css";
 import { CoachRail } from "./CoachRail";
 import { CopyToTiers } from "./CopyToTiers";
+import { allDrafts, publishAllDrafts, type PlanKind } from "@/domain/coaching/copy-plans";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { QuestionField } from "@/components/checkin/QuestionField";
@@ -92,6 +93,11 @@ function useLiveSetup(live: LiveSetupProps | undefined, onSaved: (msg: string) =
 
 type Tab = "checkin" | "habits" | "daily";
 const TAB_NAME: Record<Tab, string> = { checkin: "Weekly check-in", habits: "Daily habits", daily: "Daily questions" };
+const KIND_WORD: Record<PlanKind, string> = { checkin: "check-in", habits: "habits", daily: "daily questions" };
+const draftLine = (d: { tierId: string }[]) => {
+  const tiers = new Set(d.map((x) => x.tierId)).size;
+  return `${d.length} unpublished change${d.length === 1 ? "" : "s"} across ${tiers} tier${tiers === 1 ? "" : "s"}. Nobody gets ${d.length === 1 ? "it" : "them"} until you publish.`;
+};
 
 export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; demo?: DemoSetupProps }) {
   const live = liveMode;
@@ -109,6 +115,8 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
   const [openQ, setOpenQ] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   useDismiss(confirm, () => setConfirm(false));
+  const [confirmAll, setConfirmAll] = useState(false);
+  useDismiss(confirmAll, () => setConfirmAll(false));
   const [adding, setAdding] = useState(false);
 
   const tier = setup.tiers.find((t) => t.id === tierId) ?? setup.tiers[0];
@@ -143,6 +151,22 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
     }
   };
 
+  // every tier's unpublished changes, for "Publish all changes"
+  const drafts = allDrafts(setup);
+  const ready = drafts.filter((d) => !d.problem);
+  const publishAll = () => {
+    const now = new Date().toISOString();
+    // the same pure step on what's on screen, for the message; the store applies it to its latest copy
+    const r = publishAllDrafts(setup, now);
+    update((s) => publishAllDrafts(s, now).setup);
+    emit(r.skipped.length ? "warning" : "success");
+    setConfirmAll(false);
+    const nameOf = (id: string) => setup.tiers.find((t) => t.id === id)?.name ?? "A tier";
+    flash(r.skipped.length
+      ? `Published ${r.published.length}. ${nameOf(r.skipped[0]!.tierId)} ${KIND_WORD[r.skipped[0]!.kind]} still needs sorting: ${r.skipped[0]!.problem}`
+      : `All changes published (${r.published.length})`);
+  };
+
   const discard = () => {
     update((s) => (tab === "daily" ? discardDailyDraft(s, tier.id) : { ...s, plans: { ...s.plans, [tier.id]: { ...s.plans[tier.id]!, [tab]: { ...s.plans[tier.id]![tab], draft: null } } } }));
     emit("selection");
@@ -164,6 +188,13 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
           {!live && <button className="btn btn-ghost t-xs" onClick={() => { demo?.reset(); flash("Demo setup reset"); }}>Reset demo</button>}
           {live?.extra}
         </div>
+
+        {drafts.length > 0 && (
+          <div className="cs-allbar" aria-live="polite">
+            <span>{draftLine(drafts)}</span>
+            <Pressable className="btn btn-line btn-sm" feedback="selection" onClick={() => setConfirmAll(true)}>Publish all changes</Pressable>
+          </div>
+        )}
 
         <Tiers setup={setup} current={tier.id} onPick={(id) => { setTierId(id); setOpenQ(null); emit("selection"); }} adding={adding} setAdding={setAdding}
           onAdd={(name, from) => { const r = addTier(setup, name, from || undefined); update(r.setup); setTierId(r.tierId); setAdding(false); emit("confirm"); flash(`${name} added. Write its questions, then publish.`); }} />
@@ -254,6 +285,32 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
               <div className="cs-modal-go">
                 <button className="btn btn-line" onClick={() => setConfirm(false)}>Back</button>
                 <Pressable className="btn btn-accent" feedback={null} onClick={publish} disabled={problems.length > 0}>Publish</Pressable>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {confirmAll && (
+          <>
+            <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirmAll(false)} />
+            <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish all changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
+              <CloseX onClose={() => setConfirmAll(false)} />
+              <div className="label accent">Every tier</div>
+              <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish all changes?</h2>
+              <ul className="cs-all">
+                {drafts.map((d) => (
+                  <li key={`${d.tierId}-${d.kind}`}>
+                    <b>{d.name || "Untitled tier"}</b> · {TAB_NAME[d.kind].toLowerCase()} · {d.clients} client{d.clients === 1 ? "" : "s"}
+                    {d.problem && <span className="cs-all-p">Stays a draft: {d.problem}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="t-s muted" style={{ margin: "14px 0 0" }}>Check-in changes reach each client from their next check-in. Habits and daily questions show on Today straight away. Ticks and answers already given stay.</p>
+              <div className="cs-modal-go">
+                <button className="btn btn-line" onClick={() => setConfirmAll(false)}>Back</button>
+                <Pressable className="btn btn-accent" feedback={null} onClick={publishAll} disabled={ready.length === 0}>Publish {ready.length === drafts.length ? "all" : ready.length}</Pressable>
               </div>
             </motion.div>
           </>

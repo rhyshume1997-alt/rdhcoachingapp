@@ -2,7 +2,8 @@ import { CheckinView } from "@/components/live/CheckinView";
 import { DAILY, PageHead } from "@/components/live/PageHead";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
-import { checkinReviews } from "@/server/live/review";
+import { checkinReviews, weekStrips } from "@/server/live/review";
+import { listSnippets } from "@/server/live/snippets";
 import { together } from "@/server/db";
 import { AllReplied } from "@/components/live/Quiet";
 
@@ -17,20 +18,24 @@ export default async function Page() {
   const [waiting, recent] = await together(s, () => Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]));
   const replied = recent.filter((r) => r.reply != null).slice(0, RECENT);
   const lastReplyAt = replied.map((r) => r.repliedAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
-  const reviews = await checkinReviews(s, waiting.slice(0, REVIEWED).map((r) => r.id));
+  const [reviews, strips, snippets] = await Promise.all([
+    checkinReviews(s, waiting.slice(0, REVIEWED).map((r) => r.id)),
+    weekStrips(s, waiting.map((r) => r.id)),
+    listSnippets(s),
+  ]);
   return (
     <>
       <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Send & next (or Ctrl + Enter) takes you to the next one.` : "Nothing waiting for a reply."} />
       <section className="lv-sec" aria-label="Waiting">
         <h2 className="d-s">Waiting</h2>
         {waiting.length === 0 && <AllReplied lastReplyAt={lastReplyAt} />}
-        {waiting.map((r) => <CheckinView key={r.id} c={r} showName review={reviews.get(r.id)} />)}
+        {waiting.map((r) => <CheckinView key={r.id} c={r} showName review={reviews.get(r.id)} strip={strips.get(r.id)} snippets={snippets} />)}
       </section>
       {replied.length > 0 && (
         <section className="lv-sec" aria-label="Replied">
           <h2 className="d-s">Replied</h2>
           <p className="t-xs dim" style={{ margin: "-6px 0 10px" }}>{replied.length === RECENT ? `The last ${RECENT}, newest first.` : "Newest first."} Click one to open it.</p>
-          <div className="lv-list-top">{replied.map((r) => <CheckinView key={r.id} c={r} showName folded />)}</div>
+          <div className="lv-list-top">{replied.map((r) => <CheckinView key={r.id} c={r} showName folded snippets={snippets} />)}</div>
         </section>
       )}
     </>

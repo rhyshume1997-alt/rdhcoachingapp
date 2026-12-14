@@ -280,3 +280,46 @@ a.cl-tr:hover{background:var(--raise)}
   .lv-jump{margin:10px -16px 0;padding:8px 16px}
   .lv-jump a{min-height:40px}
 }
+
+/* check-in review: the week's numbers, this week beside last week, photo pairs */
+.ck-strip{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:10px 0 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ck-strip .ck-wk{flex-basis:100%;padding:6px 0 0}
+.ck-n{display:grid;gap:1px;padding:6px 16px 8px 0;margin-right:16px;border-right:1px solid var(--line-2);min-width:0}
+.ck-n:nth-last-child(2){border-right:0}
+.ck-n .l{font-size:12px;color:var(--muted)}
+.ck-n b{font-size:16px;color:var(--ink)}
+.ck-n .s{font-size:12px;color:var(--dim)}
+.ck-go{display:flex;gap:14px;align-items:center;margin-left:auto;font-size:14px;padding:6px 0}
+.ck-cols{display:grid;grid-template-columns:minmax(160px,1fr) 1fr 1fr;gap:0 16px;margin:10px 0 -4px}
+.lv-qa.ck-qa{grid-template-columns:minmax(160px,1fr) 1fr 1fr}
+.lv-qa .ck-then{font-weight:400;color:var(--muted)}
+.ck-then-l{display:none}
+.ck-pairs{gap:14px}
+.ck-pair{margin:0;display:grid;gap:4px}
+.ck-pair-imgs{display:flex;gap:6px}
+.ck-pair img{width:120px;height:160px}
+.ck-pair-imgs>a+a img{opacity:.9}
+@media (max-width:820px){
+  .ck-cols{display:none}
+  .lv-qa.ck-qa{grid-template-columns:1fr}
+  .lv-qa .ck-then{margin:-10px 0 12px;font-size:13.5px}
+  .ck-then-l{display:inline}
+  .ck-n{padding-right:12px;margin-right:12px}
+  .ck-go{margin-left:0;flex-basis:100%;border-top:1px solid var(--line-2)}
+  .ck-pair img{width:calc(50vw - 40px);max-width:140px;height:auto;aspect-ratio:3/4}
+}
+
+/* saved replies: above the reply box, and on Set up */
+.sn-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.lv .sn-pick{min-height:34px;font-size:14px;max-width:260px}
+.sn-name{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lv .sn-name input{min-height:34px;font-size:14px;width:220px}
+.sn-list{border-top:1px solid var(--line)}
+.sn-row{border-bottom:1px solid var(--line-2)}
+.sn-row>summary{list-style:none;display:grid;gap:2px;padding:10px 6px;cursor:pointer}
+.sn-row>summary::-webkit-details-marker{display:none}
+.sn-row>summary:hover{background:var(--raise)}
+.sn-row>summary .s{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn-edit{display:grid;gap:10px;padding:4px 6px 16px}
+.sn-edit label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted-2)}
+.sn-edit textarea{min-height:110px}

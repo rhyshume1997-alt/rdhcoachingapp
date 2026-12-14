@@ -98,3 +98,42 @@ export const copyProblems = (setup: CoachSetup, kind: PlanKind, fromTier: string
 export const idsOf = (kind: PlanKind, body: Body): string[] =>
   kind === "checkin" ? (body as CheckinTemplate).sections.flatMap((s) => s.questions.map((q) => q.id))
     : kind === "habits" ? (body as HabitDef[]).map((h) => h.id) : (body as DailyQuestions).questions.map((q) => q.id);
+
+export interface DraftRow {
+  tierId: string;
+  name: string;
+  kind: PlanKind;
+  clients: number;
+  /** the first thing to sort before this one can go out; null when it's ready */
+  problem: string | null;
+}
+
+const KINDS: PlanKind[] = ["checkin", "habits", "daily"];
+
+/** Every unpublished change, tier by tier: what "Publish all changes" would send out. */
+export function allDrafts(setup: CoachSetup): DraftRow[] {
+  const out: DraftRow[] = [];
+  for (const t of setup.tiers) {
+    if (!setup.plans[t.id]) continue;
+    for (const kind of KINDS) {
+      if (!draftOf(setup, kind, t.id)) continue;
+      out.push({ tierId: t.id, name: t.name, kind, clients: clientsInTier(setup, t.id).length, problem: copyProblems(setup, kind, t.id)[0] ?? null });
+    }
+  }
+  return out;
+}
+
+/** Publishes every draft in every tier. Anything with a problem stays a draft and is named. */
+export function publishAllDrafts(setup: CoachSetup, now: string): { setup: CoachSetup; published: { tierId: string; kind: PlanKind }[]; skipped: { tierId: string; kind: PlanKind; problem: string }[] } {
+  let out = setup;
+  const published: { tierId: string; kind: PlanKind }[] = [];
+  const skipped: { tierId: string; kind: PlanKind; problem: string }[] = [];
+  const ids = setup.tiers.map((t) => t.id);
+  for (const kind of KINDS) {
+    const r = publishTiers(out, kind, ids, now);
+    out = r.setup;
+    published.push(...r.published.map((tierId) => ({ tierId, kind })));
+    skipped.push(...r.skipped.map((x) => ({ ...x, kind })));
+  }
+  return { setup: out, published, skipped };
+}

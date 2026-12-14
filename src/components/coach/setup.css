@@ -161,3 +161,9 @@
   .cs-newtier{flex-wrap:wrap;width:100%}
   .cs-newtier input,.cs-newtier select{flex:1 1 100%;min-width:0}
 }
+
+/* Publish all changes: one line under the header while any tier has a draft, and its list of what goes out */
+.cs-allbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:14px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raise);font-size:14px}
+.cs-all{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);font-size:14px}
+.cs-all li{padding:8px 0;border-bottom:1px solid var(--line-2)}
+.cs-all-p{display:block;margin-top:2px;font-size:13px;color:var(--attention)}

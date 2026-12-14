@@ -61,3 +61,11 @@
 .pay-past{margin-top:12px}
 .pay-past>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--muted)}
 .pay-past>summary:hover{color:var(--ink)}
+
+/* filter chips over the price rows */
+.pay-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.pay-chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);font-size:13.5px;font-weight:700;color:var(--muted);background:none;cursor:pointer}
+.pay-chip .num{font-weight:400;color:var(--dim)}
+.pay-chip:hover{background:var(--raise)}
+.pay-chip[aria-pressed="true"]{background:var(--accent-wash);border-color:var(--accent);color:var(--accent-ink)}
+.pay-chip[aria-pressed="true"] .num{color:var(--accent-ink)}
