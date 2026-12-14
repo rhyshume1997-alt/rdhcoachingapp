@@ -244,7 +244,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
                     {tab === "checkin"
                       ? `${clients.length} client${clients.length === 1 ? "" : "s"} get this from their next check-in. If someone's already started this week's, they finish it on the old questions.`
                       : tab === "habits"
-                        ? `${clients.length} client${clients.length === 1 ? "" : "s"} see the new habits from tomorrow morning. Today's ticks stay as they are.`
+                        ? `${clients.length} client${clients.length === 1 ? "" : "s"} see the new habits next time they open Today. Ticks already made stay.`
                         : dl.questions.length === 0
                           ? `Nobody on ${tier.name} gets daily questions after this. Answers already given stay on their page.`
                           : `${clients.length} client${clients.length === 1 ? "" : "s"} see these on Today straight away. Answers to questions you've kept carry over.`}

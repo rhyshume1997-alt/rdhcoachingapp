@@ -9,6 +9,8 @@ import { Walkthrough } from "@/components/live/Walkthrough";
 import { RHYS_WALK } from "@/domain/coaching/walkthrough";
 import { startsNow } from "@/server/live/walkthrough";
 import { Drawing } from "@/components/brand/Drawing";
+import { PushAuto } from "@/components/live/PushAuto";
+import { pushConfigured, vapidPublicKey } from "@/server/push";
 import { QuietNow } from "@/components/live/Quiet";
 import { MovedUpGotIt } from "@/components/live/LadderButtons";
 import { noticeLines } from "@/components/live/notice-lines";
@@ -57,6 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         {/* nobody needs Rhys: the notebook, here, or with the "All quiet" words below when the page is empty */}
         {!needs && !nothing && <QuietNow size={80} className="mh-drawing" />}
       </div>
+      {pushConfigured() && <PushAuto vapidKey={vapidPublicKey()} who="rhys" />}
 
       {/* one column, or two side by side on a big screen (rhys.css) */}
       <div className="lv-today">

@@ -34,3 +34,23 @@
 .fl-sum{font-size:14px;color:var(--muted);margin:0 0 14px;font-variant-numeric:tabular-nums}
 .fl-sum b{color:var(--ink)}
 .fl-dash{display:block;text-decoration:none;color:inherit}
+/* scanning a packet */
+.scan{display:grid;gap:12px}
+.scan-cam{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--line-3);background:var(--raise);aspect-ratio:16/10}
+.scan-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-guide{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:2px solid var(--paper);border-radius:6px;box-shadow:0 0 0 9999px rgb(0 0 0 / .28)}
+.scan-tip{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--ink);background:var(--raise);padding:4px 10px;border-radius:4px}
+.scan-typed{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.scan-note{margin:0;font-size:15px;line-height:1.45;color:var(--ink)}
+.scan-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.scan-found{display:grid;gap:10px}
+.scan-name{display:grid;gap:2px}
+.scan-name b{font-size:18px;line-height:1.25}
+.scan-name span{font-size:14px;color:var(--muted)}
+.scan-per{margin:0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.scan-found .fl-sum{margin:0}
+.scan-check{margin:0;font-size:13px;color:var(--muted)}
+.scan-again{margin-top:2px}
+.scan-src{margin:4px 0 0;font-size:12px;color:var(--dim)}
+.scan-src a{color:inherit}
+.fl-list .m b{display:block;color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

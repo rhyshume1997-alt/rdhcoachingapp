@@ -7,6 +7,7 @@ import { isLive } from "../env";
 import { addFoodEntry, logFood, removeFoodEntry, setHabit } from "../live/client";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
+import { addScannedFood, lookupBarcode, type Lookup } from "../live/food-scan";
 import { saveDaily } from "../live/daily";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
@@ -48,6 +49,21 @@ export async function logFoodAction(_: { error?: string; ok?: boolean }, f: Form
 export async function addFoodAction(v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const num = (x: unknown) => (x == null || x === "" ? null : Number(x));
   const r = await addFoodEntry(await me(), { id: v?.id == null ? null : String(v.id), kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
+  revalidatePath("/app");
+  revalidatePath("/app/food");
+  return r;
+}
+
+/** Look a scanned (or typed) barcode up on Open Food Facts. Clients only; only the barcode leaves the app. */
+export async function lookupBarcodeAction(code: string): Promise<Lookup> {
+  await me();
+  return lookupBarcode(String(code ?? ""));
+}
+
+/** Add a scanned packet: the server works out the grams from Open Food Facts' numbers and the amount. */
+export async function addScannedFoodAction(v: { id?: string | null; code: string; amount: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
+  const amount = v?.amount == null || (v.amount as unknown) === "" ? null : Number(v.amount);
+  const r = await addScannedFood(await me(), { id: v?.id == null ? null : String(v.id), code: String(v?.code ?? ""), amount });
   revalidatePath("/app");
   revalidatePath("/app/food");
   return r;

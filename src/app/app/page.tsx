@@ -18,6 +18,7 @@ import { movedUpLine } from "@/domain/coaching/tier-ladder";
 import { startsNow } from "@/server/live/walkthrough";
 import { Walkthrough } from "@/components/live/Walkthrough";
 import { CLIENT_WALK } from "@/domain/coaching/walkthrough";
+import { pushConfigured, vapidPublicKey } from "@/server/push";
 
 export const metadata = { title: "Today" };
 
@@ -30,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     wrappedOnToday(londonDate()) ? myWrapped(who) : Promise.resolve(null), intakePending(who), openAskCount(who), myDaily(who), startsNow(who, s.tokenHash), searchParams, myMoveUp(who)]));
   return (
     <>
-      <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} asks={asks} daily={daily} movedUp={movedUp ? { id: movedUp.id, text: movedUpLine(movedUp.tier) } : null} />
+      <LiveToday t={t} news={news} booking={booking} unread={unread} m={m} g={g} owner={s.userId} wrapped={w?.name ?? null} trainingDays={td} intake={intake} asks={asks} daily={daily} movedUp={movedUp ? { id: movedUp.id, text: movedUpLine(movedUp.tier) } : null} vapidKey={pushConfigured() ? vapidPublicKey() : ""} />
       <Walkthrough steps={CLIENT_WALK} auto={walk} replay={sp.tour === "1"} home="/app" />
     </>
   );

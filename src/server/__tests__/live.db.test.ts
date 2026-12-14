@@ -371,7 +371,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
   it("takes habits and food only for the client themselves", async () => {
     const wa = await who(jars.a);
     const t = await client.getToday(wa);
-    const h = t.plan.habits?.body[0];
+    const h = t.plan.habits?.body.find((x) => (x.kind ?? "tick") === "tick");
     if (h) {
       expect((await client.setHabit(wa, h.id, true, null)).ok).toBe(true);
       expect((await client.getToday(wa)).habits.find((x) => x.def.id === h.id)?.done ?? true).toBe(true);
@@ -538,6 +538,37 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     for (const e of (await client.foodDay(wa)).entries) await client.removeFoodEntry(wa, e.id);
     expect(await total()).toBeNull();
     expect(await client.foodSoFar(rhys, ids.a!)).toBeNull();
+  });
+
+  it("adds a scanned packet from Open Food Facts' numbers, never the phone's, and keeps its source", async () => {
+    const scan = await import("../live/food-scan");
+    scan._clearScanCache();
+    const wa = await who(jars.a);
+    const calls: string[] = [];
+    const fake = async (url: string, init: RequestInit) => {
+      calls.push(url);
+      expect(new Headers(init.headers).get("User-Agent")).toBe("RDH-Coaching-App/1.0");
+      if (url.includes("5000157024671")) return new Response(JSON.stringify({ status: 1, product: { product_name: "Beanz", brands: "Heinz", nutrition_data_per: "100g", serving_quantity: 200, nutriments: { proteins_100g: 4.8, carbohydrates_100g: 15.5, fat_100g: 0.4 } } }));
+      if (url.includes("96385074")) return new Response(JSON.stringify({ status: 1, product: { product_name: "Mystery", nutriments: { proteins_100g: 1 } } }));
+      return new Response(JSON.stringify({ status: 0 }));
+    };
+    const r = await scan.addScannedFood(wa, { code: "5000157024671", amount: 200 }, fake);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.entry).toMatchObject({ kind: "macros", proteinG: 10, carbsG: 31, fatG: 1, kcal: 10 * 4 + 31 * 4 + 9, name: "Beanz (Heinz)", amount: 200, unit: "g", code: "5000157024671" });
+    // the same packet again comes from the cache
+    expect((await scan.addScannedFood(wa, { code: "5000157024671", amount: 100 }, fake)).ok).toBe(true);
+    expect(calls.filter((u) => u.includes("5000157024671"))).toHaveLength(1);
+    // a gap is never filled, an unknown barcode and a wrong check digit can't be added, nor a silly amount
+    expect((await scan.addScannedFood(wa, { code: "96385074", amount: 100 }, fake)).ok).toBe(false);
+    expect((await scan.addScannedFood(wa, { code: "4006381333931", amount: 100 }, fake)).ok).toBe(false);
+    expect((await scan.addScannedFood(wa, { code: "5000157024672", amount: 100 }, fake)).ok).toBe(false);
+    expect((await scan.addScannedFood(wa, { code: "5000157024671", amount: 0 }, fake)).ok).toBe(false);
+    // a row can't claim a source without its barcode, name and amount
+    await expect(db.asUser(wa, (c) => c.query("insert into nutrition_entry (id, client_id, day, kind, protein_g, kcal, source) values (gen_random_uuid(), $1, current_date, 'macros', 10, 40, 'off')", [ids.a]))).rejects.toThrow();
+    const day = await client.foodDay(wa);
+    expect(day.entries.filter((e) => e.code === "5000157024671")).toHaveLength(2);
+    for (const e of day.entries) await client.removeFoodEntry(wa, e.id);
   });
 
   it("stores check-in photos privately and links them to the check-in", async () => {
@@ -2490,6 +2521,45 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await expect(db.asUser(bo, (c) => c.query("update user_pref set accent = 'gold' where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
     await expect(db.asUser(bo, (c) => c.query("update user_pref set theme = 'sepia' where user_id = $1", [bo.userId]))).rejects.toMatchObject({ code: "23514" });
     expect(await prefs.myPref(bo)).toEqual({ accent: "teal", theme: "dark" });
+  });
+
+  it("rolls on to the next workout in order, including one left without tapping Finish", async () => {
+    const wa = await who(jars.a);
+    const cur = (await coach.loadProgramme(rhys, ids.a!)).published!.body;
+    const exs = cur.workouts[0]!.exercises;
+    expect((await coach.saveProgramme(rhys, ids.a!, { ...cur, workouts: ["A", "B", "C"].map((title) => ({ title, exercises: exs })) }, true)).ok).toBe(true);
+    const title = async () => (await client.getToday(wa)).next?.title;
+    const byTitle = async (t: string) => (await client.getToday(wa)).workouts.find((w) => w.title === t)!.id;
+    const ex = (await client.getWorkoutData(wa, await byTitle("A")))!.workout.exercises[0]!.ref.id;
+    const log = async (t: string, hoursAgo: number, status: "active" | "finished", sets = 1) => {
+      const sid = crypto.uuid();
+      const at = new Date(Date.now() - hoursAgo * 3600_000).toISOString();
+      const s = { id: sid, workoutId: await byTitle(t), prescriptionVersion: 1, title: t, status, startedAt: at, finishedAt: status === "finished" ? at : null, notes: "", rev: 1,
+        sets: Array.from({ length: sets }, (_, i) => ({ id: `${ex}#${i}`, exerciseId: ex, setIndex: i, type: "straight" as const, loadKg: 50, reps: 8, rir: 2, completedAt: at })) };
+      expect(await client.applyOp(wa, op(status === "finished" ? "session.finish" : "session.start", sid), s)).toBe("applied");
+    };
+    // the old programme's last finished workout sat first, so this one carries on from the first
+    expect(await title()).toBe("B");
+    // everything logged earlier in this file happened "now": move it back a few days
+    const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await su.connect();
+    await su.query("update workout_session set started_at = started_at - interval '4 days' where client_id = $1", [ids.a]);
+    await su.end();
+    expect(await title()).toBe("B");
+    await log("B", 30, "finished");
+    expect(await title()).toBe("C");
+    // started C a day ago, logged sets, never tapped Finish: it still counts
+    await log("C", 20, "active");
+    expect(await title()).toBe("A");
+    // one opened and left with nothing logged doesn't move it on
+    await log("B", 19, "active", 0);
+    expect(await title()).toBe("A");
+    // one going right now doesn't either (it's the one to carry on with)
+    await log("A", 1, "active");
+    expect(await title()).toBe("A");
+    // picked out of order on Train: the order goes on from there, and wraps round
+    await log("C", 0.5, "finished");
+    expect(await title()).toBe("A");
   });
 
   it("keeps the first-login walkthrough to each person: their own row only, two logins at most, and Rhys's switch for clients", async () => {

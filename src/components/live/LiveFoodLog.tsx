@@ -8,7 +8,8 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { submit, tween } from "@/lib/motion/tokens";
 import { bar, canSwitchDay, eatenFrom, entryProblems, kcalOf, targetKcal, type DayType, type FoodEntry, type Targets } from "@/domain/nutrition/food-left";
-import { addFoodAction, removeFoodAction } from "@/server/actions/client";
+import { addFoodAction, addScannedFoodAction, removeFoodAction } from "@/server/actions/client";
+import { ScanFood } from "./ScanFood";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import "@/components/client/workout.css";
@@ -53,7 +54,9 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
   const left = (list: FoodEntry[]) => bar("kcal", targetKcal(target), eatenFrom(list).kcal).text;
 
   const putBack = async (e: FoodEntry) => {
-    const r = await addFoodAction({ id: newId(), kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null }).catch(() => null);
+    const r = await (e.code && e.amount
+      ? addScannedFoodAction({ id: newId(), code: e.code, amount: e.amount })
+      : addFoodAction({ id: newId(), kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null })).catch(() => null);
     if (r?.ok) { added.current.set(r.entry.id, r.entry); refresh(); }
     else toast({ title: "Couldn't put that back", body: r && !r.ok ? r.error : "Try again in a moment.", tone: "problem" });
   };
@@ -105,7 +108,7 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
             {entries.map((e) => (
               <li key={e.id}>
                 <span className="t">{e.at || "–"}</span>
-                <span className="m">{e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
+                <span className="m">{e.name ? <><b>{e.name}</b>{e.amount}{e.unit} · {macroLine(e)}</> : e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
                 <span className="k">{fmt(e.kcal)} kcal</span>
                 <button type="button" className="fl-undo" onClick={() => { emit("confirm"); void remove(e, true); }} aria-label={`Undo ${fmt(e.kcal)} kcal${e.at ? ` from ${e.at}` : ""}`}>Undo</button>
               </li>
@@ -121,7 +124,10 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
 
 function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (e: FoodEntry) => void }) {
   const { emit } = useFeedback();
-  const [mode, setMode] = useState<"macros" | "kcal">("macros");
+  const [mode, setModeRaw] = useState<"scan" | "macros" | "kcal">("macros");
+  // the sheet opens how they last added food, so someone who scans goes straight to the camera
+  useEffect(() => { try { const m = localStorage.getItem("rdh:food-mode"); if (m === "scan" || m === "kcal") setModeRaw(m); } catch { /* fine */ } }, []);
+  const setMode = (m: "scan" | "macros" | "kcal") => { setModeRaw(m); try { localStorage.setItem("rdh:food-mode", m); } catch { /* fine */ } };
   const [p, setP] = useState(""), [c, setC] = useState(""), [f, setF] = useState(""), [k, setK] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const sub = useSubmitState();
@@ -160,9 +166,11 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
             <div className="info">
               <div className="label">Add food</div>
               <div className="seg" role="radiogroup" aria-label="What you know">
+                <button type="button" role="radio" aria-checked={mode === "scan"} onClick={() => { emit("selection"); setMode("scan"); setErr(null); }}>Scan</button>
                 <button type="button" role="radio" aria-checked={mode === "macros"} onClick={() => { emit("selection"); setMode("macros"); setErr(null); }}>Macros</button>
                 <button type="button" role="radio" aria-checked={mode === "kcal"} onClick={() => { emit("selection"); setMode("kcal"); setErr(null); }}>Calories only</button>
               </div>
+              {mode === "scan" ? <ScanFood onAdded={onAdded} onTypeInstead={() => setMode("macros")} /> : (
               <form onSubmit={(e) => { e.preventDefault(); void add(); }}>
                 {mode === "macros" ? (
                   <div className="lv-grid3">
@@ -177,6 +185,7 @@ function AddSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => vo
                 {err && <p className="lv-err" role="alert">{err}</p>}
                 <SubmitButton phase={sub.phase} className="btn btn-accent btn-lg btn-block" busyLabel="Adding…" doneLabel="Added">Add it</SubmitButton>
               </form>
+              )}
             </div>
           </motion.div>
         </>
