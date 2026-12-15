@@ -18,6 +18,7 @@ import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../
 import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
 import type { ReplyAttach } from "../live/review";
 import { deleteSnippet, saveSnippet } from "../live/snippets";
+import { addGroupMembers, archiveGroup, createGroup, removeGroupMember, saveGroupWords } from "../live/groups";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
@@ -316,4 +317,39 @@ export async function reactToRecordAction(clientId: string, exerciseId: string, 
   if (r.ok && r.fresh) tell(who, [r.clientId], "rhys_reacted", r.ref, { reaction: r.reaction });
   revalidatePath("/rhys");
   return r.ok ? { ok: true as const } : r;
+}
+
+/* ---------- group coaching ---------- */
+
+export async function createGroupAction(input: { name: string }) {
+  const r = await createGroup(await rhys(), input);
+  revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function saveGroupWordsAction(id: string, words: { name: string; welcome: string; focus: string }) {
+  const r = await saveGroupWords(await rhys(), id, words);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function addGroupMembersAction(id: string, clientIds: string[]) {
+  const r = await addGroupMembers(await rhys(), id, clientIds);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function removeGroupMemberAction(id: string, clientId: string) {
+  const r = await removeGroupMember(await rhys(), id, clientId);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function archiveGroupAction(id: string) {
+  const r = await archiveGroup(await rhys(), id);
+  revalidatePath("/rhys/groups");
+  return r;
 }
