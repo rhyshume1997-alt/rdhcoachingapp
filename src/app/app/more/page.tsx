@@ -3,17 +3,20 @@ import { List, ListRow, PageHeader } from "@/components/client/ui/Ui";
 import { LIVE_MORE } from "@/components/client/nav-items";
 import { I } from "@/components/client/icons";
 import { requireClient } from "@/server/auth";
+import { myGroups } from "@/server/live/groups";
 
 export const metadata = { title: "More" };
 
 /** The More tab: everything that isn't Today, Train, Food or Progress, one big row each. */
 export default async function Page() {
-  await requireClient();
+  const s = await requireClient();
+  const inGroup = (await myGroups({ userId: s.userId, role: "client" })).length > 0;
   return (
     <ClientShell active="more" live>
       <PageHeader title="More" />
       <section className="section">
         <List>
+          {inGroup && <ListRow href="/app/group" icon={I.people} title="Your group" sub="Rhys's welcome and this week's focus" />}
           {LIVE_MORE.map((m) => <ListRow key={m.href} href={m.href} icon={m.icon} title={m.title} sub={m.sub} />)}
         </List>
       </section>

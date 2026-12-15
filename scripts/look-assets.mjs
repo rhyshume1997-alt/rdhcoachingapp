@@ -32,7 +32,7 @@ const sizes = [];
 const note = (f) => sizes.push([path.basename(f), fs.statSync(f).size]);
 
 // ---------- drawings ----------
-const DRAWINGS = ["barbell", "trainers", "notebook", "envelope", "calendar", "plate", "kettlebell", "clipboard", "books", "plate-iron", "hourglass", "sticky", "badge-frame"];
+const DRAWINGS = ["barbell", "trainers", "notebook", "envelope", "calendar", "plate", "kettlebell", "clipboard", "books", "plate-iron", "hourglass", "sticky", "badge-frame", "rack", "stopwatch", "tape", "bowl", "folder", "plug", "chain", "bench", "mug", "kettlebells", "chalk", "box"];
 for (const name of DRAWINGS) {
   const base = name === "badge-frame" ? name : `draw-${name}`;
   const file = find(base);

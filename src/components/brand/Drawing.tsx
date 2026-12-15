@@ -15,6 +15,18 @@ const RATIO = {
   hourglass: 1.124,
   sticky: 1.371,
   "badge-frame": 1,
+  rack: 1.143,
+  stopwatch: 1.111,
+  tape: 1.846,
+  bowl: 1.29,
+  folder: 1.221,
+  plug: 3.117,
+  chain: 0.91,
+  bench: 2.319,
+  mug: 1.395,
+  kettlebells: 2.474,
+  chalk: 1.708,
+  box: 1.524,
 } as const;
 
 export type DrawingName = keyof typeof RATIO;

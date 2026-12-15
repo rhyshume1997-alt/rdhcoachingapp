@@ -16,5 +16,7 @@ export default defineConfig({
     { name: "live", use: { baseURL: process.env.LIVE_BASE ?? "http://localhost:3200" }, testMatch: named("[^\\\\/]*live\\.spec\\.ts") },
     // every button on every page, both roles, phone and laptop, light and dark (see e2e/sweep.spec.ts)
     { name: "sweep", testMatch: named("sweep\\.spec\\.ts") },
+    // every demo screen at 360, 390 and 430px, light and dark, big text: nothing may scroll sideways (see e2e/layout-audit.spec.ts)
+    { name: "layout", testMatch: named("layout-audit\\.spec\\.ts") },
   ],
 });

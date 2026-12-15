@@ -16,10 +16,11 @@ type Count = "today" | "checkins" | "goals";
 /** `tour`: what the first-login walkthrough points at (data-tour) */
 type Item = { label: string; href: string; icon: NavIcon; count?: Count; also?: string[]; tour?: string };
 
-// seven places, each an icon and a word. Everything Rhys sets once lives under Set up
+// eight places, each an icon and a word. Everything Rhys sets once lives under Set up
 const MAIN: Item[] = [
   { label: "Today", href: "/rhys", tour: "rhys-today", icon: I.today, count: "today" },
   { label: "Clients", href: "/rhys/clients", tour: "rhys-clients", icon: I.people },
+  { label: "Groups", href: "/rhys/groups", icon: I.people },
   { label: "Check-ins", href: "/rhys/check-ins", tour: "rhys-checkins", icon: I.inbox, count: "checkins" },
   { label: "Bookings", href: "/rhys/bookings", tour: "rhys-bookings", icon: I.calClock },
   { label: "Goals", href: "/rhys/goals", icon: I.flag, count: "goals" },
