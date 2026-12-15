@@ -98,6 +98,11 @@ export async function addGroupMembers(coach: Who, groupId: string, clientIds: st
     const current = (await all<{ client_id: string }>(c, "select client_id from coach_group_member where group_id = $1", [groupId])).map((r) => r.client_id);
     const plan = planBulkAdd(current, clientIds);
     if (plan.tooMany) return { ok: false as const, error: `A group holds up to ${MAX_GROUP_MEMBERS} people.` };
+    const cap = await one<{ member_cap: number }>(c, "select member_cap from group_programme where group_id = $1", [groupId]);
+    if (cap && current.length + plan.add.length > cap.member_cap) {
+      const left = Math.max(0, cap.member_cap - current.length);
+      return { ok: false as const, error: left === 0 ? `This group is full at ${cap.member_cap}. Raise the spaces in Programme to add more.` : `Only ${left} space${left === 1 ? "" : "s"} left. Pick ${left} or fewer, or raise the spaces in Programme.` };
+    }
     if (plan.add.length) await c.query("insert into coach_group_member (group_id, client_id) select $1, unnest($2::uuid[]) on conflict do nothing", [groupId, plan.add]);
     return { ok: true as const, added: plan.add.length, already: plan.already.length };
   });
