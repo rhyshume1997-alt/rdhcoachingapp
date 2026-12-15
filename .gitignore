@@ -26,3 +26,5 @@ deploy/homelab/backups/
 sweep-report/
 .next-e2e/
 layout-report/
+video/node_modules/
+video/out/
