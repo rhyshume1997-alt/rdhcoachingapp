@@ -1,4 +1,5 @@
 import { ClientShell } from "@/components/client/ClientShell";
+import { Drawing } from "@/components/brand/Drawing";
 import { PageHeader } from "@/components/client/ui/Ui";
 import { requireClient } from "@/server/auth";
 import { myGroups } from "@/server/live/groups";
@@ -15,7 +16,7 @@ export default async function Page() {
   return (
     <ClientShell active="more" live>
       <PageHeader title={groups.length === 1 ? groups[0]!.name : "Your group"} back={{ href: "/app/more", label: "More" }} />
-      {groups.length === 0 && <section className="section"><p className="muted">You're not in a group right now.</p></section>}
+      {groups.length === 0 && <section className="section"><Drawing name="kettlebells" size={64} /><p className="muted">You're not in a group right now.</p></section>}
       {photo && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/api/brand/${photo.id}`} alt={photo.alt} width={800} height={500} style={{ display: "block", width: "100%", height: "auto", maxHeight: 280, objectFit: "cover", borderRadius: 8, margin: "0 0 16px" }} />
