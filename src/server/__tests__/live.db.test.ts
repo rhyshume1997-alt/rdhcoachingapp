@@ -849,6 +849,17 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await bk.bookSession(wb, pt, d3, "10:00")).toMatchObject({ ok: false, error: expect.stringMatching(/taken/) });
     expect(await bk.bookSession(wa, pt, d3, "10:30")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't one of Rhys's slots/) });
     expect(await bk.bookSession(wa, pt, d3, "12:00")).toMatchObject({ ok: false, error: expect.stringMatching(/your lot for that week/) });
+    // chained slots: Rhys moves Alex to 10:30, so the day carries on from 11:30 (no gap), and 11:00 stops being a slot
+    const cal0 = await import("../live/calendar");
+    expect(await cal0.coachMoveBooking(rhys, a1.id, d3, "10:30")).toMatchObject({ ok: true });
+    expect(await bk.bookSession(wb, pt, d3, "11:30")).toMatchObject({ ok: true });
+    const wbNow = await bk.myBooking(wb);
+    const wbId = wbNow.setup.bookings[0]!.id;
+    expect((await bk.cancelMyBooking(wb, wbId)).ok).toBe(true);
+    expect(await bk.bookSession(wb, pt, d3, "12:30")).toMatchObject({ ok: true });
+    expect((await bk.cancelMyBooking(wb, (await bk.myBooking(wb)).setup.bookings[0]!.id)).ok).toBe(true);
+    expect(await cal0.coachMoveBooking(rhys, a1.id, d3, "10:00")).toMatchObject({ ok: true });
+    await db.pool().query("delete from booking where status = 'cancelled'"); // keep the later counts as they were
     const bo = await bk.myBooking(wb);
     expect(bo.setup.bookings).toEqual([]);
     expect(bo.setup.blocks).toContainEqual(expect.objectContaining({ date: d3, from: "10:00", to: "11:00" }));

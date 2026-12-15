@@ -36,6 +36,12 @@ describe("booking slots", () => {
     const s = slotsForDay(S, "call", MON, NOW, { clientId: "c9" });
     expect(s.filter((x) => x.start >= "06:00" && x.start < "07:00").every((x) => x.state === "taken")).toBe(true);
   });
+  it("a booking at 16:30 moves the rest of the day on to 17:30 and 18:30, with no gap", () => {
+    const c: BookingSetup = { ...S, hours: [{ weekday: 1, from: "15:00", to: "20:00" }], blocks: [],
+      bookings: [{ id: "k9", clientId: "c4", typeId: "pt", date: MON, start: "16:30", minutes: 60, status: "booked" }] };
+    const s = slotsForDay(c, "pt", MON, NOW, { clientId: "c1" });
+    expect(s.map((x) => `${x.start}:${x.state}`)).toEqual(["15:00:free", "16:30:taken", "17:30:free", "18:30:free"]);
+  });
   it("day labels", () => {
     expect(dayLabel(slotsForDay(S, "pt", MON, NOW, { clientId: "c9" })).text).toBe("2 free");
     expect(dayLabel(slotsForDay(S, "pt", "2026-12-08", NOW, {})).text).toBe("Closed");
