@@ -479,7 +479,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const finished = useRef(false);
   const finish = async () => {
     if (!db || !session || fin.busy || finished.current) return;
-    if (!confirmFinish && workingDone < working.length) {
+    if (!confirmFinish) {
       setConfirmFinish(true);
       emit("selection");
       setTimeout(() => setConfirmFinish(false), 4000);
@@ -573,7 +573,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               </div>
             </div>
             <SubmitButton type="button" phase={fin.phase} className="wk-finish" haptic={null} onClick={() => void finish()} style={confirmFinish && fin.phase === "idle" ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" } : undefined} busyLabel="Finishing…" doneLabel="Finished">
-              {confirmFinish ? `Finish? ${working.length - workingDone} left` : "Finish"}
+              {confirmFinish ? (working.length - workingDone > 0 ? `Finish? ${working.length - workingDone} left` : "Tap again to finish") : "Finish workout"}
             </SubmitButton>
           </div>
           <div className="wk-prog">
@@ -647,7 +647,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           </div>
         ) : (
           <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
-            Finish session <I.arrow />
+            {confirmFinish ? "Tap again to finish" : <>Finish workout <I.arrow /></>}
           </SubmitButton>
         )}
       </div>

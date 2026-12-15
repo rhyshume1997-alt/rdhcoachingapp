@@ -8,6 +8,8 @@ import { together } from "@/server/db";
 import { foodDay, foodWeek, getToday, recentScans } from "@/server/live/client";
 import { cofidFoods, mySavedMeals, pastNamedFoods, yesterdayCount } from "@/server/live/food-search";
 import { hasMealPlan } from "@/server/live/meals";
+import { foodDayComplete } from "@/server/live/food-day";
+import { CompleteFoodDay } from "@/components/live/CompleteFoodDay";
 import { myTrainingDays } from "@/server/live/reminders";
 import { dayTypeFor, targetKcal } from "@/domain/nutrition/food-left";
 import { weekdayOf } from "@/domain/coaching/plans";
@@ -17,8 +19,8 @@ export const metadata = { title: "Food" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string }> }) {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [t, day, week, plan, td, recent, sp, past, cofid, meals, yesterday] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who), recentScans(who), searchParams,
-    pastNamedFoods(who), cofidFoods(who), mySavedMeals(who), yesterdayCount(who)]));
+  const [t, day, week, plan, td, recent, sp, past, cofid, meals, yesterday, complete] = await together(who, () => Promise.all([getToday(who), foodDay(who), foodWeek(who), hasMealPlan(who), myTrainingDays(who), recentScans(who), searchParams,
+    pastNamedFoods(who), cofidFoods(who), mySavedMeals(who), yesterdayCount(who), foodDayComplete(who)]));
   const dayType = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays: td, trainedToday: !!(t.doneToday || t.active) }) : "training";
   return (
     <ClientShell active="food" live wide>
@@ -29,6 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
           <LiveFoodLog today={day.today} entries={day.entries} targets={t.targets} dayType={dayType} recent={recent} openAdd={sp.add === "1"}
             past={past} cofid={cofid} meals={meals} yesterday={yesterday} />
         )}
+        {t.targets && <CompleteFoodDay complete={complete} hasEntries={day.entries.length > 0} />}
         <details className="fl-copy" style={{ marginTop: 18 }}>
           <summary>Or copy the day&apos;s totals</summary>
           <p className="t-s muted" style={{ marginTop: 0 }}>From whatever you track food in. Rough is fine. This replaces anything logged above today.</p>

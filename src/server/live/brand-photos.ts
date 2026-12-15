@@ -48,7 +48,7 @@ export async function savePhoto(
   if (problem) return { ok: false, error: problem, status: 422 };
   if (input.bytes.length === 0) return { ok: false, error: "That file's empty.", status: 400 };
   if (input.bytes.length > MAX_PHOTO_UPLOAD) return { ok: false, error: "That photo's over 16MB. Send a smaller copy.", status: 413 };
-  if (!sniffPhoto(input.bytes)) return { ok: false, error: "That isn't a photo we can take. Use a JPEG, PNG or WebP.", status: 415 };
+  if (!sniffPhoto(input.bytes)) return { ok: false, error: "That isn't a photo we can take. Use a JPEG, PNG or WebP. An iPhone photo in HEIC works from the phone's browser, or send it as a JPEG.", status: 415 };
 
   const tmp = path.join(mediaDir(), "tmp");
   await mkdir(tmp, { recursive: true, mode: 0o700 });
