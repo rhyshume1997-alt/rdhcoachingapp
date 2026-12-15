@@ -4,6 +4,27 @@ import { useRouter } from "next/navigation";
 import { movePhotoAction, removePhotoAction } from "@/server/actions/coach";
 import { PHOTO_SLOTS, SLOT_NAMES, ALT_MAX } from "@/domain/media/brand-photo";
 
+/**
+ * Re-draws a photo as a plain JPEG on this device (long edge 1600). That takes out where it was taken,
+ * and lets a phone photo the server can't read (HEIC from an iPhone) go through when this browser can open it.
+ * If the browser can't open it, the original goes up and the server decides.
+ */
+async function toJpeg(f: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const g = cv.getContext("2d");
+    if (!g) return f;
+    g.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/jpeg", 0.88));
+    return blob && blob.size > 0 ? blob : f;
+  } catch { return f; }
+}
+
 interface P { id: string; slot: string; alt: string; hasPeople: boolean; createdAt: string }
 
 export function PhotosRhys({ photos }: { photos: P[] }) {
@@ -24,12 +45,13 @@ export function PhotosRhys({ photos }: { photos: P[] }) {
     let done = 0; let bad = "";
     for (const f of files) {
       const fd = new FormData();
-      fd.set("file", f); fd.set("slot", slot); fd.set("alt", alt || "A photo from the gym");
+      const jpg = await toJpeg(f);
+      fd.set("file", jpg, f.name.replace(/\.[^.]+$/, "") + ".jpg"); fd.set("slot", slot); fd.set("alt", alt || "A photo from the gym");
       fd.set("hasPeople", "1"); fd.set("peopleOk", "1");
       try {
         const r = await fetch("/api/rhys/photos", { method: "POST", body: fd });
         const j = (await r.json().catch(() => ({}))) as { error?: string };
-        if (r.ok) done++; else bad = j.error ?? "Couldn't save one.";
+        if (r.ok) done++; else bad = j.error ?? `Couldn't save one (error ${r.status}).`;
       } catch { bad = "No connection. Try again."; }
     }
     if (file.current) file.current.value = "";
@@ -43,7 +65,7 @@ export function PhotosRhys({ photos }: { photos: P[] }) {
       <section className="lv-sec">
         <h2 className="d-md">Add photos</h2>
         <div style={{ display: "grid", gap: 12, maxWidth: 480 }}>
-          <input ref={file} type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Photo" />
+          <input ref={file} type="file" multiple accept="image/*,.heic,.heif" aria-label="Photo" />
           <label>Goes on
             <select value={slot} onChange={(e) => setSlot(e.target.value)} style={{ display: "block", width: "100%", minHeight: 44 }}>
               {PHOTO_SLOTS.map((s) => <option key={s} value={s}>{SLOT_NAMES[s]}</option>)}

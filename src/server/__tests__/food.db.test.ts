@@ -269,4 +269,20 @@ describe.skipIf(!ADMIN)("food search, copy yesterday and saved meals against Pos
     expect(await fs.searchOff("one more", fake)).toEqual({ ok: false, reason: "busy" });
     await clearToday(wa);
   });
+
+  it("completes the day only with something logged, and reopens it", async () => {
+    const fd = await import("../live/food-day");
+    await clearToday(wa);
+    expect(await fd.foodDayComplete(wa)).toBe(false);
+    expect(await fd.setFoodDayComplete(wa, true)).toMatchObject({ ok: false, error: expect.stringMatching(/Add what you've eaten/) });
+    const r = await client.addFoodEntry(wa, { kind: "kcal", kcal: 500 });
+    if (!r.ok) throw new Error(r.error);
+    expect(await fd.setFoodDayComplete(wa, true)).toEqual({ ok: true });
+    expect(await fd.setFoodDayComplete(wa, true)).toEqual({ ok: true }); // twice is fine
+    expect(await fd.foodDayComplete(wa)).toBe(true);
+    expect(await fd.foodDayComplete(wb)).toBe(false); // someone else's is their own
+    expect(await fd.setFoodDayComplete(wa, false)).toEqual({ ok: true });
+    expect(await fd.foodDayComplete(wa)).toBe(false);
+    await clearToday(wa);
+  });
 });
