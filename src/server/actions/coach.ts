@@ -14,6 +14,7 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
+import { movePhoto, removePhoto } from "../live/brand-photos";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
 import type { ReplyAttach } from "../live/review";
@@ -351,5 +352,19 @@ export async function removeGroupMemberAction(id: string, clientId: string) {
 export async function archiveGroupAction(id: string) {
   const r = await archiveGroup(await rhys(), id);
   revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function removePhotoAction(id: string) {
+  const r = await removePhoto(await rhys(), id);
+  revalidatePath("/rhys/photos");
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function movePhotoAction(id: string, slot: string) {
+  const r = await movePhoto(await rhys(), id, slot);
+  revalidatePath("/rhys/photos");
+  revalidatePath("/app/group");
   return r;
 }
