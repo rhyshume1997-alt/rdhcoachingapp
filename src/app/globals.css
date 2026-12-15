@@ -291,6 +291,7 @@ html[data-motion=less] *:active{scale:none !important}  /* Less movement: colour
 /* not-found and error pages: plain words and a way back */
 .oops{max-width:480px;margin:0 auto;min-height:100dvh;padding:calc(32px + env(safe-area-inset-top,0px)) 24px 48px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--page);color:var(--ink)}
 .oops .label{margin-top:28px}
+.look-ph{display:block;width:100%;height:auto;max-height:220px;object-fit:cover;border-radius:8px;margin:0 0 14px}
 .scene{display:block;color:var(--muted-2)}
 .scene .accent{stroke:var(--accent-ink)}
 .empty .scene{margin:0 auto 6px}

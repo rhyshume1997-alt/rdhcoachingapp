@@ -3,7 +3,6 @@ import { TrackerChoice } from "@/components/live/StrengthTest";
 import { loadMyTest } from "@/server/live/group-strength";
 import { ClientShell } from "@/components/client/ClientShell";
 import { Drawing } from "@/components/brand/Drawing";
-import { Scene } from "@/components/brand/Scene";
 import { PageHeader } from "@/components/client/ui/Ui";
 import { requireClient } from "@/server/auth";
 import { myGroups } from "@/server/live/groups";
@@ -32,7 +31,12 @@ export default async function Page() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/api/brand/${photo.id}`} alt={photo.alt} width={800} height={500} style={{ display: "block", width: "100%", height: "auto", maxHeight: 280, objectFit: "cover", borderRadius: 8, margin: "0 0 16px" }} />
       )}
-      {groups.length > 0 && !photo && <section className="section"><Scene name="group" width={140} /></section>}
+      {groups.length > 0 && !photo && (
+        <section className="section">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="look-ph" src="/look/photo-group-lanes.webp" alt="" width={800} height={1000} />
+        </section>
+      )}
       {groups.map((g) => (
         <section className="section" key={g.id} aria-label={g.name}>
           {groups.length > 1 && <h2 className="d-md">{g.name}</h2>}
