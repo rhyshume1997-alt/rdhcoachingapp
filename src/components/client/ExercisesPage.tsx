@@ -1,5 +1,6 @@
 "use client";
 
+import { ExerciseIcon, movementOf } from "@/components/brand/ExerciseIcon";
 import { useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { DemoPlayer } from "./DemoPlayer";
@@ -62,7 +63,7 @@ export function ExercisesPage() {
               return (
                 <li key={e.id} style={{ display: "block" }}>
                   <button className="lb-row" aria-expanded={open === e.id} onClick={() => { emit("selection"); setOpen(open === e.id ? null : e.id); }}>
-                    <span><span className="t">{e.name}</span><span className="s" style={{ display: "block" }}>{e.equipment} · {e.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}{demo ? " · Demo" : ""}</span></span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>{movementOf(e.pattern) && <ExerciseIcon movement={movementOf(e.pattern)!} />}<span><span className="t">{e.name}</span><span className="s" style={{ display: "block" }}>{e.equipment} · {e.primary.map((m) => MUSCLE_LABEL[m]).join(", ")}{demo ? " · Demo" : ""}</span></span></span>
                     <I.chevron />
                   </button>
                   {open === e.id && (
