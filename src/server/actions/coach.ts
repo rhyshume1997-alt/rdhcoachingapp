@@ -14,6 +14,8 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
+import { saveNudge } from "../live/group-nudges";
+import type { NudgeSetting } from "@/domain/coaching/group-nudges";
 import { addSignups, pendingLogins, saveInviteMessage, removeCall, saveCall, saveProgramme as saveGroupProgramme, setUpShred8 } from "../live/group-programme";
 import type { CallInput, ProgrammeInput } from "@/domain/coaching/group-programme";
 import { movePhoto, removePhoto } from "../live/brand-photos";
@@ -424,4 +426,10 @@ export async function makeGroupLinksAction(groupId: string): Promise<{ links: { 
     else skipped.push(p.name);
   }
   return { links, skipped };
+}
+
+export async function saveNudgeAction(groupId: string, n: NudgeSetting) {
+  const r = await saveNudge(await rhys(), groupId, n);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  return r;
 }

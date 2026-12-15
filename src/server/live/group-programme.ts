@@ -9,14 +9,14 @@ import { callProblem, programmeProblem, SHRED8, type CallInput, type ProgrammeIn
  * writes through RLS; a member reads their own group's rows and nothing else.
  */
 
-export interface Programme extends ProgrammeInput { groupId: string; inviteMessage: string }
+export interface Programme extends ProgrammeInput { groupId: string; inviteMessage: string; e1rmFormula: "epley" | "brzycki"; afterNote: string }
 export interface Call { id: string; day: string; atTime: string; title: string; zoomUrl: string }
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const notRhys = { ok: false as const, error: "Only Rhys can do that." };
 const gone = { ok: false as const, error: "That group's gone." };
 
 const PROG_SQL = `select group_id "groupId", to_char(starts_on, 'YYYY-MM-DD') "startsOn", to_char(ends_on, 'YYYY-MM-DD') "endsOn",
-  member_cap cap, whatsapp_url "whatsappUrl", eat_out_guide "eatOutGuide", invite_message "inviteMessage" from group_programme`;
+  member_cap cap, whatsapp_url "whatsappUrl", eat_out_guide "eatOutGuide", invite_message "inviteMessage", e1rm_formula "e1rmFormula", after_note "afterNote" from group_programme`;
 const CALLS_SQL = `select id, to_char(day, 'YYYY-MM-DD') "day", to_char(at_time, 'HH24:MI') "atTime", title, zoom_url "zoomUrl" from group_call`;
 
 export async function loadProgramme(who: Who, groupId: string): Promise<{ programme: Programme; calls: Call[] } | null> {
@@ -36,7 +36,7 @@ async function mine(c: Parameters<Parameters<typeof asUser>[1]>[0], coach: Who, 
 export async function saveProgramme(coach: Who, groupId: string, p: ProgrammeInput): Promise<R> {
   if (coach.role !== "coach") return notRhys;
   if (!isUuid(groupId)) return gone;
-  const v = { startsOn: p.startsOn, endsOn: p.endsOn, cap: Number(p.cap), whatsappUrl: String(p.whatsappUrl ?? "").trim(), eatOutGuide: String(p.eatOutGuide ?? "") };
+  const v = { startsOn: p.startsOn, endsOn: p.endsOn, cap: Number(p.cap), whatsappUrl: String(p.whatsappUrl ?? "").trim(), eatOutGuide: String(p.eatOutGuide ?? ""), e1rmFormula: p.e1rmFormula, afterNote: p.afterNote === undefined ? undefined : String(p.afterNote) };
   const problem = programmeProblem(v);
   if (problem) return { ok: false, error: problem };
   return asUser(coach, async (c) => {
@@ -44,10 +44,11 @@ export async function saveProgramme(coach: Who, groupId: string, p: ProgrammeInp
     const have = await one<{ n: number }>(c, "select count(*)::int n from coach_group_member where group_id = $1", [groupId]);
     if ((have?.n ?? 0) > v.cap) return { ok: false as const, error: `${have!.n} people are already in. Spaces can't go below that.` };
     await c.query(
-      `insert into group_programme (group_id, starts_on, ends_on, member_cap, whatsapp_url, eat_out_guide) values ($1,$2,$3,$4,$5,$6)
+      `insert into group_programme (group_id, starts_on, ends_on, member_cap, whatsapp_url, eat_out_guide, e1rm_formula, after_note) values ($1,$2,$3,$4,$5,$6,coalesce($7,'epley'),coalesce($8,''))
        on conflict (group_id) do update set starts_on = excluded.starts_on, ends_on = excluded.ends_on, member_cap = excluded.member_cap,
-         whatsapp_url = excluded.whatsapp_url, eat_out_guide = excluded.eat_out_guide`,
-      [groupId, v.startsOn, v.endsOn, v.cap, v.whatsappUrl, v.eatOutGuide]);
+         whatsapp_url = excluded.whatsapp_url, eat_out_guide = excluded.eat_out_guide,
+         e1rm_formula = coalesce($7, group_programme.e1rm_formula), after_note = coalesce($8, group_programme.after_note)`,
+      [groupId, v.startsOn, v.endsOn, v.cap, v.whatsappUrl, v.eatOutGuide, v.e1rmFormula ?? null, v.afterNote ?? null]);
     return { ok: true as const };
   });
 }
@@ -60,7 +61,7 @@ export async function setUpShred8(coach: Who): Promise<R<{ id: string }>> {
     if (exists) return { ok: true as const, id: exists.id };
     const id = uuid();
     await c.query("insert into coach_group (id, coach_id, name) values ($1, $2, $3)", [id, coach.userId, SHRED8.name]);
-    await c.query("insert into group_programme (group_id, starts_on, ends_on, member_cap) values ($1,$2,$3,$4)", [id, SHRED8.startsOn, SHRED8.endsOn, SHRED8.cap]);
+    await c.query("insert into group_programme (group_id, starts_on, ends_on, member_cap, after_note) values ($1,$2,$3,$4,$5)", [id, SHRED8.startsOn, SHRED8.endsOn, SHRED8.cap, SHRED8.afterNote]);
     for (const k of SHRED8.calls) await c.query("insert into group_call (id, group_id, day, at_time, title) values ($1,$2,$3,$4,$5)", [uuid(), id, k.day, k.atTime, k.title]);
     return { ok: true as const, id };
   });

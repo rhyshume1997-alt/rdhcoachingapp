@@ -14,6 +14,8 @@ export const SHRED8 = {
   startsOn: "2027-02-08",
   endsOn: "2027-04-04",
   cap: PROGRAMME_CAP_DEFAULT,
+  // shown from week 8: Rhys's offer to group members, editable on the programme
+  afterNote: "After Shred 8, group members can go 1:1 at £150 a month instead of £175 for their first 3 months",
   calls: [
     { day: "2027-02-09", atTime: "18:30", title: "Kick off call" },
     { day: "2027-02-23", atTime: "18:30", title: "Live call, week 3" },
@@ -22,7 +24,8 @@ export const SHRED8 = {
   ],
 } as const;
 
-export interface ProgrammeInput { startsOn: string; endsOn: string; cap: number; whatsappUrl: string; eatOutGuide: string }
+export interface ProgrammeInput { startsOn: string; endsOn: string; cap: number; whatsappUrl: string; eatOutGuide: string; e1rmFormula?: "epley" | "brzycki"; afterNote?: string }
+export const AFTER_NOTE_MAX = 600;
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
@@ -44,6 +47,8 @@ export function programmeProblem(p: ProgrammeInput): string | null {
   if (!isDay(p.startsOn) || !isDay(p.endsOn)) return "Pick a start day and an end day.";
   if (p.endsOn <= p.startsOn) return "The end day has to be after the start day.";
   if (!Number.isInteger(p.cap) || p.cap < 1 || p.cap > PROGRAMME_CAP_MAX) return `Spaces can be 1 to ${PROGRAMME_CAP_MAX}.`;
+  if (p.e1rmFormula !== undefined && p.e1rmFormula !== "epley" && p.e1rmFormula !== "brzycki") return "Pick a formula from the list.";
+  if ((p.afterNote ?? "").length > AFTER_NOTE_MAX) return "The note at the end is a bit long. Keep it under 600 characters.";
   if (p.eatOutGuide.length > EAT_OUT_MAX) return "The Eat Out Guide is a bit long. Keep it under 8,000 characters.";
   return whatsappProblem(p.whatsappUrl);
 }

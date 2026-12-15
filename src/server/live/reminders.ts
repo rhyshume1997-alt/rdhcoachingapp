@@ -99,7 +99,7 @@ export async function saveAutomations(coach: Who, input: unknown): Promise<Resul
 export interface LivePrefs { off: ClientAutomationId[]; quiet: { from: string; to: string }; trainingDays: number[] }
 const DEFAULT_LIVE_PREFS: LivePrefs = { off: [], quiet: DEFAULT_QUIET, trainingDays: [] };
 
-async function readPrefs(c: Tx, clientId: string): Promise<LivePrefs> {
+export async function readPrefs(c: Tx, clientId: string): Promise<LivePrefs> {
   const r = await one<{ off: string[]; qf: string; qt: string; td: number[] }>(c,
     "select off, to_char(quiet_from, 'HH24:MI') qf, to_char(quiet_to, 'HH24:MI') qt, training_days td from notification_pref where client_id = $1", [clientId]);
   return r ? { off: r.off as ClientAutomationId[], quiet: { from: r.qf, to: r.qt }, trainingDays: r.td } : DEFAULT_LIVE_PREFS;
@@ -251,10 +251,10 @@ export async function morningList(coach: Who): Promise<CoachAlert[]> {
 
 /* ------------------------------ sending ------------------------------ */
 
-interface Delivery { clientId: string | null; kind: string; title: string; body: string; channel: Reminder["channel"]; key: string; email: string | null; url: string }
+export interface Delivery { clientId: string | null; kind: string; title: string; body: string; channel: Reminder["channel"]; key: string; email: string | null; url: string }
 
 /** Push to every device; if none took it and Rhys allows email for this one, email instead. */
-async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<"push" | "email" | "inbox"> {
+export async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<"push" | "email" | "inbox"> {
   if (d.channel === "inbox") return "inbox";
   let pushed = false;
   if (d.channel === "push" && pushConfigured()) {
@@ -336,6 +336,8 @@ export async function runTick(now = new Date()): Promise<{ coaches: number; sent
     sent += r.sent; written += r.sent + r.skipped;
     // a problem here never stops the reminders
     try { movedUp += (await ladderTick(coach, now)).moved; } catch (e) { console.error("ladder check failed", e instanceof Error ? e.message : e); }
+    // Shred 8 nudges (group-nudges.ts, which imports this file); also never stops the reminders
+    try { const { groupNudgeTick } = await import("./group-nudges"); sent += (await groupNudgeTick(coach, now)).sent; } catch (e) { console.error("group nudges failed", e instanceof Error ? e.message : e); }
   }
   return { coaches: ids.length, sent, written, movedUp };
 }

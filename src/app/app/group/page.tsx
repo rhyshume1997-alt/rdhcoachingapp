@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { TrackerChoice } from "@/components/live/StrengthTest";
+import { loadMyTest } from "@/server/live/group-strength";
 import { ClientShell } from "@/components/client/ClientShell";
 import { Drawing } from "@/components/brand/Drawing";
 import { PageHeader } from "@/components/client/ui/Ui";
@@ -19,6 +22,7 @@ export default async function Page() {
   const who = { userId: s.userId, role: "client" as const };
   const progs = new Map((await Promise.all(groups.map(async (g) => [g.id, await loadProgramme(who, g.id)] as const))));
   const today = londonDate();
+  const tests = new Map(await Promise.all(groups.map(async (g) => [g.id, progs.get(g.id) ? await loadMyTest({ ...who, clientId: s.clientId }, g.id) : null] as const)));
   return (
     <ClientShell active="more" live>
       <PageHeader title={groups.length === 1 ? groups[0]!.name : "Your group"} back={{ href: "/app/more", label: "More" }} />
@@ -47,6 +51,12 @@ export default async function Page() {
                     ))}
                   </ul>
                 )}
+                {tests.get(g.id) && <div style={{ margin: "12px 0" }}><TrackerChoice groupId={g.id} tracker={tests.get(g.id)!.tracker} /></div>}
+                <p style={{ margin: "12px 0 0", display: "grid", gap: 8 }}>
+                  <Link href={`/app/group/${g.id}/test`}>Strength test</Link>
+                  <Link href={`/app/group/${g.id}/progress`}>Your 8 weeks</Link>
+                </p>
+                {(w.state === "after" || (w.state === "on" && w.week === w.weeks)) && pr.programme.afterNote && <p style={{ margin: "12px 0 0", overflowWrap: "anywhere" }}>{pr.programme.afterNote}</p>}
                 {pr.programme.whatsappUrl && <p style={{ margin: "12px 0 0" }}><a href={pr.programme.whatsappUrl} target="_blank" rel="noopener noreferrer">Open the WhatsApp group</a></p>}
               </div>
             );

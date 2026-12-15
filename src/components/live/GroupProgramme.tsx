@@ -7,6 +7,7 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useConfirm } from "@/components/ui/Confirm";
 import { removeCallAction, saveCallAction, saveGroupProgrammeAction, setUpShred8Action } from "@/server/actions/coach";
 import { callProblem, programmeProblem, EAT_OUT_MAX, PROGRAMME_CAP_MAX, SHRED8 } from "@/domain/coaching/group-programme";
+import { FORMULAS } from "@/domain/coaching/strength-test";
 import type { Call, Programme } from "@/server/live/group-programme";
 
 /** One tap on the Groups page: Shred 8 with its dates, spaces and four calls. */
@@ -39,12 +40,12 @@ export function GroupProgramme({ groupId, programme, calls, members }: { groupId
   const { emit } = useFeedback();
   const [ask, confirmNode] = useConfirm();
   const [busy, start] = useSafeTransition();
-  const [p, setP] = useState({ startsOn: programme.startsOn, endsOn: programme.endsOn, cap: String(programme.cap), whatsappUrl: programme.whatsappUrl, eatOutGuide: programme.eatOutGuide });
+  const [p, setP] = useState({ startsOn: programme.startsOn, endsOn: programme.endsOn, cap: String(programme.cap), whatsappUrl: programme.whatsappUrl, eatOutGuide: programme.eatOutGuide, e1rmFormula: programme.e1rmFormula, afterNote: programme.afterNote });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (k: keyof typeof p, v: string) => { setP((x) => ({ ...x, [k]: v })); setMsg(null); };
 
   const save = () => {
-    const v = { ...p, cap: Number(p.cap) };
+    const v = { ...p, cap: Number(p.cap), e1rmFormula: p.e1rmFormula as "epley" | "brzycki" };
     const problem = programmeProblem(v);
     if (problem) { emit("warning"); setMsg({ ok: false, text: problem }); return; }
     emit("confirm");
@@ -67,6 +68,14 @@ export function GroupProgramme({ groupId, programme, calls, members }: { groupId
           </label>
           <label>WhatsApp group link <span className="gp-hint">https://chat.whatsapp.com/…</span>
             <input value={p.whatsappUrl} onChange={(e) => set("whatsappUrl", e.target.value)} inputMode="url" autoCapitalize="none" />
+          </label>
+          <label>Strength test formula <span className="gp-hint">How a heavy set becomes an estimated one rep max</span>
+            <select value={p.e1rmFormula} onChange={(e) => set("e1rmFormula", e.target.value)}>
+              {(Object.keys(FORMULAS) as ("epley" | "brzycki")[]).map((k) => <option key={k} value={k}>{FORMULAS[k].name}: {FORMULAS[k].sum}</option>)}
+            </select>
+          </label>
+          <label>Note at the end of week 8 <span className="gp-hint">Shown to members from week 8, like the 1:1 offer</span>
+            <textarea value={p.afterNote} maxLength={600} onChange={(e) => set("afterNote", e.target.value)} style={{ minHeight: 90 }} />
           </label>
           <label>Eat Out Guide <span className="gp-hint">Members read this on their group page</span>
             <textarea value={p.eatOutGuide} maxLength={EAT_OUT_MAX} onChange={(e) => set("eatOutGuide", e.target.value)} style={{ minHeight: 180 }} />
