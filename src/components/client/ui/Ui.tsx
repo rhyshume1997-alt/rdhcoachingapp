@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { I } from "@/components/client/icons";
 import { BackLink } from "@/components/ui/BackLink";
 import { Drawing, type DrawingName } from "@/components/brand/Drawing";
+import { Scene, type SceneName } from "@/components/brand/Scene";
 import "./ui.css";
 
 /**
@@ -67,10 +68,10 @@ export function ListRow({ href, title, sub, eyebrow, trailing, onClick, icon: Ic
   return <button type="button" className={cls} onClick={onClick}>{body}</button>;
 }
 
-export function Empty({ children, link, drawing }: { children: ReactNode; link?: { href: string; label: string }; drawing?: DrawingName }) {
+export function Empty({ children, link, drawing, scene }: { children: ReactNode; link?: { href: string; label: string }; drawing?: DrawingName; scene?: SceneName }) {
   return (
-    <div className="empty" data-drawn={drawing ? "" : undefined}>
-      {drawing && <Drawing name={drawing} size={96} />}
+    <div className="empty" data-drawn={drawing || scene ? "" : undefined}>
+      {scene ? <Scene name={scene} /> : drawing && <Drawing name={drawing} size={96} />}
       <p>{children}</p>
       {link && <Link href={link.href} className="empty-link">{link.label} <I.chevron size={14} /></Link>}
     </div>

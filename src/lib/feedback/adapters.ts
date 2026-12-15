@@ -1,4 +1,5 @@
 import type { FeedbackAdapter, FeedbackKind } from "./feedback";
+import { playHabit, playPb, playSetTick } from "./ui-sounds";
 
 /** Android and other Vibration API browsers. Short, distinct patterns, never long buzzes. */
 export const VIBRATION_PATTERNS: Record<FeedbackKind, number | number[]> = {
@@ -115,6 +116,8 @@ export function createSoundAdapter(): FeedbackAdapter | null {
     globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   let ctx: AudioContext | null = null;
+  // the three everyday sounds have their own short shapes (ui-sounds.ts); the bigger moments keep the rising tones
+  const shaped: Partial<Record<FeedbackKind, (c: AudioContext) => void>> = { setComplete: playSetTick, habitComplete: playHabit, record: playPb };
   const tones: Partial<Record<FeedbackKind, number[]>> = {
     setComplete: [660, 880],
     habitComplete: [587, 784],
@@ -136,6 +139,8 @@ export function createSoundAdapter(): FeedbackAdapter | null {
     play: (k) => {
       ctx ??= new AC();
       if (ctx.state === "suspended") void ctx.resume();
+      const own = shaped[k];
+      if (own) { own(ctx); return; }
       const seq = tones[k] ?? [];
       const t0 = ctx.currentTime;
       seq.forEach((f, i) => {

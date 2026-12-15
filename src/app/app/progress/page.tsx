@@ -59,7 +59,7 @@ export default async function Page() {
       <section className="section" aria-label="Personal records">
         <div className="sec-head"><span className="label">Personal records</span><span className="t-xs dim">Last 4 weeks</span></div>
         {r.records.count === 0 ? (
-          <Empty>Beat a weight or a rep count you&apos;ve logged before and it shows up here.</Empty>
+          <Empty scene="pbs">Beat a weight or a rep count you&apos;ve logged before and it shows up here.</Empty>
         ) : (
           <>
             <p className="t-s" style={{ marginTop: 0 }}><b className="num">{r.records.count}</b> in the last four weeks. The latest on each lift:</p>
