@@ -14,7 +14,7 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
-import { removeCall, saveCall, saveProgramme as saveGroupProgramme, setUpShred8 } from "../live/group-programme";
+import { addSignups, pendingLogins, saveInviteMessage, removeCall, saveCall, saveProgramme as saveGroupProgramme, setUpShred8 } from "../live/group-programme";
 import type { CallInput, ProgrammeInput } from "@/domain/coaching/group-programme";
 import { movePhoto, removePhoto } from "../live/brand-photos";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
@@ -396,4 +396,32 @@ export async function removeCallAction(groupId: string, callId: string) {
   revalidatePath(`/rhys/groups/${groupId}`);
   revalidatePath("/app/group");
   return r;
+}
+
+export async function addSignupsAction(groupId: string, people: { name: string; email: string }[], tierId: string | null) {
+  const r = await addSignups(await rhys(), groupId, people, tierId);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/rhys/clients");
+  return r;
+}
+
+export async function saveInviteMessageAction(groupId: string, text: string) {
+  const r = await saveInviteMessage(await rhys(), groupId, text);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  return r;
+}
+
+/** One-time links for everyone in the group who hasn't joined yet. Each link replaces that person's earlier one. Nothing is emailed. */
+export async function makeGroupLinksAction(groupId: string): Promise<{ links: { id: string; name: string; email: string; link: string }[]; skipped: string[] } | { error: string }> {
+  const who = await rhys();
+  const pending = await pendingLogins(who, groupId);
+  if (pending.length === 0) return { error: "Everyone in this group has already joined." };
+  const links: { id: string; name: string; email: string; link: string }[] = [];
+  const skipped: string[] = [];
+  for (const p of pending) {
+    const r = await makeInvite(who, p.id);
+    if (r.ok && p.email) links.push({ id: p.id, name: p.name, email: p.email, link: `${appUrl()}/invite/${r.token}` });
+    else skipped.push(p.name);
+  }
+  return { links, skipped };
 }

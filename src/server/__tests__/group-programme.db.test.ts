@@ -150,4 +150,34 @@ describe.skipIf(!ADMIN)("Group programme against Postgres", () => {
     // a member can't write
     expect(await prog.saveProgramme(ash, ids.group!, { startsOn: "2027-02-08", endsOn: "2027-04-04", cap: 5, whatsappUrl: "", eatOutGuide: "" })).toMatchObject({ ok: false });
   });
+
+  it("adds paid people in one go: new ones invited, existing ones left alone, all or none at the cap", async () => {
+    const g = await prog.setUpShred8(rhys); // Shred 8 already exists from earlier; same group
+    if (!g.ok) throw new Error(g.error);
+    const p = (await prog.loadProgramme(rhys, g.id))!.programme;
+    await prog.saveProgramme(rhys, g.id, { startsOn: p.startsOn, endsOn: p.endsOn, cap: 4, whatsappUrl: p.whatsappUrl, eatOutGuide: p.eatOutGuide });
+    expect(await prog.addSignups(ash, g.id, [{ name: "Zed", email: "zed@example.test" }], null)).toMatchObject({ ok: false });
+    const before = (await groups.loadGroup(rhys, g.id))!.members.length;
+    // Ash and Bea are in already (2). Three new people would make 5 > 4: nobody is made.
+    const tooMany = await prog.addSignups(rhys, g.id, [
+      { name: "Dee", email: "dee@example.test" }, { name: "Eli", email: "eli@example.test" }, { name: "Fay", email: "fay@example.test" }], null);
+    expect(tooMany).toMatchObject({ ok: false });
+    const { rows } = await su.query("select count(*)::int n from client where email in ('dee@example.test','eli@example.test','fay@example.test')");
+    expect(rows[0].n).toBe(0);
+    expect((await groups.loadGroup(rhys, g.id))!.members).toHaveLength(before);
+    // two fit: one existing (Ash, untouched) and one new
+    const ok = await prog.addSignups(rhys, g.id, [{ name: "Ash", email: "ash@example.test" }, { name: "Dee", email: "dee@example.test" }], null);
+    expect(ok).toEqual({ ok: true, created: 1, reused: 1 });
+    const pending = await prog.pendingLogins(rhys, g.id);
+    expect(pending.map((x) => x.name)).toEqual(["Dee"]);
+    expect(await prog.pendingLogins(ash, g.id)).toEqual([]);
+    // a message saves for Rhys only
+    expect(await prog.saveInviteMessage(rhys, g.id, "Hey {name}, {link}")).toEqual({ ok: true });
+    expect(await prog.saveInviteMessage(ash, g.id, "x")).toMatchObject({ ok: false });
+    expect((await prog.loadProgramme(rhys, g.id))!.programme.inviteMessage).toBe("Hey {name}, {link}");
+    // and a link can be made for the person waiting
+    const auth2 = await import("../auth");
+    const link = await auth2.makeInvite(rhys, pending[0]!.id);
+    expect(link.ok).toBe(true);
+  });
 });

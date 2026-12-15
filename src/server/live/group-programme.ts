@@ -1,6 +1,7 @@
 import "server-only";
 import { all, asUser, one, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
+import { INVITE_MESSAGE_MAX, MAX_SIGNUPS_AT_ONCE, type Signup } from "@/domain/coaching/group-logins";
 import { callProblem, programmeProblem, SHRED8, type CallInput, type ProgrammeInput } from "@/domain/coaching/group-programme";
 
 /**
@@ -8,14 +9,14 @@ import { callProblem, programmeProblem, SHRED8, type CallInput, type ProgrammeIn
  * writes through RLS; a member reads their own group's rows and nothing else.
  */
 
-export interface Programme extends ProgrammeInput { groupId: string }
+export interface Programme extends ProgrammeInput { groupId: string; inviteMessage: string }
 export interface Call { id: string; day: string; atTime: string; title: string; zoomUrl: string }
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const notRhys = { ok: false as const, error: "Only Rhys can do that." };
 const gone = { ok: false as const, error: "That group's gone." };
 
 const PROG_SQL = `select group_id "groupId", to_char(starts_on, 'YYYY-MM-DD') "startsOn", to_char(ends_on, 'YYYY-MM-DD') "endsOn",
-  member_cap cap, whatsapp_url "whatsappUrl", eat_out_guide "eatOutGuide" from group_programme`;
+  member_cap cap, whatsapp_url "whatsappUrl", eat_out_guide "eatOutGuide", invite_message "inviteMessage" from group_programme`;
 const CALLS_SQL = `select id, to_char(day, 'YYYY-MM-DD') "day", to_char(at_time, 'HH24:MI') "atTime", title, zoom_url "zoomUrl" from group_call`;
 
 export async function loadProgramme(who: Who, groupId: string): Promise<{ programme: Programme; calls: Call[] } | null> {
@@ -86,4 +87,70 @@ export async function removeCall(coach: Who, groupId: string, callId: string): P
   if (coach.role !== "coach" || !isUuid(groupId) || !isUuid(callId)) return notRhys;
   const r = await asUser(coach, (c) => c.query("delete from group_call where id = $1 and group_id = $2", [callId, groupId]));
   return (r.rowCount ?? 0) > 0 ? { ok: true } : { ok: false, error: "That call's gone." };
+}
+
+/**
+ * Brings a bundle of paid people into the group in one go, all or none. Someone already one of
+ * Rhys's clients (same email) is just added to the group and left exactly as they are; anyone else
+ * becomes a new client who hasn't joined yet. Nobody's emailed. The group's space cap is checked
+ * first, so a bundle that doesn't fit adds nobody.
+ */
+export async function addSignups(coach: Who, groupId: string, people: Signup[], tierId: string | null): Promise<R<{ created: number; reused: number }>> {
+  if (coach.role !== "coach") return notRhys;
+  if (!isUuid(groupId) || (tierId !== null && !isUuid(tierId))) return gone;
+  if (!Array.isArray(people) || people.length === 0) return { ok: false, error: "Paste at least one person." };
+  if (people.length > MAX_SIGNUPS_AT_ONCE) return { ok: false, error: `Up to ${MAX_SIGNUPS_AT_ONCE} at a time.` };
+  const list = people.map((x) => ({ name: String(x.name ?? "").trim(), email: String(x.email ?? "").trim().toLowerCase() }));
+  if (list.some((x) => !x.name || x.name.length > 60 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email) || x.email.length > 200)) return { ok: false, error: "One of those lines isn't a name and an email." };
+  if (new Set(list.map((x) => x.email)).size !== list.length) return { ok: false, error: "Someone's in there twice." };
+  return asUser(coach, async (c) => {
+    if (!(await mine(c, coach, groupId))) return gone;
+    const cap = await one<{ member_cap: number }>(c, "select member_cap from group_programme where group_id = $1", [groupId]);
+    if (!cap) return { ok: false as const, error: "Set this group up as a programme first." };
+    if (tierId && !(await one(c, "select 1 x from coaching_tier where id = $1", [tierId]))) return { ok: false as const, error: "Pick a tier." };
+    const existing = await all<{ id: string; email: string }>(c, "select id, email from client where coach_id = $1 and email = any($2::text[]) and status::text <> 'archived'", [coach.userId, list.map((x) => x.email)]);
+    const byEmail = new Map(existing.map((x) => [x.email.toLowerCase(), x.id]));
+    const ids: string[] = [];
+    let created = 0;
+    for (const x of list) {
+      let id = byEmail.get(x.email);
+      if (!id) {
+        id = uuid();
+        await c.query("insert into client (id, coach_id, preferred_name, email, tier_id, status) values ($1,$2,$3,$4,$5,'invited')", [id, coach.userId, x.name, x.email, tierId]);
+        created++;
+      }
+      ids.push(id);
+    }
+    const inAlready = new Set((await all<{ client_id: string }>(c, "select client_id from coach_group_member where group_id = $1", [groupId])).map((r) => r.client_id));
+    const add = ids.filter((id) => !inAlready.has(id));
+    if (inAlready.size + add.length > cap.member_cap) {
+      const left = Math.max(0, cap.member_cap - inAlready.size);
+      // throw so the new clients made above roll back with it: all or none
+      throw new CapError(left === 0 ? `This group is full at ${cap.member_cap}. Raise the spaces first.` : `Only ${left} space${left === 1 ? "" : "s"} left, and that's ${add.length} people. Nobody was added.`);
+    }
+    if (add.length) await c.query("insert into coach_group_member (group_id, client_id) select $1, unnest($2::uuid[]) on conflict do nothing", [groupId, add]);
+    return { ok: true as const, created, reused: list.length - created };
+  }).catch((e) => { if (e instanceof CapError) return { ok: false as const, error: e.message }; throw e; });
+}
+
+class CapError extends Error {}
+
+export async function saveInviteMessage(coach: Who, groupId: string, text: string): Promise<R> {
+  if (coach.role !== "coach") return notRhys;
+  if (!isUuid(groupId)) return gone;
+  const t = String(text ?? "");
+  if (t.length > INVITE_MESSAGE_MAX) return { ok: false, error: "That message is a bit long." };
+  const r = await asUser(coach, (c) => c.query(
+    "update group_programme set invite_message = $2 where group_id = $1 and exists (select 1 from coach_group g where g.id = group_id and g.coach_id = $3)", [groupId, t, coach.userId]));
+  return (r.rowCount ?? 0) > 0 ? { ok: true } : gone;
+}
+
+/** Who in the group hasn't joined yet (so still needs a login link), for Rhys only. */
+export async function pendingLogins(coach: Who, groupId: string): Promise<{ id: string; name: string; email: string | null }[]> {
+  if (coach.role !== "coach" || !isUuid(groupId)) return [];
+  return asUser(coach, (c) => all(c, `
+    select cl.id, cl.preferred_name name, cl.email from coach_group_member m join client cl on cl.id = m.client_id
+    join coach_group g on g.id = m.group_id
+    where m.group_id = $1 and g.coach_id = $2 and cl.user_id is null and cl.status::text <> 'archived'
+    order by lower(cl.preferred_name), cl.id`, [groupId, coach.userId]));
 }
