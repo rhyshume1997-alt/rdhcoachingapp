@@ -223,7 +223,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       {/* moved up a tier: one plain line, once. Their new check-in and habits are already theirs */}
       {movedUp && <div className="section" style={{ paddingBottom: 12 }}><MovedUpNote id={movedUp.id} text={movedUp.text} /></div>}
       {vapidKey && <div className="section"><PushAuto vapidKey={vapidKey} who="client" /></div>}
-      {t.status === "paused" && <div className="section"><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
+      {t.status === "paused" && <div className="section"><img className="look-ph" src="/look/photo-rest-bench.webp" alt="" width={800} height={1000} loading="lazy" /><Empty>Your coaching&apos;s paused. Everything you&apos;ve logged is still here, and it all comes back when Rhys restarts it.</Empty></div>}
 
       {/* on a laptop: two columns of cards, the session and the day's jobs first (layout.css); on a
           phone the same order, one under the other */}
