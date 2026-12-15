@@ -14,6 +14,8 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
+import { removeCall, saveCall, saveProgramme as saveGroupProgramme, setUpShred8 } from "../live/group-programme";
+import type { CallInput, ProgrammeInput } from "@/domain/coaching/group-programme";
 import { movePhoto, removePhoto } from "../live/brand-photos";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
@@ -365,6 +367,33 @@ export async function removePhotoAction(id: string) {
 export async function movePhotoAction(id: string, slot: string) {
   const r = await movePhoto(await rhys(), id, slot);
   revalidatePath("/rhys/photos");
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function saveGroupProgrammeAction(groupId: string, p: ProgrammeInput) {
+  const r = await saveGroupProgramme(await rhys(), groupId, p);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function setUpShred8Action() {
+  const r = await setUpShred8(await rhys());
+  revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function saveCallAction(groupId: string, callId: string | null, c: CallInput) {
+  const r = await saveCall(await rhys(), groupId, callId, c);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function removeCallAction(groupId: string, callId: string) {
+  const r = await removeCall(await rhys(), groupId, callId);
+  revalidatePath(`/rhys/groups/${groupId}`);
   revalidatePath("/app/group");
   return r;
 }

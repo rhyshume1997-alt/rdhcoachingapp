@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/live/LinkPending";
 import { PageHead, DAILY } from "@/components/live/PageHead";
+import { SetUpShred8 } from "@/components/live/GroupProgramme";
 import { NewGroup } from "@/components/live/GroupsRhys";
 import { requireCoach } from "@/server/auth";
 import { listGroups } from "@/server/live/groups";
@@ -15,6 +16,10 @@ export default async function Page() {
   return (
     <>
       <PageHead eyebrow={DAILY} title="Groups" sub="Group coaching, separate from your 1:1 clients. Add a bundle of people at once, then write the welcome and this week's focus. Members only see their own group's words, never who else is in it." />
+      <section className="lv-sec">
+        <h2 className="d-md">Shred 8</h2>
+        <SetUpShred8 />
+      </section>
       <section className="lv-sec">
         <h2 className="d-md">New group</h2>
         <NewGroup />
