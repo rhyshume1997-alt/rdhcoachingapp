@@ -1,10 +1,21 @@
 # Prompt for Gemini (Nano Banana): everything we need, in one go
 
-How to use: open a fresh chat. First attach 5 of the existing drawings as style references: `public/look/barbell.webp`, `kettlebell.webp`, `clipboard.webp`, `notebook.webp`, `plate.webp`, and the sign-in photo `public/look/signin-light-1600.webp`. Then paste everything below the line. Ask for Part 1 first, check it, then ask for the next part. One file per image.
+How to use: open a fresh chat. If Gemini can open the GitHub link below, you don't need to attach anything. If not, attach 5 of the existing drawings as style references: `public/look/barbell.webp`, `kettlebell.webp`, `clipboard.webp`, `notebook.webp`, `plate.webp`, and the sign-in photo `public/look/signin-light-1600.webp`. Then paste everything below the line. Ask for Part 1 first, check it, then ask for the next part. One file per image.
 
 ---
 
 You're helping finish a mobile coaching app for a UK strength coach. I need finished files, not descriptions. Match the attached references exactly. Do each part separately when I ask for it.
+
+## Look at the app first
+The code is public on GitHub: https://github.com/rhyshume1997-alt/rdhcoachingapp (default branch `main`). Read these before you draw anything, so the new assets fit:
+- `CLAUDE.md`, the "Design rules" section: colours, fonts, radii and the things we never do.
+- `docs/03-design-system.md`: the full design system and the copy voice.
+- `src/app/globals.css`: the actual colour tokens for light and dark.
+- `src/lib/accents.ts`: the accent colours people can pick (so SVG accents must follow `--accent`).
+- `src/components/brand/Drawing.tsx` and `public/look/`: how the existing line drawings are used (as masks coloured by the theme).
+- `src/components/client/icons.tsx`: the existing icon set the new icons must sit beside.
+- The existing drawings, to copy the style: https://raw.githubusercontent.com/rhyshume1997-alt/rdhcoachingapp/main/public/look/barbell.webp (also `kettlebell.webp`, `clipboard.webp`, `notebook.webp`, `plate.webp` in the same folder) and the sign-in photo `signin-light-1600.webp`.
+If you can't open links, tell me and I'll attach the files instead. Don't guess what the app looks like.
 
 ## House rules for everything
 - No people, faces, hands or body parts in any image. Objects only.
