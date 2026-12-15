@@ -9,48 +9,51 @@ interface P { id: string; slot: string; alt: string; hasPeople: boolean; created
 export function PhotosRhys({ photos }: { photos: P[] }) {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
-  const [slot, setSlot] = useState("spare");
+  const [slot, setSlot] = useState("group");
   const [alt, setAlt] = useState("");
-  const [people, setPeople] = useState(false);
-  const [ok, setOk] = useState(false);
+    const [ok, setOk] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [, start] = useTransition();
 
   async function upload() {
-    const f = file.current?.files?.[0];
-    if (!f) { setMsg("Pick a photo first."); return; }
-    if (people && !ok) { setMsg("Tick that everyone in it has said yes. If you're not sure, don't use it."); return; }
+    const files = Array.from(file.current?.files ?? []);
+    if (files.length === 0) { setMsg("Pick your photos first."); return; }
+    if (!ok) { setMsg("Tick the box to say everyone in them has said yes."); return; }
     setBusy(true); setMsg("");
-    const fd = new FormData();
-    fd.set("file", f); fd.set("slot", slot); fd.set("alt", alt);
-    fd.set("hasPeople", people ? "1" : "0"); fd.set("peopleOk", ok ? "1" : "0");
-    try {
-      const r = await fetch("/api/rhys/photos", { method: "POST", body: fd });
-      const j = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) setMsg(j.error ?? "Couldn't save that photo.");
-      else { setMsg("Added."); setAlt(""); setPeople(false); setOk(false); if (file.current) file.current.value = ""; router.refresh(); }
-    } catch { setMsg("No connection. Try again."); }
+    let done = 0; let bad = "";
+    for (const f of files) {
+      const fd = new FormData();
+      fd.set("file", f); fd.set("slot", slot); fd.set("alt", alt || "A photo from the gym");
+      fd.set("hasPeople", "1"); fd.set("peopleOk", "1");
+      try {
+        const r = await fetch("/api/rhys/photos", { method: "POST", body: fd });
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        if (r.ok) done++; else bad = j.error ?? "Couldn't save one.";
+      } catch { bad = "No connection. Try again."; }
+    }
+    if (file.current) file.current.value = "";
+    setMsg(bad ? `Added ${done} of ${files.length}. ${bad}` : `Added ${done}.`);
     setBusy(false);
+    router.refresh();
   }
 
   return (
     <>
       <section className="lv-sec">
-        <h2 className="d-md">Add a photo</h2>
+        <h2 className="d-md">Add photos</h2>
         <div style={{ display: "grid", gap: 12, maxWidth: 480 }}>
-          <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Photo" />
+          <input ref={file} type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Photo" />
           <label>Goes on
             <select value={slot} onChange={(e) => setSlot(e.target.value)} style={{ display: "block", width: "100%", minHeight: 44 }}>
               {PHOTO_SLOTS.map((s) => <option key={s} value={s}>{SLOT_NAMES[s]}</option>)}
             </select>
           </label>
-          <label>What's in it (for screen readers)
+          <label>Short description (optional)
             <input value={alt} maxLength={ALT_MAX} onChange={(e) => setAlt(e.target.value)} style={{ display: "block", width: "100%", minHeight: 44 }} />
           </label>
-          <label><input type="checkbox" checked={people} onChange={(e) => { setPeople(e.target.checked); if (!e.target.checked) setOk(false); }} /> There are people in it</label>
-          {people && <label><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> Everyone in it has said yes to being in the app</label>}
-          <button type="button" className="btn" disabled={busy} onClick={upload}>{busy ? "Adding…" : "Add photo"}</button>
+          <label><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> Everyone in these has said yes to being in the app</label>
+          <button type="button" className="btn" disabled={busy} onClick={upload}>{busy ? "Adding…" : "Add photos"}</button>
           {msg && <p role="status" className="muted">{msg}</p>}
         </div>
       </section>
