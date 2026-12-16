@@ -384,6 +384,51 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await client.foodWeek(wa)).toHaveLength(1);
   });
 
+  it("saves a habit day, completes it, and only lets a client write today and the two days before", async () => {
+    const { londonDate } = await import("../env");
+    const { habitEditableDays } = await import("@/domain/coaching/habit-days");
+    const wa = await who(jars.a), wb = await who(jars.b);
+    const today = londonDate();
+    const t = await client.getToday(wa);
+    expect(t.habitDays.map((d) => d.day)).toEqual(habitEditableDays(today));
+    const tick = t.plan.habits?.body.find((x) => (x.kind ?? "tick") === "tick");
+    if (!tick) return;
+    // find a day in the window the habit is due on (habits can be set for some weekdays only)
+    const due = t.habitDays.find((d) => d.habits.some((h) => h.def.id === tick.id));
+    if (!due) return;
+
+    // Save keeps the tick and leaves the day open; the day before works the same way
+    const saved = await client.saveHabitDay(wa, due.day, [{ habitKey: tick.id, done: true, value: null }], false);
+    expect(saved.ok && saved.day.completed).toBe(false);
+    expect(saved.ok && saved.day.habits.find((h) => h.def.id === tick.id)?.done).toBe(true);
+    // Complete saves and marks the day; a number can't be forced to count (the server decides)
+    const completed = await client.saveHabitDay(wa, due.day, [{ habitKey: tick.id, done: true, value: 123 }], true);
+    expect(completed.ok && completed.day.completed).toBe(true);
+    expect(completed.ok && completed.day.habits.find((h) => h.def.id === tick.id)?.value).toBeNull();
+    // it can be changed again inside the window, and stays completed
+    const undone = await client.saveHabitDay(wa, due.day, [{ habitKey: tick.id, done: false, value: null }], false);
+    expect(undone.ok && undone.day.habits.find((h) => h.def.id === tick.id)?.done).toBe(false);
+    expect(undone.ok && undone.day.completed).toBe(true);
+
+    // outside the window: refused by the server, and by Postgres if the server were bypassed
+    const threeBack = new Date(Date.parse(`${today}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+    for (const d of [threeBack, new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)]) {
+      expect((await client.saveHabitDay(wa, d, [{ habitKey: tick.id, done: true, value: null }], false)).ok).toBe(false);
+      expect((await client.saveHabitDay(wa, d, [], true)).ok).toBe(false);
+    }
+    const planVersion = (await db.asUser(wa, (c) => db.one<{ id: string }>(c, "select v.id from habit_plan_version v where v.status = 'published' and on_tier(v.tier_id) limit 1")))!.id;
+    await expect(db.asUser(wa, (c) => c.query("insert into habit_log (client_id, day, habit_key, plan_version_id, done) values ($1, '2020-01-01', $2, $3, true)", [ids.a, tick.id, planVersion]))).rejects.toThrow();
+    await expect(db.asUser(wa, (c) => c.query("insert into habit_day_done (client_id, day) values ($1, '2020-01-01')", [ids.a]))).rejects.toThrow();
+    await expect(db.asUser(wa, (c) => c.query("insert into habit_log (client_id, day, habit_key, plan_version_id, done) values ($1, $2::date + 1, $3, $4, true)", [ids.a, today, tick.id, planVersion]))).rejects.toThrow();
+    // a tick in the window can't be moved to an older day
+    await expect(db.asUser(wa, (c) => c.query("update habit_log set day = '2020-01-01' where client_id = $1 and day = $2", [ids.a, due.day]))).rejects.toThrow();
+    // nobody else's days: Bo can't write or complete Alex's, and reads none of it
+    expect((await db.asUser(wb, (c) => db.all(c, "select 1 from habit_day_done"))).length).toBe(0);
+    await expect(db.asUser(wb, (c) => c.query("insert into habit_day_done (client_id, day) values ($1, $2)", [ids.a, today]))).rejects.toThrow();
+    // nothing is counted from the completion note: the ticks are what's read
+    expect((await db.asUser(wa, (c) => db.all<{ done: boolean }>(c, "select done from habit_log where client_id = $1 and day = $2 and habit_key = $3", [ids.a, due.day, tick.id])))[0]?.done).toBe(false);
+  });
+
   it("gives daily questions only to the tier's clients once published, and keeps answers to their owner, today or yesterday", async () => {
     const dq = await import("../live/daily");
     const { publishDaily, setDailyDraft } = await import("@/domain/coaching/daily-questions");
@@ -497,6 +542,50 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await dq.myDaily(wa)).toBeNull();
     expect((await dq.saveDaily(wa, today, { dq_sleep: 3 })).ok).toBe(false);
     expect((await dq.clientDaily(rhys, ids.a!)).series.length).toBeGreaterThan(0);
+  });
+
+  it("asks once when a habit with a number and a daily question are the same thing", async () => {
+    const dq = await import("../live/daily");
+    const { publishDaily, setDailyDraft } = await import("@/domain/coaching/daily-questions");
+    const { londonDate } = await import("../env");
+    const wa = await who(jars.a);
+    const today = londonDate();
+    const back = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    const aTier = (await db.asUser(rhys, (c) => db.one<{ tier_id: string }>(c, "select tier_id from client where id = $1", [ids.a])))!.tier_id;
+    const steps = (await client.getToday(wa)).plan.habits?.body.find((h) => h.kind === "target" && h.unit);
+    if (!steps) return;
+    const questions = [
+      { id: "dq_walked", kind: "number" as const, label: `${steps.label} yesterday`, required: false, unit: steps.unit },
+      { id: "dq_calm", kind: "scale" as const, label: "How calm was it?", required: false, low: "Not", high: "Very" },
+    ];
+    const { setup } = await coach.loadSetup(rhys);
+    expect((await coach.saveSetup(rhys, publishDaily(setDailyDraft(setup, aTier, { questions }), aTier, new Date().toISOString()))).ok).toBe(true);
+    // one box: the daily list leaves the shared question out
+    expect((await dq.myDaily(wa))!.questions.map((q) => q.id)).toEqual(["dq_calm"]);
+    const answers = (day: string) => db.asUser(wa, (c) => db.one<{ answers: Record<string, unknown> }>(c, "select answers from daily_answer where client_id = $1 and day = $2", [ids.a, day])).then((r) => r?.answers ?? null);
+    const due = (await client.getToday(wa)).habitDays.filter((d) => d.habits.some((h) => h.def.id === steps.id));
+    const day = due.find((d) => d.day === today)?.day ?? due.at(-1)?.day;
+    if (!day) return;
+    // the habit's number saves the daily answer too, and the habit ticks itself at the target
+    const target = steps.target ?? 1;
+    const r = await client.saveHabitDay(wa, day, [{ habitKey: steps.id, done: false, value: target }], false);
+    expect(r.ok && r.day.habits.find((h) => h.def.id === steps.id)).toMatchObject({ done: true, value: target });
+    expect(await answers(day)).toEqual({ dq_walked: target });
+    // answering the other question keeps the shared answer, even from a phone that holds an old copy
+    expect(await dq.saveDaily(wa, day, { dq_calm: 6, dq_walked: 1 })).toMatchObject({ ok: true });
+    expect(await answers(day)).toEqual({ dq_walked: target, dq_calm: 6 });
+    // clearing the number clears the shared answer, not the other one
+    await client.saveHabitDay(wa, day, [{ habitKey: steps.id, done: false, value: null }], false);
+    expect(await answers(day)).toEqual({ dq_calm: 6 });
+    // an answer already given shows in the habit's box (old data is used, not rewritten)
+    await db.asUser(wa, (c) => c.query("update daily_answer set answers = answers || '{\"dq_walked\": 4321}' where client_id = $1 and day = $2", [ids.a, day]));
+    expect((await client.getToday(wa)).habitDays.find((d) => d.day === day)!.habits.find((h) => h.def.id === steps.id)!.value).toBe(4321);
+    // the day before has no daily answer; the habit's number still saves
+    const old = back(2);
+    if (due.some((d) => d.day === old)) {
+      expect((await client.saveHabitDay(wa, old, [{ habitKey: steps.id, done: false, value: target }], true)).ok).toBe(true);
+      expect(await answers(old)).toBeNull();
+    }
   });
 
   it("stacks food entries for the client and Rhys only, and keeps the day total in step", async () => {

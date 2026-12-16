@@ -45,14 +45,21 @@ export function applyHabitEdit(h: HabitDef, e: HabitEdit | undefined): HabitDef 
  * Hidden ids that aren't on the tier any more are ignored, and an extra whose id clashes with one
  * of the tier's is left out, so a tick never lands on the wrong habit.
  */
+/** Each habit id once, first one wins: a habit can never show twice, and a tick is keyed by id. */
+export const uniqueHabits = (hs: HabitDef[]): HabitDef[] => {
+  if (new Set(hs.map((h) => h.id)).size === hs.length) return hs;
+  const seen = new Set<string>();
+  return hs.filter((h) => (seen.has(h.id) ? false : (seen.add(h.id), true)));
+};
+
 export function mergeHabits(tier: HabitDef[], t: HabitTweak | null | undefined): HabitDef[] {
-  if (!t) return tier;
+  if (!t) return uniqueHabits(tier);
   const hidden = new Set(t.hidden);
   const taken = new Set(tier.map((h) => h.id));
-  return [
+  return uniqueHabits([
     ...tier.filter((h) => !hidden.has(h.id)).map((h) => applyHabitEdit(h, t.edits?.[h.id])),
     ...(t.extra ?? []).filter((h) => !taken.has(h.id)),
-  ];
+  ]);
 }
 
 /** Drops hidden ids and edits for habits the tier doesn't have any more. Extras stay. */

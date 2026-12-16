@@ -1,13 +1,12 @@
 "use client";
 
-import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
-import { useCallback, useEffect, useOptimistic, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { Drawing } from "@/components/brand/Drawing";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
-import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
+import { DrawnCheck, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Empty, List, ListRow } from "@/components/client/ui/Ui";
@@ -15,88 +14,23 @@ import { I } from "@/components/client/icons";
 import type { Today } from "@/server/live/client";
 import type { Motivation } from "@/server/live/motivation";
 import type { MyGame } from "@/server/live/game";
-import { HabitRing, LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
-import { habitTick, levelName, POINTS } from "@/domain/engagement/game";
-import { saveDailyAction, setHabitAction } from "@/server/actions/client";
+import { LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
+import { habitTick, levelName } from "@/domain/engagement/game";
+import { saveDailyAction, saveHabitDayAction } from "@/server/actions/client";
 import type { MyDaily } from "@/server/live/daily";
 import { DailyQuestionsCard } from "@/components/client/DailyQuestions";
 import { FoodBars } from "@/components/client/FoodBars";
 import { dayTypeFor } from "@/domain/nutrition/food-left";
-import { habitDoneBy, weekdayOf, type HabitDef } from "@/domain/coaching/plans";
-import { HABIT_MAX, habitBoxText, habitStep, parseHabitNumber, stepHabit } from "@/domain/coaching/habit-step";
+import { weekdayOf } from "@/domain/coaching/plans";
 import "@/components/client/today.css";
 import { MovedUpNote } from "@/components/live/MovedUpNote";
 import { PushAuto } from "@/components/live/PushAuto";
 import { InstallRow } from "@/components/live/InstallApp";
+import { HabitsCard } from "@/components/live/HabitsCard";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-
-const fmtNum = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
-
-/**
- * A habit with a number: steps against a target, or a weigh-in written down. The box starts from the
- * last number they wrote (not saved for today until they tap), − and + nudge it by a sensible step,
- * and Save (or Enter) saves it in one tap. Typing then leaving the box saves too. The box ticks itself
- * once the number counts. A weigh-in is only a number: no praise, nothing compared.
- */
-function HabitNumber({ def, on, value, last, onSave }: { def: HabitDef; on: boolean; value: number | null; last: number | null; onSave: (v: number | null, el: HTMLElement) => void }) {
-  const { emit } = useFeedback();
-  const [buf, setBuf] = useState(habitBoxText(value ?? last));
-  const [err, setErr] = useState<string | null>(null);
-  const row = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  // typed into since the last save (leaving the box saves only then), and the last number sent, so a
-  // second tap before the first lands never saves it twice
-  const typed = useRef(false);
-  const sent = useRef<number | null | undefined>(undefined);
-  const step = habitStep(def);
-  const cur = parseHabitNumber(buf);
-  // something in the box that isn't today's saved number: the last one carried over, or a change
-  const unsaved = cur !== value && !(cur == null && value == null);
-  const save = (tap: boolean) => {
-    const v = parseHabitNumber(buf);
-    if (v != null && !(Number.isFinite(v) && v >= 0 && v <= HABIT_MAX)) { if (tap) emit("warning"); setErr("That number doesn't look right."); return; }
-    setErr(null);
-    typed.current = false;
-    if (v === value || (sent.current !== undefined && v === sent.current)) return;
-    sent.current = v;
-    // when the tick doesn't change, mark() plays nothing, so the tap gets its own small confirm
-    if (tap && on === habitDoneBy(def, v)) emit("confirm");
-    onSave(v, row.current ?? document.body);
-  };
-  const nudge = (dir: 1 | -1) => {
-    emit("selection"); // in the tap
-    const now = cur != null && Number.isFinite(cur) ? cur : null;
-    setBuf(habitBoxText(stepHabit(now, dir, step, last ?? (def.kind === "target" ? def.target ?? null : null))));
-    setErr(null);
-  };
-  const hint = def.detail ?? (def.kind === "target" ? `Target ${fmtNum(def.target ?? 0)} ${def.unit ?? ""}`.trim() : null);
-  const unitWord = def.unit ? ` ${def.unit}` : "";
-  return (
-    <div ref={row} className={`habit habit-n ${on ? "on" : ""}`}>
-      <span className="box" aria-hidden><DrawnCheck done={on} size={18} stroke={3} /></span>
-      <label htmlFor={`hn-${def.id}`}>
-        <span className="ht" style={{ display: "block" }}>{def.label}</span>
-        {hint && <span className="hd" style={{ display: "block" }}>{hint}</span>}
-        {err && <span className="hd hn-err" role="alert" style={{ display: "block" }}>{err}</span>}
-      </label>
-      <span className="hn-box">
-        <button type="button" className="hn-step" aria-label={`${fmtNum(step)}${unitWord} less`} onMouseDown={(e) => e.preventDefault()} onClick={() => nudge(-1)}>−</button>
-        <input ref={input} id={`hn-${def.id}`} className="num" inputMode="decimal" enterKeyHint="done" autoComplete="off" value={buf} placeholder="–"
-          aria-label={`${def.label}${def.unit ? ` in ${def.unit}` : ""}`} onChange={(e) => { setBuf(e.target.value); typed.current = true; }}
-          onBlur={() => { if (typed.current) save(false); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(true); e.currentTarget.blur(); } }} />
-        <button type="button" className="hn-step" aria-label={`${fmtNum(step)}${unitWord} more`} onMouseDown={(e) => e.preventDefault()} onClick={() => nudge(1)}>+</button>
-        {def.unit && <span className="hn-unit">{def.unit}</span>}
-        {unsaved && (
-          // pressing it doesn't take the focus first, so leaving the box can't save it a second time
-          <button type="button" className="btn btn-accent btn-sm hn-save" aria-label={`Save ${def.label}`} onMouseDown={(e) => e.preventDefault()} onClick={() => { save(true); input.current?.blur(); }}>Save</button>
-        )}
-      </span>
-    </div>
-  );
-}
 
 /** Rhys's reply on Today: three lines, then "Read more" if there's more to it. */
 function ReplyText({ text }: { text: string }) {
@@ -120,8 +54,6 @@ function ReplyText({ text }: { text: string }) {
 
 export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null, vapidKey = "" }: { t: Today; vapidKey?: string; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
-  const [, start] = useSafeTransition();
-  const [habits, setOptimistic] = useOptimistic(t.habits, (cur, upd: { id: string; done: boolean; value?: number | null }) => cur.map((h) => (h.def.id === upd.id ? { ...h, done: upd.done, ...(upd.value !== undefined ? { value: upd.value } : {}) } : h)));
   // points shown on the bar, and points including any still flying towards it
   const [points, setPoints] = useState(g?.level.points ?? 0);
   const pending = useRef(g?.level.points ?? 0);
@@ -131,42 +63,28 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
   const { seen } = useSeenBadges(owner ?? "");
   const fresh = seen && g ? g.badges.filter((b) => b.earnedOn && !seen.has(b.id)).length : 0;
 
-  const toggle = (id: string, was: boolean, el: HTMLElement) => mark(id, was, !was, el, null);
-  /** a number typed into a habit (steps, a weigh-in): whether it counts is worked out the same way the server does */
-  const typed = (def: HabitDef, was: boolean, value: number | null, el: HTMLElement) => mark(def.id, was, habitDoneBy(def, value), el, value);
-  const mark = (id: string, was: boolean, on: boolean, el: HTMLElement, value: number | null) => {
-    if (on === was) {
-      start(async () => {
-        setOptimistic({ id, done: on, value });
-        await setHabitAction(id, on, value);
-      });
-      return;
+  /** today's saved ticks changed by `delta`: fly the points to the bar, or just move the number */
+  const todayTicks = (delta: number, el: HTMLElement | null) => {
+    let levelUp = false, gained = 0;
+    for (let i = 0; i < Math.abs(delta); i++) {
+      const tick = habitTick(pending.current, delta > 0);
+      pending.current = tick.points;
+      levelUp = levelUp || tick.levelUp;
+      gained += tick.points - tick.before.points;
+      if (i === Math.abs(delta) - 1 && g && delta > 0 && bar.current && el) {
+        const a = el.getBoundingClientRect(), b = bar.current.getBoundingClientRect();
+        setFlights((f) => [...f, { id: Date.now() + Math.random(), text: `+${gained}`, from: { x: a.right - 48, y: a.top + a.height / 2 }, to: { x: b.left + b.width * (tick.after.level > tick.before.level ? 1 : tick.after.progress), y: b.bottom - 4 } }]);
+        return levelUp;
+      }
     }
-    const doneAfter = habits.filter((h) => h.done).length + (on ? 1 : -1);
-    const closes = on && habits.length > 0 && doneAfter === habits.length;
-    const tick = habitTick(pending.current, on);
-    pending.current = tick.points;
-    // one sound and buzz, synchronously in the tap: the biggest thing this tap did
-    emit(!on ? "confirm" : tick.levelUp ? "levelUp" : closes ? "ringClosed" : "habitComplete");
-    if (closes) setClosedKey((k) => k + 1);
-    if (g && on && bar.current) {
-      const a = el.getBoundingClientRect(), b = bar.current.getBoundingClientRect();
-      const lv = tick.after;
-      setFlights((f) => [...f, { id: Date.now() + Math.random(), text: `+${tick.points - tick.before.points}`, from: { x: a.right - 48, y: a.top + a.height / 2 }, to: { x: b.left + b.width * (lv.level > tick.before.level ? 1 : lv.progress), y: b.bottom - 4 } }]);
-    } else {
-      setPoints(tick.points);
-    }
-    start(async () => {
-      setOptimistic({ id, done: on, value });
-      await setHabitAction(id, on, value);
-    });
+    setPoints(pending.current);
+    return levelUp;
   };
   const land = useCallback((fid: number) => {
     setFlights((f) => f.filter((x) => x.id !== fid));
     setPoints(pending.current);
   }, []);
   const levelUp = useCallback((n: number) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
-  const done = habits.filter((h) => h.done).length;
   const w = t.active ?? t.next;
   // a rest day is one they didn't pick as a training day (only once they've picked some)
   const restToday = !t.active && !t.doneToday && trainingDays.length > 0 && !trainingDays.includes(weekdayOf(t.today));
@@ -280,32 +198,10 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       )}
 
       {/* 3. habits to tick: the tier's habits with Rhys's changes for this client already applied (getToday) */}
-      {habits.length > 0 && (
+      {t.habitDays.some((d) => d.habits.length > 0) && (
         <>
           <div className="sec-gap" />
-          <section className="section" aria-label="Daily habits" data-tour="habits">
-            <div className="gm-ring-head">
-              <HabitRing done={done} total={habits.length} closedKey={closedKey} />
-              <div>
-                <span className="label">Daily habits</span>
-                <span className={`gm-ring-say${done === habits.length ? " done" : ""}`} style={{ display: "block" }}>{done === habits.length ? "All done today. Ring closed." : `${habits.length - done} to tick · ${POINTS.habit} points each`}</span>
-              </div>
-            </div>
-            <div className="habits">
-              {habits.map(({ def, done: on, value, last }) => def.kind !== "tick" ? (
-                <HabitNumber key={def.id} def={def} on={on} value={value} last={last} onSave={(v, el) => typed(def, on, v, el)} />
-              ) : (
-                <Pressable key={def.id} className={`habit ${on ? "on" : ""}`} onClick={(e) => toggle(def.id, on, e.currentTarget)} aria-pressed={on} feedback={null} size="large">
-                  <span className="box"><DrawnCheck done={on} size={18} stroke={3} /></span>
-                  <span>
-                    <span className="ht" style={{ display: "block" }}>{def.label}</span>
-                    {(def.detail || def.target) && <span className="hd" style={{ display: "block" }}>{def.detail ?? `Target ${def.target!.toLocaleString("en-GB")}${def.unit ? ` ${def.unit}` : ""}`}</span>}
-                  </span>
-                  <span className="t-xs dim">{on ? "Tap to undo" : ""}</span>
-                </Pressable>
-              ))}
-            </div>
-          </section>
+          <HabitsCard days={t.habitDays} today={t.today} save={saveHabitDayAction} closedKey={closedKey} onTodayTicks={todayTicks} onClosed={() => setClosedKey((k) => k + 1)} />
         </>
       )}
       {/* 4. Rhys's daily questions for their tier: no points, nothing counts toward anything */}

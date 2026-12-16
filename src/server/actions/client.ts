@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireClient } from "../auth";
 import { isLive } from "../env";
-import { addFoodEntry, logFood, removeFoodEntry, setHabit } from "../live/client";
+import { addFoodEntry, logFood, removeFoodEntry, saveHabitDay } from "../live/client";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
 import { addScannedFood, lookupBarcode, type Lookup } from "../live/food-scan";
@@ -28,8 +28,13 @@ const me = async () => {
   return { userId: s.userId, role: "client" as const, clientId: s.clientId };
 };
 
-export async function setHabitAction(habitKey: string, done: boolean, value: number | null) {
-  const r = await setHabit(await me(), String(habitKey), !!done, value == null ? null : Number(value));
+/**
+ * Save (or Save and "Complete for the day") the habits for one day: today or the last two days. The
+ * server works out what counts, and checks the day again.
+ */
+export async function saveHabitDayAction(day: string, entries: { habitKey: string; done: boolean; value: number | null }[], complete: boolean) {
+  const clean = Array.isArray(entries) ? entries.map((e) => ({ habitKey: String(e?.habitKey), done: !!e?.done, value: e?.value == null ? null : Number(e.value) })) : [];
+  const r = await saveHabitDay(await me(), String(day), clean, !!complete);
   revalidatePath("/app");
   return r;
 }
