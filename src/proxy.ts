@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const DEMO = /^\/(client|coach|login|join)(\/|$)/;
-const LIVE = /^\/(app|rhys|signin|setup|invite)(\/|$)|^\/api\/(sync|media|session|cron|files|clips|rhys|calendar|stripe)(\/|$)/;
+const LIVE = /^\/(app|rhys|signin|setup|invite)(\/|$)|^\/api\/(sync|media|session|cron|files|clips|brand|rhys|calendar|stripe)(\/|$)/;
 
 export function proxy(request: NextRequest) {
   const live = process.env.RDH_MODE === "live";
@@ -27,5 +27,5 @@ export function proxy(request: NextRequest) {
 // Uploads skip the proxy: it buffers request bodies and cuts them off at 10MB. Those routes
 // check live mode themselves.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|fonts/|favicon|icon|apple-icon|manifest|api/rhys/clips|api/rhys/files).*)"],
+  matcher: ["/((?!_next/static|_next/image|fonts/|favicon|icon|apple-icon|manifest|api/rhys/clips|api/rhys/files|api/rhys/photos).*)"],
 };

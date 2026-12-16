@@ -51,6 +51,6 @@
 @media (max-width:700px){ .bkc-long{display:none} .bkc-short{display:inline} }
 
 /* a phone: a narrower time column so each day cell is a full-size target */
-@media (max-width:460px){ .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }
+@media (max-width:460px){ .bkc-dh{overflow:hidden} .bkc-dayb{white-space:normal;font-size:10px;line-height:1.15;text-align:center;max-width:100%;overflow-wrap:anywhere} .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }
 .bkc-nav .cal-arrow{height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2);cursor:pointer}
 .bkc-nav .cal-arrow:disabled{opacity:.35;box-shadow:none;cursor:default}

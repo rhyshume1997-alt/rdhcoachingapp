@@ -39,7 +39,7 @@ export default async function Page() {
         </div>
         {r.planned > 0 && <p className="t-xs dim" style={{ marginTop: 0 }}>A week on plan is {r.planned} planned {r.planned === 1 ? "session" : "sessions"} done. Rest days count as on plan, and a quiet week never takes one away.</p>}
         {p.lifts.length === 0 ? (
-          <Empty drawing="kettlebell" link={{ href: "/app/train", label: "Go to Train" }}>Log your sessions and your best sets show here.</Empty>
+          <Empty drawing="stopwatch" link={{ href: "/app/train", label: "Go to Train" }}>Log your sessions and your best sets show here.</Empty>
         ) : (<>
           <table className="lv-tab">
             <thead><tr><th>Lift</th><th className="r">First weeks</th><th className="r">Last 4 weeks</th></tr></thead>
@@ -59,7 +59,7 @@ export default async function Page() {
       <section className="section" aria-label="Personal records">
         <div className="sec-head"><span className="label">Personal records</span><span className="t-xs dim">Last 4 weeks</span></div>
         {r.records.count === 0 ? (
-          <Empty>Beat a weight or a rep count you&apos;ve logged before and it shows up here.</Empty>
+          <Empty scene="pbs">Beat a weight or a rep count you&apos;ve logged before and it shows up here.</Empty>
         ) : (
           <>
             <p className="t-s" style={{ marginTop: 0 }}><b className="num">{r.records.count}</b> in the last four weeks. The latest on each lift:</p>

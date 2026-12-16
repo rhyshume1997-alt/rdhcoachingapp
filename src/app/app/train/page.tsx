@@ -39,7 +39,7 @@ export default async function Page() {
       <div className="sec-gap" />
       <section className="section dk-span" aria-label="Recent sessions">
         <div className="sec-head"><span className="label">Recent</span></div>
-        {history.length === 0 ? <Empty>Nothing logged yet. Start a workout above and it shows up here.</Empty> : (
+        {history.length === 0 ? <Empty scene="sessions">Nothing logged yet. Start a workout above and it shows up here.</Empty> : (
           <div className="ui-list">
             {history.map((h) => {
               const r = byId.get(h.id);

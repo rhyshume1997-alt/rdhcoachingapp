@@ -14,10 +14,16 @@ import {
   type ClientStatus, type ExerciseInput, type Targets,
 } from "../live/coach";
 import { removeClip } from "../live/clips";
+import { saveNudge } from "../live/group-nudges";
+import type { NudgeSetting } from "@/domain/coaching/group-nudges";
+import { addSignups, pendingLogins, saveInviteMessage, removeCall, saveCall, saveProgramme as saveGroupProgramme, setUpShred8 } from "../live/group-programme";
+import type { CallInput, ProgrammeInput } from "@/domain/coaching/group-programme";
+import { movePhoto, removePhoto } from "../live/brand-photos";
 import { removeFile, sendAnnouncement, sendWin, takeDownAnnouncement } from "../live/from-rhys";
 import { importRoadmapSheet, saveRoadmap, saveRoadmapPlan } from "../live/roadmap";
 import type { ReplyAttach } from "../live/review";
 import { deleteSnippet, saveSnippet } from "../live/snippets";
+import { addGroupMembers, archiveGroup, createGroup, removeGroupMember, saveGroupWords } from "../live/groups";
 import { coachCancelBooking, saveHours, saveTypes, toggleBlock } from "../live/booking";
 import { saveContent, setContentLive } from "../live/library";
 import { addLabelFood, discardMealDraft, publishMealPlan, saveMealDraft, type LabelFoodInput } from "../live/meals";
@@ -316,4 +322,114 @@ export async function reactToRecordAction(clientId: string, exerciseId: string, 
   if (r.ok && r.fresh) tell(who, [r.clientId], "rhys_reacted", r.ref, { reaction: r.reaction });
   revalidatePath("/rhys");
   return r.ok ? { ok: true as const } : r;
+}
+
+/* ---------- group coaching ---------- */
+
+export async function createGroupAction(input: { name: string }) {
+  const r = await createGroup(await rhys(), input);
+  revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function saveGroupWordsAction(id: string, words: { name: string; welcome: string; focus: string }) {
+  const r = await saveGroupWords(await rhys(), id, words);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function addGroupMembersAction(id: string, clientIds: string[]) {
+  const r = await addGroupMembers(await rhys(), id, clientIds);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function removeGroupMemberAction(id: string, clientId: string) {
+  const r = await removeGroupMember(await rhys(), id, clientId);
+  revalidatePath("/rhys/groups");
+  revalidatePath(`/rhys/groups/${id}`);
+  return r;
+}
+
+export async function archiveGroupAction(id: string) {
+  const r = await archiveGroup(await rhys(), id);
+  revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function removePhotoAction(id: string) {
+  const r = await removePhoto(await rhys(), id);
+  revalidatePath("/rhys/photos");
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function movePhotoAction(id: string, slot: string) {
+  const r = await movePhoto(await rhys(), id, slot);
+  revalidatePath("/rhys/photos");
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function saveGroupProgrammeAction(groupId: string, p: ProgrammeInput) {
+  const r = await saveGroupProgramme(await rhys(), groupId, p);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function setUpShred8Action() {
+  const r = await setUpShred8(await rhys());
+  revalidatePath("/rhys/groups");
+  return r;
+}
+
+export async function saveCallAction(groupId: string, callId: string | null, c: CallInput) {
+  const r = await saveCall(await rhys(), groupId, callId, c);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function removeCallAction(groupId: string, callId: string) {
+  const r = await removeCall(await rhys(), groupId, callId);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/app/group");
+  return r;
+}
+
+export async function addSignupsAction(groupId: string, people: { name: string; email: string }[], tierId: string | null) {
+  const r = await addSignups(await rhys(), groupId, people, tierId);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  revalidatePath("/rhys/clients");
+  return r;
+}
+
+export async function saveInviteMessageAction(groupId: string, text: string) {
+  const r = await saveInviteMessage(await rhys(), groupId, text);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  return r;
+}
+
+/** One-time links for everyone in the group who hasn't joined yet. Each link replaces that person's earlier one. Nothing is emailed. */
+export async function makeGroupLinksAction(groupId: string): Promise<{ links: { id: string; name: string; email: string; link: string }[]; skipped: string[] } | { error: string }> {
+  const who = await rhys();
+  const pending = await pendingLogins(who, groupId);
+  if (pending.length === 0) return { error: "Everyone in this group has already joined." };
+  const links: { id: string; name: string; email: string; link: string }[] = [];
+  const skipped: string[] = [];
+  for (const p of pending) {
+    const r = await makeInvite(who, p.id);
+    if (r.ok && p.email) links.push({ id: p.id, name: p.name, email: p.email, link: `${appUrl()}/invite/${r.token}` });
+    else skipped.push(p.name);
+  }
+  return { links, skipped };
+}
+
+export async function saveNudgeAction(groupId: string, n: NudgeSetting) {
+  const r = await saveNudge(await rhys(), groupId, n);
+  revalidatePath(`/rhys/groups/${groupId}`);
+  return r;
 }

@@ -58,11 +58,19 @@ export function slotsForDay(s: BookingSetup, typeId: string, date: string, now: 
   const blocks = s.blocks.filter((b) => b.date === date);
   const out: Slot[] = [];
   for (const h of s.hours.filter((x) => x.weekday === weekdayOf(date)).sort((a, b) => mins(a.from) - mins(b.from))) {
-    for (let t = mins(h.from); t + type.minutes <= mins(h.to); t += type.minutes) {
-      const start = hhmm(t), end = hhmm(t + type.minutes);
+    // Slots step by the session length from the opening time. When a booking sits across a slot, one slot is
+    // offered right where that booking ends (a 16:30 booking gives 17:30), then the day snaps back to the hour.
+    const open = mins(h.from);
+    const gridNext = (x: number) => open + Math.ceil((x - open) / type.minutes) * type.minutes;
+    for (let t = open; t + type.minutes <= mins(h.to);) {
+      const over = live.filter((b) => overlaps(t, t + type.minutes, mins(b.start), mins(b.start) + b.minutes)).sort((a, b) => mins(a.start) - mins(b.start));
+      const booking = over[0];
+      const lastEnd = Math.max(t + type.minutes, ...over.map((b) => mins(b.start) + b.minutes));
+      // a taken slot shows the booking's own time (16:30 to 17:30), a free one the session length
+      const sStart = booking ? Math.max(t, mins(booking.start)) : t, sEnd = booking ? lastEnd : t + type.minutes;
+      const start = hhmm(sStart), end = hhmm(sEnd);
       const startMs = at(date, start);
-      const booking = live.find((b) => overlaps(t, t + type.minutes, mins(b.start), mins(b.start) + b.minutes));
-      const blocked = blocks.some((b) => !b.from || !b.to || overlaps(t, t + type.minutes, mins(b.from), mins(b.to)));
+      const blocked = blocks.some((b) => !b.from || !b.to || overlaps(sStart, sEnd, mins(b.from), mins(b.to)));
       let state: SlotState;
       if (startMs <= nowMs) state = "past";
       else if (booking) state = booking.clientId === viewer.clientId ? "yours" : "taken";
@@ -72,6 +80,8 @@ export function slotsForDay(s: BookingSetup, typeId: string, date: string, now: 
       const slot: Slot = { start, end, state };
       if (booking && (viewer.coach || booking.clientId === viewer.clientId)) { slot.bookingId = booking.id; slot.clientId = booking.clientId; }
       out.push(slot);
+      // after a booking the next slot starts where it ends; after a free slot the day goes back to the grid
+      t = booking ? sEnd : gridNext(sEnd);
     }
   }
   return out;

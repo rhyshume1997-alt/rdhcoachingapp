@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireClient } from "../auth";
 import { isLive } from "../env";
+import { setFoodDayComplete } from "../live/food-day";
 import { addFoodEntry, logFood, removeFoodEntry, saveHabitDay } from "../live/client";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
 import { markRead } from "../live/from-rhys";
@@ -209,5 +210,13 @@ export async function addSavedMealAction(mealId: string, batchId: string): Promi
 export async function deleteSavedMealAction(id: string): Promise<{ ok: boolean; error?: string }> {
   const r = await deleteSavedMeal(await me(), String(id ?? ""));
   revalidatePath("/app/food");
+  return r;
+}
+
+/** "Complete the day" for today's food, or reopen it. Only today, and only with something logged. */
+export async function completeFoodDayAction(done: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await setFoodDayComplete(await me(), !!done);
+  revalidatePath("/app/food");
+  revalidatePath("/app");
   return r;
 }

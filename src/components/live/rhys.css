@@ -323,3 +323,35 @@ a.cl-tr:hover{background:var(--raise)}
 .sn-edit{display:grid;gap:10px;padding:4px 6px 16px}
 .sn-edit label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted-2)}
 .sn-edit textarea{min-height:110px}
+
+/* ---------- group coaching ---------- */
+.gp-new,.gp-form{display:grid;gap:12px;max-width:560px}
+.gp-new label,.gp-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted-2);min-width:0}
+.gp-form textarea{min-height:110px}
+.gp-hint{font-weight:500;color:var(--dim)}
+.gp-n{font-size:14px;font-weight:600;color:var(--muted-2);margin-left:8px}
+.gp-err{color:var(--bad,#b3402c);font-size:14px;margin:0}
+.gp-ok{color:var(--muted-2);font-size:14px}
+.gp-list,.gp-members,.gp-pick{list-style:none;margin:0;padding:0}
+.gp-tools{display:flex;gap:8px;align-items:center;margin-bottom:8px;max-width:560px}
+.gp-tools input{flex:1;min-width:0}
+.gp-pick{max-width:560px;max-height:360px;overflow:auto;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:12px}
+.gp-opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:0 12px;border-bottom:1px solid var(--line-2);cursor:pointer}
+.gp-opt input{width:20px;height:20px}
+.gp-nm{font-weight:700;overflow-wrap:anywhere}
+
+/* Shred 8: group overview and nudges */
+.ov-sum{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 16px}
+.ov-list{list-style:none;margin:0;padding:0;max-width:760px}
+.ov-row{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--line-2);min-width:0}
+.ov-top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;min-width:0}
+.ov-nm{font-weight:700;overflow-wrap:anywhere}
+.ov-sig{display:flex;flex-wrap:wrap;gap:6px}
+.ov-tag{font-size:13px;font-weight:700;border:1px solid var(--line-2);border-radius:var(--r-sm);padding:2px 8px}
+.ov-weeks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-width:360px}
+.ov-wk{font-size:12px;text-align:center;border:1px solid var(--line-2);border-radius:3px;padding:2px 0}
+.ov-wk[data-s="done"]{color:var(--accent-ink);border-color:var(--accent-ink)}
+.nz-item{display:grid;gap:10px;border-top:1px solid var(--line-2);padding:14px 0;max-width:560px}
+.nz-item label{display:grid;gap:6px;font-size:13px;font-weight:700;min-width:0}
+.nz-item .nz-on{display:flex;gap:10px;align-items:center}
+.nz-item .nz-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}

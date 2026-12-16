@@ -25,7 +25,9 @@
 .ss-label{padding:16px 20px 0;display:flex;gap:10px;align-items:center}
 
 .sets{margin-top:16px}
-.set-h,.set{display:grid;grid-template-columns:50px 1fr 64px 52px 50px 48px;align-items:center;gap:8px;padding:0 14px 0 20px}
+.set-h,.set{display:grid;grid-template-columns:50px minmax(0,1fr) 64px 52px 50px 48px;align-items:center;gap:8px;padding:0 14px 0 20px}
+/* narrow phones (360px): tighter columns so the tick never leaves the screen */
+@media (max-width:389px){.set-h,.set{grid-template-columns:42px minmax(0,1fr) 56px 46px 44px 44px;gap:4px;padding:0 8px 0 12px}.cell{font-size:22px}}
 .set-h{font-size:12px;font-weight:700;line-height:1.15;color:var(--muted-2);min-height:34px;padding-bottom:6px;align-items:end;border-bottom:1px solid var(--line-2)}
 .set-h span:nth-child(n+3){text-align:center}
 .set-h span:last-child{text-align:right}
@@ -37,7 +39,7 @@
 /* the kind of set, in its colour (data-set, globals.css): warm-ups, top sets, back-offs look different at a glance */
 .st{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:38px;padding:0 6px;border-radius:var(--r-xs);font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--k);background:var(--kw)}
 .st.warmup{border:1px dashed var(--k)}
-.prev{font-size:13px;color:var(--dim);white-space:nowrap}
+.prev{font-size:13px;color:var(--dim);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cell{height:48px;border-radius:var(--r-sm);background:var(--raise);display:grid;place-items:center;font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.01em;color:var(--muted-2);border:1px solid transparent;touch-action:manipulation}
 .cell.entered{color:var(--ink)}
 .cell.suggested{color:var(--muted-2)}
