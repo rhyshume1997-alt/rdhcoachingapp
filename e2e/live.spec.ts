@@ -554,11 +554,14 @@ test("Rhys hides a habit and adds one just for Sam; Sam's Today shows that", asy
   await expect(habits).toContainText("Knee rehab");
   await expect(habits).toContainText("Weigh in");
   await expect(habits).not.toContainText("Water");
-  // Sam types the weight in; the box ticks itself, and it's still there after a reload
+  // Sam types the weight in; the box ticks itself; once he taps Save it's still there after a reload
   const weight = habits.getByLabel("Morning weight in kg");
   await weight.fill("82.4");
   await weight.press("Enter");
   await expect(habits.locator(".habit-n", { hasText: "Morning weight" })).toHaveClass(/\bon\b/);
+  // the tick waits on the screen until Save
+  await habits.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(phone.getByText("habits saved")).toBeVisible();
   await phone.waitForTimeout(800);
   await phone.reload();
   await expect(phone.getByRole("region", { name: "Daily habits" }).getByLabel("Morning weight in kg")).toHaveValue("82.4");

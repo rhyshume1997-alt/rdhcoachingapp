@@ -162,7 +162,9 @@ async function readFacts(c: Tx, coach: Who, today: string, only?: string): Promi
     }
     const logs = hb ? await all<{ habit_key: string }>(c, "select habit_key from habit_log where client_id = $1 and day = $2 and done", [cl.id, today]) : [];
     const habitsToday = hb ? habitsForDay(hb.body, weekdayOf(today)) : [];
-    const habitsLeft = { [today]: habitsToday.filter((h) => !logs.some((l) => l.habit_key === h.id)).length };
+    // someone who has tapped "Complete for the day" has said they're finished: no nudge about what's left
+    const finished = hb ? !!(await one(c, "select 1 from habit_day_done where client_id = $1 and day = $2", [cl.id, today])) : false;
+    const habitsLeft = { [today]: finished ? 0 : habitsToday.filter((h) => !logs.some((l) => l.habit_key === h.id)).length };
 
     const inv = await one<{ sent: string; used: string | null }>(c, `select to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') sent, to_char(used_at, 'YYYY-MM-DD') used from client_invite where client_id = $1 order by created_at desc limit 1`, [cl.id]);
     const phases = await all<{ title: string; starts: string; weeks: number }>(c, "select title, to_char(starts_on, 'YYYY-MM-DD') starts, weeks from roadmap_phase where client_id = $1 order by starts_on", [cl.id]);

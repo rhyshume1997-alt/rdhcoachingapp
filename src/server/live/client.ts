@@ -12,6 +12,9 @@ import type { LoggedSet, SetPrescription, SetType } from "@/domain/training/type
 import type { PrevSet, SwapRule } from "@/domain/training/swaps";
 import type { FitMethod } from "@/domain/training/time-fit";
 import { cleanAnswers, mergeForm, snapshotFor } from "@/domain/coaching/client-questions";
+import { canEditHabitDay, habitEditableDays, type HabitEntryIn } from "@/domain/coaching/habit-days";
+import { linkedPrefill, writeLinkedAnswers } from "./daily";
+import { uniqueHabits } from "@/domain/coaching/client-habits";
 import { habitsFor, readTweak } from "./questions";
 import { notifyCoach } from "./reminders";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
@@ -45,11 +48,15 @@ async function myPlan(c: Tx, clientId: string): Promise<MyPlan> {
 
 export type CheckinState = "upcoming" | "due" | "late" | "sent" | "none";
 export interface WorkoutSummary { id: string; title: string; subtitle: string | null; exercises: number; position: number }
+export interface HabitRow { def: HabitDef; done: boolean; value: number | null; last: number | null }
+export interface HabitDayView { day: string; completed: boolean; habits: HabitRow[] }
 export interface Today {
   name: string; today: string; status: string;
   plan: MyPlan;
   /** `last`: the number they wrote on an earlier day (a weigh-in, steps), to start the box from. It isn't saved for today until they tap. */
-  habits: { def: HabitDef; done: boolean; value: number | null; last: number | null }[];
+  habits: HabitRow[];
+  /** today and the two days before it, oldest first: what they can fill in and which they've completed */
+  habitDays: HabitDayView[];
   workouts: WorkoutSummary[];
   next: WorkoutSummary | null;
   doneToday: { id: string; title: string } | null;
@@ -114,16 +121,8 @@ export async function getToday(who: ClientWho): Promise<Today> {
   return asUser(who, async (c) => {
     const me = (await one<{ name: string; status: string }>(c, "select preferred_name name, status::text status from client where id = $1", [who.clientId]))!;
     const plan = await myPlan(c, who.clientId);
-    const logs = await all<{ habit_key: string; done: boolean; value: string | null }>(c, "select habit_key, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, today]);
-    // the last number written for each habit before today (their own rows only), to start the box from
-    const lasts = await all<{ habit_key: string; value: string }>(c, `
-      select distinct on (habit_key) habit_key, value::text from habit_log
-       where client_id = $1 and day < $2 and day > $2::date - 90 and value is not null order by habit_key, day desc`, [who.clientId, today]);
-    const habits = plan.habits ? habitsForDay(plan.habits.body, weekdayOf(today)).map((def) => {
-      const l = logs.find((x) => x.habit_key === def.id);
-      const prev = def.kind === "tick" ? undefined : lasts.find((x) => x.habit_key === def.id);
-      return { def, done: !!l?.done, value: l?.value != null ? Number(l.value) : null, last: prev ? Number(prev.value) : null };
-    }) : [];
+    const habitDays = await habitDayViews(c, who.clientId, today, plan.habits?.body ?? null);
+    const habits = habitDays[habitDays.length - 1]!.habits;
     const workouts = await myWorkouts(c);
     const next = await nextWorkout(c, workouts);
     const doneToday = await one<{ id: string; title: string }>(c, "select id, title_snapshot title from workout_session where status = 'finished' and (started_at at time zone 'Europe/London')::date = $1 order by started_at desc limit 1", [today]);
@@ -142,7 +141,7 @@ export async function getToday(who: ClientWho): Promise<Today> {
     const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
     const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null; kcal: number | null }>(c, "select protein_g, carbs_g, fat_g, coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day = $1", [today]);
     return {
-      name: me.name, today, status: me.status, plan, habits, workouts, next, doneToday, active, week,
+      name: me.name, today, status: me.status, plan, habits, habitDays, workouts, next, doneToday, active, week,
       sessionsThisWeek: week.filter((d) => d.trained).length, checkin, reply, targets,
       foodToday: food ? { proteinG: food.protein_g, carbsG: food.carbs_g, fatG: food.fat_g, kcal: food.kcal } : null,
     };
@@ -157,23 +156,76 @@ async function myWorkouts(c: Tx): Promise<WorkoutSummary[]> {
      order by t.position`);
 }
 
+/** Habits for each day they can still edit, with what's saved. Habits come through habitsFor() (the plan passed in), ticks stay keyed by habit id. */
+async function habitDayViews(c: Tx, clientId: string, today: string, body: HabitDef[] | null): Promise<HabitDayView[]> {
+  const days = habitEditableDays(today);
+  const logs = await all<{ day: string; habit_key: string; done: boolean; value: string | null }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", habit_key, done, value::text from habit_log where client_id = $1 and day >= $2 and day <= $3", [clientId, days[0], today]);
+  // every number they wrote in the last 90 days (their own rows only), to start a box from
+  const nums = await all<{ day: string; habit_key: string; value: string }>(c,
+    "select to_char(day, 'YYYY-MM-DD') \"day\", habit_key, value::text from habit_log where client_id = $1 and day <= $2 and day > $2::date - 93 and value is not null order by day desc", [clientId, today]);
+  const completed = new Set((await all<{ day: string }>(c, "select to_char(day, 'YYYY-MM-DD') \"day\" from habit_day_done where client_id = $1 and day >= $2 and day <= $3", [clientId, days[0], today])).map((r) => r.day));
+  // a number already given as the daily answer that shares this box (asked once) shows here too
+  const given = body ? await linkedPrefill(c, clientId, days) : new Map<string, number>();
+  return days.map((day) => ({
+    day,
+    completed: completed.has(day),
+    habits: body ? uniqueHabits(habitsForDay(body, weekdayOf(day))).map((def) => {
+      const l = logs.find((x) => x.day === day && x.habit_key === def.id);
+      const prev = def.kind === "tick" ? undefined : nums.find((x) => x.habit_key === def.id && x.day < day);
+      const value = l?.value != null ? Number(l.value) : given.get(`${day}|${def.id}`) ?? null;
+      return { def, done: !!l?.done, value, last: prev ? Number(prev.value) : null };
+    }) : [],
+  }));
+}
+
 /* ------------------------------ habits and food ------------------------------ */
 
-export async function setHabit(who: ClientWho, habitKey: string, done: boolean, value: number | null): Promise<{ ok: boolean; error?: string }> {
-  if (typeof habitKey !== "string" || habitKey.length > 60) return { ok: false, error: "Unknown habit." };
-  if (value != null && !(Number.isFinite(value) && value >= 0 && value <= 100_000)) return { ok: false, error: "That number's out of range." };
+export async function setHabit(who: ClientWho, habitKey: string, done: boolean, value: number | null, day = londonDate()): Promise<{ ok: boolean; error?: string }> {
+  return saveHabitDay(who, day, [{ habitKey, done, value }], false);
+}
+
+/**
+ * Saves a day's habits as the client has them (Save), and with `complete` also marks the day finished
+ * (Complete for the day). Today and the two days before only, London dates: Postgres checks it too. The
+ * server decides what counts: number habits tick themselves from the number (target reached, or a
+ * weigh-in written), a plain tick takes what they tapped. Only habits due on that weekday on the plan
+ * from habitsFor() are kept, keyed by habit id. All or none, so a retry is harmless.
+ */
+export async function saveHabitDay(who: ClientWho, day: string, entries: HabitEntryIn[], complete: boolean): Promise<{ ok: true; day: HabitDayView } | { ok: false; error: string }> {
   const today = londonDate();
+  if (typeof day !== "string" || !canEditHabitDay(today, day)) return { ok: false, error: "You can only fill in today and the last two days." };
+  if (!Array.isArray(entries) || entries.length > 60) return { ok: false, error: "Something's off with those habits." };
+  for (const e of entries) {
+    if (typeof e?.habitKey !== "string" || e.habitKey.length > 60) return { ok: false, error: "Unknown habit." };
+    if (e.value != null && !(Number.isFinite(e.value) && e.value >= 0 && e.value <= 100_000)) return { ok: false, error: "That number's out of range." };
+  }
   return asUser(who, async (c) => {
     const plan = await myPlan(c, who.clientId);
-    const def = plan.habits?.body.find((h) => h.id === habitKey);
-    if (!def) return { ok: false, error: "That habit isn't on your plan any more." };
-    // a number decides it for number habits: the target reached, or a weigh-in written down
-    if (def.kind !== "tick") done = habitDoneBy(def, value);
-    else value = null;
-    await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
-      on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
-      [who.clientId, today, habitKey, plan.habits!.versionId, done, value]);
-    return { ok: true };
+    if (!plan.habits) return { ok: false as const, error: "There are no habits on your plan." };
+    const due = new Map(habitsForDay(plan.habits.body, weekdayOf(day)).map((h) => [h.id, h]));
+    const seen = new Set<string>();
+    for (const e of entries) {
+      const def = due.get(e.habitKey);
+      if (!def || seen.has(e.habitKey)) return { ok: false as const, error: "That habit isn't on your plan for that day." };
+      seen.add(e.habitKey);
+      // a number decides it for number habits: the target reached, or a weigh-in written down
+      const value = def.kind === "tick" ? null : e.value;
+      const done = def.kind === "tick" ? !!e.done : habitDoneBy(def, value);
+      // nothing saved and nothing to save: no row
+      if (!done && value == null) {
+        await c.query("update habit_log set done = false, value = null, plan_version_id = $4 where client_id = $1 and day = $2 and habit_key = $3", [who.clientId, day, e.habitKey, plan.habits.versionId]);
+        continue;
+      }
+      await c.query(`insert into habit_log (client_id, day, habit_key, plan_version_id, done, value) values ($1,$2,$3,$4,$5,$6)
+        on conflict (client_id, day, habit_key) do update set done = excluded.done, value = excluded.value, plan_version_id = excluded.plan_version_id`,
+        [who.clientId, day, e.habitKey, plan.habits.versionId, done, value]);
+    }
+    // a number that shares its box with a daily question is saved as that day's answer too
+    await writeLinkedAnswers(c, who.clientId, day, entries.filter((e) => due.get(e.habitKey)?.kind !== "tick").map((e) => ({ habitKey: e.habitKey, value: e.value })));
+    if (complete) await c.query("insert into habit_day_done (client_id, day) values ($1, $2) on conflict (client_id, day) do nothing", [who.clientId, day]);
+    const view = (await habitDayViews(c, who.clientId, today, plan.habits.body)).find((d) => d.day === day)!;
+    return { ok: true as const, day: view };
   });
 }
 

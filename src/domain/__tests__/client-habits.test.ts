@@ -96,3 +96,13 @@ describe("copying a tier's check-in or habits to other tiers", () => {
     expect(copyProblems(r.setup, "habits", "tier_3")).toEqual([]);
   });
 });
+
+describe("a habit shows once a day", () => {
+  const sleep: HabitDef = { id: "h_sleep", label: "Sleep", kind: "tick", days: [] };
+  const ids = (hs: HabitDef[]) => hs.map((h) => h.id);
+  it("never lists the same habit id twice, whether it came from the tier, extras or both", () => {
+    expect(ids(mergeHabits([...tier, sleep, sleep], null))).toEqual(["h_weigh", "h_steps", "h_bed", "h_sleep"]);
+    expect(ids(mergeHabits([...tier, sleep], tw({ extra: [sleep, sleep] })))).toEqual(["h_weigh", "h_steps", "h_bed", "h_sleep"]);
+    expect(ids(mergeHabits(tier, tw({ extra: [sleep, { ...sleep, label: "Sleep 7h" }] })))).toEqual(["h_weigh", "h_steps", "h_bed", "h_sleep"]);
+  });
+});
