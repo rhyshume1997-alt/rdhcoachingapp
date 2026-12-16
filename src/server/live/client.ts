@@ -393,8 +393,8 @@ export async function getWorkoutData(who: ClientWho, templateId: string): Promis
       select l.exercise_id, l.session_id, to_char(s.started_at, 'YYYY-MM-DD') started, l.type::text type, l.load_kg::text, l.reps, l.rir::text,
              to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position
         from logged_set l join workout_session s on s.id = l.session_id
-       where s.status = 'finished' and l.completed_at is not null and l.load_kg is not null and l.reps is not null
-       order by s.started_at desc, l.position limit 5000`);
+       where s.client_id = $1 and s.status = 'finished' and l.completed_at is not null and l.load_kg is not null and l.reps is not null
+       order by s.started_at desc, l.position limit 5000`, [who.clientId]);
     const history: LoggedSet[] = rows.map((r, i) => ({ id: `h${i}`, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type), loadKg: Number(r.load_kg), reps: r.reps, rir: r.rir != null ? Number(r.rir) : null, completedAt: r.completed_at }));
     const lastSession = new Map<string, { date: string; sets: PrevSet[]; all: PrevSet[] }>();
     for (const r of rows) {

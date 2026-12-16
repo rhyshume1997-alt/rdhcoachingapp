@@ -72,10 +72,16 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
   const eaten = eatenFrom(entries);
   const left = (list: FoodEntry[]) => bar("kcal", targetKcal(target), eatenFrom(list).kcal).text;
 
+  // one id per Undo, so a double tap (or a retry after a lost reply) puts it back once
+  const putting = useRef(new Map<string, string | null>());
   const putBack = async (e: FoodEntry) => {
+    if (putting.current.has(e.id)) return;
+    const id = newId();
+    putting.current.set(e.id, id);
     const r = await (e.code && e.amount
-      ? addSourcedFoodAction({ id: newId(), source: e.source ?? "off", ref: e.code, amount: e.amount })
-      : addFoodAction({ id: newId(), kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null })).catch(() => null);
+      ? addSourcedFoodAction({ id, source: e.source ?? "off", ref: e.code, amount: e.amount })
+      : addFoodAction({ id, kind: e.kind === "kcal" ? "kcal" : "macros", proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, kcal: e.kind === "kcal" ? e.kcal : null })).catch(() => null);
+    putting.current.delete(e.id);
     if (r?.ok) { added.current.set(r.entry.id, r.entry); refresh(); }
     else toast({ title: "Couldn't put that back", body: r && !r.ok ? r.error : "Try again in a moment.", tone: "problem" });
   };
@@ -88,7 +94,8 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
       toast({ title: "Taken off", body: `${fmt(e.kcal)} kcal. ${left(after)}.`, action: { label: "Undo", onClick: () => { emit("confirm"); void putBack(e); } } });
     }
     const r = await removeFoodAction(e.id).catch(() => ({ ok: false, error: undefined as string | undefined }));
-    if (!r.ok) {
+    // already gone (a second tap, or the first one's reply got lost) is what they wanted
+    if (!r.ok && r.error !== "That entry's gone.") {
       removing.current.delete(e.id);
       refresh();
       toast({ title: "Couldn't take that off", body: r.error ?? "Try again in a moment.", tone: "problem" });
@@ -203,9 +210,11 @@ function AddSheet({ open, recent, past, cofid, meals, onClose, onAdded, onAddedM
 }) {
   const { emit } = useFeedback();
   const [mode, setModeRaw] = useState<Mode>("search");
-  // the sheet opens how they last added food, so someone who scans goes straight to the camera
-  useEffect(() => { try { const m = localStorage.getItem("rdh:food-mode"); if (m === "scan" || m === "kcal" || m === "macros" || m === "search") setModeRaw(m); } catch { /* fine */ } }, []);
-  const setMode = (m: Mode) => { setModeRaw(m); try { localStorage.setItem("rdh:food-mode", m); } catch { /* fine */ } };
+  // the sheet opens how they last typed food in. Scan is never remembered: opening on it starts the
+  // camera and, on an iPhone, loads and runs a barcode reader on the main thread, which froze the
+  // screen the moment "Add food" was tapped. The camera only starts when they tap Scan.
+  useEffect(() => { try { const m = localStorage.getItem("rdh:food-mode"); if (m === "kcal" || m === "macros" || m === "search") setModeRaw(m); } catch { /* fine */ } }, []);
+  const setMode = (m: Mode) => { setModeRaw(m); try { localStorage.setItem("rdh:food-mode", m === "scan" ? "search" : m); } catch { /* fine */ } };
   const [p, setP] = useState(""), [c, setC] = useState(""), [f, setF] = useState(""), [k, setK] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const sub = useSubmitState();

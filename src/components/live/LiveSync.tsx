@@ -37,6 +37,10 @@ export function LiveSync({ ownerKey }: { ownerKey: string }) {
           if (r.stoppedOnError === "signed out") window.location.href = "/signin";
           if (alive) setState({ waiting: after.length - p2, parked: p2, offline: !navigator.onLine });
         } else if (alive) setState({ waiting, parked, offline: !navigator.onLine });
+      } catch {
+        // a blocked or cleared local database: try again at the next tick, never an unhandled rejection
+        fails.current++;
+        nextAt.current = Date.now() + backoffMs(fails.current);
       } finally {
         busy.current = false;
       }

@@ -201,7 +201,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       {t.habitDays.some((d) => d.habits.length > 0) && (
         <>
           <div className="sec-gap" />
-          <HabitsCard days={t.habitDays} today={t.today} save={saveHabitDayAction} closedKey={closedKey} onTodayTicks={todayTicks} onClosed={() => setClosedKey((k) => k + 1)} />
+          <HabitsCard key={t.today} days={t.habitDays} today={t.today} save={saveHabitDayAction} closedKey={closedKey} onTodayTicks={todayTicks} onClosed={() => setClosedKey((k) => k + 1)} />
         </>
       )}
       {/* 4. Rhys's daily questions for their tier: no points, nothing counts toward anything */}

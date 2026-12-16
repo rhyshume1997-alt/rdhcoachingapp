@@ -27,23 +27,38 @@ const remember = (code: string, v: Lookup, ttl: number) => {
 
 export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
-export async function lookupBarcode(raw: string, fetcher: Fetcher = fetch): Promise<Lookup> {
+/** Lookups already on their way, so two taps on the same packet share one request instead of queueing two. */
+const inflight = new Map<string, Promise<Lookup>>();
+/** How long to wait on Open Food Facts. A phone's server actions run one after another, so a long wait here holds up every tap behind it. */
+const OFF_WAIT_MS = 3500;
+/** After Open Food Facts doesn't answer, the same packet isn't tried again for this long, so a slow day doesn't make every tap wait. */
+const OFFLINE_RETRY_MS = 20_000;
+
+export function lookupBarcode(raw: string, fetcher: Fetcher = fetch): Promise<Lookup> {
   const code = cleanBarcode(raw);
-  if (!code) return { ok: false, reason: "bad_code" };
+  if (!code) return Promise.resolve({ ok: false, reason: "bad_code" });
   const hit = cache.get(code);
-  if (hit && Date.now() - hit.at < hit.ttl) return hit.v;
+  if (hit && Date.now() - hit.at < hit.ttl) return Promise.resolve(hit.v);
+  const going = inflight.get(code);
+  if (going) return going;
+  const p = fetchProduct(code, fetcher).finally(() => inflight.delete(code));
+  inflight.set(code, p);
+  return p;
+}
+
+async function fetchProduct(code: string, fetcher: Fetcher): Promise<Lookup> {
   let res: Response;
   try {
     res = await fetcher(`${OFF()}/api/v2/product/${code}.json?fields=${FIELDS}`, {
       headers: { "User-Agent": OFF_UA, Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(OFF_WAIT_MS),
     });
   } catch {
-    return { ok: false, reason: "offline" };
+    return remember(code, { ok: false, reason: "offline" }, OFFLINE_RETRY_MS);
   }
   if (res.status === 404) return remember(code, { ok: false, reason: "not_found" }, 3600_000);
-  if (!res.ok) return { ok: false, reason: "offline" };
+  if (!res.ok) return remember(code, { ok: false, reason: "offline" }, OFFLINE_RETRY_MS);
   const json = await res.json().catch(() => null);
   if (!json || (json as { status?: unknown }).status !== 1) return remember(code, { ok: false, reason: "not_found" }, 3600_000);
   const product = productFrom(json, code);
