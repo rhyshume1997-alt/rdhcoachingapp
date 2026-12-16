@@ -69,7 +69,7 @@ export function ScanFood({ onAdded, onTypeInstead }: { onAdded: (e: FoodEntry) =
           const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import("@zxing/browser"), import("@zxing/library")]);
           if (cancelled) return;
           const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A]]]);
-          const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150 });
+          const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 300 });
           const controls = await reader.decodeFromVideoElement(v, (res) => { if (res) hit(res.getText()); });
           stops.unshift(() => controls.stop());
           if (cancelled) controls.stop();

@@ -25,7 +25,8 @@ export function CompleteFoodDay({ complete, hasEntries }: { complete: boolean; h
   }, [sure]);
 
   const run = (done: boolean) => start(async () => {
-    const r = await completeFoodDayAction(done);
+    // no signal or a server error must show a message, never throw out of the transition into the error screen
+    const r = await completeFoodDayAction(done).catch(() => ({ ok: false as const, error: "Couldn't save that. Check your signal and try again." }));
     if (!r.ok) { emit("warning"); setError(r.error); setSure(false); return; }
     setError(null); setSure(false);
     emit(done ? "success" : "confirm");

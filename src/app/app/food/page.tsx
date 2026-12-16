@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <section className="section" aria-label="Today">
         {!t.targets ? <Empty>Rhys hasn&apos;t set your targets yet. Your bars show here once they&apos;re in.</Empty> : (
           // ?add=1 (Today's "Add food") opens the Add food sheet straight away
-          <LiveFoodLog today={day.today} entries={day.entries} targets={t.targets} dayType={dayType} recent={recent} openAdd={sp.add === "1"}
+          <LiveFoodLog key={day.today} today={day.today} entries={day.entries} targets={t.targets} dayType={dayType} recent={recent} openAdd={sp.add === "1"}
             past={past} cofid={cofid} meals={meals} yesterday={yesterday} />
         )}
         {t.targets && <CompleteFoodDay complete={complete} hasEntries={day.entries.length > 0} />}

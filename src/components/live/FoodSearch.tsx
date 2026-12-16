@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { g1, portion, type Per100 } from "@/domain/nutrition/barcode";
 import { kcalOf, type FoodEntry } from "@/domain/nutrition/food-left";
 import { amountChips, foodKey, offSearchTerm, searchLocal, startAmount, type PickFood } from "@/domain/nutrition/food-search";
-import { addSourcedFoodAction, lookupBarcodeAction, searchOffAction } from "@/server/actions/client";
+import { addSourcedFoodAction, searchOffAction } from "@/server/actions/client";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 
@@ -24,7 +24,9 @@ export function FoodSearch({ past, cofid, onAdded }: { past: PickFood[]; cofid: 
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<PickFood | null>(null);
   const [off, setOff] = useState<Off>({ k: "idle" });
-  const found = useMemo(() => searchLocal(q, past, cofid), [q, past, cofid]);
+  // searching waits for a pause in typing, so each key lands at once
+  const dq = useDeferredValue(q);
+  const found = useMemo(() => searchLocal(dq, past, cofid), [dq, past, cofid]);
   const term = offSearchTerm(q);
   const offShown = off.k !== "idle" && off.term === term;
 
@@ -98,17 +100,13 @@ function FoodList({ label, foods, pick }: { label: string; foods: PickFood[]; pi
 function HowMuch({ food, onAdded, back }: { food: PickFood; onAdded: (e: FoodEntry) => void; back: () => void }) {
   const { emit } = useFeedback();
   const [amount, setAmount] = useState(String(startAmount(food)));
-  const [per100, setPer100] = useState<Per100 | null>(food.per100);
+  // A packet they've had before has no numbers on the phone. They aren't fetched here: a phone's
+  // server calls run one at a time, so a slow Open Food Facts lookup would sit in front of the Add
+  // tap. The server works the numbers out from Open Food Facts when it's added.
+  const per100: Per100 | null = food.per100;
   const [err, setErr] = useState<string | null>(null);
   const sub = useSubmitState();
   const attempt = useRef<{ key: string; id: string | null } | null>(null);
-  // a packet they've had before: its numbers come from Open Food Facts (usually already kept on the server)
-  useEffect(() => {
-    if (food.per100 || food.source !== "off") return;
-    let live = true;
-    void lookupBarcodeAction(food.ref).then((r) => { if (live && r.ok) setPer100(r.product.per100); }).catch(() => {});
-    return () => { live = false; };
-  }, [food]);
   const n = amount.trim() === "" ? 0 : Number(amount);
   const m = per100 && Number.isFinite(n) && n > 0 ? portion(per100, n) : null;
   const chips = amountChips(food.lastAmount);

@@ -192,6 +192,13 @@ const valuesOf = (s: LoggedSet, all: LoggedSet[], ctx: Ctx) => {
 const fmtLoad = (kg: number, bw: boolean) => (bw ? (kg > 0 ? `+${kg}` : "BW") : Number.isInteger(kg) ? `${kg}` : kg.toFixed(1).replace(/\.0$/, ""));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
+/** How long the session's been going. It ticks on its own, so only this little span re-renders each second. */
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useInterval(() => setNow(Date.now()), 1000);
+  return <span aria-label="Elapsed time">{mmss(Math.floor((now - new Date(since).getTime()) / 1000))}</span>;
+}
+
 type Field = "load" | "reps";
 
 export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
@@ -245,7 +252,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       setSessionNote(s.notes ?? "");
       try {
         const rs = JSON.parse(sessionStorage.getItem(`rdh:rest:${s.id}`) ?? "null");
-        if (rs && rs.endsAt > Date.now()) setRest(rs);
+        if (rs && rs.endsAt > Date.now()) { setNow(Date.now()); setRest(rs); }
         setPrSets(JSON.parse(sessionStorage.getItem(`rdh:prs:${s.id}`) ?? "{}"));
       } catch {
         /* ignore */
@@ -264,7 +271,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
 
-  useInterval(() => setNow(Date.now()), 1000);
+  // the whole screen only re-renders each second while a rest timer is running; the elapsed clock is
+  // its own small component (a render per second made every set row re-measure on an iPhone)
+  useInterval(() => setNow(Date.now()), rest ? 1000 : null);
 
   const restLeft = rest ? Math.ceil((rest.endsAt - now) / 1000) : 0;
   useEffect(() => {
@@ -292,11 +301,11 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const nextUnclaimed = () => ORDER.find((id) => byId[id] && !byId[id]!.completedAt && !claimed.current.has(id)) ?? null;
   const working = sets.filter((s) => s.type !== "warmup");
   const workingDone = working.filter((s) => s.completedAt).length;
-  const elapsed = session ? Math.floor((now - new Date(session.startedAt).getTime()) / 1000) : 0;
 
   const startRest = (sec: number, fact?: { id: string; pr: boolean }) => {
     if (!session || sec <= 0) return setRest(null);
     const r = { endsAt: Date.now() + sec * 1000, total: sec, factId: fact?.id, factPr: fact?.pr || undefined };
+    setNow(Date.now());
     setRest(r);
     sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
   };
@@ -564,7 +573,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             <div className="wk-title">
               <div className="d-s">{d.workout.title}{d.workout.subtitle ? ` · ${d.workout.subtitle}` : ""}</div>
               <div className="clock num">
-                <span aria-label="Elapsed time">{mmss(elapsed)}</span>
+                <Elapsed since={session.startedAt} />
                 {session.plan ? (
                   <> · <button className="ver" onClick={() => { emit("selection"); setPlanSheet(true); }}>{session.plan.minutes}-min version</button></>
                 ) : !locked ? (
@@ -940,7 +949,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <>
         <div className="label accent">Your note · {name}</div>
         <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Seat height, grip, which pin. It'll be here every time you do this one, and Rhys can see it.</p>
-        <textarea className="note-input" autoFocus value={noteFor.text} maxLength={500} rows={4} onChange={(e) => setNoteFor({ ...noteFor, text: e.target.value })} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
+        <textarea className="note-input" value={noteFor.text} maxLength={500} rows={4} onChange={(e) => setNoteFor({ ...noteFor, text: e.target.value })} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           {notes[noteFor.exId] && <button className="btn btn-line" onClick={() => saveNote(noteFor.exId, "")}>Delete</button>}
           <Pressable className="btn btn-accent" style={{ flex: 1 }} feedback="confirm" onClick={() => saveNote(noteFor.exId, noteFor.text)}>Save note</Pressable>
