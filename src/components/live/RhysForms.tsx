@@ -219,7 +219,7 @@ export function TargetsForm({ id, initial }: { id: string; initial: Targets | nu
  * the next check-in still waiting, so Rhys can work down the list without the mouse.
  */
 export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets }: { checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions; snippets?: Snippet[] }) {
-  const { emit } = useFeedback();
+  const { emit, reduced } = useFeedback();
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(initial ?? "");
@@ -275,6 +275,13 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
           if (t && document.activeElement !== t && (first || !document.activeElement || document.activeElement === document.body)) t.focus({ preventScroll: true });
         };
         go(true);
+        // Only move the next name after confirmation. Leave the form and cursor still.
+        if (!reduced && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          document.getElementById(`ck-${nextId}`)?.querySelector(".ck-h")?.animate?.(
+            [{ opacity: .38, transform: "translateY(-5px)" }, { opacity: 1, transform: "translateY(0)" }],
+            { duration: 175, easing: "cubic-bezier(.2,.75,.25,1)" },
+          );
+        }
         setTimeout(go, 250);
         setTimeout(go, 900);
       }

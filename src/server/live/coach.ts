@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { fromDbSetType, programmeProblems, toDbSetType, type ProgrammeBody } from "@/domain/coaching/programme";
@@ -139,13 +140,29 @@ export async function updateClient(coach: Who, id: string, patch: { name?: strin
   });
 }
 
-export async function getClient(coach: Who, id: string) {
+// The layout and tab share this read in a single server render only.
+export const getClient = cache(async (coach: Who, id: string) => {
   if (!isUuid(id)) return null;
   return asUser(coach, (c) => one<{ id: string; name: string; fullName: string; email: string | null; status: ClientStatus; tierId: string | null; joined: boolean; startedOn: string | null; inviteLive: boolean; inviteExpires: string | null }>(c, `
     select cl.id, cl.preferred_name name, coalesce(cl.full_name, cl.preferred_name) "fullName", cl.email, cl.status::text status, cl.tier_id "tierId", cl.user_id is not null joined, to_char(cl.started_on, 'YYYY-MM-DD') "startedOn",
            exists (select 1 from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null and i.expires_at > now()) "inviteLive",
            (select to_char(max(i.expires_at), 'YYYY-MM-DD') from client_invite i where i.client_id = cl.id and i.used_at is null and i.revoked_at is null) "inviteExpires"
       from client cl where cl.id = $1`, [id]));
+});
+
+export function tierOptions(coach: Who) {
+  return asUser(coach, c => all<{ id: string; name: string }>(c,
+    "select id, name from coaching_tier where archived_at is null order by sort, name"));
+}
+
+// Overview only displays the published workout titles and whether a draft exists.
+export function programmeSummary(coach: Who, clientId: string) {
+  return asUser(coach, c => one<{ name: string; version: number | null; publishedAt: string | null; titles: string[]; draft: boolean }>(c, `
+    select p.name, v.version, to_char(v.published_at, 'YYYY-MM-DD') "publishedAt",
+      array(select t.title from workout_template t where t.programme_version_id = v.id order by t.position) titles,
+      exists(select 1 from programme_version d where d.programme_id = p.id and d.status = 'draft') draft
+    from programme p left join programme_version v on v.programme_id = p.id and v.status = 'published'
+    where p.client_id = $1 and p.active`, [clientId]));
 }
 
 async function audit(c: Tx, who: Who, clientId: string | null, action: string, detail = "") {

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/live/LinkPending";
-import { ClientInitials, CoachHeader } from "@/components/live/CoachIdentity";
+import { CoachHeader } from "@/components/live/CoachIdentity";
 import { AddClient } from "@/components/live/RhysForms";
 import { ClientImport } from "@/components/live/ClientImport";
 import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
 import { together } from "@/server/db";
-import { listClients, loadSetup, type ClientRow } from "@/server/live/coach";
+import { listClients, tierOptions, type ClientRow } from "@/server/live/coach";
 import { pastClients } from "@/server/live/winback";
 import { PastClients } from "@/components/live/Watch";
 
@@ -25,7 +25,6 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   return (
     <Link href={`/rhys/clients/${c.id}`} prefetch={false} className="cl-tr">
       <span className="coach-person">
-        <ClientInitials name={c.fullName} />
         <span><span className="nm">{c.fullName}</span>{notes.length > 0 && <span className="s">{notes.join(" · ")}</span>}</span>
       </span>
       <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
@@ -43,8 +42,10 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
 export default async function Page({ searchParams }: { searchParams: Promise<{ add?: string; import?: string; past?: string }> }) {
   const s = await requireCoach();
   const today = londonDate();
-  const [clients, { setup }, sp, past] = await together(s, () => Promise.all([listClients(s), loadSetup(s), searchParams, pastClients(s, today)]));
-  const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
+  const sp = await searchParams;
+  const [clients, tiers, past] = await together(s, () => Promise.all([
+    listClients(s), sp.add != null || sp.import != null ? tierOptions(s) : [], pastClients(s, today),
+  ]));
   const current = clients.filter((c) => c.status !== "archived");
   const archived = clients.filter((c) => c.status === "archived");
   const adding = sp.add != null;

@@ -13,11 +13,11 @@ import { goalLine } from "@/components/coach/goal-text";
 import { chunkText, summariseSets } from "@/domain/training/log-summary";
 import { fmtDate } from "@/lib/dates";
 import { winsFor } from "@/server/live/from-rhys";
-import { goalBoard } from "@/server/live/goals";
+import { goalsForOverview } from "@/server/live/goals";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
 import { together } from "@/server/db";
 import { checkinReview } from "@/server/live/review";
-import { getClient, listCheckins, listSessions, loadProgramme, loadSetup, loadTargets } from "@/server/live/coach";
+import { getClient, listCheckins, listSessions, programmeSummary, tierOptions, loadTargets } from "@/server/live/coach";
 import { TargetDraft } from "@/components/live/Templates";
 import { targetsOrigin } from "@/server/live/templates";
 import { foodSoFar } from "@/server/live/client";
@@ -41,13 +41,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const invite = (await searchParams).invite;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [{ setup }, prog, targets, checkins, sessions, wins, board, tOrigin, soFar] = await together(s, () => Promise.all([
-    loadSetup(s), loadProgramme(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalBoard({ userId: s.userId, role: "coach" }), targetsOrigin(s, id), foodSoFar(s, id),
+  const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar] = await together(s, () => Promise.all([
+    tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id),
   ]));
-  const tiers = setup.tiers.map((t) => ({ id: t.id, name: t.name }));
   const waiting = checkins.filter((k) => !k.reply).length;
   const review = checkins[0] && !checkins[0].reply ? await checkinReview(s, checkins[0].id) : null;
-  const goals = board.goals.filter((g) => g.clientId === id);
   const proposed = goals.filter((g) => g.status === "proposed").length;
   const agreed = goals.filter((g) => g.status !== "proposed");
   const session = (x: (typeof sessions)[number]) => {
@@ -141,10 +139,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <section className="lv-sec" aria-label="Programme" id="programme">
         <h2 className="d-s">Programme</h2>
         <div className="lv-card">
-          {prog.published ? (
-            <p className="lv-msg" style={{ margin: 0 }}><b>{prog.published.body.name}</b> · version {prog.published.version}, published {fmtDate(prog.published.publishedAt)} · {prog.published.body.workouts.map((w) => w.title).join(", ")}</p>
+          {prog?.publishedAt ? (
+            <p className="lv-msg" style={{ margin: 0 }}><b>{prog.name}</b> · version {prog.version}, published {fmtDate(prog.publishedAt)} · {prog.titles.join(", ")}</p>
           ) : <p className="lv-msg" style={{ margin: 0 }}>Nothing published yet. Write it on the Programme tab.</p>}
-          {prog.draft && <p className="lv-msg" style={{ marginBottom: 0 }}>There&apos;s an unpublished draft.</p>}
+          {prog?.draft && <p className="lv-msg" style={{ marginBottom: 0 }}>There&apos;s an unpublished draft.</p>}
         </div>
       </section>
 

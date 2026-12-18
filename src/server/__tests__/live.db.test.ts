@@ -137,6 +137,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
 
   it("adds two clients and lets each join once from their invite link", async () => {
     const { setup } = await coach.loadSetup(rhys);
+    expect(await coach.tierOptions(rhys)).toEqual(setup.tiers.map(({ id, name }) => ({ id, name })));
     const tier = setup.tiers[0]!.id;
     const a = await coach.createClient(rhys, { name: "Alex", email: "alex@example.test", tierId: tier });
     const b = await coach.createClient(rhys, { name: "Bo", email: "bo@example.test", tierId: tier });
@@ -278,6 +279,10 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(pa).toEqual({ ok: true, version: 1 });
     expect(pb.ok).toBe(true);
     const back = await coach.loadProgramme(rhys, ids.a!);
+    expect(await coach.programmeSummary(rhys, ids.a!)).toEqual({
+      name: back.published!.body.name, version: 1, publishedAt: back.published!.publishedAt,
+      titles: ["Upper"], draft: false,
+    });
     expect(back.published?.body.workouts[0]!.exercises[0]!.sets[2]!.loadDropFromTop).toBe(-0.1);
     expect(back.draft).toBeNull();
 
@@ -289,6 +294,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // Bo can't open Alex's workout, and can't see Alex's programme
     expect(await client.getWorkoutData(wb, ids.templateA)).toBeNull();
     expect((await coach.loadProgramme(wb, ids.a!)).published).toBeNull();
+    expect(await coach.programmeSummary(wb, ids.a!)).toBeNull();
     const wd = await client.getWorkoutData(wa, ids.templateA);
     expect(wd?.workout.exercises).toHaveLength(2);
     expect(wd?.workout.exercises[0]!.sets.map((s) => s.type)).toEqual(["warmup", "top", "backoff"]);
@@ -1018,6 +1024,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await gl.myCardio(wa)).target).toBe(60);
     await expect(db.asUser(wa, (c) => c.query("update cardio_target set minutes_per_week = 0 where client_id = $1", [ids.a]))).resolves.toMatchObject({ rowCount: 0 });
     const board = await gl.goalBoard(rhys);
+    expect(await gl.goalsForOverview(rhys, ids.a!)).toEqual(board.goals.filter(g => g.clientId === ids.a));
     expect(board.cardio.find((r) => r.clientId === ids.a)).toMatchObject({ target: 60, entries: [expect.objectContaining({ minutes: 40 })] });
 
     // goals: no weight goals, here or in Postgres; turning-up goals stop at what's planned
@@ -1511,7 +1518,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect((await td.todayBoard(rhys)).records.some((r) => r.clientId === ids.a)).toBe(true);
     const key = { clientId: ids.a, exerciseId: pr!.exerciseId, day: pr!.day };
 
-    // only a real PR, and only 🔥 or Strong AF
+    // only a real PR, and only Love this or Strong AF
     expect(await gm.reactToRecord(rhys, { ...key, day: "2020-01-06", kind: "fire" })).toMatchObject({ ok: false });
     expect(await gm.reactToRecord(rhys, { ...key, kind: "thumbs" })).toMatchObject({ ok: false });
     // Bo can't react to anything (and RLS wouldn't let the row in)
@@ -1519,7 +1526,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     await expect(db.asUser(wa, (c) => c.query("insert into record_reaction (id, client_id, exercise_id, day, kind) values ($1, $2, $3, $4, 'fire')", [crypto.uuid(), ids.a, pr!.exerciseId, pr!.day]))).rejects.toThrow();
 
     const r = await gm.reactToRecord(rhys, { ...key, kind: "fire" });
-    expect(r).toMatchObject({ ok: true, fresh: true, reaction: "🔥" });
+    expect(r).toMatchObject({ ok: true, fresh: true, reaction: "Love this" });
     // a second tap changes nothing and sends nothing
     expect(await gm.reactToRecord(rhys, { ...key, kind: "strong_af" })).toMatchObject({ ok: true, fresh: false });
     if (!r.ok) throw new Error(r.error);
@@ -1529,7 +1536,7 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_reacted", r.ref, { reaction: r.reaction }, noon)).toBe(1);
     expect(await rem.notifyEvent(rhys, [ids.a!], "rhys_reacted", r.ref, { reaction: r.reaction }, noon)).toBe(0);
     const sent = await db.asUser(wa, (c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where kind = 'rhys_reacted'"));
-    expect(sent).toEqual([{ title: "🔥 from Rhys", body: "Rhys has seen your new PR." }]);
+    expect(sent).toEqual([{ title: "Love this from Rhys", body: "Rhys has seen your new PR." }]);
 
     // Alex sees the reaction; Bo sees no reactions and none of Alex's notifications
     expect(await gm.myReactions(wa)).toEqual({ [`${key.exerciseId}:${key.day}`]: "fire" });

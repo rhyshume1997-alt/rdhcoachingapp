@@ -774,7 +774,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               <Fragment key={s.id}>
               <SetRow done={done && !claimed.current.has(s.id)} isNext={isNext}>
                 <span className={`st ${s.type}`} data-set={s.type}>{s.type === "top" ? "TOP" : s.type === "backoff" ? "B/O" : s.type === "warmup" ? `W${s.setIndex + 1}` : s.type === "amrap" ? "MAX" : s.type === "restpause" ? "RP" : s.type === "cluster" ? "CL" : labelFor(s).replace("Set ", "")}</span>
-                <span className="prev num">{s.prescription?.technique ? techShort(s) : last ? `${fmtLoad(last.loadKg, sbw)} × ${last.reps}` : "—"}</span>
+                <span className="prev num">{s.prescription?.technique ? techShort(s) : last ? `${fmtLoad(last.loadKg, sbw)} × ${last.reps}` : "N/A"}</span>
                 <button className={`cell num ${v.enteredLoad ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "load" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "load" }); }} aria-label={v.needsLoad ? "Load, not set yet" : `Load, ${v.loadKg} kilograms${v.enteredLoad ? "" : " suggested"}`}>
                   {v.needsLoad ? "?" : fmtLoad(v.loadKg, sbw)}
                 </button>

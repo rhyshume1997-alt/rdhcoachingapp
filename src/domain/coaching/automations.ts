@@ -70,7 +70,7 @@ export const PLACEHOLDERS: Record<Placeholder, string> = {
   what: "what changed (programme, meal plan, roadmap)",
   count: "how many things",
   when: "the day and time",
-  reaction: "what you tapped (🔥 or Strong AF)",
+  reaction: "what you tapped (Love this or Strong AF)",
 };
 
 export const META: Record<AutomationId, AutomationMeta> = {
@@ -86,7 +86,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   booking_cancelled: { audience: "client", when: "event", name: "You've cancelled their session", rule: "As soon as you cancel a booking of theirs", placeholders: ["first", "session", "when"], priority: 0 },
   booking_moved: { audience: "client", when: "event", name: "You've moved their session", rule: "As soon as you move a booking of theirs. The words never say when", placeholders: ["first"], priority: 0 },
   goal_agreed: { audience: "client", when: "event", name: "A goal's agreed", rule: "When you agree a goal they suggested, or set one for them", placeholders: ["first"], priority: 0 },
-  rhys_reacted: { audience: "client", when: "event", name: "You've reacted to a PR", rule: "When you tap 🔥 or Strong AF on one of their PRs. Only ever when you tap", placeholders: ["first", "reaction"], priority: 0 },
+  rhys_reacted: { audience: "client", when: "event", name: "You've reacted to a PR", rule: "When you tap Love this or Strong AF on one of their PRs. Only ever when you tap", placeholders: ["first", "reaction"], priority: 0 },
   rhys_asks: { audience: "client", when: "event", name: "You've asked them something", rule: "When you ask for a few words, a Google review or to use a win", placeholders: ["first"], priority: 0 },
   coach_digest: { audience: "coach", when: "scheduled", name: "Morning list", rule: "Every day at {time}, if anyone needs you. One notification, never one per client", placeholders: ["count"], priority: 0 },
   coach_checkin_late: { audience: "coach", when: "scheduled", name: "Check-in late", rule: "The day after someone's check-in was due and it's not in", placeholders: [], priority: 0 },

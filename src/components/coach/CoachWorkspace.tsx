@@ -224,7 +224,7 @@ function WeightChart({ c }: { c: F.CoachClient }) {
         {segs.map((s, i) => <motion.path key={i} d={s} fill="none" stroke="var(--accent)" strokeWidth={2.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />)}
       </svg>
       <div className="chart-cap">
-        <span><b style={{ color: "var(--accent-ink)" }}>—</b> 7-day avg · <span className="num">{lastAvg.toFixed(1)}kg</span></span>
+        <span>7-day avg · <span className="num">{lastAvg.toFixed(1)}kg</span></span>
         <span className="num">{weekly >= 0 ? "+" : ""}{weekly}kg/wk</span>
         <span style={{ color: missing ? "var(--attention)" : undefined }}>{missing} days missing</span>
       </div>

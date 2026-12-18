@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LinkPending } from "@/components/live/LinkPending";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloseX, useDismiss } from "./Dismiss";
 import { I } from "@/components/client/icons";
@@ -33,7 +34,7 @@ export function PhoneNav({ main, groups, footer, label, moreTour }: {
   const inMore = !main.some((m) => m.current) && groups.some((g) => g.items.some((i) => i.current));
   const link = (it: PhoneNavItem, cls: string, body: ReactNode) => it.off
     ? <span key={it.label} className={`${cls} off`} aria-disabled="true">{body}</span>
-    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current === "true" ? "true" : it.current ? "page" : undefined} onClick={close} data-tour={it.tour}>{body}</Link>;
+    : <Link key={it.href} href={it.href} className={cls} aria-current={it.current === "true" ? "true" : it.current ? "page" : undefined} onClick={close} data-tour={it.tour}>{body}<LinkPending /></Link>;
   const count = (it: PhoneNavItem) => (it.count ?? 0) > 0 && <span className="pn-n"><span aria-hidden>{it.count}</span><span className="sr-only">, {it.countLabel ?? it.count}</span></span>;
   return (
     <>

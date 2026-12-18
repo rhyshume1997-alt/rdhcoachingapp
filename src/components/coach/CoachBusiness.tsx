@@ -80,7 +80,7 @@ export function CoachBusiness() {
                       <td>{tierName(s.tierId)}</td>
                       <td className="num">{gbp(s.amountPence)}</td>
                       <td>{s.method.kind === "card" ? `Card ·${s.method.last4}` : `Direct Debit ·${s.method.last4}`}</td>
-                      <td className="num">{s.status === "ending" ? "—" : fmt(s.nextPaymentOn)}</td>
+                      <td className="num">{s.status === "ending" ? "N/A" : fmt(s.nextPaymentOn)}</td>
                       <td>{s.status === "past_due" ? <span className="cg-flag">{STATUS[s.status]}</span> : STATUS[s.status]}</td>
                     </tr>
                   ))}

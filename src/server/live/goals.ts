@@ -191,6 +191,11 @@ export interface GoalBoard {
   exercises: { id: string; name: string }[];
 }
 
+export function goalsForOverview(coach: Who, clientId: string) {
+  return asUser(coach, async c => (await all<GoalRow>(c,
+    `${GOAL_SQL} where client_id = $1 and archived_at is null order by set_at`, [clientId])).map(toGoal));
+}
+
 export async function goalBoard(coach: Who): Promise<GoalBoard> {
   const today = londonDate();
   return asUser(coach, async (c) => {

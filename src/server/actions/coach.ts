@@ -315,7 +315,7 @@ export async function saveAutomationsAction(autos: unknown) {
   return r;
 }
 
-/** Rhys taps 🔥 or Strong AF on a client's new PR. The client hears from Rhys once, never automatically. */
+/** Rhys taps Love this or Strong AF on a client's new PR. The client hears from Rhys once, never automatically. */
 export async function reactToRecordAction(clientId: string, exerciseId: string, day: string, kind: string) {
   const who = await rhys();
   const r = await reactToRecord(who, { clientId, exerciseId, day, kind });

@@ -125,7 +125,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
     lines: F.workout.exercises.map((e) => {
       const best = data.sets.filter((s) => s.exerciseId === e.ref.id && s.completedAt && s.type !== "warmup").sort((a, b) => (b.loadKg ?? 0) - (a.loadKg ?? 0))[0];
       const ref = (best && LIBRARY[performedId(best)]) || e.ref;
-      return { name: ref.name, best: best ? (ref.loading === "bodyweight" ? `BW × ${best.reps}` : `${fmtKg(best.loadKg ?? 0)} × ${best.reps}`) : "—" };
+      return { name: ref.name, best: best ? (ref.loading === "bodyweight" ? `BW × ${best.reps}` : `${fmtKg(best.loadKg ?? 0)} × ${best.reps}`) : "N/A" };
     }),
   };
 

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { I } from "./icons";
 import { DEMO_MORE, LIVE_MORE } from "./nav-items";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { LinkPending } from "@/components/live/LinkPending";
 import { uiCssVars } from "@/lib/motion/tokens";
 import "./client.css";
 import "./layout.css";
@@ -61,6 +62,7 @@ export function ClientShell({ active, children, hideTabs = false, live = false, 
             <Link onNavigate={() => emit("selection")} key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} data-on={t.id === active ? "" : undefined} aria-current={t.id === active && !extra ? "page" : undefined}>
               <t.icon size={22} />
               {t.label}
+                <LinkPending />
             </Link>
           ))}
           <hr className="side-rule" />
