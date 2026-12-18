@@ -12,6 +12,7 @@ import { LinkPending } from "@/components/live/LinkPending";
 import { uiCssVars } from "@/lib/motion/tokens";
 import "./client.css";
 import "./layout.css";
+import { useIdleAssets } from "@/components/live/useIdleAssets";
 
 const tabs = [
   { id: "today", label: "Today", href: "/client", icon: I.today },
@@ -46,6 +47,7 @@ export type ClientTab = (typeof tabs)[number]["id"];
 export function ClientShell({ active, children, hideTabs = false, live = false, wide = false, read = false }: { active: ClientTab; children: ReactNode; hideTabs?: boolean; live?: boolean; wide?: boolean; read?: boolean }) {
   const path = usePathname() ?? "";
   const { emit } = useFeedback();
+  useIdleAssets(live && !hideTabs ? "daily" : null);
   const more = live ? LIVE_MORE : DEMO_MORE;
   const here = (href: string) => path === href || path.startsWith(`${href}/`);
   const extra = more.find((m) => here(m.href));

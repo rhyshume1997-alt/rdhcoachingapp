@@ -7,7 +7,6 @@ import { ClientShell, ProtoBar } from "@/components/client/ClientShell";
 import "@/components/client/onboarding.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { AuthPhoto } from "@/components/brand/AuthPhoto";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { inviteState } from "@/domain/coaching/onboarding";
@@ -42,7 +41,7 @@ export function JoinInvite({ code }: { code: string }) {
   return (
     <ClientShell active="today" hideTabs>
       <ProtoBar items={[{ href: "/coach/onboarding", label: "← Rhys sends it" }, { href: "/client/start", label: "Start here" }, { href: "/login", label: "Sign in" }]} />
-      <header className="app-top"><Wordmark height={22} /><div className="right"><ThemeToggle compact /></div></header>
+      <header className="app-top"><Wordmark height={22} /></header>
       <AuthPhoto />
       <main className="auth">
         {!hydrated ? <div style={{ minHeight: 400 }} /> : state === "live" && client ? (

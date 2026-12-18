@@ -10,7 +10,6 @@ import "./onboarding.css";
 import "./workout.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Drawing } from "@/components/brand/Drawing";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -60,7 +59,7 @@ export function StartHere() {
       <BackLink href="/client" label="Today" />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       {!hydrated ? <div style={{ minHeight: 600 }} /> : (
         <>

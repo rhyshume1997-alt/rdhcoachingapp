@@ -5,7 +5,6 @@ import "./extras.css";
 import "./reminders.css";
 import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { whatsAppLink } from "@/domain/business/billing";
 import * as F from "@/prototype/fixtures";
 import { useBusiness } from "@/prototype/business-store";
@@ -24,7 +23,7 @@ export function MessagePage() {
       <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 14 }}>
         <div className="label accent">With Rhys</div>

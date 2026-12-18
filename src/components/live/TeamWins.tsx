@@ -11,7 +11,6 @@ import { I } from "@/components/client/icons";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast, type ToastMsg } from "@/components/feedback/Toast";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { duration, ease } from "@/lib/motion/tokens";
 import { addTeamWinAction, changeTeamWinAction } from "@/server/actions/team";
 import type { MyWin, TeamItem } from "@/server/live/team";
@@ -131,7 +130,7 @@ export function TeamWins({ feed, wins, liftingLab }: { feed: TeamItem[]; wins: M
     <ClientShell active="more" live>
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
         <BackLink href="/app/more" label="More" />

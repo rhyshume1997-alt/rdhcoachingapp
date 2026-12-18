@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 const screens = [
   { n: "01", href: "/client", t: "Client · Today", d: "Training day, done, rest and fallen-behind states" },
@@ -27,7 +26,7 @@ const screens = [
 export default function Index() {
   return (
     <main style={{ maxWidth: 1100, margin: "0 auto", padding: "48px 32px 80px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark height={30} /><ThemeToggle /></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><Wordmark height={30} /></div>
       <h1 className="d-xxl" style={{ margin: "48px 0 16px", maxWidth: 900 }}>Coaching app<br />phase 0 prototype</h1>
       <p className="muted" style={{ fontSize: 18, maxWidth: 640, margin: 0 }}>
         Synthetic data only. Workout sets are saved to this browser&apos;s IndexedDB so a refresh mid-session keeps everything. Nothing is sent anywhere.

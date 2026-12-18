@@ -4,12 +4,12 @@ import Link from "next/link";
 import { LinkPending } from "@/components/live/LinkPending";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { PhoneNav } from "@/components/ui/PhoneNav";
 import { I } from "@/components/client/icons";
 import { signOutAction } from "@/server/actions/auth";
 import { turnOffPush } from "./push-client";
 import { SETUP_PAGES, type NavIcon } from "./setup-pages";
+import { useIdleAssets } from "./useIdleAssets";
 
 type Count = "today" | "checkins" | "goals";
 /** `also`: other pages that sit under this one, so it stays lit on them */
@@ -45,6 +45,7 @@ const WHAT: Record<Count, (n: number) => string> = {
  */
 export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }) {
   const path = usePathname() ?? "";
+  useIdleAssets(path === "/rhys" ? "coach" : null);
   const under = (href: string) => path === href || path.startsWith(`${href}/`);
   // "page" on the page itself, "true" on a page that sits under it (Set up on Templates, say)
   const current = (it: Item): "page" | "true" | undefined =>
@@ -80,12 +81,12 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
         <hr className="rail-div" />
         {link(SETTINGS)}
         {signOut}
-        <div style={{ padding: "10px 0 0" }}><ThemeToggle /></div>
+
       </aside>
       <PhoneNav label="Coach navigation" moreTour="rhys-more"
         main={MAIN.filter((m) => PHONE_BAR.includes(m.href)).map(phone)}
         groups={[{ items: [...MAIN.filter((m) => !PHONE_BAR.includes(m.href)), SETTINGS].map(phone) }]}
-        footer={<><ThemeToggle />{signOut}</>} />
+        footer={signOut} />
     </>
   );
 }

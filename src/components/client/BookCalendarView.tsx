@@ -13,7 +13,6 @@ import "./onboarding.css";
 import "./calendar.css";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Drawing } from "@/components/brand/Drawing";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
@@ -140,7 +139,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
       {protoBar}
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 10 }}>
         <BackLink {...backTo(tab, !!live)} />

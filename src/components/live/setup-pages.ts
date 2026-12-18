@@ -18,7 +18,7 @@ export const SETUP_PAGES: { href: string; name: string; line: string; icon: NavI
   { href: "/rhys/photos", name: "Photos", line: "Your own photos for the welcome, From Rhys and the group page.", icon: I.star },
   { href: "/rhys/volume", name: "Weekly sets per muscle", line: "The set ranges behind the marker in the programme editor.", icon: I.layers },
   { href: "/rhys/payments", name: "Payments", line: "Each client's price and Stripe link, and who's given notice.", icon: I.calc },
-  { href: "/rhys/settings", name: "Settings", line: "Your own colour, and light or dark.", icon: I.sliders },
+  { href: "/rhys/settings", name: "Settings", line: "Choose your colours.", icon: I.sliders },
 ];
 
 /** the back link every one of those pages has */

@@ -32,7 +32,8 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { d
     return { id: bk.id, label: `${nameOf(bk.clientId)}, ${diary.setup.types.find((t) => t.id === bk.typeId)?.name ?? "Session"}, ${day} ${bk.start}` };
   });
   useEffect(() => { if (!dirty) setTypes(diary.setup.types); }, [diary.setup.types, dirty]);
-  const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
+  // The booking actions revalidate this route and return the updated diary in the same response.
+  const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); });
 
   return (
     <div className="cs cu au bkc">
@@ -59,7 +60,6 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { d
                 const r = await saveTypesAction(types);
                 if (!r.ok) { emit("warning"); setMsg({ error: r.error }); return; }
                 emit("success"); setDirty(false); setMsg({ ok: "Saved. Clients see the change now." });
-                router.refresh();
               })}>{pending ? "Saving…" : "Save session types"}</button>
               {msg.ok && <span className="lv-msg ok" role="status">{msg.ok}</span>}
               {msg.error && <span className="lv-msg err" role="alert">{msg.error}</span>}
@@ -74,10 +74,9 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { d
           const r = await coachMoveBookingAction(id, date, startAt);
           if (!r.ok) return r.error;
           setOpen(null);
-          router.refresh();
           return null;
         }}
-        onCancel={async (id) => { await cancelBookingAction(id); setOpen(null); router.refresh(); }}
+        onCancel={async (id) => { await cancelBookingAction(id); setOpen(null); }}
       />
     </div>
   );

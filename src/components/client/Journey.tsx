@@ -35,7 +35,7 @@ function useFlick(move: (by: number) => void) {
 
 export function Journey({ data, live = false }: { data: JourneyData; live?: boolean }) {
   const { today, stages, target, recaps } = data;
-  const { emit, reduced } = useFeedback();
+  const { emit } = useFeedback();
   const current = stages.findIndex(p => stageProgress(p, today).remaining > 0);
   const home = current < 0 ? stages.length - 1 : current;
   const [at, setAt] = useState<number | null>(null);
@@ -67,7 +67,7 @@ export function Journey({ data, live = false }: { data: JourneyData; live?: bool
         <Link prefetch={false} href={root + "/roadmap"} aria-label="Current phase: see your roadmap">Roadmap</Link>
       </div>
       <div {...flick} className="jy-path" aria-live="polite">
-        <div className="jy-frame" key={index} data-still={reduced}>
+        <div className="jy-frame" key={index}>
           <div className="jy-line">
             <strong>{phase?.title ?? "Your coaching plan"}</strong>
             {progress && phase && <span>{active ? `Week ${progress.week} of ${phase.weeks}` : progress.week ? "Finished" : "Coming up"}</span>}
@@ -102,7 +102,7 @@ export function Journey({ data, live = false }: { data: JourneyData; live?: bool
 
 function Archive({ recaps, next, close }: { recaps: Recap[]; next?: string; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const { emit, reduced } = useFeedback();
+  const { emit } = useFeedback();
   const [kind, setKind] = useState("All");
   const [at, setAt] = useState(0);
   const list = kind === "All" ? recaps : recaps.filter(r => r.kind === kind);
@@ -154,7 +154,7 @@ function Archive({ recaps, next, close }: { recaps: Recap[]; next?: string; clos
         </select>
       </div>
       <div {...flick} className="jy-story" aria-live="polite">
-        <div key={item.kind + item.to} className="jy-frame" data-still={reduced}>
+        <div key={item.kind + item.to} className="jy-frame">
           <div className="jy-time">{date(item.from)} – {date(item.to)}</div>
           <h3>{headline}{item.set && <span>{item.set}</span>}</h3>
           <dl>{wins.map(([count, label]) => count > 0 && <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>

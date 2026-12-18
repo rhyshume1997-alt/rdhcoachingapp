@@ -9,7 +9,6 @@ import { ClientShell, ProtoBar } from "./ClientShell";
 import { StartSession } from "./StartSession";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Drawing } from "@/components/brand/Drawing";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AnimatedNumber, DrawnCheck, Pressable, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
@@ -80,7 +79,6 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
       <header className="app-top">
         <Wordmark height={20} />
         <div className="right">
-          <ThemeToggle compact />
           <BellButton />
           <FromRhysButton />
           <Link prefetch={false} href="/client/more" className="avatar" aria-label="Jamie Reid: more">JR</Link>

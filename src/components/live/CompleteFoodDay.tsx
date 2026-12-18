@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { completeFoodDayAction } from "@/server/actions/client";
@@ -12,7 +11,6 @@ import { completeFoodDayAction } from "@/server/actions/client";
  * It never praises or judges what was eaten.
  */
 export function CompleteFoodDay({ complete, hasEntries }: { complete: boolean; hasEntries: boolean }) {
-  const router = useRouter();
   const { emit } = useFeedback();
   const toast = useToast();
   const [sure, setSure] = useState(false);
@@ -31,7 +29,6 @@ export function CompleteFoodDay({ complete, hasEntries }: { complete: boolean; h
     setError(null); setSure(false);
     emit(done ? "success" : "confirm");
     toast({ title: done ? "Day complete" : "Day reopened", body: done ? "Everything's saved." : "Add or change what you need." });
-    router.refresh();
   });
 
   if (complete) {

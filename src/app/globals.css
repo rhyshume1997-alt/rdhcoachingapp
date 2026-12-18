@@ -1,6 +1,6 @@
 /* RDH Coaching app design system.
-   Royal Purple & Platinum with client-selected palettes. Light and dark themes.
-   Anybody headings, Manrope UI. Preserve the original faces for share artwork and compact figures.
+   Royal Purple & Platinum with client-selected palettes. Dark interface.
+   RDH Drive display and RDH Ease text. Preserve the original faces for share artwork and compact figures.
    Accent = action and earned achievement only. Theme is set on <html data-theme> before paint. */
 
 @font-face{font-family:Anybody;src:url(/fonts/anybody-latin.woff2) format('woff2');font-weight:600 900;font-stretch:90% 115%;font-display:swap}
@@ -77,8 +77,8 @@
   --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
   --display:'Bebas Neue','Arial Narrow',Impact,sans-serif;
-  --text:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-  --headline:Anybody,var(--text);
+  --text:"RDH Ease",Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --headline:var(--text);
 
   --r-xs:5px; --r-sm:9px; --r:12px; --r-lg:16px;
   --ring:rgb(16 15 22 / 13%);
@@ -454,3 +454,16 @@ textarea.grow.open{white-space:pre-wrap;overflow:auto}
 @media(max-width:400px){.app-top .right{gap:8px}.app-top .top-text{font-size:12px}.app-top .avatar{width:34px}}
 .btn .ic:not(:only-child),.nav-ico-w .ic{display:none}
 @media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea{font-size:max(16px,1rem)}}
+
+@font-face{font-family:"RDH Ease";src:url(/fonts/RDHEase-Regular.woff2) format("woff2");font-weight:400 549;font-display:swap}
+@font-face{font-family:"RDH Ease";src:url(/fonts/RDHEase-Bold.woff2) format("woff2");font-weight:550 900;font-display:swap}
+@font-face{font-family:"RDH Drive";src:url(/fonts/RDHDrive-Heavy.woff2) format("woff2");font-weight:700 900;font-display:swap}
+@font-face{font-family:"RDH Drive Upright";src:url(/fonts/RDHDriveUpright-Heavy.woff2) format("woff2");font-weight:600 900;font-display:swap}
+:root :is(.coach-day,.coach-section-head,.mh,.app) h1:not(.hero-title),
+:root .journey .jy-head h2{
+  font-family:"RDH Drive Upright",var(--text);letter-spacing:0;text-transform:uppercase;
+  text-shadow:var(--heading-shadow);overflow-wrap:anywhere;
+}
+:root .app .hero-title{
+  font-family:"RDH Drive",var(--text);letter-spacing:0;padding-right:.11em;overflow-wrap:anywhere;
+}

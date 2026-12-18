@@ -7,7 +7,6 @@ import "./extras.css";
 import "./reminders.css";
 import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useToast } from "@/components/feedback/Toast";
 import { referralCode, referralLink, referralSummary } from "@/domain/business/billing";
@@ -49,7 +48,7 @@ export function ReferPage() {
       <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 14 }}>
         <div className="label accent">Bring a friend</div>

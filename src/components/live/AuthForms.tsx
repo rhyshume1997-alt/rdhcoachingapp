@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { AuthPhoto } from "@/components/brand/AuthPhoto";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import "@/components/client/client.css";
 import "@/components/client/onboarding.css";
 import { PasskeySignIn } from "./Passkeys";
@@ -15,7 +14,7 @@ import { acceptInviteAction, codeSignInAction, emailLinkAction, emailLinkSignInA
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="app" style={{ paddingBottom: 0 }}>
-      <header className="app-top"><Wordmark height={22} /><div className="right"><ThemeToggle compact /></div></header>
+      <header className="app-top"><Wordmark height={22} /></header>
       <AuthPhoto />
       <main className="auth">{children}</main>
     </div>

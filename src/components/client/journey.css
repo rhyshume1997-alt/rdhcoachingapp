@@ -51,7 +51,7 @@
 .jy-nav button{min-width:72px;justify-content:center;border-radius:var(--r-sm);background:var(--raise)}
 .jy-dialog p{text-align:center;margin:18px 0 0}
 @media(min-width:1024px){.dash .journey{margin:0}}
-@media(prefers-reduced-motion:no-preference){.jy-frame[data-still=false]{animation:jy-in .18s ease-out}}
+@media(prefers-reduced-motion:no-preference){:root:not([data-motion="less"]) .jy-frame{animation:jy-in .18s ease-out}}
 @keyframes jy-in{from{opacity:.55;transform:translateY(3px)}}
 
 .jy-story h3 span{display:block;margin-top:9px;color:var(--accent-ink);font-size:.84em}

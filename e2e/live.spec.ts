@@ -1223,7 +1223,9 @@ test("Sam adds Face ID on one phone and signs in with it on another; once remove
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: auth });
   await phone.goto("/app/account");
-  await expect(phone.getByRole("radiogroup", { name: "Light or dark" }).getByRole("radio", { name: "Match my phone" })).toBeVisible();
+  await expect(phone.getByRole("radiogroup", { name: "Light or dark" })).toHaveCount(0);
+  await expect(phone.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(phone.getByLabel("Colour template")).toBeVisible();
   await phone.getByRole("button", { name: "Set it up on this phone" }).click();
   await expect(phone.getByText("Done. Next time, sign in with Face ID or fingerprint.")).toBeVisible();
   await expect(phone.getByRole("list", { name: "Your passkeys" }).getByRole("listitem")).toHaveCount(1);

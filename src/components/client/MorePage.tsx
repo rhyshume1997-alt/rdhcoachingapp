@@ -3,7 +3,6 @@
 import { ClientShell, ProtoBar } from "./ClientShell";
 import "./extras.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ColourPicker } from "@/components/theme/ColourPicker";
 import { List, ListRow } from "./ui/Ui";
 import { DEMO_MORE } from "./nav-items";
@@ -25,7 +24,7 @@ export function MorePage() {
       <ProtoBar items={[{ href: "/client", label: "← Today" }]} />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 14 }}>
         <h1 className="d-xl" style={{ margin: 0 }}>More</h1>

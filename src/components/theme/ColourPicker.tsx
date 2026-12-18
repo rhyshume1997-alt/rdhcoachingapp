@@ -3,25 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { colours, paletteName, templates } from "@/lib/palettes";
 import { isPalette, ACCENT_DEFS, ACCENTS, DEFAULT_ACCENT, type Accent, type Pref, type ThemeChoice } from "@/lib/accents";
-import { applyAccent, applyTheme, currentAccent, storeAccent, THEME_KEY } from "@/lib/theme";
+import { applyAccent, currentAccent, storeAccent, THEME_KEY } from "@/lib/theme";
 import { submit as tok } from "@/lib/motion/tokens";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { usePrefSaver } from "./PrefSaver";
 import "./colour.css";
 
-const THEMES: { id: ThemeChoice; label: string }[] = [
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "system", label: "Match my phone" },
-];
-
 const localTheme = (): ThemeChoice => {
   try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : "system"; } catch { return "system"; }
 };
 
 /**
- * Pick a colour and light or dark. Tapping a swatch or a theme changes the whole page straight
+ * Pick a colour. Tapping a swatch changes the whole page straight
  * away, as the preview; nothing's kept until "Use this" / "Save". Leaving without saving (or
  * "Skip for now") puts back what was there.
  *
@@ -44,7 +38,6 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
   const { emit } = useFeedback();
   const [kept, setKept] = useState<Pref | null>(initial ?? null);
   const [accent, setAccent] = useState<Accent>(initial?.accent ?? DEFAULT_ACCENT);
-  const [theme, setTheme] = useState<ThemeChoice>(initial?.theme ?? "system");
   const [err, setErr] = useState<string | null>(null);
   const use = useSubmitState();
   const skip = useSubmitState();
@@ -55,38 +48,36 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
   useEffect(() => {
     if (initial) return;
     const p = { accent: currentAccent(), theme: localTheme() };
-    setAccent(p.accent); setTheme(p.theme); setKept(p);
+    setAccent(p.accent); setKept(p);
   }, [initial]);
 
-  // leaving without saving puts the kept colour and theme back
+  // leaving without saving puts the kept colour back
   useEffect(() => () => {
     const k = keptRef.current;
     if (!k) return;
     applyAccent(k.accent);
-    applyTheme(k.theme);
   }, []);
 
   const pickAccent = (a: Accent) => { emit("selection"); setAccent(a); setErr(null); applyAccent(a); };
-  const pickTheme = (t: ThemeChoice) => { emit("selection"); setTheme(t); setErr(null); applyTheme(t); };
 
   const keep = async (p: Pref) => {
     const r = save ? await save(p) : ({ ok: true } as const);
     if (!r.ok) { setErr(r.error); return r; }
     storeAccent(p.accent);
     try { localStorage.setItem(THEME_KEY, p.theme); } catch { /* private mode */ }
-    applyAccent(p.accent); applyTheme(p.theme);
+    applyAccent(p.accent);
     setKept(p);
     return r;
   };
 
   const onUse = async () => {
-    const r = await use.run(() => keep({ accent, theme }));
+    const r = await use.run(() => keep({ accent, theme: kept?.theme ?? "dark" }));
     if (r?.ok && onDone) window.setTimeout(onDone, tok.seeMs);
   };
   const onSkip = async () => {
     // Skipping discards the preview and keeps any previously saved choice.
     const p = kept ?? { accent: DEFAULT_ACCENT, theme: localTheme() };
-    setAccent(p.accent); setTheme(p.theme); applyAccent(p.accent); applyTheme(p.theme);
+    setAccent(p.accent); applyAccent(p.accent);
     const r = await skip.run(() => keep(p));
     if (r?.ok && onDone) window.setTimeout(onDone, tok.seeMs);
   };
@@ -98,7 +89,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
     const next = "p-" + copy.map(c => c.slice(1).toUpperCase()).join("-");
     if (isPalette(next)) { setAccent(next); applyAccent(next); setErr(null); }
   };
-  const changed = !kept || kept.accent !== accent || kept.theme !== theme;
+  const changed = !kept || kept.accent !== accent;
 
   return (
     <div className="pk">
@@ -132,13 +123,6 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
         ))}
       </div>
 
-      <div className="pk-label" id="pk-theme">Light or dark</div>
-      <div className="seg pk-seg" role="radiogroup" aria-labelledby="pk-theme">
-        {THEMES.map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => pickTheme(t.id)}>{t.label}</button>
-        ))}
-      </div>
-
       {/* what it looks like: a card and a button in the colour, on this page's own surfaces */}
       <div className="pk-prev" aria-label={`Preview in ${paletteName(accent)}`} role="img">
         <div className="pk-prev-rule" />
@@ -163,7 +147,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
         </div>
       ) : (
         <div className="pk-acts pk-acts-row">
-          {changed && kept && <button type="button" className="btn btn-line" disabled={use.busy} onClick={() => { pickAccent(kept.accent); pickTheme(kept.theme); }}>Cancel</button>}
+          {changed && kept && <button type="button" className="btn btn-line" disabled={use.busy} onClick={() => { pickAccent(kept.accent); }}>Cancel</button>}
           <SubmitButton type="button" phase={use.phase} className="btn btn-accent" busyLabel="Saving…" doneLabel="Saved" onClick={onUse} disabled={!changed && use.phase === "idle"}>Save</SubmitButton>
         </div>
       )}

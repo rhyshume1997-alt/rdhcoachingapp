@@ -153,3 +153,10 @@
 }
 .cw .cfacts button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}
 .cw .filter .n{opacity:1;color:var(--muted)}
+
+@media(max-width:650px){
+  .cw .cfacts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cw .cfacts button:nth-child(3n+1){border-left:0;padding-left:0}
+  .cw .tb-head .keys{display:none}
+  .cw .mh .btn{height:auto;min-height:44px;padding:8px 12px}
+}

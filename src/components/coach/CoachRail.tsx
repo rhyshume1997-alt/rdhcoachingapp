@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { PhoneNav } from "@/components/ui/PhoneNav";
 import { I } from "@/components/client/icons";
 
@@ -37,9 +36,8 @@ export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () 
   return (
     <>
     <PhoneNav label="Coach navigation"
-      main={ITEMS.filter((it) => it.page && PHONE_MAIN[it.page]).map((it) => ({ ...phone(it), icon: PHONE_MAIN[it.page!]! }))}
-      groups={[{ items: ITEMS.map(phone) }]}
-      footer={<ThemeToggle />} />
+      main={ITEMS.filter((it) => it.page && PHONE_MAIN[it.page]).map((it) => ({ ...phone(it), label: it.page === "setup" ? "Habits" : it.page === "goals" ? "Goals" : it.label, icon: PHONE_MAIN[it.page!]! }))}
+      groups={[{ items: ITEMS.map(phone) }]} />
     <aside className="rail" aria-label="Coach navigation">
       <div className="brand"><Wordmark height={24} /></div>
       {ITEMS.map((it) =>
@@ -54,7 +52,7 @@ export function CoachRail({ current, onSearch }: { current: Page; onSearch?: () 
         ),
       )}
       <div className="sp" />
-      <div style={{ padding: "0 0 10px" }}><ThemeToggle /></div>
+
       {onSearch && <button className="search-hint" onClick={onSearch}>Search or jump to… <span className="kbd">⌘K</span></button>}
     </aside>
     </>

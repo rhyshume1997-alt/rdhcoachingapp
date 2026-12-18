@@ -20,24 +20,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
-    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
-  ],
+  themeColor: THEME_COLORS.dark,
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // live: the person's stored colour and light/dark go on <html> from the first byte (no flash).
+  // live: the person's stored colour go on <html> from the first byte (no flash).
   // Null in the demo and when nobody's signed in.
   const pref = await prefForPage();
   return (
-    <html lang="en-GB" suppressHydrationWarning data-accent={pref?.accent ?? DEFAULT_ACCENT} data-theme-pref={pref?.theme}>
+    <html lang="en-GB" suppressHydrationWarning data-theme="dark" data-accent={pref?.accent ?? DEFAULT_ACCENT} data-theme-pref={pref?.theme}>
       <head>
-        <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/RDHEase-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/RDHEase-Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* the accent choices (src/lib/accents.ts): only the accent tokens change */}
         {/* The former default was never cached on devices that saved it. */}
         <style dangerouslySetInnerHTML={{ __html: accentCss() + (!pref ? paletteCss(MIDNIGHT_CHERRY) : "") }} />

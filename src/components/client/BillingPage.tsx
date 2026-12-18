@@ -10,7 +10,6 @@ import "./reminders.css";
 import "./onboarding.css";
 import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Pressable } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
@@ -59,7 +58,7 @@ export function BillingPage() {
       <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 14 }}>
         <div className="label accent">Account</div>

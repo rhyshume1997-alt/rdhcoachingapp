@@ -11,7 +11,6 @@ import { I } from "@/components/client/icons";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { duration, ease } from "@/lib/motion/tokens";
 import { isUsable, TESTIMONIAL_USES, USE_LABEL, WIN_USES, type ProofUse } from "@/domain/engagement/proof";
 import { answerAskAction, changeUseAction } from "@/server/actions/proof";
@@ -222,7 +221,7 @@ export function ProofAsks({ asks }: { asks: MyAsk[] }) {
     <ClientShell active="more" live>
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 6 }}>
         <BackLink href="/app/account" label="Your account" />

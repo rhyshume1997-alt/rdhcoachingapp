@@ -9,7 +9,6 @@ import "./extras.css";
 import "./workout.css";
 import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { MUSCLE_LABEL } from "@/domain/training/swaps";
 import { estimateOneRepMax, fmtKg } from "@/domain/training/records";
@@ -40,7 +39,7 @@ export function ExercisesPage() {
       <BackLink href="/client/more" label="More" />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
       <section className="section" style={{ paddingBottom: 14 }}>
         <div className="label accent">Exercises</div>

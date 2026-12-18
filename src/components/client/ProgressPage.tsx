@@ -5,7 +5,6 @@ import { ClientShell, ProtoBar } from "./ClientShell";
 import { fmtDay } from "./FromRhysPage";
 import "./from-rhys.css";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ProgressBar } from "@/components/motion/primitives";
 import { forClient } from "@/domain/coaching/broadcasts";
 import { goalProgress, nextSessionMilestone, strengthSinceStart, weeksBetween } from "@/domain/engagement/progress";
@@ -46,7 +45,7 @@ export function ProgressPage() {
       <ProtoBar items={[{ href: "/client", label: "← Today" }, { href: "/client/coach", label: "From Rhys" }]} />
       <header className="app-top">
         <Wordmark height={20} />
-        <div className="right"><ThemeToggle compact /></div>
+
       </header>
 
       <section className="section" style={{ paddingBottom: 20 }}>

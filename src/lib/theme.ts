@@ -1,17 +1,9 @@
 import { paletteCss, paletteTokens } from "./palettes";
 import { ACCENT_KEY, ACCENTS, PALETTE_FORMAT, isAccent, isPalette, DEFAULT_ACCENT, type Accent } from "./accents";
 
-/**
- * Theme: "light" | "dark" | "system" (default). The resolved theme is written to
- * <html data-theme> by an inline script before first paint, so there is no flash.
- *
- * Live mode: the server puts the person's stored choice on <html> (data-accent and
- * data-theme-pref, from user_pref) so it follows them across devices; the script copies it to
- * this phone's storage. Demo mode: storage only.
- */
-export type ThemePref = "light" | "dark" | "system";
+// Existing theme preferences are retained for compatibility. The interface always paints dark.
 export const THEME_KEY = "rdh:theme:v1";
-export const THEME_COLORS = { light: paletteTokens(DEFAULT_ACCENT, false).bg, dark: paletteTokens(DEFAULT_ACCENT, true).bg } as const;
+export const THEME_COLORS = { dark: paletteTokens(DEFAULT_ACCENT, true).bg } as const;
 
 const ACCENT_RE = `^(${ACCENTS.join("|")}|${PALETTE_FORMAT})$`;
 
@@ -30,7 +22,7 @@ export function cachePalette(a: Accent) {
 
 /** Runs inline in <head>. Server preferences always win. */
 export const themeBootScript = `(function(){
-  var h=document.documentElement,s=h.getAttribute("data-theme-pref"),p=s||"system",a=h.dataset.accent;
+  var h=document.documentElement,s=h.getAttribute("data-theme-pref"),a=h.dataset.accent;
   if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)h.dataset.installed="true";
   try {
     if((JSON.parse(localStorage.getItem("rdh:feedback-settings:v1")||"null")||{}).reducedMotion)h.dataset.motion="less";
@@ -40,11 +32,10 @@ export const themeBootScript = `(function(){
       localStorage.setItem("${THEME_KEY}",s);
       if(a)localStorage.setItem("${ACCENT_KEY}",a);
     }else{
-      p=localStorage.getItem("${THEME_KEY}")||p;
       a=localStorage.getItem("${ACCENT_KEY}");
     }
   }catch(e){}
-  h.dataset.theme=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";
+  h.dataset.theme="dark";
   if(s||!a||a===h.dataset.accent||!new RegExp(${JSON.stringify(ACCENT_RE)}).test(a))return;
   h.dataset.accent=a;
   if(a.slice(0,2)!=="p-")return;
@@ -57,18 +48,6 @@ export const themeBootScript = `(function(){
     document.getElementById("rdh-palette").sheet.insertRule(':root[data-accent="'+a+'"][data-theme="'+h.dataset.theme+'"]{'+vars+'}');
   }catch(e){}
 })();`;
-
-export function resolveTheme(pref: ThemePref, systemDark: boolean): "light" | "dark" {
-  return pref === "system" ? (systemDark ? "dark" : "light") : pref;
-}
-
-export function applyTheme(pref: ThemePref) {
-  const dark = typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
-  const t = resolveTheme(pref, dark);
-  document.documentElement.dataset.theme = t;
-  syncBrowserColour();
-  return t;
-}
 
 /** The accent on this page right now (from <html>, which the server or the boot script set). */
 export function currentAccent(): Accent {
