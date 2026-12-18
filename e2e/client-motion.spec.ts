@@ -34,7 +34,8 @@ async function openPlateMaths(page: Page) {
   // the T-bar row is plate loaded, so its calculator shows what goes on each side
   const row = page.locator(".ex").filter({ hasText: "Chest Supported T-Bar Row" }).first();
   await row.scrollIntoViewIfNeeded();
-  await row.getByRole("button", { name: "Calc", exact: true }).click();
+  await row.locator(".ex-more").first().click();
+  await page.getByRole("button", { name: "Calculator", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: /load calculator/ });
   await sheet.getByLabel("Load in kg").fill("60");
   await sheet.getByLabel("Reps", { exact: true }).fill("8");
@@ -42,22 +43,21 @@ async function openPlateMaths(page: Page) {
   return sheet;
 }
 
-test("a PR's chalk puff rides the tap that logged it, then it's gone", async ({ page }) => {
+test("a PR shows the gain once and keeps the earned flag after reloading", async ({ page }) => {
   await freshWorkout(page);
-  await watchFor(page, ".pr-tag .chalk i");
   const log = page.locator(".log-btn");
   for (let i = 0; i < 3; i++) await log.click();
   await expect(page.locator(".pr-tag").first()).toBeVisible();
-  await expect.poll(() => seen(page, ".pr-tag .chalk i")).toBe(true);
-  await expect(page.locator(".pr-tag .chalk")).toHaveCount(0);
-  // and a reload is no tap: the tag is back, with no puff
+  await expect(page.locator(".wk-record")).toContainText("+1 rep");
+  await expect(page.locator(".wk-record")).toHaveCount(0, { timeout: 8000 });
   await page.reload();
   await expect(page.locator(".pr-tag").first()).toBeVisible();
-  await expect(page.locator(".pr-tag .chalk")).toHaveCount(0);
+  await expect(page.locator(".wk-record")).toHaveCount(0);
 });
 
 test("the finish screen: the barbell wipes in, the stamp settles, and the week joins up, once", async ({ page }) => {
-  await clearLocal(page, "/client/workout/complete");
+  // A fresh browser context enters the finish screen once. A reload is a return visit.
+  await page.goto("/client/workout/complete");
   await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
   await expect(page.locator(".fm-bar")).toHaveAttribute("data-moment", "play");
   await expect(page.locator(".fm-stamp")).toHaveText("Session complete");

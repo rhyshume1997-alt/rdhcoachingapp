@@ -72,6 +72,7 @@ export interface Review {
 
 /** What Rhys attached to a reply, frozen as it was when he sent it. */
 export interface ReplyExtras {
+  voice?: {id:string; key:string; type:string};
   numbers?: { from: string; to: string; sessions: Review["sessions"]; habits: Review["habits"]; checkins: Review["checkins"]; lifts: Review["lifts"] };
   charts?: Chart[];
   photos?: { slot: string; items: { mediaId: string; dueOn: string }[] };

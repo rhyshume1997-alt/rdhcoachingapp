@@ -3,6 +3,7 @@ import { fmtDate } from "@/lib/dates";
 import { MiniChart } from "./MiniChart";
 import { LoomReply } from "./LoomReply";
 import "./review.css";
+import { VoicePlayer } from "./VoiceNote";
 
 /**
  * What Rhys attached to his reply, as he sent it: a Loom video, their numbers, charts and a photo
@@ -10,9 +11,10 @@ import "./review.css";
  * theirs. The video loads from Loom only when they tap it.
  */
 export function ReplyExtras({ x }: { x: Extras | null | undefined }) {
-  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length && !x.loom)) return null;
+  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length && !x.voice && !x.loom)) return null;
   return (
     <div className="rx">
+      {x.voice && <VoicePlayer id={x.voice.id} />}
       {x.loom && <LoomReply embed={x.loom} />}
       {x.numbers && numbersLine(x.numbers).length > 0 && (
         <section aria-label="Your numbers">

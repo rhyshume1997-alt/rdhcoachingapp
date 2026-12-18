@@ -8,13 +8,14 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { submit, tween } from "@/lib/motion/tokens";
 import { bar, canSwitchDay, eatenFrom, entryProblems, kcalOf, targetKcal, type DayType, type FoodEntry, type Targets } from "@/domain/nutrition/food-left";
-import { addFoodAction, addSourcedFoodAction, copyYesterdayAction, removeFoodAction, removeFoodEntriesAction, saveMealAction } from "@/server/actions/client";
+import { familiarChoices } from "@/domain/nutrition/familiar";
+import { addSavedMealAction, addFoodAction, addSourcedFoodAction, copyYesterdayAction, removeFoodAction, removeFoodEntriesAction, saveMealAction } from "@/server/actions/client";
 import { ScanFood } from "./ScanFood";
 import { FoodSearch } from "./FoodSearch";
 import { RecentChips, SavedMealChips } from "./RecentFoods";
 import type { RecentFood } from "@/domain/nutrition/recent-foods";
 import type { PickFood } from "@/domain/nutrition/food-search";
-import { MAX_ITEMS, MAX_NAME, type SavedMeal } from "@/domain/nutrition/saved-meals";
+import { isSourced, itemLabel, MAX_ITEMS, MAX_NAME, type SavedMeal } from "@/domain/nutrition/saved-meals";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import "@/components/client/workout.css";
@@ -32,8 +33,8 @@ const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.pr
  * entries with undo, and the day type (training or rest) with a switch when Rhys set both.
  * Every add and undo buzzes in the tap; nothing here ever praises eating less.
  */
-export function LiveFoodLog({ today, entries: initial, targets, dayType: suggested, recent = [], openAdd = false, past = NO_FOODS, cofid = NO_FOODS, meals: savedMeals = NO_MEALS, yesterday = 0 }: {
-  today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType; recent?: RecentFood[]; openAdd?: boolean;
+export function LiveFoodLog({ complete = false, today, entries: initial, targets, dayType: suggested, recent = [], openAdd = false, past = NO_FOODS, cofid = NO_FOODS, meals: savedMeals = NO_MEALS, yesterday = 0 }: {
+  complete?: boolean; today: string; entries: FoodEntry[]; targets: Targets; dayType: DayType; recent?: RecentFood[]; openAdd?: boolean;
   /** their own named foods from the last 90 days, and every UK CoFID food: searched on the phone */
   past?: PickFood[]; cofid?: PickFood[];
   meals?: SavedMeal[];
@@ -70,7 +71,13 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
 
   const target = targets[day];
   const eaten = eatenFrom(entries);
-  const left = (list: FoodEntry[]) => bar("kcal", targetKcal(target), eatenFrom(list).kcal).text;
+  const left = (list: FoodEntry[]) => {
+    const total = eatenFrom(list);
+    const calories = bar("kcal", targetKcal(target), total.kcal).text;
+    if (list.some(e => e.proteinG == null || e.carbsG == null || e.fatG == null)) return calories;
+    return [calories, bar("protein", target.proteinG, total.proteinG).text,
+      bar("carbs", target.carbsG, total.carbsG).text, bar("fat", target.fatG, total.fatG).text].join(" · ");
+  };
 
   // one id per Undo, so a double tap (or a retry after a lost reply) puts it back once
   const putting = useRef(new Map<string, string | null>());
@@ -148,6 +155,34 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
   const [meals, setMeals] = useState(savedMeals);
   useEffect(() => setMeals(savedMeals), [savedMeals]);
   const [saving, setSaving] = useState(false);
+  const [dismissed, dismiss] = useState(false);
+  const [index, choose] = useState(0);
+  const [logging, setLogging] = useState(false);
+  const attempts = useRef(new Map<string,string>());
+  const ideas = useMemo(() => complete || dismissed ? [] : familiarChoices(target, entries, meals, past, cofid),
+    [complete, dismissed, target, entries, meals, past, cofid]);
+  const idea = ideas[index % (ideas.length || 1)];
+  const logIdea = async () => {
+    if (!idea || logging) return;
+    const id = attempts.current.get(idea.key) ?? newId();
+    if (!id) { setOpen(true); return; }
+    attempts.current.set(idea.key, id);
+    setLogging(true);
+    try {
+      if ("meal" in idea) {
+        const r = await addSavedMealAction(idea.meal.id, id);
+        if (!r.ok) { toast({ title:"Couldn’t log this meal", body:r.error, tone:"problem" }); return; }
+        onAddedMany(r.entries, r.skipped, idea.name, () => dismiss(false));
+      } else {
+        const r = await addSourcedFoodAction({id, source:idea.food.source, ref:idea.food.ref, amount:idea.amount});
+        if (!r.ok) { toast({ title:"Couldn’t log this food", body:r.error, tone:"problem" }); return; }
+        onAdded(r.entry);
+      }
+      attempts.current.delete(idea.key);
+      dismiss(true);
+    } catch { toast({ title:"Couldn’t confirm that entry", body:"Check your log before trying again.", tone:"problem" }); }
+    finally { setLogging(false); }
+  };
   const canSave = entries.some((e) => e.id !== "legacy");
 
   return (
@@ -163,8 +198,24 @@ export function LiveFoodLog({ today, entries: initial, targets, dayType: suggest
           </div>
         ) : <span className="label">{day === "training" ? "Training day" : "Rest day"}</span>}
       </div>
-      <FoodBars target={target} eaten={eaten} />
+      <FoodBars target={target} eaten={eaten}
+        only={entries.some(e => e.proteinG == null || e.carbsG == null || e.fatG == null) ? ["kcal"] : undefined} />
+      {entries.some(e => e.proteinG == null || e.carbsG == null || e.fatG == null) &&
+        <p className="t-s muted">Some entries are missing macros, so only calories are shown.</p>}
       <Pressable className="btn btn-accent btn-lg btn-block fl-add" feedback="selection" onClick={() => setOpen(true)}>Add food</Pressable>
+      {idea && <section className="familiar" aria-label="From your history">
+        <div className="familiar-head"><span className="label">Fits what’s left</span>
+          <button type="button" disabled={logging} onClick={() => dismiss(true)}>Dismiss</button></div>
+        <div aria-live="polite">
+          <h3>{idea.name}</h3>
+          <p className="t-s muted">{"meal" in idea ? idea.meal.items.every(isSourced) ? idea.meal.items.map(itemLabel).join(" · ") : "Your saved meal" : `${idea.amount}${idea.food.unit} · Your previous portion`}</p>
+          <p className="num">{idea.kcal} kcal · {idea.macros.proteinG}g protein · {idea.macros.carbsG}g carbs · {idea.macros.fatG}g fat</p>
+        </div>
+        <div className="familiar-actions">
+          <Pressable className="btn btn-line" disabled={logging} feedback="confirm" onClick={() => void logIdea()}>{logging ? "Logging…" : "Log this"}</Pressable>
+          {ideas.length > 1 && <button type="button" disabled={logging} onClick={() => {emit("selection"); choose(n => n + 1);}}>Another option</button>}
+        </div>
+      </section>}
       {yesterday > 0 && !copied && (
         <SubmitButton phase={copySub.phase} type="button" haptic="confirm" className="btn btn-lg btn-block fl-copy-y" busyLabel="Copying…" doneLabel="Copied" onClick={() => void copyYesterday()}>
           Copy yesterday <span className="dim num">· {yesterday === 1 ? "1 thing" : `${yesterday} things`}</span>

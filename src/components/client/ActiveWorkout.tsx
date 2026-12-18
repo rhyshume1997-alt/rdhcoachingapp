@@ -10,7 +10,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ClientShell, ProtoBar } from "./ClientShell";
 import { SectionIntro } from "./SectionIntro";
 import "./workout.css";
-import { AnimatedNumber, ChalkPuff, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
+import { AnimatedNumber, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring, tween, ui } from "@/lib/motion/tokens";
 import { destroyOfflineDB, openOfflineDB, type OfflineSession } from "@/lib/offline/db";
@@ -26,7 +26,6 @@ import type { FitExercise, FitMethod } from "@/domain/training/time-fit";
 import { TimeFitPanel, ChangeList, type TimeChoice } from "./TimeFit";
 import { summariseSets } from "@/domain/training/set-summary";
 import { DemoPlayer } from "./DemoPlayer";
-import { parseDemoUrl } from "@/domain/content/demo";
 import { bestBasis, e1rmWithRir, loadForReps, loadTable } from "@/domain/training/load-calc";
 import { plateKind, platesPerSide, type PlateKind } from "@/domain/engagement/hooks";
 import { PlateStackView } from "./PlateStack";
@@ -232,15 +231,16 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const swapRules = d.swapRules;
   const content = { demos: d.demos };
   const router = useRouter();
-  const { emit, celebrate } = useFeedback();
+  const { emit, reduced } = useFeedback();
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(OWNER)), [OWNER]);
   const [session, setSession] = useState<OfflineSession | null>(null);
   const [kp, setKp] = useState<{ setId: string; field: Field } | null>(null);
-  const [toast, setToast] = useState<{ text: string; undoSetId?: string; key: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; undoSetId?: string; record?: string; key: number } | null>(null);
   /** the rest under way, and the fact picked for it (kept with it, so a reload shows the same one); `factPr` when it followed a PB */
   const [rest, setRest] = useState<Rest | null>(null);
   const [factsOn] = useLiftFactsOn();
   const [prSets, setPrSets] = useState<Record<string, string>>({});
+  const [historyFor, setHistoryFor] = useState<LibraryExercise | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const [confirmFinish, setConfirmFinish] = useState(false);
@@ -251,8 +251,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const noteInput = useRef<HTMLTextAreaElement>(null);
   const [noteFor, setNoteFor] = useState<{ exId: string; text: string } | null>(null);
   const [calcFor, setCalcFor] = useState<string | null>(null);
-  /** the set whose PR tag gets a puff of chalk: set by the tap that logged it, cleared when it's gone */
-  const [puff, setPuff] = useState<string | null>(null);
+
   const [planSheet, setPlanSheet] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -318,9 +317,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     return () => clearTimeout(timeout);
   }, [rest, changeRest, emit]);
 
-  const showToast = useCallback((text: string, undoSetId?: string) => {
+  const showToast = useCallback((text: string, undoSetId?: string, record?: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ text, undoSetId, key: Date.now() });
+    setToast({ text, undoSetId, record, key: Date.now() });
     toastTimer.current = setTimeout(() => setToast(null), undoSetId ? 5000 : 3000);
   }, []);
 
@@ -361,7 +360,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       const asDone = (x: LoggedSet) => ({ ...x, exerciseId: performedId(x) });
       let bests = bestsFromHistory(d.history, ref);
       for (const x of optimistic.sets) if (performedId(x) === ref.id && x.completedAt && x.id !== id) bests = applyToBests(bests, asDone(x), ref);
-      rec = headlineRecord(detectRecords(asDone(done), ref, bests));
+      const records = detectRecords(asDone(done), ref, bests);
+      rec = records.find(r => r.kind === "reps_at_load") ?? headlineRecord(records);
     }
     emit(rec ? "record" : "setComplete"); // synchronous inside the tap, before any await
     claimed.current.add(id);
@@ -384,16 +384,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       const label = rec.kind === "heaviest" ? "Heaviest ever" : rec.kind === "e1rm" ? "Strongest set" : "Rep record";
       const next = { ...prSets, [id]: label };
       setPrSets(next);
-      setPuff(id); // the chalk puff off the new PR tag: only for this tap, never on a reload
-      sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next));
-      celebrate({
-        level: 4,
-        moment: "pr",
-        eyebrow: `Personal record · ${label}`,
-        title: ref.name,
-        detail: rec.kind === "reps_at_load" && rec.loadKg === 0 ? `${rec.reps} reps · best was ${rec.previous}` : `${fmtKg(done.loadKg ?? 0)} × ${done.reps} · ${rec.kind === "heaviest" ? `best was ${fmtKg(rec.previous ?? 0)}` : rec.kind === "e1rm" ? "your best set yet" : `best was ${rec.previous} reps`}`,
-        haptic: false, // the record kind already played in the tap
-      });
+      try { sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(next)); } catch { /* the set is already saved */ }
     }
     // rest: skip between superset partners
     const nextAfter = ORDER[ORDER.indexOf(id) + 1];
@@ -407,7 +398,12 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       document.getElementById(`ex-${nextEx}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     }
     startRest(partner ? 0 : s.prescription?.restSeconds ?? 90, partner || !factsOn ? undefined : restFact(id, ref, !!rec));
-    showToast(`Set logged · ${fmtLoad(v.loadKg, ref.loading === "bodyweight")}${ref.loading === "bodyweight" ? "" : "kg"} × ${v.reps}`, id);
+    const result = `${ref.loading === "bodyweight" ? v.loadKg ? "+" + v.loadKg + "kg" : "BW" : v.loadKg + "kg"} × ${v.reps}`;
+    const delta = rec && rec.previous != null ? rec.value - rec.previous : 0;
+    const gain = !rec ? undefined : rec.kind === "heaviest" ? `+${Number(delta.toFixed(2))}kg`
+      : rec.kind === "reps_at_load" ? `+${delta} ${delta === 1 ? "rep" : "reps"}`
+      : `Estimated max up ${fmtKg(delta)}`;
+    showToast(rec ? result : `Set logged · ${result}`, id, gain);
   };
 
   /** one fact per rest, for the exercise just done (a strength one after a PB); ids shown this session are kept so none repeat */
@@ -465,6 +461,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     showToast(toId ? `Swapped to ${d.library[toId]?.name}. Rhys will see it.` : `Back to ${p.ref.name}`);
   };
 
+  const workoutNote = useRef<HTMLTextAreaElement>(null);
   const saveSessionNote = async (sessionNote: string) => {
     if (!db || !session || sessionNote === (session.notes ?? "")) return;
     const saved = await setSessionNotes(db, session.id, sessionNote.trim().slice(0, 1000));
@@ -563,9 +560,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   );
 
   // Escape closes whichever sheet is open (the keypad keeps what was typed, like a tap outside)
-  const openSheet = info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
+  const openSheet = historyFor ? "history" : info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
   useDismiss(!!openSheet, () => {
-    if (info) setInfo(null);
+    if (historyFor) setHistoryFor(null);
+    else if (info) setInfo(null);
     else if (calcFor) setCalcFor(null);
     else if (noteFor) setNoteFor(null);
     else if (planSheet) setPlanSheet(false);
@@ -625,7 +623,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <SectionIntro section="workout" title={d.workout.title} />
 
         <div className="wk-status">
-          <span className="sv">{claimed.current.size ? "Saving on this device…" : online ? "Saved on this device" : "Offline · still saving on this device"}</span>
+          <span className="sv" role="status">{claimed.current.size ? "Saving on this device…" : online ? "" : "Offline · still saving on this device"}</span>
           <span className="num"><AnimatedNumber value={workingDone} durationS={0.3} /> / {working.length} working sets</span>
         </div>
 
@@ -633,7 +631,21 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
 
         <section className="wk-notes">
           <label className="label" htmlFor="wk-notes">Notes for this workout</label>
-          <textarea id="wk-notes" key={session.id} defaultValue={session.notes ?? ""} onBlur={(e) => void saveSessionNote(e.currentTarget.value)} rows={3} maxLength={1000} placeholder="How it felt, anything you want Rhys to see…" />
+          <div className="wk-feel" role="group" aria-label="How did the session feel?">
+            {["Felt strong", "On plan", "Tough day"].map(label => (
+              <button key={label} type="button" className="btn btn-line" aria-pressed={session.notes === label + "." || !!session.notes?.startsWith(label + ".\n")} onClick={() => {
+                const field = workoutNote.current;
+                if (!field) return;
+                const original = field.value.replace(/^(Felt strong|On plan|Tough day)\.(?:\n|$)/, "");
+                const next = field.value.startsWith(label + ".") ? original : (label + ".\n" + original).trimEnd();
+                if (next.length > field.maxLength) { field.focus(); return; }
+                emit("selection");
+                field.value = next;
+                void saveSessionNote(next);
+              }}>{label}</button>
+            ))}
+          </div>
+          <textarea ref={workoutNote} id="wk-notes" key={session.id} defaultValue={session.notes ?? ""} onBlur={(e) => void saveSessionNote(e.currentTarget.value)} rows={3} maxLength={1000} placeholder="How it felt, anything you want Rhys to see…" />
           <div className="t-xs dim">Saved on your phone and sent with your session.</div>
         </section>
       </div>
@@ -642,8 +654,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="dock">
         <AnimatePresence>
           {toast && (
-            <motion.div key={toast.key} className="wk-toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: 8, x: "-50%", transition: tween.toast.out }}>
-              {toast.text}
+            <motion.div key={toast.key} className="wk-toast" data-record={toast.record ? "pr" : undefined} role="status" initial={{ opacity: 0, y: reduced ? 0 : 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%", transition: tween.toast.in }} exit={{ opacity: 0, y: reduced ? 0 : 8, x: "-50%", transition: tween.toast.out }}>
+              {toast.record ? <div className="wk-record"><small>Personal record</small>
+                <strong>{toast.text}</strong><span>{toast.record}</span></div> : toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>
                   Undo
@@ -654,7 +667,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         </AnimatePresence>
         <AnimatePresence initial={false}>
           {rest && (
-            <RestTimer rest={rest} factsOn={factsOn} change={changeRest} />
+            <RestTimer rest={rest} factsOn={factsOn && !toast?.record} change={changeRest} />
           )}
         </AnimatePresence>
         {nextSet && nextPlan && nextVals ? (
@@ -684,6 +697,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
 
 
       <AnimatePresence>{kp && renderKeypad()}</AnimatePresence>
+      <AnimatePresence>{historyFor && sheet("history", "Exercise history", () => setHistoryFor(null),
+        <ExerciseHistory exercise={historyFor} history={d.history} />)}</AnimatePresence>
       <AnimatePresence>{info && renderInfo(info)}</AnimatePresence>
       <AnimatePresence>{calcFor && renderCalc(calcFor)}</AnimatePresence>
       <AnimatePresence>{noteFor && renderNote()}</AnimatePresence>
@@ -728,16 +743,18 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const cur = currentRef(d, p, exSets);
     const swapped = cur.id !== p.ref.id;
     const bw = cur.loading === "bodyweight";
-    const canSwap = exSets.some((s) => !s.completedAt);
     return (
       <div key={p.ref.id} id={`ex-${p.ref.id}`} className="ex-anchor" style={inSuperset ? { paddingTop: 18 } : undefined}>
         <div className="ex-head">
           <div className="ex-n">{num.toUpperCase()}</div>
           <div>
-            <div className="ex-name">{cur.name}</div>
-            <div className="ex-sub">{swapped && <span className="ex-swapped">Swapped from {p.ref.name} · </span>}{musclesLabel(cur)} · {loadingNote(cur)}</div>
+            <button type="button" className="history-link" aria-haspopup="dialog"
+              aria-label={`History for ${cur.name}`} onClick={() => { emit("selection"); setHistoryFor(cur); }}>
+              <span className="ex-name">{cur.name}</span><span className="history-label">History</span>
+            </button>
+            {(swapped || loadingNote(cur) !== "total kg") && <div className="ex-sub">{swapped && <span className="ex-swapped">Swapped from {p.ref.name} · </span>}{loadingNote(cur)}</div>}
           </div>
-          <Pressable className="ex-more" aria-label={`${cur.name}: cues, demo and swaps`} onClick={() => setInfo(p.ref.id)} size="small">Info</Pressable>
+          <Pressable className="ex-more" aria-label={`Tools for ${cur.name}`} aria-haspopup="dialog" onClick={() => setInfo(p.ref.id)} size="small">Tools</Pressable>
         </div>
         {(() => {
           const sum = summariseSets(p.sets);
@@ -748,13 +765,6 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             </div>
           );
         })()}
-        <ul className="ex-cues" aria-label={`How to do ${cur.name}`}>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ul>
-        <div className="ex-tools">
-          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}>{cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
-          <button onClick={() => { emit("selection"); setCalcFor(p.ref.id); }}>Calc</button>
-          <button onClick={() => { emit("selection"); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}>{notes[cur.id] ? "Note" : "Add note"}</button>
-          {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}>Swap</button>}
-        </div>
         {notes[cur.id] && (
           <div className="ex-mynote"><FoldText lead="Your note" text={notes[cur.id]!} /><button type="button" className="ex-mynote-edit" onClick={() => setNoteFor({ exId: cur.id, text: notes[cur.id]! })}>Edit</button></div>
         )}
@@ -781,7 +791,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
                 <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
                   {v.reps}
                 </button>
-                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR<ChalkPuff play={puff === s.id} onDone={() => setPuff(null)} /></motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
+                {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR</motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
                 <button type="button" className="tick" aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
                   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" strokeWidth="3" pathLength="1" />
@@ -812,7 +822,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <>
         <motion.div className="scrim" key={`${key}-scrim`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
         <motion.div className="sheet" key={`${key}-sheet`} role="dialog" aria-label={label} initial={{ y: "100%", x: "-50%" }} animate={{ y: 0, x: "-50%", transition: tween.sheet.in }} exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
-          drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
+          drag={key === "history" ? false : "y"} style={key === "history" ? { touchAction: "pan-y" } : undefined} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.7 }} onDragEnd={(_, i) => { if (i.offset.y > 90) onClose(); }}>
           <div className="grab" />
           <CloseX onClose={onClose} />
           <div className="info">{children}</div>
@@ -932,14 +942,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           <div className="info">
             <div className="label accent">{cur.equipment}</div>
             <h3 className="d-m">{cur.name}</h3>
+            <p className="t-s muted">{musclesLabel(cur)}</p>
+            <div className="exercise-options">
+              <button type="button" onClick={() => { emit("selection"); setInfo(null); setCalcFor(exId); }}>Calculator</button>
+              <button type="button" onClick={() => { emit("selection"); setInfo(null); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}>{notes[cur.id] ? "Edit note" : "Add note"}</button>
+              {slotSets.some(x => !x.completedAt) && <button type="button" aria-label={`Swap ${cur.name}`} onClick={() => { emit("selection"); setInfo(null); setSwapFor(exId); }}>Swap</button>}
+            </div>
             <DemoPlayer url={content.demos[cur.id] || cur.demo?.url} label={content.demos[cur.id] ? undefined : cur.demo?.label} name={cur.name} clip={cur.clip} />
             <div className="label">Cues</div>
             <ol>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ol>
-            {slotSets.some((x) => !x.completedAt) && (
-              <button className="btn btn-line btn-block" style={{ marginTop: 14 }} onClick={() => { emit("selection"); setInfo(null); setSwapFor(exId); }}>
-                Kit taken? Swap it
-              </button>
-            )}
           </div>
         </motion.div>
       </>
@@ -1221,4 +1232,25 @@ function SetRow({ done, isNext, children }: { done: boolean; isNext: boolean; ch
       {children}
     </div>
   );
+}
+
+
+function ExerciseHistory({ exercise, history }: { exercise: LibraryExercise; history: LoggedSet[] }) {
+  const days = new Map<string, string[]>();
+  const bw = exercise.loading === "bodyweight";
+  const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+  const recent = history.filter(s => performedId(s) === exercise.id && s.type !== "warmup" && s.completedAt && s.reps != null && s.loadKg != null)
+    .sort((a,b) => b.completedAt!.localeCompare(a.completedAt!) || b.setIndex - a.setIndex);
+  for (const s of recent) {
+    const day = date.format(new Date(s.completedAt!));
+    if (!days.has(day) && days.size === 6) break;
+    const sets = days.get(day) ?? [];
+    sets.unshift(`${fmtLoad(s.loadKg!, bw)}${bw && !s.loadKg ? "" : " kg"} × ${s.reps}`);
+    days.set(day, sets);
+  }
+  return <div className="lift-history">
+    <h2>{exercise.name}</h2>
+    <p className="muted">{days.size ? "Recent working sets · weight × reps" : "Your working sets will appear here after your first session."}</p>
+    {Array.from(days, ([day, sets]) => <div key={day}><strong>{day}</strong><p className="num">{sets.join("   ·   ")}</p></div>)}
+  </div>;
 }

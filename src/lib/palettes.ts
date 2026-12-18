@@ -13,7 +13,14 @@ const cobalt: readonly [string, Palette][] = [
 
 // A preset and a hand-edited copy share the same three validated sRGB values.
 export const templates: readonly [string, Palette][] = [
-  ["Royal Purple & Platinum", DEFAULT_ACCENT],
+  ["Cypress & Brass", DEFAULT_ACCENT],
+  ["Royal Purple & Platinum", "p-080B11-D2D9E5-5020AB"],
+  ["Obsidian & Sand", "p-111110-1C1B19-D8B888"],
+  ["Charcoal & Terracotta", "p-121315-1C1E22-C84B31"],
+  ["Pine & Jade", "p-0E1412-17211E-5BB98C"],
+  ["Slate Ink & Mineral Blue", "p-101318-191F27-7FA6C4"],
+  ["Espresso & Linen", "p-13100E-1E1A17-E5DDD2"],
+  ["Basalt & Copper", "p-121213-1C1C1E-C47F5A"],
   ...cobalt,
   ["Midnight Cherry", MIDNIGHT_CHERRY],
   ["Porcelain", "p-131519-CDD1D6-F4F1E9"],
@@ -49,7 +56,7 @@ function readable(seed: string, target: string, surfaces: string[], minimum = 4.
 export function paletteTokens(value: Palette, dark: boolean) {
   const [primary, secondary, action] = colours(value);
   const base = dark ? "#08090B" : "#FFFFFF";
-  const royal = value === DEFAULT_ACCENT;
+  const royal = value === "p-080B11-D2D9E5-5020AB";
   if (royal || cobalt.some(([, id]) => id === value)) {
     const card = dark ? (royal ? "#17161F" : "#131925") : (royal ? "#F5F4F9" : "#F3F6FC");
     const dim = dark ? (royal ? "#B5B4C6" : "#AAB6CC") : (royal ? "#595768" : "#535E70");
@@ -68,8 +75,18 @@ export function paletteTokens(value: Palette, dark: boolean) {
       "paper-accent": action, "session-tone": secondary,
     };
   }
+  const collection: Partial<Record<Palette, [string, string, string]>> = {
+    "p-111110-1C1B19-D8B888": ["#F3F0EA", "#9E9990", "#111110"],
+    "p-121315-1C1E22-C84B31": ["#F4F5F7", "#9CA3AF", "#FFFFFF"],
+    "p-0E1412-17211E-5BB98C": ["#EFF3F0", "#94A39D", "#0B1210"],
+    "p-0F1210-191D1A-C9B38C": ["#F1EFE9", "#989B93", "#101210"],
+    "p-101318-191F27-7FA6C4": ["#EEF2F6", "#909BA8", "#0D1217"],
+    "p-13100E-1E1A17-E5DDD2": ["#F3EFEA", "#A39A92", "#14110F"],
+    "p-121213-1C1C1E-C47F5A": ["#F2F1EE", "#9A9894", "#12100F"],
+  };
+  const preset = collection[value];
   const cherry = value === MIDNIGHT_CHERRY;
-  const ink = cherry ? (dark ? secondary : primary) : (dark ? "#FAFAFC" : "#18191C");
+  const ink = dark && preset ? preset[0] : cherry ? (dark ? secondary : primary) : (dark ? "#FAFAFC" : "#18191C");
   // Keep the surface range predictable, even for three identical custom colours.
   const surface = (colour: string, limit: number) => {
     for (let i = 0; i < 100; i += 2) {
@@ -79,13 +96,13 @@ export function paletteTokens(value: Palette, dark: boolean) {
     return base;
   };
   const bg = surface(primary, dark ? .022 : .91);
-  const card = surface(over(secondary, dark ? (cherry ? .075 : .26) : .16, bg), dark ? .038 : .83);
+  const card = dark && preset ? secondary : surface(over(secondary, dark ? (cherry ? .075 : .26) : .16, bg), dark ? .038 : .83);
   const raised = surface(over(secondary, .18, card), dark ? .05 : .79);
   const wash = over(action, dark ? .12 : .1, bg);
   const surfaces = [bg, card, raised, wash];
   const accentInk = readable(action, ink, surfaces);
-  const foreground = contrast(action, "#FFFFFF") >= contrast(action, "#000000") ? "#FFFFFF" : "#000000";
-  const muted = readable(over(ink, .56, bg), ink, surfaces);
+  const foreground = dark && preset ? preset[2] : contrast(action, "#FFFFFF") >= contrast(action, "#000000") ? "#FFFFFF" : "#000000";
+  const muted = readable(dark && preset ? preset[1] : over(ink, .56, bg), ink, surfaces);
   return {
     bg, "bg-2": card, raise: card, "raise-2": raised, "raise-3": raised, stage: card, ink,
     muted: readable(over(ink, .73, bg), ink, surfaces), "muted-2": muted, dim: muted,

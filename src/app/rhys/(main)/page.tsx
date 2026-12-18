@@ -53,14 +53,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <>
       <div className="coach-mast">
         <Wordmark height={23} />
-        <div className="coach-shortcuts">
-          <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
-          <Link href="/rhys/settings" className="btn btn-line">Appearance</Link>
-        </div>
+        <time dateTime={b.today}>{longDate(b.today)}</time>
       </div>
+      <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
       <header className="coach-day">
         <h1 className="d-xl">Today</h1>
-        <time dateTime={b.today}>{longDate(b.today)}</time>
       </header>
       {pushConfigured() && <PushAuto vapidKey={vapidPublicKey()} who="rhys" />}
 
@@ -143,8 +140,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <div className="coach-daybook">
       {b.bookings.length === 0 && (
         <section className="lv-sec" aria-label="Sessions">
-          <h2 className="d-s">Sessions</h2>
-          <Link href="/rhys/bookings" className="lv-row"><span>No sessions today</span><span className="reply-text">Open diary</span></Link>
+          <Link href="/rhys/bookings" className="lv-row"><span className="t">Diary</span><span className="s">No sessions today</span></Link>
         </section>
       )}
       {b.bookings.length > 0 && (

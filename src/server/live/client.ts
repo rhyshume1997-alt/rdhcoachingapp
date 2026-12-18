@@ -47,7 +47,7 @@ async function myPlan(c: Tx, clientId: string): Promise<MyPlan> {
 /* ------------------------------ today ------------------------------ */
 
 export type CheckinState = "upcoming" | "due" | "late" | "sent" | "none";
-export interface WorkoutSummary { id: string; title: string; subtitle: string | null; exercises: number; position: number }
+export interface WorkoutSummary { id: string; title: string; subtitle: string | null; exercises: number; position: number; firstCue?: { name: string; note: string } | null }
 export interface HabitRow { def: HabitDef; done: boolean; value: number | null; last: number | null }
 export interface HabitDayView { day: string; completed: boolean; habits: HabitRow[] }
 export interface Today {
@@ -150,7 +150,10 @@ export async function getToday(who: ClientWho): Promise<Today> {
 
 async function myWorkouts(c: Tx): Promise<WorkoutSummary[]> {
   return all<WorkoutSummary>(c, `
-    select t.id, t.title, t.subtitle, t.position, (select count(*)::int from workout_exercise e where e.workout_template_id = t.id) exercises
+    select t.id, t.title, t.subtitle, t.position, (select count(*)::int from workout_exercise e where e.workout_template_id = t.id) exercises,
+           (select case when nullif(trim(e.coach_note), '') is not null then json_build_object('name', x.name, 'note', e.coach_note) end
+              from workout_exercise e join exercise x on x.id = e.exercise_id
+             where e.workout_template_id = t.id order by e.position limit 1) "firstCue"
       from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published'
       join programme p on p.id = v.programme_id and p.active
      order by t.position`);
@@ -180,6 +183,15 @@ async function habitDayViews(c: Tx, clientId: string, today: string, body: Habit
 }
 
 /* ------------------------------ habits and food ------------------------------ */
+
+export async function stepHabitToday(who: ClientWho, day: string) {
+  return asUser(who, async c => {
+    const plan = await myPlan(c, who.clientId);
+    const due = habitsForDay(plan.habits?.body ?? [], weekdayOf(day))
+      .filter(h => h.kind !== "tick" && /^steps?$/i.test(h.unit?.trim() ?? ""));
+    return due.length === 1 ? due[0]!.id : null;
+  });
+}
 
 export async function setHabit(who: ClientWho, habitKey: string, done: boolean, value: number | null, day = londonDate()): Promise<{ ok: boolean; error?: string }> {
   return saveHabitDay(who, day, [{ habitKey, done, value }], false);
@@ -354,10 +366,16 @@ export async function foodSoFar(who: Who, clientId: string, day = londonDate()) 
   });
 }
 
-export async function foodWeek(who: ClientWho) {
-  const today = londonDate();
-  return asUser(who, (c) => all<{ day: string; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number }>(c,
-    "select to_char(day, 'YYYY-MM-DD') \"day\", protein_g \"proteinG\", carbs_g \"carbsG\", fat_g \"fatG\", coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day > $1::date - 7 order by day", [today]));
+export async function foodWeek(who: ClientWho, today = londonDate()) {
+  return asUser(who, (c) => all<{ day: string; complete: boolean; trained: boolean; proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number }>(c,
+    `select to_char(n.day, 'YYYY-MM-DD') "day", protein_g "proteinG", carbs_g "carbsG", fat_g "fatG",
+            coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal,
+            exists(select 1 from food_day_done d where d.client_id=n.client_id and d.day=n.day)
+              and not exists(select 1 from nutrition_entry e where e.client_id=n.client_id and e.day=n.day
+                and (e.protein_g is null or e.carbs_g is null or e.fat_g is null)) as complete,
+            exists(select 1 from workout_session w where w.client_id=n.client_id and w.status='finished'
+              and (w.started_at at time zone 'Europe/London')::date=n.day) as trained
+       from nutrition_log n where n.day between $1::date - 6 and $1::date order by n.day`, [today]));
 }
 
 /* ------------------------------ the workout screen ------------------------------ */

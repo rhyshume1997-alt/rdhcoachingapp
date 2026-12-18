@@ -121,7 +121,7 @@ export async function renderPrCard(d: ShareCardData, theme: "light" | "dark" = "
 }
 
 /** The RDH wordmark in one ink colour (the source still carries an old gradient). */
-async function drawWordmark(x: CanvasRenderingContext2D, left: number, top: number, width: number, color: string) {
+export async function drawWordmark(x: CanvasRenderingContext2D, left: number, top: number, width: number, color: string) {
   const img = new Image();
   img.src = "/brand/rdh-wordmark.webp";
   try { await img.decode(); } catch { x.font = "120px 'Bebas Neue'"; x.fillStyle = color; x.textAlign = "left"; x.fillText("RDH", left, top + 100); return; }

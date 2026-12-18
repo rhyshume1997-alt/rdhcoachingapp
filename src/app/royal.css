@@ -18,10 +18,10 @@
   }
   & .session-start {
     color: var(--on-accent);
-    background: linear-gradient(176deg, var(--face-top), var(--accent) 66%, var(--face-bottom));
+    background: var(--accent);
   }
   & .session-start:not(:active):not([data-dragging]) {
-    box-shadow: 0 0 0 1px rgb(8 11 17 / 16%), 0 2px 1px color-mix(in srgb, var(--accent-edge) 42%, transparent),
+    box-shadow: 0 3px 0 var(--face-bottom),
       0 7px 14px color-mix(in srgb, var(--accent) 15%, transparent);
   }
   & .session-grip { background: var(--session-tone); color: #080b11; }

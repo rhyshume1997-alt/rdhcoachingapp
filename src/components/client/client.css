@@ -73,6 +73,7 @@
 
 /* paper note */
 .paper-note{background:var(--paper);color:var(--paper-ink);border-radius:var(--r-sm);padding:16px 18px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.paper-note.lv-reply{--paper:var(--raise);--paper-ink:var(--ink);--paper-muted:var(--muted);--paper-line:var(--line);--paper-accent:var(--accent-ink)}
 .paper-note .pr{display:none}
 .paper-note .pl{font-size:12px;font-weight:800;letter-spacing:0;color:var(--paper-accent)}
 .paper-note p{margin:6px 0 10px;font-size:15.5px;line-height:1.5;font-weight:500}
@@ -164,4 +165,21 @@
 @media(min-width:1024px){
   .app[data-nav] .tab[aria-current]{background:var(--accent-wash);box-shadow:none}
   .app[data-nav] .tab .ic{display:none}
+}
+
+/* Give the current session the first read, even when the workout name wraps. */
+.app .hero.ascent:has(.session-start){padding-block:clamp(24px,4svh,44px) 28px}
+.app .hero.ascent .hero-title:has(+.hero-sub){font-size:clamp(44px,14vw,70px);line-height:1.02;text-wrap:balance}
+.app .hero.ascent .hero-sub{font-size:15px;color:var(--muted);margin-top:7px}
+.app .hero.ascent .hero-note{display:block;margin:24px 0 20px;overflow-wrap:anywhere}
+.app .hero.ascent .hero-note b{color:var(--accent-ink);font-size:14px}
+.app .hero.ascent .hero-note p{font-size:16px;line-height:1.45;color:var(--ink);margin:4px 0 0;max-width:48ch}
+.app .hero.ascent .session-start{margin-top:18px}
+.app .hero.ascent .hero-foot .session-start{margin:0}
+.app a.st-card{padding:10px 0;margin-block:0;background:none;border-radius:0;box-shadow:none;border-block:1px solid var(--line-2)}
+.app a.st-card .bar{display:none}
+.app a.st-card .t{font-size:14px}
+@media(max-height:660px){
+  .app .hero.ascent:has(.session-start){padding-block:16px}
+  .app .hero.ascent .hero-note{margin:14px 0}
 }

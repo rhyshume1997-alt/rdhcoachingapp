@@ -19,7 +19,7 @@ export type Accent = Classic | Palette;
 export const PALETTE_FORMAT = "p-[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}";
 const validPalette = new RegExp("^" + PALETTE_FORMAT + "$");
 export const isPalette = (v: unknown): v is Palette => typeof v === "string" && validPalette.test(v);
-export const DEFAULT_ACCENT: Palette = "p-080B11-D2D9E5-5020AB";
+export const DEFAULT_ACCENT: Palette = "p-0F1210-191D1A-C9B38C";
 export const ACCENT_KEY = "rdh:accent:v1";
 
 export const THEME_PREFS = ["light", "dark", "system"] as const;

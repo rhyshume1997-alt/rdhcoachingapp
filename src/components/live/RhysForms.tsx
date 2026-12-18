@@ -1,4 +1,5 @@
 "use client";
+import { VoiceRecorder } from "./VoiceNote";
 
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedback/Submit";
@@ -227,11 +228,13 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
   const pending = sub.busy;
   const [msg, setMsg] = useState<{ ok?: boolean; error?: string }>({});
   const [extras, setExtras] = useState<ReplyAttach>({});
+  const [voice, setVoice] = useState<Blob|null>(null);
+  const [recording, setRecording] = useState(false);
   const [loom, setLoom] = useState("");
   // a video-only reply is sent with no words ("")
   const sent = initial != null;
   const loomOk = !loom.trim() || !!parseLoomUrl(loom);
-  const ready = (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
+  const ready = !recording && (!voice || !!text.trim()) && (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
   // "Send & next" shows while another check-in on the page is still waiting; every send rechecks
   const [hasNext, setHasNext] = useState(false);
   const [which, setWhich] = useState<"one" | "next">("one");
@@ -256,7 +259,7 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
     const nextId = goNext ? next?.dataset.replyFor : undefined;
     void sub.run(async () => {
       // a sent reply being edited keeps what it had; a new one sends what's ticked
-      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
+      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom, sent ? undefined : voice ?? undefined).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
       if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
       // the last one waiting: the empty list that comes next draws itself in, because of this tap
@@ -302,19 +305,24 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
     requestAnimationFrame(() => { t.setSelectionRange(Math.min(r.cursor, next.length), Math.min(r.cursor, next.length)); });
   };
   return (
-    <div>
+    <div className="coach-compose">
+      <h3>{sent ? "Your reply" : "Reply to "+(name || "check-in")}</h3>
       {snippets && <SnippetBar snippets={snippets} text={text} onUse={putSnippet} />}
-      <textarea ref={box} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder="Your reply. They see it on Today." aria-label="Reply" maxLength={4000}
+      <textarea ref={box} value={text} onChange={(e) => { setText(e.target.value); setMsg({}); }} placeholder="What went well? What should they try next?" aria-label="Reply" maxLength={4000}
         data-reply-for={checkinId} data-waiting={sent || gone ? undefined : ""}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(true); } }} />
-      {!sent && <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />}
-      {attach && !sent && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
+      {!sent && <VoiceRecorder busy={pending} voice={voice} onChange={setVoice} onRecording={setRecording} />}
+      {!sent && <details className="coach-attachments">
+        <summary>{!loomOk ? "Check the Loom link" : (loom.trim() || extras.numbers || extras.charts?.length || extras.photos) ? "Review attachments" : "Add attachments"}</summary>
+        <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />
+        {attach && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
+      </details>}
       <div className="lv-acts" style={{ marginTop: 8 }}>
         {!sent && hasNext && (
           <SubmitButton type="button" phase={which === "next" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "next") || (!ready && sub.phase === "idle")} onClick={() => send(true)} busyLabel="Sending…" doneLabel="Sent">Send &amp; next</SubmitButton>
         )}
-        <SubmitButton type="button" className={!sent && hasNext ? "btn btn-line" : "btn btn-accent"} phase={which === "one" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "one") || (!ready && sub.phase === "idle")} onClick={() => send(false)} busyLabel="Sending…" doneLabel={sent ? "Updated" : "Sent"}>{sent ? "Update reply" : "Send reply"}</SubmitButton>
-        <span className="t-xs dim">{!sent && hasNext ? "Ctrl + Enter sends and goes to the next" : "or Ctrl + Enter"}</span>
+        <SubmitButton type="button" className={!sent && hasNext ? "btn coach-alt" : "btn btn-accent"} phase={which === "one" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "one") || (!ready && sub.phase === "idle")} onClick={() => send(false)} busyLabel="Sending…" doneLabel={sent ? "Updated" : "Sent"}>{sent ? "Update reply" : "Send reply"}</SubmitButton>
+        <span className="t-xs dim coach-keys">{!sent && hasNext ? "Ctrl + Enter sends and goes to the next" : "or Ctrl + Enter"}</span>
         {msg.error && <span className="lv-msg err">{msg.error}</span>}
         {msg.ok && <span className="lv-msg ok">Sent.</span>}
       </div>

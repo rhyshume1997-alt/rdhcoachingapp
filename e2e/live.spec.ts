@@ -100,14 +100,16 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   // A returning coach on iPhone can find the tour even after skipping it.
   await rhys.setViewportSize({ width: 390, height: 844 });
   for (let pass = 0; pass < 2; pass++) {
-    await rhys.getByRole("button", { name: "Coach tour" }).click();
+    await rhys.locator(".pn-bar").getByRole("button", { name: "More" }).click();
+    const more = rhys.getByRole("dialog", { name: "More" });
+    await expect(more.getByRole("link", { name: "Appearance & settings" })).toHaveAttribute("href", "/rhys/settings");
+    await more.getByRole("link", { name: "Coach tour" }).click();
     for (const target of ["rhys-today", "rhys-clients", "rhys-checkins", "rhys-bookings", "rhys-more"]) {
       await expect(walk.locator(".tour-ring")).toHaveAttribute("data-highlight", target);
       await walk.getByRole("button", { name: target === "rhys-more" ? "Done" : "Next" }).click();
     }
     await expect(walk).toHaveCount(0);
   }
-  await expect(rhys.getByRole("link", { name: "Appearance" })).toHaveAttribute("href", "/rhys/settings");
   await rhys.setViewportSize({ width: 1280, height: 900 });
 });
 
@@ -419,6 +421,7 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(rhys.getByRole("region", { name: "Sam's last 4 weeks" })).toContainText("Lifts gone up");
   await rhys.getByLabel("Reply").fill("Strong week, Sam. Keep it going.");
   // a Loom link is checked as Rhys types
+  await rhys.getByText("Add attachments", {exact:true}).first().click();
   const loomBox = rhys.getByLabel("Loom video");
   await loomBox.fill(`https://loom.com.evil.com/share/${LOOM_ID}`);
   await expect(rhys.getByText("That's not a Loom share link.")).toBeVisible();
@@ -898,13 +901,19 @@ test("Rhys sets Sam's cardio; Sam logs some and proposes a goal; Rhys agrees it"
   await expect(phone.getByRole("region", { name: "Your level" })).toContainText(/Level \d/);
   await expect(phone.getByText(/sessions? logged/)).toBeVisible();
   await expect(phone.getByRole("region", { name: "Personal records" })).toBeVisible();
-  // a PR can go out as a story image: just the lift, weight and reps
+  // a PR can go out as a story image: weight and reps are opt-in
   const share = phone.getByRole("button", { name: /^Share your .+ PR$/ }).first();
   if (await share.count()) {
     await share.click();
     const sheet = phone.getByRole("dialog", { name: "Share your PR" });
     await expect(sheet.getByRole("img", { name: / PR, / })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Share" })).toBeEnabled();
+    const numbers = sheet.getByLabel("Include weight and reps");
+    await expect(numbers).not.toBeChecked();
+    await expect(sheet.getByRole("img")).toHaveAttribute("alt", /PR, Personal record$/);
+
+    await numbers.check();
+    await expect(sheet.getByRole("img")).toHaveAttribute("alt", /PR, .*\d/);
+    await expect(sheet.getByRole("button", { name: "Share", exact: true }).or(sheet.getByRole("link", { name:"Save image" }))).toBeEnabled();
     await sheet.getByRole("button", { name: "Not now" }).click();
     await expect(sheet).toBeHidden();
   }

@@ -93,7 +93,8 @@ async function cofidByRef(c: Tx, ref: string): Promise<{ name: string; per100: P
 export async function pastNamedFoods(who: ClientWho): Promise<PickFood[]> {
   const today = londonDate();
   return asUser(who, async (c) => pastFoods(await all<PastRow>(c, `
-    select source, source_ref ref, food_name "name", amount, amount_unit unit, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "at"
+    select source, source_ref ref, food_name "name", amount, amount_unit unit,
+      protein_g "proteinG", carbs_g "carbsG", fat_g "fatG", to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "at"
       from nutrition_entry where client_id = $1 and source is not null and day > $2::date - ${PAST_DAYS}
      order by created_at desc limit 500`, [who.clientId, today])));
 }

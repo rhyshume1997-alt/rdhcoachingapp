@@ -67,6 +67,7 @@ test("Rhys's swap picks are what the client gets", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Client preview" })).not.toContainText("Incline DB Press");
 
   await clearLocal(page, "/client/workout");
+  await page.locator(".ex-more").first().click();
   await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
   const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
   await expect(sheet.getByRole("button", { name: /Incline Machine Press/ })).toBeVisible();

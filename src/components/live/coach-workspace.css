@@ -16,17 +16,9 @@
 .lv .pn-tab[aria-current]{color:var(--accent-ink)}
 .lv .pn-tab[aria-current]::before{height:3px;background:currentColor}
 .lv .main:has(>.coach-day){max-width:1250px;padding-inline:clamp(20px,4vw,60px)}
-.coach-mast,.coach-shortcuts,.coach-day{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.coach-mast{margin:-6px 0 20px;padding-bottom:8px;border-bottom:1px solid var(--line-2)}
-.coach-shortcuts{margin-left:auto;gap:18px}
-.coach-shortcuts .btn{
-  min-height:44px;background:none;box-shadow:none;color:var(--muted);font-size:13px;
-  text-decoration:none;padding:0;border:0;font-weight:650;
-}
-.coach-shortcuts .btn:is(:hover,:active){color:var(--accent-ink);background:none}
+.coach-mast,.coach-day{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .coach-day{align-items:baseline;justify-content:space-between;gap:8px 18px}
 .coach-day h1,.coach-section-head h1{font-weight:790;letter-spacing:-.047em;margin:0;line-height:1.05;text-shadow:none}
-.coach-day time{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .lv-today{margin-top:var(--coach-gap)}
 .coach-queue:empty{display:none}
 .lv .lv-today .lv-sec{min-width:0;margin:0}
@@ -70,7 +62,6 @@
   .coach-queue:empty+.coach-daybook{max-width:720px}
 }
 @media(max-width:360px){
-  .coach-shortcuts{gap:12px}
   .coach-inbox .btn{min-width:72px;padding-inline:14px}
 }
 
@@ -116,3 +107,14 @@
   .coach-keys{display:none}
   .lv .ck.lv-card .lv-qa dd{font-size:16px;margin-bottom:12px}
 }
+
+.lv .coach-mast{justify-content:space-between;margin:0 0 30px;padding:0;border:0;color:var(--muted);font-size:14px}
+.lv .coach-day h1{font-size:clamp(36px,10vw,54px)}
+.lv .coach-inbox .lv-row:first-of-type{border:0;padding:12px 0 28px}
+.lv .coach-inbox .lv-row:first-of-type .t{font-size:clamp(25px,7.6vw,36px);letter-spacing:-.02em}
+.lv .coach-inbox .lv-row:first-of-type .btn{background:var(--accent);color:var(--on-accent);min-height:48px}
+.lv .coach-inbox .lv-row:not(:first-of-type){grid-template-columns:1fr auto;align-items:center;padding:18px 0}
+.lv .coach-inbox .lv-row:not(:first-of-type)>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.lv .coach-inbox .lv-row:not(:first-of-type) .s{margin:0}
+.lv .coach-inbox .reply-text{color:var(--muted)}
+.lv .coach-daybook .lv-sec>h2{font:700 13px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

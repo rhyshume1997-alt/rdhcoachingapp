@@ -1,5 +1,6 @@
 import "server-only";
 import { asUser, type Who } from "../db";
+import { badges, levelOf, pointEvents, totalPoints, type Badge, type Level } from "@/domain/engagement/game";
 import { gameFacts } from "./game";
 import { monthlyWrapped, plateTalks, thenVsNowRecent, type PlateTalk, type ThenNow, type Wrapped } from "@/domain/engagement/hooks";
 
@@ -10,12 +11,12 @@ import { monthlyWrapped, plateTalks, thenVsNowRecent, type PlateTalk, type ThenN
 
 type Me = Who & { clientId: string };
 
-export interface ProgressHooks { thenNow: ThenNow[]; plates: PlateTalk[]; wrapped: Wrapped | null }
+export interface ProgressHooks { level: Level; badges: Badge[]; thenNow: ThenNow[]; plates: PlateTalk[]; wrapped: Wrapped | null }
 
 export async function myProgressHooks(who: Me): Promise<ProgressHooks> {
   return asUser(who, async (c) => {
     const f = await gameFacts(who, c);
-    return { thenNow: thenVsNowRecent(f.sets, f.refs, f.today), plates: plateTalks(f.sets, f.refs, f.today), wrapped: monthlyWrapped(f) };
+    return { level: levelOf(totalPoints(pointEvents(f))), badges: badges(f), thenNow: thenVsNowRecent(f.sets, f.refs, f.today), plates: plateTalks(f.sets, f.refs, f.today), wrapped: monthlyWrapped(f) };
   });
 }
 

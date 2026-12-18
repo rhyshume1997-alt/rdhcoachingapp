@@ -94,3 +94,12 @@
 
 /* points, levels and counts never jitter sideways as they tick */
 .gm-lv-n,.gm-fly,.gm-gain-n,.gm-ring-n,.gm-pts,.gm-bar-n{font-variant-numeric:tabular-nums}
+.gm-focus{margin:18px 0 14px;padding-top:12px;box-shadow:0 -1px var(--line);font-size:14px;color:var(--muted)}
+.gm-focus-title{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.gm-focus-title:first-child{margin-bottom:6px}
+.gm-focus-title strong{font:700 20px/1.3 var(--headline);letter-spacing:-.025em;color:var(--ink)}
+.gm-focus select{min-height:44px;max-width:100%;padding:0 4px;background:var(--bg);color:var(--accent-ink);font:600 16px var(--text);border:0;text-align:right}
+.gm-focus .gm-track{height:5px;border-radius:3px;background:var(--raise-2);overflow:hidden;margin:10px 0}
+.gm-focus .gm-track i{display:block;height:100%;background:var(--accent);transform-origin:left}
+.gm-focus p{margin:0;line-height:1.45}
+@media(prefers-reduced-motion:no-preference){html:not([data-motion=less]) .gm-focus .gm-track i{transition:transform .24s ease-out}}

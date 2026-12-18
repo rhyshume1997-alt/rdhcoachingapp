@@ -101,7 +101,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
       </select>
       {mode === "settings" && accent !== DEFAULT_ACCENT && (
         <button type="button" className="btn btn-line" onClick={() => pickAccent(DEFAULT_ACCENT)}>
-          Try Royal Purple &amp; Platinum
+          Try Cypress &amp; Brass
         </button>
       )}
       <div className="palette-fields">

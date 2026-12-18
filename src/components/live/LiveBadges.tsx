@@ -1,5 +1,6 @@
 "use client";
 
+import { Milestone } from "./Milestone";
 import { ClientShell } from "@/components/client/ClientShell";
 import { PageHeader } from "@/components/client/ui/Ui";
 import { BadgeCard, LevelBar, useSeenBadges } from "@/components/client/game/Game";
@@ -21,6 +22,7 @@ export function LiveBadges({ level, badges, owner }: { level: Level; badges: Bad
       <section className="section" aria-label="Your level">
         <LevelBar points={level.points} />
         <p className="t-xs dim" style={{ margin: "8px 0 0" }}><span className="num">{(level.to - level.points).toLocaleString("en-GB")}</span> points to level {level.level + 1}. Levels never go down.</p>
+        <Milestone badges={badges} owner={owner} />
         <ul className="gm-rules" aria-label="How points work">
           {POINT_RULES.map((r) => <li key={r.what}><span>{r.what}</span><b className="num">+{r.points}</b>{r.note && <small>{r.note}</small>}</li>)}
         </ul>

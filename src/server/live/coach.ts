@@ -1,4 +1,5 @@
 import "server-only";
+import { prepareNote } from "./voice";
 import { cache } from "react";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
@@ -475,27 +476,36 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
  * reply). A reply needs words, a Loom video, or both. The Loom link is checked here and again by
  * Postgres, and only its embed URL is kept.
  */
-export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string): Promise<{ ok: boolean; error?: string }> {
+export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string, voice?: Blob): Promise<{ ok: boolean; error?: string }> {
   const r = reply.trim();
   const video = loom?.trim() ? parseLoomUrl(loom) : null;
   if (loom?.trim() && !video) return { ok: false, error: LOOM_ERROR };
   if (r.length > 4000) return { ok: false, error: "That's a long one. Keep it under 4,000 characters." };
   if (!isUuid(checkinId)) return { ok: false, error: "No such check-in." };
-  const fresh = attach !== undefined || loom !== undefined;
+  const note = voice ? await prepareNote(voice, checkinId) : null;
+  if (voice && !note) return {ok:false,error:"Record a shorter note and try again."};
+  if (note && !r) return {ok:false,error:"Include a short written takeaway."};
+  const fresh = attach !== undefined || loom !== undefined || !!note;
   return asUser(coach, async (c) => {
     if (!r && !video) {
       // editing a sent video-only reply can leave the words empty
-      const had = fresh ? null : await one(c, "select 1 from checkin where id = $1 and reply_extras ? 'loom'", [checkinId]);
+      const had = fresh ? null : await one(c, "select 1 from checkin where id = $1 and reply_extras ? 'loom' and not (reply_extras ? 'voice')", [checkinId]);
       if (!had) return { ok: false, error: "Write a reply or add a Loom video first." };
     }
     const built = attach ? await buildReplyExtras(c, checkinId, attach) : null;
-    const extras = fresh ? (video ? { ...built, loom: video.embed } : built) : undefined;
+    const extras = fresh ? (note || video ? {
+      ...built, ...(video && {loom:video.embed}), ...(note && {voice:note.ref}),
+    } : built) : undefined;
     const row = extras === undefined
       ? await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r])
-      : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' returning client_id", [checkinId, r, extras]);
+      : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' and coach_reply is null returning client_id", [checkinId, r, extras]);
     if (!row) return { ok: false, error: "No such check-in." };
     await audit(c, coach, row.client_id, "checkin.reply");
+    await note?.write();
     return { ok: true };
+  }).catch(async error => {
+    await note?.discard();
+    throw error;
   });
 }
 

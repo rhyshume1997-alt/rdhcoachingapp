@@ -14,6 +14,7 @@ import { tween } from "@/lib/motion/tokens";
 import { compareToTarget, dayTotals, diffText, foodSwaps, itemMacros, mealTotals, roundMacros, swapKey, withSwaps, type Food, type MealItem, type MealPlanBody } from "@/domain/nutrition/meal-plans";
 import type { DayTypeTarget } from "@/domain/nutrition/macros";
 
+import { targetKcal } from "@/domain/nutrition/food-left";
 import { COFID_ATTRIBUTION } from "@/domain/nutrition/foods";
 
 const g = (n: number) => `${Math.round(n)}g`;
@@ -51,7 +52,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
   return (
     <ClientShell active="food" live={live}>
       {protoBar}
-      <PageHeader back={backTo("food", !!live)} eyebrow="Food" title="Your meal plan" />
+      <PageHeader back={backTo("food", !!live)} title="Your meal plan" />
       <section className="section">
         <div className="fd-days" role="radiogroup" aria-label="Day">
           {targets.map((t) => (
@@ -70,7 +71,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                 <div key={c.macro}>
                   <div className="v num">{c.planned}<small>/{c.target}g</small></div>
                   <div className="k">{c.macro}</div>
-                  <div className="d">{c.ok ? "On target" : diffText(c)}</div>
+                  {!c.ok && <div className="d">{diffText(c)}</div>}
                 </div>
               ))}
             </div>
@@ -79,7 +80,9 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
           </section>
 
           <section className="section" aria-label="Meals">
-            {day.meals.map((m) => {
+            {day.meals.map((m, index) => {
+              const through = roundMacros(dayTotals({ ...day, meals: day.meals.slice(0, index + 1) }, foods));
+              const balance = (n: number, unit: string) => n < 0 ? `${-n}${unit} over` : `${n}${unit} left`;
               const t = roundMacros(mealTotals(m, foods));
               return (
                 <article key={m.id} aria-label={m.title} className="fd-meal">
@@ -106,6 +109,10 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                       );
                     })}
                   </ul>
+                  {target && <div className="meal-balance num">
+                    <strong>After {m.title.toLowerCase()} on plan · {balance(targetKcal(target) - through.kcal, " kcal")}</strong>
+                    <div>Protein {balance(target.proteinG - through.protein, "g")} · Carbs {balance(target.carbsG - through.carbs, "g")} · Fat {balance(target.fatG - through.fat, "g")}</div>
+                  </div>}
                 </article>
               );
             })}

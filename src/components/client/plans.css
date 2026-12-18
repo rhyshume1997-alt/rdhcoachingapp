@@ -101,3 +101,12 @@ li[data-state="now"] .rm-ph-s{color:var(--accent-ink)}
 .rm-wk-top{display:flex;gap:10px;align-items:baseline;font-size:14px}
 .rm-wk-kg{margin-left:auto;font-weight:700}
 .rm-wk-p{font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.45}
+
+.app .fd-meal{padding:0;background:none;box-shadow:none;border-radius:0;margin:28px 0 36px;border-top:1px solid var(--line-3)}
+.app .fd-meal-top{margin:0;padding:16px 0 10px;background:none;border-radius:0}
+.app .fd-meal-t{font-size:24px}
+.app .fd-meal .fd-item{padding:9px 0}
+.app .fd-meal .sw{background:none;box-shadow:none;color:var(--accent-ink);border:0}
+.app .fd-check>div{border:0;padding-inline:0}
+.meal-balance{margin:14px 0 4px;font-size:14px;line-height:1.6;color:var(--muted)}
+.meal-balance strong{color:var(--ink);font-size:15px}

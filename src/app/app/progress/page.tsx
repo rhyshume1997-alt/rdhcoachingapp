@@ -4,8 +4,10 @@ import { requireClient } from "@/server/auth";
 import { together } from "@/server/db";
 import { myProgress } from "@/server/live/client";
 import { myRecords } from "@/server/live/motivation";
-import { myGame, myReactions, REACTION_LABEL } from "@/server/live/game";
-import { LevelBar } from "@/components/client/game/Game";
+import Link from "next/link";
+import { Achievement } from "@/components/client/Achievement";
+import { myReactions, REACTION_LABEL } from "@/server/live/game";
+import { setText } from "@/domain/engagement/hooks";
 import { recordText } from "@/domain/engagement/motivation";
 import { myProgressHooks } from "@/server/live/hooks";
 import { PlateTalkList, SharePr, ThenNowList, WrappedLink } from "@/components/client/hooks/Hooks";
@@ -18,17 +20,47 @@ const kg = (n: number) => `${Number(n.toFixed(2))}`; // 41.25, never 41.3
 export default async function Page() {
   const s = await requireClient();
   const who = { userId: s.userId, role: "client" as const, clientId: s.clientId };
-  const [p, r, g, reacted, h] = await together(who, () => Promise.all([myProgress(who), myRecords(who), myGame(who), myReactions(who), myProgressHooks(who)]));
-  const earned = g.badges.filter((b) => b.earnedOn).length;
+  const [p, r, reacted, h] = await together(who, () => Promise.all([myProgress(who), myRecords(who), myReactions(who), myProgressHooks(who)]));
+  const [lead, ...others] = h.thenNow;
+  const timeline = h.badges.flatMap(b => b.earnedOn ? [{title:b.title, day:b.earnedOn, id:b.id, group:b.group, how:b.how}] : [])
+    .sort((a,b) => b.day.localeCompare(a.day));
+  const earned = timeline.length;
+  const event = (m: typeof timeline[number]) => <li key={m.id}>
+    <details>
+      <summary><time dateTime={m.day}>{fmt(m.day)}</time><strong>{m.title}</strong></summary>
+      <p>{m.how}</p>
+    <Achievement story={{label:m.group === "Time" ? "Membership milestone" : "Badge earned", title:m.title, date:fmt(m.day)}} />
+    </details>
+  </li>;
   return (
     <ClientShell active="progress" live wide>
-      <PageHeader title="Progress" />
-      {/* on a laptop: your lifts and your records side by side, under the level */}
+      <PageHeader title="Progress" right={<Link className="top-text" href="/app/account#colour-theme">Colours</Link>} />
+      <section className="section">
+        <List><ListRow href="/app/progress/week" title="Your weekly review" sub="Training, strength, food and sleep over the last seven days" /></List>
+      </section>
+      <div className="sec-gap" />
       <div className="dk-grid">
-      <section className="section dk-span" aria-label="Your level">
-        <LevelBar points={g.level.points} href="/app/badges" />
-        <div style={{ marginTop: 14 }}><List><ListRow href="/app/badges" title="Badges" sub={<><span className="num">{earned} of {g.badges.length}</span> earned. See how points and badges work</>} /></List></div>
+      <section className="section dk-span strength-lead" aria-label="Strength progress">
+        {lead ? <>
+          <h2>{lead.name}</h2>
+          <div className="strength-sets">
+            <div><span>Last 4 weeks</span><strong>{setText(lead.now)}</strong></div>
+            <div><span>{lead.ago}</span><strong>{setText(lead.then)}</strong></div>
+          </div>
+          <Achievement story={{label:"Then and now",title:lead.name,date:fmt(lead.now.date),numbers:setText(lead.then)+" to "+setText(lead.now)}} />
+          <ThenNowList items={others} when="Now" label="More lifts" />
+        </> : p.lifts.length ? <>
+          <h2>{p.lifts[0]!.name}</h2>
+          <div className="strength-sets"><div><span>Best recent set</span><strong>{setText(p.lifts[0]!.now)}</strong></div></div>
+        </> : <Empty drawing="stopwatch" link={{ href: "/app/train", label: "Go to Train" }}>Log your first session to see your lifts here.</Empty>}
         {h.wrapped && <WrappedLink name={h.wrapped.name} />}
+        <section className="journey-log" aria-label="Your timeline">
+          <h2>Your timeline</h2>
+          {earned ? <><ol>{timeline.slice(0,3).map(event)}</ol>
+            {earned>3 && <details><summary>Earlier milestones ({earned-3})</summary><ol>{timeline.slice(3).map(event)}</ol></details>}</>
+            : <p>Your first session, habit or check-in will appear here when you earn a badge.</p>}
+          {p.startedOn && <p>Joined RDH on {fmt(p.startedOn)}</p>}
+        </section>
       </section>
       <div className="sec-gap" />
       <section className="section">
@@ -38,9 +70,7 @@ export default async function Page() {
           {r.planned > 0 && <div><div className={`v num ${r.weeksOnPlan > 0 ? "accent" : ""}`}>{r.weeksOnPlan}</div><div className="k">{r.weeksOnPlan === 1 ? "week on plan" : "weeks on plan"}</div></div>}
         </div>
         {r.planned > 0 && <p className="t-xs dim" style={{ marginTop: 0 }}>A week on plan is {r.planned} planned {r.planned === 1 ? "session" : "sessions"} done. Rest days count as on plan, and a quiet week never takes one away.</p>}
-        {p.lifts.length === 0 ? (
-          <Empty drawing="stopwatch" link={{ href: "/app/train", label: "Go to Train" }}>Log your sessions and your best sets show here.</Empty>
-        ) : (<>
+        {p.lifts.length > 0 && <details className="strength-history"><summary>All lift comparisons</summary>
           <table className="lv-tab">
             <thead><tr><th>Lift</th><th className="r">First weeks</th><th className="r">Last 4 weeks</th></tr></thead>
             <tbody>
@@ -50,10 +80,9 @@ export default async function Page() {
             </tbody>
           </table>
           <p className="t-xs dim">Best set each time, from your logs. Warm-ups and technique sets aren&apos;t counted.</p>
-        </>)}
-        <ThenNowList items={h.thenNow} when="Now" />
+        </details>}
         <PlateTalkList items={h.plates} />
-        {(h.thenNow.length > 0 || h.plates.length > 0) && <p className="t-xs dim">Then is your best set 8 to 16 weeks ago; now is your best in the last four weeks. Plates are counted on one side of the bar.</p>}
+        {(h.thenNow.length > 0 || h.plates.length > 0) && <p className="t-xs dim">Comparisons use your best sets from 8 to 16 weeks ago and the last four weeks. Plate counts are per side.</p>}
       </section>
       <div className="sec-gap" />
       <section className="section" aria-label="Personal records">
@@ -75,6 +104,7 @@ export default async function Page() {
       <div className="sec-gap" />
       <section className="section dk-span">
         <List>
+          <ListRow href="/app/badges" title="Level and badges" sub="Points, milestones and rewards" />
           <ListRow href="/app/roadmap" title="Your roadmap" sub="The phases Rhys has planned, and whether this one's on track" />
           <ListRow href="/app/goals" title="Your goals" sub="Rhys's targets and your own, mapped from your sets" />
         </List>

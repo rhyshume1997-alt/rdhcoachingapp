@@ -16,9 +16,12 @@ export function Walkthrough({ steps, auto, replay, home, label = "Tour of the ap
   const router = useRouter();
   const [open, setOpen] = useState<"auto" | "manual" | null>(null);
   const started = useRef(false);
+  const replayed = useRef(false);
 
   useEffect(() => {
-    if (started.current || !(auto || replay)) return;
+    if (replay && replayed.current) return;
+    replayed.current = replay;
+    if (!replay && (started.current || !auto)) return;
     started.current = true;
     // after the page has laid out, so the steps can find what's on screen
     setTimeout(() => setOpen(replay ? "manual" : "auto"), 0);
@@ -32,9 +35,6 @@ export function Walkthrough({ steps, auto, replay, home, label = "Tour of the ap
   };
 
   return <>
-    {home === "/rhys" && (
-      <button type="button" className="btn btn-line" onClick={() => setOpen("manual")}>Coach tour</button>
-    )}
     {open && <Tour steps={steps} label={label} onDone={() => close("done")} onSkip={() => close("skipped")} />}
   </>;
 }

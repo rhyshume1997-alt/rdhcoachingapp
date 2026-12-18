@@ -16,7 +16,7 @@ export function FirstColour({ then, where }: { then: "refresh" | string; where: 
         <div className="label">Before you start</div>
         <h1 className="d-xl">Pick your colour</h1>
       </div>
-      <p>Keep Royal Purple &amp; Platinum, pick another template or mix your own colours.</p>
+      <p>Keep Cypress &amp; Brass, pick another template or mix your own colours.</p>
       <ColourPicker mode="first" where={where} onDone={() => (then === "refresh" ? router.refresh() : router.replace(then))} />
     </>
   );

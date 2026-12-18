@@ -97,12 +97,6 @@
 .demo{aspect-ratio:16/9;border:1px dashed var(--line-3);border-radius:var(--r-sm);display:grid;place-items:center;color:var(--dim);font-size:13px;margin:12px 0}
 
 /* exercise extras: cues, tools, notes, aim */
-.ex-cues{margin:10px 20px 0 60px;padding:0;list-style:none;display:grid;gap:3px}
-.ex-cues li{font-size:13px;line-height:1.4;color:var(--muted);padding-left:14px;position:relative}
-.ex-cues li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:1.5px;background:var(--accent-ink)}
-.ex-tools{display:flex;gap:5px;margin:12px 16px 0 60px;flex-wrap:wrap}
-.ex-tools button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12.5px;font-weight:700;color:var(--muted);background:var(--raise)}
-.ex-tools button:hover{color:var(--ink);border-color:var(--line-3)}
 .ex-mynote{display:flex;align-items:baseline;gap:10px;width:calc(100% - 80px);margin:10px 20px 0 60px;text-align:left;font-size:14px;line-height:1.45;padding:9px 12px;border-radius:var(--r-sm);background:var(--raise);border:1px dashed var(--line-3);color:var(--ink)}
 .ex-mynote .fold{flex:1}
 .ex-mynote-edit{flex:none;min-height:32px;font-size:13px;font-weight:800;color:var(--muted);background:none;border:0;cursor:pointer}
@@ -219,12 +213,10 @@
   .dock .log-btn{min-width:116px;padding-inline:12px}
   .dock-next .nx-t{font-size:14px}
 }
-.wk .ex-tools{margin:14px 20px;gap:8px}
-.wk .ex-tools button,.wk .wk-finish{
+.wk .wk-finish{
   min-height:44px;font-size:14px;color:var(--ink);border:none;background:var(--raise);box-shadow:var(--control-shadow)
 }
-.wk .ex-tools button{flex:1;white-space:nowrap}
-.wk .ex-tools button:active,.wk .wk-finish:active{box-shadow:var(--pressed-shadow)}
+.wk .wk-finish:active{box-shadow:var(--pressed-shadow)}
 .wk .ex-more,.wk .icon-btn,.ci-top .icon-btn{font:600 14px var(--text);color:var(--muted);min-height:44px}
 .wk .wk-title .d-s{font:760 17px/1.15 var(--text);overflow-wrap:anywhere}
 .wk .ex-plan{gap:5px 12px}
@@ -239,4 +231,34 @@
 @media(prefers-reduced-motion:no-preference){
   html:not([data-motion=less]) .tick path{transition:stroke-dashoffset .2s ease-out,opacity .07s}
   html:not([data-motion=less]) .tick:active{scale:.94}
+}
+
+.wk .ex-more{width:auto;min-width:48px;min-height:44px;color:var(--accent-ink)}
+.info .exercise-options{display:flex;flex-wrap:wrap;gap:0 20px;margin:8px 0 16px;border-block:1px solid var(--line-2)}
+.info .exercise-options button{min-height:48px;font:700 15px var(--text);color:var(--accent-ink)}
+.info .exercise-options button:active{opacity:.65}
+.dock .rest-bar{grid-row:1;height:3px}
+.dock .rest-bar>div{background:var(--accent-ink)}
+.wk .history-link{background:none;text-align:left;color:inherit;padding:0;min-height:44px;box-shadow:none}
+.history-link .history-label{display:block;font:600 14px/1.6 var(--text);letter-spacing:0;color:var(--accent-ink)}
+.wk .set .prev{font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--ink) 72%,transparent);text-shadow:0 1px 2px #0007;opacity:1}
+.lift-history{padding:4px 8px 16px;max-height:67dvh;overflow:auto;touch-action:pan-y}
+.lift-history h2{padding-right:28px}
+.lift-history>div{padding-top:14px;box-shadow:0 -1px var(--line)}
+.lift-history p{margin:4px 0 16px;line-height:1.5}
+.dock .wk-toast[data-record]{
+  position:relative;bottom:auto;margin:0 0 8px;background:var(--bg);color:var(--ink);box-shadow:0 3px 8px #0003;
+  width:min(390px,calc(100vw - 28px));justify-content:space-between;
+  padding:12px 12px 12px 18px;border-radius:14px;gap:8px
+}
+.dock .wk-toast[data-record] button{color:var(--accent-ink);min-height:44px;font-weight:550}
+.wk-record{display:flex;gap:3px 12px;align-items:baseline;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.wk-record small{width:100%;font-size:13px;font-weight:550;color:var(--accent-ink)}
+.wk-record strong{font-size:22px;letter-spacing:-.03em;font-weight:600}
+.wk-record span{font-size:15px;font-weight:500;color:var(--muted)}
+.wk .set.done:has(.pr-tag)::before{content:"";position:absolute;left:0;inset-block:12px;width:3px;background:var(--accent);border-radius:0 2px 2px 0}
+.wk .pr-tag{font:650 12px/1.2 var(--text);letter-spacing:.03em;padding:4px 6px;border-radius:5px}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=less]) .wk-record span{animation:record-rise .42s ease-out both}
+  @keyframes record-rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 }

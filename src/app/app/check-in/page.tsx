@@ -1,4 +1,4 @@
-import { Empty, PageHeader } from "@/components/client/ui/Ui";
+import { PageHeader } from "@/components/client/ui/Ui";
 import { addDays, mondayOf } from "@/domain/engagement/motivation";
 import { CheckInForm } from "@/components/client/CheckIn";
 import { ClientShell } from "@/components/client/ClientShell";
@@ -26,26 +26,23 @@ export default async function Page() {
     checkinsSent(who), myGame(who),
   ]));
   if (!ctx || ctx.sent) {
-    const past = ctx ? await myCheckins(who) : [];
+    const past = sent ? await myCheckins(who) : [];
     return (
       <ClientShell active="more" live>
         <PageHeader back={{ href: "/app/more", label: "More" }} title="Check-in" />
         <section className="section">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="look-ph" src="/look/photo-notebook.webp" alt="" width={1200} height={675} loading="lazy" />
-          <Empty scene={ctx ? "week" : "checkins"}>{!ctx ? "Rhys hasn't set your check-in yet. It'll show up here when it's ready." : `This week's is sent. The next one opens on ${dayMonth(addDays(mondayOf(ctx.dueOn), 7))}.`}</Empty>
-          <div style={{ height: 16 }} />
-          {ctx && sent > 0 && <p className="ci-tally" style={{ marginTop: 0, marginBottom: 16 }}><b className="num">{sent}</b> {sent === 1 ? "check-in" : "check-ins"} sent to Rhys so far.</p>}
-          {past.map((c) => (
-            <div key={c.id} className="paper-note" style={{ marginBottom: 12 }}>
+          {past.length>0 && <h2 className="reply-heading">From Rhys</h2>}
+          {past.map((c, i) => (
+            <div key={c.id} className={"paper-note lv-reply"+(i===0 ? " latest-reply" : "")} style={{ marginBottom: 12 }}>
               <div className="pr" />
               <div>
-                <div className="pl">Due {dayMonth(c.dueOn)} · sent</div>
+                <div className="pl">{c.reply == null ? "Sent" : "Check-in"} · {dayMonth(c.dueOn)}</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
                 {c.reply != null && <ReplyExtras x={c.extras} />}
               </div>
             </div>
           ))}
+          <p className="dim" style={{marginBottom:28}}>{!ctx ? "Your next check-in will appear here when Rhys sets it." : `Check-in sent. Your next one opens on ${dayMonth(addDays(mondayOf(ctx.dueOn), 7))}.`}</p>
         </section>
       </ClientShell>
     );

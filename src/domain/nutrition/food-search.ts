@@ -16,6 +16,7 @@ export type FoodSource = "cofid" | "off";
 
 /** A food the client can pick. `per100` is known for CoFID; for a past packet it's looked up on pick. */
 export interface PickFood {
+  lastMacros?: Per100; // Actual grams logged for lastAmount, never scaled or sent back for saving.
   source: FoodSource;
   ref: string;
   name: string;
@@ -62,7 +63,7 @@ export function matchScore(name: string, query: string): number | null {
   return score;
 }
 
-export interface PastRow { source: string | null; ref: string | null; name: string | null; amount: number | string | null; unit: string | null; at: string }
+export interface PastRow { proteinG?: number | null; carbsG?: number | null; fatG?: number | null; source: string | null; ref: string | null; name: string | null; amount: number | string | null; unit: string | null; at: string }
 
 /** Their own past foods, newest first, one per food (its latest name and amount). Rows missing a part are left out. */
 export function pastFoods(rows: readonly PastRow[], max = PAST_MAX): PickFood[] {
@@ -76,7 +77,10 @@ export function pastFoods(rows: readonly PastRow[], max = PAST_MAX): PickFood[] 
     const key = `${r.source}:${r.ref}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ source: r.source, ref: r.ref, name: r.name, unit: r.unit, per100: null, lastAmount: amount });
+    const lastMacros = r.proteinG != null && r.carbsG != null && r.fatG != null
+      ? { proteinG: r.proteinG, carbsG: r.carbsG, fatG: r.fatG } : undefined;
+    out.push({ source: r.source, ref: r.ref, name: r.name, unit: r.unit, per100: null, lastAmount: amount,
+      ...(lastMacros ? {lastMacros} : {}) });
     if (out.length >= max) break;
   }
   return out;

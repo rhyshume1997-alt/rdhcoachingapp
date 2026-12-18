@@ -6,23 +6,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/client/game/Game";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { curve, moment, tween } from "@/lib/motion/tokens";
-import { Drawing, type DrawingName } from "@/components/brand/Drawing";
-import { BadgeStamp } from "@/components/brand/BadgeStamp";
+import { Achievement } from "@/components/client/Achievement";
 import { setText, type Wrapped, type WrappedCard } from "@/domain/engagement/hooks";
 import "@/components/client/hooks/hooks.css";
 
 /** one recap card sliding across after Next: a touch quicker than the everyday card move */
 const slide = { in: { duration: moment.recap, ease: curve.inOut }, out: { duration: moment.recap * 0.8, ease: curve.inOut } };
-/** each card's drawing */
-const ART: Record<WrappedCard["kind"] | "intro" | "end", DrawingName> = {
-  intro: "calendar", sessions: "barbell", prs: "plate-iron", jump: "kettlebell", badges: "badge-frame" /* drawn as a whole stamp below */, checkins: "clipboard", end: "notebook",
-};
+function storyFor(c: WrappedCard, date: string) {
+  switch(c.kind) {
+    case "sessions": return {date,label:"Training",title:c.done + (c.done === 1 ? " session" : " sessions")};
+    case "prs": return {date,label:"Personal records",title:c.count + (c.count === 1 ? " new best" : " new bests")};
+    case "badges": return {date,label:"Milestones",title:c.titles.length + (c.titles.length === 1 ? " badge" : " badges")};
+    case "jump": return {date,label:"Then and now",title:c.name,numbers:setText(c.then)+" to "+setText(c.now)};
+    case "checkins": return {date,label:"Consistency",title:c.count+(c.count===1 ? " check-in" : " check-ins")};
+  }
+}
 
-/**
- * Last month, one card at a time, each on a sheet of paper with its own drawing. Swipe or tap the right side to go on, the left side to go back.
- * Each card moves only when the client swipes or taps; numbers count up as a card arrives (straight
- * to the end with reduced motion). Nothing plays on its own, nothing loops, and a tap always moves on.
- */
 export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
   const { emit, reduced } = useFeedback();
   const total = w.cards.length + 2; // intro, the cards, the end
@@ -40,6 +39,7 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "ArrowRight") { setByKey(true); go(1); }
       if (e.key === "ArrowLeft") { setByKey(true); go(-1); }
     };
@@ -80,21 +80,19 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
         )}
         <AnimatePresence initial={false} mode="popLayout" custom={dir}>
           <motion.div key={i} className="hk-wr-card" aria-live="polite" initial={enter} animate={{ opacity: 1, x: 0 }} exit={leave} transition={byKey ? tween.none.in : reduced ? tween.fade.in : slide.in} style={{ pointerEvents: "none" }}>
-            {card !== "intro" && card !== "end" && card.kind === "badges"
-              ? <span className="hk-wr-drawing" style={{ display: "block" }}><BadgeStamp group="Training" mark={String(card.titles.length)} size={64} /></span>
-              : <Drawing name={ART[card === "intro" || card === "end" ? card : card.kind]} size={64} className="hk-wr-drawing" />}
             {card === "intro" ? (
               <>
                 <div className="hk-wr-eyebrow">Your month</div>
                 <div className="hk-wr-title">{w.name}</div>
-                <p className="hk-wr-say">What you did last month, from your logs. Tap or swipe to go through it.</p>
+                <p className="hk-wr-say">Tap or swipe to see what changed.</p>
               </>
             ) : card === "end" ? (
               <div style={{ pointerEvents: "auto" }}>
                 <div className="hk-wr-eyebrow">That&apos;s {w.name}</div>
-                <div className="hk-wr-title">On to the next one</div>
-                <p className="hk-wr-say">Same again: the plan, the check-ins, the habits. Rhys has the rest.</p>
+                <div className="hk-wr-title">What felt better?</div>
+                <p className="hk-wr-say">Tell Rhys which part of your plan worked for you and where you’d like a hand.</p>
                 <div className="hk-wr-end">
+                  <Link className="week-return" href="/app/check-in">Check in with Rhys</Link>
                   <Link href={next} className="btn btn-accent btn-lg btn-block" style={{ textDecoration: "none" }}>Done</Link>
                   <button type="button" className="btn btn-line btn-block" onClick={() => step(-(total - 1))}>See it again</button>
                 </div>
@@ -103,7 +101,11 @@ export function LiveWrapped({ w, next }: { w: Wrapped; next: string }) {
           </motion.div>
         </AnimatePresence>
       </div>
-      <div className="hk-wr-hint" aria-hidden="true">{i + 1} of {total}</div>
+      <footer className="recap-actions">
+        <button type="button" disabled={!i} onClick={()=>step(-1)}>Previous</button>
+        {card !== "intro" && card !== "end" ? <Achievement story={storyFor(card,w.name+" "+w.from.slice(0,4))} /> : <span>{i+1} of {total}</span>}
+        <button type="button" disabled={i===total-1} onClick={()=>step(1)}>Continue</button>
+      </footer>
     </div>
   );
 }
@@ -115,7 +117,7 @@ function Card({ c }: { c: WrappedCard }) {
         <>
           <div className="hk-wr-eyebrow">Sessions</div>
           <div className="hk-wr-big"><CountUp value={c.done} from={0} /> <small>of {c.planned}</small></div>
-          <p className="hk-wr-say">{c.done >= c.planned ? "You completed every planned session." : "Planned sessions done. Each week counts up to the plan, never past it."}</p>
+          <p className="hk-wr-say">{c.done >= c.planned ? "You completed every planned session." : "planned sessions complete. Which day worked best for you?"}</p>
         </>
       );
     case "prs":
@@ -149,7 +151,7 @@ function Card({ c }: { c: WrappedCard }) {
         <>
           <div className="hk-wr-eyebrow">Check-ins</div>
           <div className="hk-wr-big"><CountUp value={c.count} from={0} /></div>
-          <p className="hk-wr-say">{c.count === 1 ? "Check-in sent to Rhys." : "Check-ins sent to Rhys."} That&apos;s how the plan keeps fitting.</p>
+          <p className="hk-wr-say">{c.count === 1 ? "Check-in sent to Rhys." : "Check-ins sent to Rhys."}</p>
         </>
       );
   }

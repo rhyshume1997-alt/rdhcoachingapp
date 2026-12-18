@@ -145,6 +145,10 @@ export const BADGES: BadgeDef[] = [
   { id: "checkin-25", title: "25 check-ins", how: "Send 25 check-ins.", group: "Check-ins", mark: "25", need: 25 },
   { id: "checkin-50", title: "50 check-ins", how: "Send 50 check-ins.", group: "Check-ins", mark: "50", need: 50 },
   { id: "habits-day", title: "Every habit, one day", how: "Tick every habit on one day.", group: "Habits", mark: "Day" },
+  ...[3, 7, 14, 30, 60, 100].map((need): BadgeDef => ({
+    id: "days-" + need, title: need + " habit days", mark: need + "D", group: "Habits", need,
+    how: "Complete at least one planned habit on " + need + " different days. They can be any days.",
+  })),
   { id: "habits-week", title: "Full habit week", how: "Tick every habit, every day, Monday to Sunday.", group: "Habits", mark: "Week" },
   { id: "months-3", title: "3 months with Rhys", how: "Three months since you started.", group: "Time", mark: "3M" },
   { id: "months-6", title: "6 months with Rhys", how: "Six months since you started.", group: "Time", mark: "6M" },
@@ -213,6 +217,7 @@ export function badges(f: GameFacts): Badge[] {
   const plan = onPlanDays(f);
   const prs = f.records.map((r) => r.date).filter((d) => d <= f.today);
   const checkins = f.checkins.filter((d) => d <= f.today);
+  const activeDays = [...new Set(f.habits.filter(h => h.date <= f.today && h.due > 0 && h.done > 0).map(h => h.date))];
   const habitDays = f.habits.filter((h) => h.date <= f.today && fullDay(h)).map((h) => h.date);
   const habitWeeks = fullHabitWeeks(f.habits, f.today);
   const heavy = f.sets.filter((s) => s.completedAt && !TECHNIQUE.has(s.type) && (s.loadKg ?? 0) >= 100 && (s.reps ?? 0) >= 1 && !NOT_LOADED.has(f.refs[s.exerciseId]?.loading ?? "bodyweight")).map((s) => s.date).sort()[0] ?? null;
@@ -229,11 +234,21 @@ export function badges(f: GameFacts): Badge[] {
       case "checkin": return counted(b, checkins);
       case "lift": return { ...b, earnedOn: heavy };
       case "goal": return { ...b, earnedOn: goals[0] ?? null };
+      case "days": return counted(b, activeDays);
       case "habits": return { ...b, earnedOn: (b.id === "habits-day" ? habitDays.sort()[0] : habitWeeks[0]) ?? null };
       case "months": return { ...b, earnedOn: month(Number(b.id.split("-")[1])) };
       default: return { ...b, earnedOn: null };
     }
   });
+}
+
+/** Only surface goals already under way. No prompts to chase weight or extra sets. */
+export function milestones(badges: Badge[]) {
+  const tracks = ["days", "session", "plan", "checkin"];
+  return tracks.flatMap(track => {
+    const b = badges.find(b => b.id.startsWith(track + "-") && !b.earnedOn && b.need && b.have);
+    return b && b.need && b.have ? [{ ...b, track, need: b.need, have: b.have }] : [];
+  }).sort((a,b) => b.have / b.need - a.have / a.need);
 }
 
 /* ---------------- the finish screen ---------------- */

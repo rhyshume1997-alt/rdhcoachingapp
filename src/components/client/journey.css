@@ -55,3 +55,7 @@
 @keyframes jy-in{from{opacity:.55;transform:translateY(3px)}}
 
 .jy-story h3 span{display:block;margin-top:9px;color:var(--accent-ink);font-size:.84em}
+
+.journey .jy-details summary{min-height:44px;padding:12px 0;cursor:pointer;font:700 14px var(--text);color:var(--accent-ink)}
+.journey .jy-details[open]{margin-bottom:12px}
+.journey .jy-details p{margin-top:0}

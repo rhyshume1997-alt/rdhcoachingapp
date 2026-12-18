@@ -59,3 +59,7 @@
 .ci-same span{font-weight:600;color:var(--muted)}
 .ci-same:focus-visible,.ci-left:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px;border-radius:3px}
 .ci-left{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0}
+.app .reply-heading{font:480 34px/1.1 var(--editorial);margin:18px 0 22px}
+.app .latest-reply{background:none;padding:0 0 12px}
+.app .latest-reply p{font-size:19px;line-height:1.45;letter-spacing:-.012em;margin:8px 0 18px;overflow-wrap:anywhere}
+.app .latest-reply .rx{border:0;padding:0}

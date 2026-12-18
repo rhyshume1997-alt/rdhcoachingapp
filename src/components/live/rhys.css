@@ -352,3 +352,13 @@ a.cl-tr:hover{background:var(--raise)}
 .nz-item label{display:grid;gap:6px;font-size:13px;font-weight:700;min-width:0}
 .nz-item .nz-on{display:flex;gap:10px;align-items:center}
 .nz-item .nz-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.lv .coach-compose{margin:32px 0 12px}
+.lv .coach-compose h3{font:480 31px/1.1 var(--editorial);letter-spacing:-.025em;margin:0 0 10px}
+.lv .coach-compose textarea[data-reply-for]{min-height:126px;line-height:1.5;padding:14px;border:0;box-shadow:0 3px 12px #0002;resize:vertical}
+.lv .coach-compose textarea[data-reply-for]:focus{outline:2px solid var(--accent-ink);outline-offset:2px}
+.lv .coach-attachments summary{color:var(--muted);font-size:15px;cursor:pointer;line-height:1.4;padding:12px 0;min-height:46px}
+.lv .coach-attachments[open] summary{color:var(--accent-ink)}
+.lv .coach-compose .lv-acts{align-items:center;gap:12px}
+.lv .coach-compose .lv-acts .btn-accent{flex:1;min-height:50px;max-width:340px}
+.lv .coach-compose .lv-acts .coach-alt{background:none;border:0;box-shadow:none;color:var(--muted);padding-inline:8px;min-height:48px}
+@media(max-width:700px){.coach-keys{display:none}}

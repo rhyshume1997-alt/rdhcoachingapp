@@ -263,15 +263,11 @@ function TrainingHero() {
     <section className="hero ascent" aria-label="Today's session" data-tour="today">
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title">{w.title}</h1>
-      <div className="hero-sub">{w.subtitle}</div>
-      <div className="hero-facts">
-        <div><div className="v num">{w.exercises.length}</div><div className="k">exercises</div></div>
-        <div><div className="v num">~{F.plannedMinutes}</div><div className="k">minutes</div></div>
-        <div><div className="v num">80×8</div><div className="k">top set target</div></div>
-      </div>
+      <div className="hero-sub">{w.subtitle} · {w.exercises.length} exercises · {F.plannedMinutes} min</div>
       <StartButton />
       <div className="hero-note">
-        <p><b style={{ color: "var(--ink)" }}>{top.ref.name}:</b> {top.note}</p>
+        <b>From Rhys</b>
+        <p>{top.ref.name}: {top.note}</p>
       </div>
     </section>
   );

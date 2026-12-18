@@ -1,9 +1,10 @@
 "use client";
 
+
 import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
 import { Journey } from "@/components/client/Journey";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { Drawing } from "@/components/brand/Drawing";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
@@ -15,8 +16,8 @@ import { StartSession } from "@/components/client/StartSession";
 import type { Today } from "@/server/live/client";
 import type { Motivation } from "@/server/live/motivation";
 import type { MyGame } from "@/server/live/game";
-import { LevelBar, PointsFlights, useSeenBadges, type Flight } from "@/components/client/game/Game";
-import { habitTick, levelName } from "@/domain/engagement/game";
+import { useSeenBadges } from "@/components/client/game/Game";
+import { habitTick } from "@/domain/engagement/game";
 import { saveDailyAction, saveHabitDayAction } from "@/server/actions/client";
 import type { MyDaily } from "@/server/live/daily";
 import { DailyQuestionsCard } from "@/components/client/DailyQuestions";
@@ -54,38 +55,20 @@ function ReplyText({ text }: { text: string }) {
 }
 
 export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null, vapidKey = "" }: { t: Today; ownerKey: string; vapidKey?: string; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
-  const { emit, celebrate } = useFeedback();
-  // points shown on the bar, and points including any still flying towards it
-  const [points, setPoints] = useState(g?.level.points ?? 0);
+  const { emit } = useFeedback();
   const pending = useRef(g?.level.points ?? 0);
-  const [flights, setFlights] = useState<Flight[]>([]);
   const [closedKey, setClosedKey] = useState(0);
-  const bar = useRef<HTMLDivElement>(null);
   const { seen } = useSeenBadges(owner ?? "");
-  const fresh = seen && g ? g.badges.filter((b) => b.earnedOn && !seen.has(b.id)).length : 0;
-
-  /** today's saved ticks changed by `delta`: fly the points to the bar, or just move the number */
-  const todayTicks = (delta: number, el: HTMLElement | null) => {
-    let levelUp = false, gained = 0;
-    for (let i = 0; i < Math.abs(delta); i++) {
-      const tick = habitTick(pending.current, delta > 0);
-      pending.current = tick.points;
-      levelUp = levelUp || tick.levelUp;
-      gained += tick.points - tick.before.points;
-      if (i === Math.abs(delta) - 1 && g && delta > 0 && bar.current && el) {
-        const a = el.getBoundingClientRect(), b = bar.current.getBoundingClientRect();
-        setFlights((f) => [...f, { id: Date.now() + Math.random(), text: `+${gained}`, from: { x: a.right - 48, y: a.top + a.height / 2 }, to: { x: b.left + b.width * (tick.after.level > tick.before.level ? 1 : tick.after.progress), y: b.bottom - 4 } }]);
-        return levelUp;
-      }
+  const fresh = seen && g ? g.badges.some(b => b.earnedOn && !seen.has(b.id)) : false;
+  const todayTicks = (delta:number) => {
+    let levelUp = false;
+    for(let i=0;i<Math.abs(delta);i++){
+      const tick=habitTick(pending.current,delta>0);
+      pending.current=tick.points;
+      levelUp ||= tick.levelUp;
     }
-    setPoints(pending.current);
     return levelUp;
   };
-  const land = useCallback((fid: number) => {
-    setFlights((f) => f.filter((x) => x.id !== fid));
-    setPoints(pending.current);
-  }, []);
-  const levelUp = useCallback((n: number) => celebrate({ level: 4, moment: "levelUp", eyebrow: "Level up", title: `Level ${n}`, detail: levelName(n), haptic: false }), [celebrate]);
   const w = t.active ?? t.next;
   // a rest day is one they didn't pick as a training day (only once they've picked some)
   const restToday = !t.active && !t.doneToday && trainingDays.length > 0 && !trainingDays.includes(weekdayOf(t.today));
@@ -171,7 +154,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
         ) : w ? (
           <>
             <h1 className="d-xxl hero-title">{w.title}</h1>
-            {"subtitle" in w && w.subtitle && <div className="hero-sub">{w.subtitle}</div>}
+            {"exercises" in w && <div className="hero-sub">{w.subtitle && w.subtitle + " · "}{w.exercises} {w.exercises === 1 ? "exercise" : "exercises"}</div>}
             <div className="hero-foot" style={{ marginTop: 16 }}>
               <StartSession
                 href={`/app/workout/${t.active?.templateId ?? t.next!.id}`}
@@ -181,6 +164,10 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
                 activeId={t.active?.id}
               />
             </div>
+            {"firstCue" in w && w.firstCue && <div className="hero-note">
+              <b>From Rhys</b>
+              <p>{w.firstCue.name}: {w.firstCue.note}</p>
+            </div>}
           </>
         ) : (
           <>
@@ -221,7 +208,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
           <DailyQuestionsCard key={daily.today} questions={daily.questions} today={daily.today} yesterday={daily.yesterday} initial={daily.answers} save={saveDailyAction} />
         </>
       )}
-      <PointsFlights flights={flights} onLand={land} />
+
       </div>
 
       <div className="dash-col">
@@ -267,6 +254,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
             );
           })}
         </div>
+        <Link className="week-return" href="/app/progress/week">Review your last 7 days</Link>
         {m && m.weeksOnPlan > 0 && (
           <p className="t-xs muted lv-onplan"><b className="num">{m.weeksOnPlan}</b> {m.weeksOnPlan === 1 ? "week" : "weeks"} on plan since you started. A quiet week never takes one away.</p>
         )}
@@ -276,12 +264,8 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
       {/* always shown: Team wins has no gate of its own */}
       <div className="sec-gap" />
       <section className="section" aria-label="Progress">
-        {g && (
-          <LevelBar ref={bar} points={points} href="/app/badges" onLevelUp={levelUp}
-            extra={fresh > 0 ? <span className="gm-chip">{fresh} new {fresh === 1 ? "badge" : "badges"}</span> : null} />
-        )}
-        {g && g.today > 0 && <p className="t-xs dim" style={{ margin: "8px 0 0" }}><b className="num">{g.today}</b> points today. Never for doing extra.</p>}
         <List>
+          {g && <ListRow href="/app/badges" title="Level and badges" sub={fresh ? "New badges to see" : "Your points and milestones"} />}
           {m?.lastRecord && <ListRow href="/app/progress" eyebrow={`Latest PR · ${shortDate(m.lastRecord.date)}`} title={m.lastRecord.name} sub={m.lastRecord.text} />}
           <ListRow href="/app/team" title="Team wins" sub="What other people Rhys coaches have hit lately. No names." />
         </List>

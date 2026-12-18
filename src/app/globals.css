@@ -1,8 +1,10 @@
 /* RDH Coaching app design system.
    Royal Purple & Platinum with client-selected palettes. Dark interface.
-   RDH Drive display and RDH Ease text. Preserve the original faces for share artwork and compact figures.
+   Newsreader display and IBM Plex Sans UI. Preserve the original faces for share artwork and compact figures.
    Accent = action and earned achievement only. Theme is set on <html data-theme> before paint. */
 
+@font-face{font-family:Newsreader;src:url(/fonts/newsreader-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"IBM Plex Sans";src:url(/fonts/ibm-plex-sans-latin.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:Anybody;src:url(/fonts/anybody-latin.woff2) format('woff2');font-weight:600 900;font-stretch:90% 115%;font-display:swap}
 @font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2) format('woff2');font-weight:400 800;font-display:swap}
 @font-face{font-family:'Supreme';src:url(/fonts/supreme-400-4ceacf00.woff2) format('woff2');font-weight:400;font-display:swap}
@@ -77,8 +79,9 @@
   --stage:#E9E1D4;       /* page behind the phone-width app on desktop */
 
   --display:'Bebas Neue','Arial Narrow',Impact,sans-serif;
-  --text:"RDH Ease",Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --text:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
   --headline:var(--text);
+  --editorial:Newsreader,Georgia,serif;
 
   --r-xs:5px; --r-sm:9px; --r:12px; --r-lg:16px;
   --ring:rgb(16 15 22 / 13%);
@@ -455,15 +458,58 @@ textarea.grow.open{white-space:pre-wrap;overflow:auto}
 .btn .ic:not(:only-child),.nav-ico-w .ic{display:none}
 @media(pointer:coarse){input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea{font-size:max(16px,1rem)}}
 
-@font-face{font-family:"RDH Ease";src:url(/fonts/RDHEase-Regular.woff2) format("woff2");font-weight:400 549;font-display:swap}
-@font-face{font-family:"RDH Ease";src:url(/fonts/RDHEase-Bold.woff2) format("woff2");font-weight:550 900;font-display:swap}
-@font-face{font-family:"RDH Drive";src:url(/fonts/RDHDrive-Heavy.woff2) format("woff2");font-weight:700 900;font-display:swap}
-@font-face{font-family:"RDH Drive Upright";src:url(/fonts/RDHDriveUpright-Heavy.woff2) format("woff2");font-weight:600 900;font-display:swap}
-:root :is(.coach-day,.coach-section-head,.mh,.app) h1:not(.hero-title),
-:root .journey .jy-head h2{
-  font-family:"RDH Drive Upright",var(--text);letter-spacing:0;text-transform:uppercase;
-  text-shadow:var(--heading-shadow);overflow-wrap:anywhere;
+:root :is(.coach-day,.coach-section-head,.mh,.app) h1,
+:root .journey .jy-head h2, :root .coach-inbox .lv-row:first-of-type .t {
+  font-family:var(--editorial);font-weight:480;letter-spacing:-.022em;
+  text-transform:none;overflow-wrap:anywhere;text-shadow:0 2px 4px rgb(0 0 0 / .22);
 }
-:root .app .hero-title{
-  font-family:"RDH Drive",var(--text);letter-spacing:0;padding-right:.11em;overflow-wrap:anywhere;
+:root .app .hero.ascent .hero-title{font:490 clamp(42px,12vw,62px)/1.04 var(--editorial);letter-spacing:-.027em;margin:12px 0 0}
+:root .app .hero.ascent .hero-note{padding-left:15px;box-shadow:-2px 0 var(--accent);margin:26px 2px 0}
+:root .app .hero.ascent .hero-note p{font-size:15px;line-height:1.5}
+:root .app .hero.ascent .hero-note b{font-weight:550}
+:root .app .hero.ascent>.label{font:550 12px/1.4 var(--text);letter-spacing:.08em;color:var(--muted)}
+:root .app .hero.ascent .hero-sub{color:var(--muted);font-size:15px}
+:root .app .journey .jy-head h2{font-size:27px}
+:root .coach-inbox .lv-row:first-of-type .t{font-size:clamp(25px,7vw,32px)}
+:root .wk .ex-name{font:600 22px/1.2 var(--text);letter-spacing:-.02em}
+:root .app .btn,:root .app .session-start{font-weight:600}
+:root .app .gm-rules li b,:root .app .gm-level{font-family:var(--text);font-weight:600}
+:root .app .week-report h2{font-family:var(--editorial);font-weight:480;letter-spacing:-.02em}
+
+:root :is(.wk,.fl-main,.fd-meal,.lv-tab){font-variant-numeric:tabular-nums}
+
+:root:is([data-accent="p-111110-1C1B19-D8B888"],[data-accent="p-121315-1C1E22-C84B31"],[data-accent="p-0E1412-17211E-5BB98C"],[data-accent="p-0F1210-191D1A-C9B38C"],[data-accent="p-101318-191F27-7FA6C4"],[data-accent="p-13100E-1E1A17-E5DDD2"],[data-accent="p-121213-1C1C1E-C47F5A"]) {
+  & .session-start {background:var(--accent);color:var(--on-accent)}
+  & .session-grip {background:var(--bg);color:var(--ink)}
+
 }
+
+/* Solid faces, with depth below the control. Keep the focus ring for keyboards. */
+:root .btn:is(.btn-line,.btn-accent):not([data-state=done]){
+  border-radius:12px;font-weight:650;letter-spacing:-.012em;
+  box-shadow:0 2px 0 #0005,0 4px 9px -3px #0006;
+}
+:root .btn.btn-lg:is(.btn-line,.btn-accent){border-radius:15px;min-height:54px}
+:root .btn.btn-accent:not([data-state=done]):not(:disabled){
+  box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 58%,black),0 6px 12px -4px #0008;
+}
+:root .btn:is(.btn-accent,.btn-line):active:not(:disabled):not([data-state=done]),
+:root .coach-inbox .lv-row:active .btn{box-shadow:0 1px 2px #0005}
+:root .app .session-start{border-radius:19px;font-weight:650}
+:root .app .session-grip{border-radius:15px}
+:root .app .session-start:not(:active):not([data-dragging]){
+  box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 52%,black),0 7px 15px -4px #0007;
+}
+:root .app .session-start:active{box-shadow:0 1px 2px #0006}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=less]) :is(.btn-line,.btn-accent,.session-start){
+    transition:box-shadow 140ms ease-out,translate 140ms ease-out,scale 140ms ease-out,background-color 120ms ease-out;
+  }
+  html:not([data-motion=less]) :is(.btn-line,.btn-accent,.session-start):active:not(:disabled):not([data-press=motion]):not([data-dragging]){
+    translate:0 2px;scale:.982;transition-duration:80ms;
+  }
+}
+.week-return{display:inline-flex;min-height:44px;align-items:center;font-size:15px;color:var(--accent-ink);font-weight:600}
+.wk-feel{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.wk-feel .btn{flex:1 0 auto;font-size:14px;padding:0 12px;min-height:44px}
+.wk-feel .btn[aria-pressed=true]{background:var(--accent-wash-2);color:var(--accent-ink)}

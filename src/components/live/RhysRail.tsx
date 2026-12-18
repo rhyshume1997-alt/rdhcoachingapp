@@ -27,7 +27,7 @@ const MAIN: Item[] = [
   { label: "Numbers", href: "/rhys/insights", icon: I.bars },
   { label: "Set up", href: "/rhys/set-up", tour: "rhys-setup", icon: I.wrench, also: SETUP_PAGES.map((p) => p.href) },
 ];
-const SETTINGS: Item = { label: "Settings", href: "/rhys/settings", icon: I.sliders };
+const SETTINGS: Item = { label: "Appearance & settings", href: "/rhys/settings", icon: I.sliders };
 /** on a phone, the four along the bottom; the rest are in More's sheet */
 const PHONE_BAR = ["/rhys", "/rhys/clients", "/rhys/check-ins", "/rhys/bookings"];
 
@@ -67,6 +67,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
     const n = count(it);
     return { label: it.label, href: it.href, icon: it.icon, current: current(it) ?? false, count: n, countLabel: n > 0 ? WHAT[it.count!](n) : undefined, tour: it.tour };
   };
+  const tour = <Link prefetch={false} href="/rhys?tour=1" className="nav-i nav-big">Coach tour</Link>;
   const signOut = (
     <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}>
       <button className="nav-i nav-ico nav-big" style={{ width: "100%" }}><span className="nav-ico-w"><I.exit size={20} /><span>Sign out</span></span></button>
@@ -79,13 +80,14 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
         {MAIN.map(link)}
         <div className="sp" />
         <hr className="rail-div" />
+        {tour}
         {link(SETTINGS)}
         {signOut}
 
       </aside>
       <PhoneNav label="Coach navigation" moreTour="rhys-more"
         main={MAIN.filter((m) => PHONE_BAR.includes(m.href)).map(phone)}
-        groups={[{ items: [...MAIN.filter((m) => !PHONE_BAR.includes(m.href)), SETTINGS].map(phone) }]}
+        groups={[{ items: [...MAIN.filter((m) => !PHONE_BAR.includes(m.href)), SETTINGS].map(phone).concat([phone({ label: "Coach tour", href: "/rhys?tour=1", icon: I.book })]) }]}
         footer={signOut} />
     </>
   );

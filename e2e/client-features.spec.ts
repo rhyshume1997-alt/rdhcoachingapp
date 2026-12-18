@@ -54,7 +54,8 @@ test("methods Rhys hasn't allowed can't be switched on, and too little time is f
 
 test("calculator fills the next set and the client can still overwrite it", async ({ page }) => {
   await freshWorkout(page);
-  await page.getByRole("button", { name: "Calc", exact: true }).first().click();
+  await page.locator(".ex-more").first().click();
+  await page.getByRole("button", { name: "Calculator", exact: true }).first().click();
   const sheet = page.getByRole("dialog", { name: /load calculator/ });
   await sheet.getByLabel("Load in kg").fill("80");
   await sheet.getByLabel("Reps", { exact: true }).fill("8");
@@ -72,6 +73,7 @@ test("calculator fills the next set and the client can still overwrite it", asyn
 
 test("exercise note is kept on the device and shown next time", async ({ page }) => {
   await freshWorkout(page);
+  await page.locator(".ex-more").first().click();
   await page.getByRole("button", { name: "Add note" }).first().click();
   await page.locator(".note-input").fill("Seat 4, pin 3");
   await page.getByRole("button", { name: "Save note" }).click();
@@ -80,10 +82,10 @@ test("exercise note is kept on the device and shown next time", async ({ page })
   await expect(page.locator(".ex-mynote").first()).toContainText("Seat 4, pin 3");
 });
 
-test("cues are shown under each exercise and the guide opens", async ({ page }) => {
+test("exercise tools show the cues and guide", async ({ page }) => {
   await freshWorkout(page);
-  await expect(page.locator(".ex-cues").first().locator("li").first()).toBeVisible();
-  await page.locator(".ex-tools").first().getByRole("button").first().click();
+  await page.locator(".ex-more").first().click();
+  await expect(page.locator(".info ol li").first()).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("link", { name: /Form fix checklist/ })).toBeVisible();
 });
 
@@ -132,6 +134,7 @@ test("check-in images are re-encoded (no EXIF survives)", async ({ page }) => {
 
 test("kit taken: swap uses the other exercise's own numbers, survives a reload and is queued for Rhys", async ({ page }) => {
   await freshWorkout(page);
+  await page.locator(".ex-more").first().click();
   await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
   const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
   await expect(sheet.getByText("Rhys's picks")).toBeVisible();
@@ -149,6 +152,7 @@ test("kit taken: swap uses the other exercise's own numbers, survives a reload a
   await expect(page.locator(".ex").first().locator(".ex-name")).toHaveText("Incline DB Press");
 
   // swap back
+  await page.locator(".ex-more").first().click();
   await page.getByRole("button", { name: "Swap Incline DB Press" }).click();
   await page.getByRole("dialog", { name: "Swap Incline DB Press" }).getByRole("button", { name: /Incline Smith Press/ }).click();
   await expect(page.locator(".ex").first().locator(".ex-name")).toHaveText("Incline Smith Press");
@@ -156,6 +160,7 @@ test("kit taken: swap uses the other exercise's own numbers, survives a reload a
 
 test("a swap to something never done asks for a weight instead of logging 0kg", async ({ page }) => {
   await freshWorkout(page);
+  await page.getByRole("button", { name: "Tools for Chest Supported T-Bar Row" }).click();
   await page.getByRole("button", { name: "Swap Chest Supported T-Bar Row" }).click();
   await page.getByRole("dialog", { name: "Swap Chest Supported T-Bar Row" }).getByRole("button", { name: /Machine Row/ }).click();
   const row = page.locator(".ex").nth(2);
@@ -166,6 +171,7 @@ test("a swap to something never done asks for a weight instead of logging 0kg", 
 test("swapping mid-exercise keeps the logged sets as they were", async ({ page }) => {
   await freshWorkout(page);
   await page.locator(".log-btn").click(); // W1 on the Smith
+  await page.locator(".ex-more").first().click();
   await page.getByRole("button", { name: "Swap Incline Smith Press" }).click();
   const sheet = page.getByRole("dialog", { name: "Swap Incline Smith Press" });
   await expect(sheet).toContainText("Your 1 logged set stays as Incline Smith Press.");
@@ -180,4 +186,27 @@ test("swapping mid-exercise keeps the logged sets as they were", async ({ page }
   });
   expect(sets[0]).toEqual([true, null]);
   expect(sets.slice(1).every(([done, perf]) => !done && perf === "ex_incline_machine")).toBe(true);
+});
+
+test("exercise history opens from the name without changing the workout", async ({page}) => {
+  await page.goto("/client/workout");
+  const button = page.getByRole("button", {name: "History for Incline Smith Press"});
+  await button.click();
+  const sheet = page.getByRole("dialog", {name: "Exercise history"});
+  await expect(sheet).toContainText("80 kg ×");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(button).toBeVisible();
+});
+
+test("a workout reflection keeps the note and can be changed or removed",async ({page})=>{
+  await page.goto("/client/workout");
+  const field=page.locator("#wk-notes");
+  await field.fill("Bench on pin 3");
+  await page.getByRole("button",{name:"On plan",exact:true}).click();
+  await expect(field).toHaveValue("On plan.\nBench on pin 3");
+  await page.getByRole("button",{name:"Felt strong",exact:true}).click();
+  await expect(field).toHaveValue("Felt strong.\nBench on pin 3");
+  await page.getByRole("button",{name:"Felt strong",exact:true}).click();
+  await expect(field).toHaveValue("Bench on pin 3");
 });

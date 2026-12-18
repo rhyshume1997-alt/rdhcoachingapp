@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  badges, countedSessionDays, fullHabitWeeks, goalHitDays, habitTick, levelOf, levelStart, LEVEL_NAMES, onPlanDays,
+  badges, milestones, countedSessionDays, fullHabitWeeks, goalHitDays, habitTick, levelOf, levelStart, LEVEL_NAMES, onPlanDays,
   pointEvents, POINTS, POINT_RULES, sessionGame, totalPoints, type GameFacts,
 } from "../engagement/game";
 import type { DatedSet, RecordEvent } from "../engagement/motivation";
@@ -192,5 +192,19 @@ describe("the roadmap map", () => {
   it("nothing planned never lights a week", () => {
     const m = roadmapMap(r, TODAY, { a: [{ ...w("2026-11-02", 2), sessionsPlanned: 0 }] });
     expect(m.areas[0]!.stops[0]!.state).toBe("settling");
+  });
+});
+
+describe("milestones", () => {
+  it("counts distinct days, including partial days, without demanding consecutive days", () => {
+    const habits = ["2026-11-04","2026-11-04","2026-11-11",TODAY,"2026-12-12"].map(date => ({date,done:1,due:3}));
+    const all = badges(facts({habits:[...habits,{date:"2026-12-03",done:0,due:3},{date:"2026-12-05",done:1,due:0}]}));
+    expect(all.find(b=>b.id==="days-3")?.earnedOn).toBe(TODAY);
+    expect(milestones(all)).toMatchObject([{id:"days-7",have:3,need:7}]);
+  });
+  it("picks only the closest unfinished goal from each active track", () => {
+    expect(milestones(badges(facts({records:[pr(TODAY)]})))).toEqual([]);
+    const choices=milestones(badges(facts({habits:[{date:TODAY,done:1,due:2}],checkins:[TODAY]})));
+    expect(choices.map(b=>b.id)).toEqual(["days-3","checkin-10"]);
   });
 });

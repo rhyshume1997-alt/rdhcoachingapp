@@ -34,8 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en-GB" suppressHydrationWarning data-theme="dark" data-accent={pref?.accent ?? DEFAULT_ACCENT} data-theme-pref={pref?.theme}>
       <head>
-        <link rel="preload" href="/fonts/RDHEase-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/RDHEase-Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/ibm-plex-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* the accent choices (src/lib/accents.ts): only the accent tokens change */}
         {/* The former default was never cached on devices that saved it. */}
         <style dangerouslySetInnerHTML={{ __html: accentCss() + (!pref ? paletteCss(MIDNIGHT_CHERRY) : "") }} />
