@@ -1,11 +1,11 @@
 import sharp from "sharp";
 import { mkdir, readFile } from "node:fs/promises";
 
-// Original vector outlines in a 512-unit square. Keep the launcher mark
+// RDH outlines from the original 480 x 228 wordmark. Keep the launcher mark
 // inside the central safe circle when Android supplies the mask.
 const letters = JSON.parse(await readFile(new URL("../src/components/brand/rdh-paths.json", import.meta.url), "utf8")).join(" ");
 function icon(maskable) {
-  const scale = maskable ? .855 : .974;
+  const scale = maskable ? .78 : .87;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 512 512">
     <defs>
       <linearGradient id="ink" x2=".36" y2="1">
@@ -23,7 +23,7 @@ function icon(maskable) {
     </defs>
     <rect width="512" height="512" fill="url(#ink)"/>
     <rect width="512" height="512" fill="url(#royal)"/>
-    <g transform="translate(256 256) scale(${scale}) skewX(-11) translate(-202.5 -60)" fill-rule="evenodd">
+    <g transform="translate(256 256) scale(${scale}) translate(-243 -73.5)" fill-rule="evenodd">
       <path d="${letters}" fill="#080616" opacity=".45" transform="translate(0 6)"/>
       <path d="${letters}" fill="#80869e" transform="translate(0 2)"/>
       <path d="${letters}" fill="url(#metal)"/>

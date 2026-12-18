@@ -13,7 +13,7 @@ export function LaunchMark() {
             <stop offset="1" stopColor="#f5f6ff" />
           </linearGradient>
         </defs>
-        <g transform="translate(256 256) scale(.974) skewX(-11) translate(-202.5 -60)" fillRule="evenodd">
+        <g transform="translate(256 256) scale(.87) translate(-243 -73.5)" fillRule="evenodd">
           {paths.map((d, i) => (
             <g key={i} className="rdh-letter">
               <path d={d} fill="#080616" opacity=".45" transform="translate(0 6)" />

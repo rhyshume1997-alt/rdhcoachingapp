@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "Training, nutrition and progress with RDH Coaching.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "RDH", statusBarStyle: "default" },
-  icons: { icon: [{ url: "/icons/royal/icon-192.png", sizes: "192x192" }], apple: [{ url: "/icons/royal/apple-touch-icon.png", sizes: "180x180" }] },
+  icons: { icon: [{ url: "/icons/royal/icon-192.png?v=2", sizes: "192x192" }], apple: [{ url: "/icons/royal/apple-touch-icon.png?v=2", sizes: "180x180" }] },
 };
 
 export const viewport: Viewport = {
