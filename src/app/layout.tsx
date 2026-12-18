@@ -1,5 +1,6 @@
 import { MIDNIGHT_CHERRY, paletteCss } from "@/lib/palettes";
 import { PalettePreview } from "@/components/theme/PalettePreview";
+import { LaunchMark } from "@/components/brand/LaunchMark";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./royal.css";
@@ -46,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       {/* the motion tokens as CSS variables, so every stylesheet presses and fades alike */}
       <body style={{ ...uiCssVars, ...motionCssVars }}>
-        <div className="rdh-launch" aria-hidden="true" />
+        <LaunchMark />
         <PalettePreview />
         <FeedbackProvider><ToastProvider>{children}</ToastProvider></FeedbackProvider>
       </body>

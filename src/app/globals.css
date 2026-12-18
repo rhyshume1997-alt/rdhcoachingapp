@@ -196,22 +196,28 @@ h1{text-shadow:var(--heading-shadow)}
 @media (prefers-reduced-motion:no-preference) {
   html[data-installed]:not([data-motion=less]) .rdh-launch{
     display:grid;place-content:center;position:fixed;inset:0;z-index:500;
-    background:var(--bg);pointer-events:none;animation:rdh-reveal 690ms ease-out forwards;
+    background:var(--bg);pointer-events:none;animation:rdh-reveal 1080ms ease-out forwards;
   }
-  .rdh-launch::before,.rdh-launch::after{
-    content:"";grid-area:1/1;width:94px;height:94px;border-radius:22px;
-    animation:rdh-settle 540ms cubic-bezier(.18,.75,.23,1) both;
+  .rdh-launch svg{
+    border-radius:25px;box-shadow:0 10px 25px rgb(17 4 48 / .23);
+    background:radial-gradient(circle farthest-side at 83% 112%,#9863f4,#5020ab 26%,transparent 78%),
+      linear-gradient(160deg,#351877,#130c29 46%,#0a0913 70%,#080b11);
   }
-  .rdh-launch::before{background:center/cover url(/icons/royal/icon-192.png);box-shadow:0 10px 25px rgb(17 4 48 / .23)}
-  .rdh-launch::after{
-    background:linear-gradient(112deg,transparent 38%,rgb(255 255 255 / .24) 50%,transparent 62%) 100% 0/300% 100%;
-    animation:rdh-settle 540ms cubic-bezier(.18,.75,.23,1) both,rdh-glint 480ms 50ms ease-out both;
+  .rdh-letter{
+    transform-box:fill-box;transform-origin:center;
+    animation:rdh-wave 620ms ease-in-out both;
   }
+  .rdh-letter:nth-child(2){animation-delay:115ms}
+  .rdh-letter:nth-child(3){animation-delay:230ms}
   body:active .rdh-launch,body:focus-within .rdh-launch{opacity:0!important}
 }
-@keyframes rdh-settle{from{transform:translateY(6px) scale(.89)}to{transform:none}}
-@keyframes rdh-glint{to{background-position:0 0}}
-@keyframes rdh-reveal{0%,64%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes rdh-wave{
+  0%,100%{transform:translateY(0)}
+  28%{transform:translateY(-32%)}
+  63%{transform:translateY(15%)}
+  84%{transform:translateY(-4%)}
+}
+@keyframes rdh-reveal{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 .d-xxl{font-size:clamp(36px,10vw,56px)}
 .d-xl{font-size:clamp(34px,9vw,46px)}
 .d-l{font-size:clamp(29px,7vw,36px)}

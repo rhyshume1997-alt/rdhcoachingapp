@@ -1,11 +1,9 @@
 import sharp from "sharp";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 
 // Original vector outlines in a 512-unit square. Keep the launcher mark
 // inside the central safe circle when Android supplies the mask.
-const letters = `M0 120V0H78C111 0 126 14 126 41C126 62 114 76 94 81L128 120H81L52 85H37V120ZM37 54H73Q89 54 89 42Q89 31 73 31H37Z
-M139 120V0H199C242 0 266 20 266 59C266 99 241 120 199 120ZM177 88H198Q228 88 228 59Q228 32 198 32H177Z
-M280 120V0H318V43H367V0H405V120H367V76H318V120Z`;
+const letters = JSON.parse(await readFile(new URL("../src/components/brand/rdh-paths.json", import.meta.url), "utf8")).join(" ");
 function icon(maskable) {
   const scale = maskable ? .855 : .974;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 512 512">
