@@ -1,5 +1,5 @@
 import { LiveDiary } from "@/components/live/LiveDiary";
-import { DAILY, PageHead } from "@/components/live/PageHead";
+import { CoachHeader } from "@/components/live/CoachIdentity";
 import { addDays, weekdayOf } from "@/domain/coaching/booking";
 import { calendarFeedMadeAt, requireCoach } from "@/server/auth";
 import { together } from "@/server/db";
@@ -19,7 +19,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ w
   const [diary, timeOff, feedMadeAt] = await together(who, () => Promise.all([loadDiary(who, monday, 28), listTimeOff(who), calendarFeedMadeAt(who)]));
   return (
     <>
-      <PageHead eyebrow={DAILY} title="Bookings" sub={<>Click a free slot to grey it out, click it again to open it. Click a booking to move or cancel it. Clients see greyed-out time as busy, never why. Greying out never cancels a booking. Holidays go in Time off, under Settings.</>} />
+      <CoachHeader title="Bookings" summary="Your diary and availability" />
+      <details className="coach-diary-help">
+        <summary>How to manage your diary</summary>
+        <p>Tap a free slot to block it. Tap again to reopen it. Clients see busy time without a reason. Existing bookings stay in place.</p>
+        <p>Open a booking to move or cancel it. For holidays, go to Settings and choose Time off.</p>
+      </details>
       {/* ?booking=<id> (from Today) opens that booking straight away, if it's in the diary Rhys can see */}
       <LiveDiary diary={diary} week={w} timeOff={timeOff} feedMadeAt={feedMadeAt} openBooking={typeof sp.booking === "string" ? sp.booking : undefined} />
     </>

@@ -11,7 +11,9 @@ import { startsNow } from "@/server/live/walkthrough";
 import { Drawing } from "@/components/brand/Drawing";
 import { PushAuto } from "@/components/live/PushAuto";
 import { pushConfigured, vapidPublicKey } from "@/server/push";
-import { QuietNow } from "@/components/live/Quiet";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { ClientInitials, CoachWave } from "@/components/live/CoachIdentity";
+import { LinkPending } from "@/components/live/LinkPending";
 import { MovedUpGotIt } from "@/components/live/LadderButtons";
 import { noticeLines } from "@/components/live/notice-lines";
 import { TodayGoalRow } from "@/components/live/TodayGoals";
@@ -50,36 +52,47 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <>
-      <div className="mh coach-today-head">
-        <div>
-          <div className="label">{longDate(b.today)}</div>
-          <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Today</h1>
-          <div className="sub">{needs ? `${plural(needs, "person needs", "people need")} you.` : "Nobody needs you right now."}{todays.length ? ` ${plural(todays.length, "session")} booked.` : ""}</div>
-        </div>
+      <div className="coach-mast">
+        <Wordmark height={23} />
         <div className="coach-shortcuts">
           <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
-          <Link href="/rhys/settings" className="btn btn-accent">Appearance</Link>
+          <Link href="/rhys/settings" className="btn btn-line">Appearance</Link>
         </div>
       </div>
+      <header className="coach-brief">
+        <CoachWave />
+        <time dateTime={b.today}>{longDate(b.today)}</time>
+        <h1 className="d-xxl">Today</h1>
+        <p>{needs ? `${plural(needs, "person needs", "people need")} you.` : "Nobody needs you right now."}</p>
+        <div className="coach-figures">
+          <Link href="/rhys/check-ins"><b>{b.checkins.length}</b>To reply<LinkPending /></Link>
+          <Link href="/rhys/bookings"><b>{todays.length}</b>Booked<LinkPending /></Link>
+          {b.trained.length
+            ? <a href="#trained-today"><b>{b.trained.length}</b>Trained</a>
+            : <span><b>0</b>Trained</span>}
+        </div>
+      </header>
       {pushConfigured() && <PushAuto vapidKey={vapidPublicKey()} who="rhys" />}
 
       {/* one column, or two side by side on a big screen (rhys.css) */}
       <div className="lv-today">
       {nothing && (
-        <section className="lv-sec">
-          <QuietNow size={120} />
-          <p className="sub">All quiet. Check-ins, goals to agree and anyone who&apos;s gone quiet show up here.</p>
-          <p className="sub"><Link className="lv-link" href="/rhys/clients">See all your clients</Link></p>
+        <section className="lv-sec coach-clear">
+          <h2 className="d-s">Your day is clear</h2>
+          <p className="sub">New check-ins and goals will appear here.</p>
+          <Link className="btn btn-line" href="/rhys/clients">See all your clients</Link>
         </section>
       )}
 
       {b.checkins.length > 0 && (
-        <section className="lv-sec" aria-label="Check-ins to reply to">
+        <section className="lv-sec coach-inbox" aria-label="Check-ins to reply to">
           <h2 className="d-s">Check-ins to reply to</h2>
           {b.checkins.map((k) => (
             <Link key={k.id} href={`/rhys/check-ins#ck-${k.id}`} className="lv-row">
+              <ClientInitials name={k.name} />
               <div><div className="t">{k.name}</div><div className="s">Sent {ago(k.submittedAt)}</div></div>
-              <span className="btn btn-line btn-sm">Reply</span>
+              <span className="btn btn-accent btn-sm">Reply</span>
+              <LinkPending />
             </Link>
           ))}
         </section>
@@ -153,7 +166,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       )}
 
       {b.trained.length > 0 && (
-        <section className="lv-sec" aria-label="Trained today">
+        <section id="trained-today" className="lv-sec" aria-label="Trained today">
           <h2 className="d-s">Trained today</h2>
           {b.trained.map((t) => (
             <Link key={t.id} href={`/rhys/clients/${t.clientId}`} prefetch={false} className="lv-row">
@@ -174,11 +187,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
       <Patterns rows={b.patterns} />
 
+      {(b.past > 0 || proof > 0) && <div className="lv-sec coach-follow">
+      <h2 className="d-s">Follow-ups</h2>
       {b.past > 0 && (
         <section className="lv-sec" aria-label="Past clients">
           <Link href="/rhys/clients?past" className="lv-row">
             <div><div className="t">Past clients</div><div className="s">{plural(b.past, "person", "people")} you could say hello to</div></div>
-            <span className="chip num">{b.past}</span>
+            <span className="coach-count num">{b.past}</span>
           </Link>
         </section>
       )}
@@ -186,11 +201,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       {proof > 0 && (
         <section className="lv-sec" aria-label="Reviews and wins">
           <Link href="/rhys/proof" className="lv-row">
-            <div><div className="t">Reviews &amp; wins</div><div className="s">{plural(proof, "ask")} worth making. Nothing goes until you tap.</div></div>
-            <span className="lv-pill hot">{proof}</span>
+            <div><div className="t">Reviews &amp; wins</div><div className="s">{plural(proof, "ask")} worth making</div></div>
+            <span className="coach-count num">{proof}</span>
           </Link>
         </section>
       )}
+      </div>}
       </div>
     </>
   );

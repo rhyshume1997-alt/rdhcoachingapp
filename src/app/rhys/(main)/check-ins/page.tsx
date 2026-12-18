@@ -1,5 +1,5 @@
 import { CheckinView } from "@/components/live/CheckinView";
-import { DAILY, PageHead } from "@/components/live/PageHead";
+import { CoachHeader } from "@/components/live/CoachIdentity";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
 import { checkinReviews, weekStrips } from "@/server/live/review";
@@ -25,7 +25,8 @@ export default async function Page() {
   ]);
   return (
     <>
-      <PageHead eyebrow={DAILY} title="Check-ins" sub={waiting.length ? `${waiting.length} waiting for a reply. Send & next (or Ctrl + Enter) takes you to the next one.` : "Nothing waiting for a reply."} />
+      <CoachHeader title="Check-ins" summary={waiting.length ? `${waiting.length} waiting for a reply.` : "Nothing waiting for a reply."} />
+      {waiting.length > 1 && <p className="sub coach-keys">Send &amp; next (Ctrl + Enter) takes you to the next check-in.</p>}
       <section className="lv-sec" aria-label="Waiting">
         <h2 className="d-s">Waiting</h2>
         {waiting.length === 0 && <AllReplied lastReplyAt={lastReplyAt} />}

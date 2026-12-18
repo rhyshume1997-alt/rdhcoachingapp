@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/live/LinkPending";
+import { ClientInitials, CoachHeader } from "@/components/live/CoachIdentity";
 import { AddClient } from "@/components/live/RhysForms";
 import { ClientImport } from "@/components/live/ClientImport";
-import { DAILY, PageHead } from "@/components/live/PageHead";
 import { daysBetween, fmtDate } from "@/lib/dates";
 import { londonDate } from "@/server/env";
 import { canEmailSignIn, requireCoach } from "@/server/auth";
@@ -24,7 +24,10 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   const notes = [!c.joined ? "Hasn't joined yet" : null, c.status === "paused" ? "Paused" : null, c.joined && !c.hasProgramme ? "No programme" : null, c.joined && !c.hasTargets ? "No food targets" : null].filter(Boolean);
   return (
     <Link href={`/rhys/clients/${c.id}`} prefetch={false} className="cl-tr">
-      <span><div className="nm">{c.fullName}</div>{notes.length > 0 && <div className="s">{notes.join(" · ")}</div>}</span>
+      <span className="coach-person">
+        <ClientInitials name={c.fullName} />
+        <span><span className="nm">{c.fullName}</span>{notes.length > 0 && <span className="s">{notes.join(" · ")}</span>}</span>
+      </span>
       <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
       <span>{c.joined ? ago(c.lastSession, today) ?? <span className="dim">Not yet</span> : <span className="dim">–</span>}</span>
       <span className="num">{c.joined ? (planned ? `${c.sessions14} of ${planned}` : `${c.sessions14}`) : <span className="dim">–</span>}</span>
@@ -48,9 +51,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const importing = sp.import != null;
   return (
     <>
-      <PageHead eyebrow={DAILY} title="Clients"
-        sub={<>{current.length} current. Waiting check-ins first. Moving from another app? <Link className="lv-link" href="/rhys/clients?import">Bring clients across</Link>.</>}
-        action={!adding && <Link className="btn btn-accent" href="/rhys/clients?add">Add client</Link>} />
+      <CoachHeader title="Clients" summary={current.length ? "Waiting check-ins appear first." : "Add your first client to get started."} />
+      <div className="coach-client-actions">
+        {!adding && <Link className="btn btn-accent" href="/rhys/clients?add">Add client</Link>}
+        <Link className="lv-link" href="/rhys/clients?import">Bring clients across</Link>
+      </div>
 
       <nav className="wt-tabs" aria-label="Which clients">
         <Link href="/rhys/clients" aria-current={sp.past == null ? "page" : undefined}>Current<span className="n num">{current.length}</span></Link>
@@ -67,7 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
 
       <section className="lv-sec" aria-label="Your clients">
         {current.length === 0 ? <p className="sub">No clients yet. Use Add client, then send them their invite link.</p> : (
-          <div>
+          <div className="coach-directory">
             <div className="cl-tr th" aria-hidden>
               <span>Name</span><span>Tier</span><span>Last trained</span>
               <span title="Finished sessions in the last 14 days, against what you planned">Sessions, 2 weeks</span><span>Check-in</span>
