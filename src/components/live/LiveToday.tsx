@@ -2,6 +2,7 @@
 
 import { WrappedLink } from "@/components/client/hooks/Hooks";
 import Link from "next/link";
+import { Journey } from "@/components/client/Journey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
 import { Drawing } from "@/components/brand/Drawing";
@@ -10,7 +11,7 @@ import { DrawnCheck, ProgressBar } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Empty, List, ListRow } from "@/components/client/ui/Ui";
-import { I } from "@/components/client/icons";
+import { StartSession } from "@/components/client/StartSession";
 import type { Today } from "@/server/live/client";
 import type { Motivation } from "@/server/live/motivation";
 import type { MyGame } from "@/server/live/game";
@@ -52,7 +53,7 @@ function ReplyText({ text }: { text: string }) {
   );
 }
 
-export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null, vapidKey = "" }: { t: Today; vapidKey?: string; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
+export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner, wrapped, trainingDays = [], intake = false, asks = 0, daily = null, movedUp = null, vapidKey = "" }: { t: Today; ownerKey: string; vapidKey?: string; daily?: MyDaily | null; movedUp?: { id: string; text: string } | null; news?: { id: string; title: string; pinned: boolean } | null; booking?: { bookable: boolean; next: { date: string; start: string; name: string } | null }; unread?: number; m?: Motivation; g?: MyGame; owner?: string; wrapped?: string | null; trainingDays?: number[]; intake?: boolean; asks?: number }) {
   const { emit, celebrate } = useFeedback();
   // points shown on the bar, and points including any still flying towards it
   const [points, setPoints] = useState(g?.level.points ?? 0);
@@ -88,6 +89,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
   const w = t.active ?? t.next;
   // a rest day is one they didn't pick as a training day (only once they've picked some)
   const restToday = !t.active && !t.doneToday && trainingDays.length > 0 && !trainingDays.includes(weekdayOf(t.today));
+  const sessionFirst = !!w && !restToday && (!t.doneToday || !!t.active);
+  const journey = g?.journey && <Journey data={g.journey} live />;
   const foodDay = t.targets ? dayTypeFor({ targets: t.targets, weekday: weekdayOf(t.today), trainingDays, trainedToday: !!(t.doneToday || t.active) }) : null;
   const eaten = { kcal: t.foodToday?.kcal ?? 0, proteinG: t.foodToday?.proteinG ?? 0, carbsG: t.foodToday?.carbsG ?? 0, fatG: t.foodToday?.fatG ?? 0 };
   // the check-in jumps up under the session on the day it's due, and stays there until it's sent
@@ -105,7 +108,7 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
   const checkinCard = (t.checkin.state !== "none" || t.reply) && (
     <>
       <div className="sec-gap" />
-      <section className="section" aria-label="Check-in">
+      <section className="section" aria-label="Check-in" data-tour={t.checkin.state !== "none" ? "check-in" : undefined}>
         <List>
           {t.checkin.state !== "none" && (
             <ListRow href="/app/check-in" title="Weekly check-in"
@@ -130,11 +133,11 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
       <header className="app-top">
         <Wordmark height={22} />
         <div className="right">
-          <Link href="/app/reminders" className="icon-btn" aria-label={unread ? `Reminders, ${unread} new` : "Reminders"}>
-            <I.bell />
+          <Link prefetch={false} href="/app/reminders" className="top-text" aria-label={unread ? `Reminders, ${unread} new` : "Reminders"}>
+            Reminders
             {unread > 0 && <span className="dot" />}
           </Link>
-          <Link href="/app/account" className="avatar" aria-label="Your account">{t.name.slice(0, 1).toUpperCase()}</Link>
+          <Link prefetch={false} href="/app/account" className="top-text" aria-label="Your account">Account</Link>
         </div>
       </header>
 
@@ -147,8 +150,9 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
           phone the same order, one under the other */}
       <div className="dash cl-today">
       <div className="dash-col">
+      {!sessionFirst && journey}
       {/* 1. today's workout, or a rest day */}
-      <section className="hero" aria-label="Today's session" data-tour="today">
+      <section className="hero ascent" aria-label="Today's session" data-tour="today">
         {t.doneToday && !t.active && <Drawing name="notebook" size={80} className="hero-drawing" />}
         <div className="label">{longDate(t.today)}</div>
         {t.doneToday && !t.active ? (
@@ -169,9 +173,13 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
             <h1 className="d-xxl hero-title">{w.title}</h1>
             {"subtitle" in w && w.subtitle && <div className="hero-sub">{w.subtitle}</div>}
             <div className="hero-foot" style={{ marginTop: 16 }}>
-              <Link className="btn btn-accent btn-lg btn-block" href={`/app/workout/${t.active?.templateId ?? t.next!.id}`} style={{ textDecoration: "none" }}>
-                {t.active ? "Carry on" : "Start workout"} <I.arrow />
-              </Link>
+              <StartSession
+                href={`/app/workout/${t.active?.templateId ?? t.next!.id}`}
+                label={t.active ? "Carry on" : "Start workout"}
+                ownerKey={ownerKey}
+                workoutId={t.active?.templateId ?? t.next!.id}
+                activeId={t.active?.id}
+              />
             </div>
           </>
         ) : (
@@ -182,6 +190,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         )}
       </section>
 
+      {sessionFirst && journey}
+
       {/* the check-in, pinned here while it's due or late */}
       {ciPinned && checkinCard}
 
@@ -190,9 +200,9 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         <>
           <div className="sec-gap" />
           <nav className="lv-quick" aria-label="Quick jobs">
-            {t.targets && <Link href="/app/food?add=1" className="lv-qchip"><I.plus size={16} /> Add food</Link>}
-            <Link href="/app/cardio" className="lv-qchip"><I.timer size={16} /> Log cardio</Link>
-            {canBook && <Link href="/app/book" className="lv-qchip"><I.calClock size={16} /> Book</Link>}
+            {t.targets && <Link prefetch={false} href="/app/food?add=1" className="lv-qchip">Add food</Link>}
+            <Link prefetch={false} href="/app/cardio" className="lv-qchip">Log cardio</Link>
+            {canBook && <Link prefetch={false} href="/app/book" className="lv-qchip">Book</Link>}
           </nav>
         </>
       )}
@@ -220,8 +230,8 @@ export function LiveToday({ t, news, booking, unread = 0, m, g, owner, wrapped, 
         <>
           <div className="sec-gap" />
           <section className="section" aria-label="Food today">
-            <div className="sec-head"><span className="label">Food today · {foodDay === "training" ? "training day" : "rest day"}</span><Link href="/app/food?add=1">Add food</Link></div>
-            <Link href="/app/food" className="fl-dash" aria-label="Food: see and add what you've eaten">
+            <div className="sec-head"><span className="label">Food today · {foodDay === "training" ? "training day" : "rest day"}</span><Link prefetch={false} href="/app/food?add=1">Add food</Link></div>
+            <Link prefetch={false} href="/app/food" className="fl-dash" aria-label="Food: see and add what you've eaten">
               <FoodBars target={t.targets[foodDay]} eaten={eaten} only={["kcal", "protein"]} compact />
             </Link>
           </section>

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useFeedback } from "@/components/feedback/FeedbackProvider";
+import { SectionIntro } from "./SectionIntro";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { I } from "./icons";
@@ -42,11 +44,13 @@ export type ClientTab = (typeof tabs)[number]["id"];
  */
 export function ClientShell({ active, children, hideTabs = false, live = false, wide = false, read = false }: { active: ClientTab; children: ReactNode; hideTabs?: boolean; live?: boolean; wide?: boolean; read?: boolean }) {
   const path = usePathname() ?? "";
+  const { emit } = useFeedback();
   const more = live ? LIVE_MORE : DEMO_MORE;
   const here = (href: string) => path === href || path.startsWith(`${href}/`);
   const extra = more.find((m) => here(m.href));
   return (
     <div className="app" data-nav={hideTabs ? undefined : ""} data-wide={wide ? "" : undefined} data-read={read ? "" : undefined} style={hideTabs ? { ...uiCssVars, paddingBottom: 0 } : uiCssVars}>
+      {(path === "/client/food" || path === "/app/food") && <SectionIntro section="food" />}
       <div className="app-main">{children}</div>
       {!hideTabs && (
         <nav className="tabbar" aria-label="Main">
@@ -54,14 +58,14 @@ export function ClientShell({ active, children, hideTabs = false, live = false, 
           {(live ? liveTabs : tabs).map((t) => (
             // data-on: this tab's part of the app (the phone's highlight). aria-current: the page
             // itself, unless a side-nav link below is a closer match
-            <Link key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} data-on={t.id === active ? "" : undefined} aria-current={t.id === active && !extra ? "page" : undefined}>
+            <Link onNavigate={() => emit("selection")} key={t.id} href={t.href} className="tab" data-tour={`tab-${t.id}`} data-on={t.id === active ? "" : undefined} aria-current={t.id === active && !extra ? "page" : undefined}>
               <t.icon size={22} />
               {t.label}
             </Link>
           ))}
           <hr className="side-rule" />
           {more.map((m) => (
-            <Link key={m.href} href={m.href} className="tab side-x" aria-current={extra === m ? "page" : undefined}>
+            <Link prefetch={false} onNavigate={() => emit("selection")} key={m.href} href={m.href} className="tab side-x" aria-current={extra === m ? "page" : undefined}>
               <m.icon size={18} />
               {m.title}
             </Link>

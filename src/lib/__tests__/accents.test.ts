@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ACCENT_DEFS, ACCENTS, accentCss, contrast, DEFAULT_ACCENT, over, prefProblem, SURFACES, WASH } from "@/lib/accents";
+import { ACCENT_DEFS, ACCENTS, accentCss, contrast, over, prefProblem, SURFACES, WASH } from "@/lib/accents";
 
 const THEMES = ["light", "dark"] as const;
 const TEXT = 4.5; // WCAG AA, normal text
@@ -49,12 +49,12 @@ describe("accent colours", () => {
     expect(rows).toHaveLength(ACCENTS.length * 2);
   });
 
-  it("keeps the default the same as globals.css, and the surfaces the same as the tokens", () => {
+  it("keeps classic blue the same as globals.css, and the surfaces the same as the tokens", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
     const block = (sel: RegExp) => css.slice(css.search(sel), css.indexOf("}", css.search(sel)));
     const light = block(/:root\{/), dark = block(/:root\[data-theme="dark"\]\{/);
     const val = (b: string, name: string) => b.match(new RegExp(`--${name}:([^;]+);`))?.[1]?.trim().toUpperCase();
-    const blue = ACCENT_DEFS[DEFAULT_ACCENT];
+    const blue = ACCENT_DEFS.blue;
     for (const [b, x, s] of [[light, blue.light, SURFACES.light], [dark, blue.dark, SURFACES.dark]] as const) {
       expect(val(b, "accent")).toBe(x.accent);
       expect(val(b, "accent-hi")).toBe(x.hi);
@@ -76,7 +76,7 @@ describe("accent colours", () => {
     for (const fixed of ["--ok", "--on-ok", "--rag-", "--attention", "--calm", "--warm", "--sand", "--paper:", "--paper-ink", "--ink:", "--bg"]) {
       expect({ fixed, found: css.includes(fixed) }).toEqual({ fixed, found: false });
     }
-    for (const a of ACCENTS.filter((x) => x !== DEFAULT_ACCENT)) expect(css).toContain(`:root[data-accent="${a}"]`);
+    for (const a of ACCENTS) expect(css).toContain(`:root[data-accent="${a}"]`);
   });
 
   it("stays clear of the success green and the RAG colours", () => {
@@ -101,7 +101,7 @@ describe("accent colours", () => {
   });
 
   it("matches the list Postgres allows", () => {
-    const sql = readFileSync(join(process.cwd(), "db/migrations/0030_user_prefs.sql"), "utf8");
+    const sql = readFileSync(join(process.cwd(), "db/migrations/0049_palette_preferences.sql"), "utf8");
     const list = sql.match(/accent in \(([^)]+)\)/)?.[1]?.split(",").map((s) => s.trim().replace(/'/g, ""));
     expect(list).toEqual([...ACCENTS]);
   });

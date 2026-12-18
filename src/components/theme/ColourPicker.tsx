@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ACCENT_DEFS, ACCENTS, DEFAULT_ACCENT, type Accent, type Pref, type ThemeChoice } from "@/lib/accents";
+import { colours, paletteName, templates } from "@/lib/palettes";
+import { isPalette, ACCENT_DEFS, ACCENTS, DEFAULT_ACCENT, type Accent, type Pref, type ThemeChoice } from "@/lib/accents";
 import { applyAccent, applyTheme, currentAccent, storeAccent, THEME_KEY } from "@/lib/theme";
 import { submit as tok } from "@/lib/motion/tokens";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -83,23 +84,45 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
     if (r?.ok && onDone) window.setTimeout(onDone, tok.seeMs);
   };
   const onSkip = async () => {
-    // skipping keeps the default colour, and whatever light or dark this phone already had
-    const p = { accent: DEFAULT_ACCENT, theme: kept?.theme ?? localTheme() };
+    // Skipping discards the preview and keeps any previously saved choice.
+    const p = kept ?? { accent: DEFAULT_ACCENT, theme: localTheme() };
     setAccent(p.accent); setTheme(p.theme); applyAccent(p.accent); applyTheme(p.theme);
     const r = await skip.run(() => keep(p));
     if (r?.ok && onDone) window.setTimeout(onDone, tok.seeMs);
   };
 
+  const selected = colours(accent);
+  const changeColour = (index: number, hex: string) => {
+    const copy = [...selected];
+    copy[index] = hex;
+    const next = "p-" + copy.map(c => c.slice(1).toUpperCase()).join("-");
+    if (isPalette(next)) { setAccent(next); applyAccent(next); setErr(null); }
+  };
   const changed = !kept || kept.accent !== accent || kept.theme !== theme;
 
   return (
     <div className="pk">
-      <div className="pk-label" id="pk-colour">Colour</div>
+      <label className="pk-label" htmlFor="palette-select">Colour template</label>
+      <select id="palette-select" className="palette-select" value={accent} onChange={e => pickAccent(e.target.value as Accent)}>
+        {!isPalette(accent) && <option value={accent}>{paletteName(accent)}</option>}
+        {isPalette(accent) && !templates.some(([, id]) => id === accent) && <option value={accent}>Custom colours</option>}
+        {templates.map(([name,id]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+      <div className="palette-fields">
+        {["Primary", "Secondary", "Buttons"].map((label, index) => (
+          <label key={label}>{label}
+            <input type="color" aria-label={label + " colour"} value={selected[index]} onChange={e => changeColour(index, e.target.value)} />
+            <span>{selected[index]}</span>
+          </label>
+        ))}
+      </div>
+      <p className="t-xs muted pk-note">Pick any colour to customise it. Backgrounds and text adjust for readability.</p>
+      <div className="pk-label" id="pk-colour">Classic accents</div>
       <div className="pk-sw" role="radiogroup" aria-labelledby="pk-colour">
         {ACCENTS.map((a) => (
           <button key={a} type="button" role="radio" aria-checked={accent === a} className="pk-swatch accent-scope" data-accent={a} onClick={() => pickAccent(a)}>
             <span className="pk-dot" aria-hidden />
-            <span className="pk-name">{ACCENT_DEFS[a].label}{a === DEFAULT_ACCENT && <>{" "}<span className="pk-def">The RDH blue</span></>}</span>
+            <span className="pk-name">{ACCENT_DEFS[a].label}{a === "blue" && <>{" "}<span className="pk-def">The RDH blue</span></>}</span>
           </button>
         ))}
       </div>
@@ -112,7 +135,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
       </div>
 
       {/* what it looks like: a card and a button in the colour, on this page's own surfaces */}
-      <div className="pk-prev" aria-label={`Preview in ${ACCENT_DEFS[accent].label}`} role="img">
+      <div className="pk-prev" aria-label={`Preview in ${paletteName(accent)}`} role="img">
         <div className="pk-prev-rule" />
         <div>
           <div className="pk-prev-eye">Today</div>
@@ -124,7 +147,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
           </div>
         </div>
       </div>
-      <p className="t-xs dim pk-note">Only buttons and the things you&apos;ve earned change colour. Pictures you share always use the RDH blue.</p>
+      <p className="t-xs dim pk-note">Pictures you share always use the RDH blue.</p>
 
       {err && <p className="lv-err" role="alert">{err}</p>}
       {mode === "first" ? (
@@ -135,6 +158,7 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
         </div>
       ) : (
         <div className="pk-acts pk-acts-row">
+          {changed && kept && <button type="button" className="btn btn-line" disabled={use.busy} onClick={() => { pickAccent(kept.accent); pickTheme(kept.theme); }}>Cancel</button>}
           <SubmitButton type="button" phase={use.phase} className="btn btn-accent" busyLabel="Saving…" doneLabel="Saved" onClick={onUse} disabled={!changed && use.phase === "idle"}>Save</SubmitButton>
         </div>
       )}

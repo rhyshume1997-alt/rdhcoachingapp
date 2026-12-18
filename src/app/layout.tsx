@@ -1,10 +1,13 @@
+import { MIDNIGHT_CHERRY, paletteCss } from "@/lib/palettes";
+import { PalettePreview } from "@/components/theme/PalettePreview";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./royal.css";
 import { FeedbackProvider } from "@/components/feedback/FeedbackProvider";
 import { ToastProvider } from "@/components/feedback/Toast";
 import { THEME_COLORS, themeBootScript } from "@/lib/theme";
 import { motionCssVars, uiCssVars } from "@/lib/motion/tokens";
-import { accentCss } from "@/lib/accents";
+import { accentCss, DEFAULT_ACCENT } from "@/lib/accents";
 import { prefForPage } from "@/server/live/prefs";
 
 export const metadata: Metadata = {
@@ -30,15 +33,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Null in the demo and when nobody's signed in.
   const pref = await prefForPage();
   return (
-    <html lang="en-GB" suppressHydrationWarning data-accent={pref?.accent} data-theme-pref={pref?.theme}>
+    <html lang="en-GB" suppressHydrationWarning data-accent={pref?.accent ?? DEFAULT_ACCENT} data-theme-pref={pref?.theme}>
       <head>
+        <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/anybody-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* the accent choices (src/lib/accents.ts): only the accent tokens change */}
-        <style dangerouslySetInnerHTML={{ __html: accentCss() }} />
+        {/* The former default was never cached on devices that saved it. */}
+        <style dangerouslySetInnerHTML={{ __html: accentCss() + (!pref ? paletteCss(MIDNIGHT_CHERRY) : "") }} />
+        <style id="rdh-palette" dangerouslySetInnerHTML={{ __html: paletteCss(pref?.accent ?? DEFAULT_ACCENT) }} />
         {/* sets data-theme before first paint (no flash of the wrong theme) */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       {/* the motion tokens as CSS variables, so every stylesheet presses and fades alike */}
       <body style={{ ...uiCssVars, ...motionCssVars }}>
+        <PalettePreview />
         <FeedbackProvider><ToastProvider>{children}</ToastProvider></FeedbackProvider>
       </body>
     </html>

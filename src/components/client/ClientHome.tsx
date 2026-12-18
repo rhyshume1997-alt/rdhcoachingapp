@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { DemoJourney } from "./DemoJourney";
+import { DeviceSteps } from "./DeviceSteps";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
-import { I } from "./icons";
+import { StartSession } from "./StartSession";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Drawing } from "@/components/brand/Drawing";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -32,10 +34,14 @@ import { answerableDays, cleanDaily } from "@/domain/coaching/daily-questions";
 
 export type HomeState = "training" | "done" | "rest" | "behind";
 
-export function ClientHome({ state, tour = false }: { state: HomeState; tour?: boolean }) {
+export function ClientHome({ state, tour = false }: { state: HomeState; tour?: boolean | "replay" }) {
   const router = useRouter();
   const [onb, setOnb, onbReady] = useOnboarding();
   const endTour = (done: boolean) => {
+    if (tour === "replay") {
+      router.replace("/client", { scroll: false });
+      return;
+    }
     const id = onb.steps.find((x) => x.kind === "tour")?.id;
     if (id) setOnb((x) => markStep(x, id, done ? "done" : "skip"));
     router.push("/client/start");
@@ -77,35 +83,25 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
           <ThemeToggle compact />
           <BellButton />
           <FromRhysButton />
-          <Link href="/client/more" className="avatar" aria-label="Jamie Reid: more">JR</Link>
+          <Link prefetch={false} href="/client/more" className="avatar" aria-label="Jamie Reid: more">JR</Link>
         </div>
       </header>
 
       {onbReady && !tour && <StartHereCard />}
       {onbReady && tour && <Tour steps={TODAY_TOUR} onDone={() => endTour(true)} onSkip={() => endTour(false)} />}
 
-      <Link href="/client/roadmap" className="phase" data-tour="phase" aria-label="Current phase: see your roadmap" style={{ textDecoration: "none", color: "inherit" }}>
-        <div>
-          <div className="label accent">Growth · Block {F.client.phase.block} · Roadmap ›</div>
-          <div className="d-s" style={{ marginTop: 6 }}>Saturday 5 December</div>
-        </div>
-        <div className="meta num">Week {F.client.phase.week} of {F.client.phase.weeks}</div>
-        <div style={{ gridColumn: "1 / -1" }}>
-          <ProgressBar value={F.client.phase.week} max={F.client.phase.weeks} height={3} label="Phase progress" />
-        </div>
-      </Link>
-
-      <AnnouncementCard />
       {state === "training" && <TrainingHero />}
+      {state === "behind" && <BehindHero />}
+      <DemoJourney />
+      <AnnouncementCard />
       {state === "done" && <DoneHero />}
       {state === "rest" && <RestHero />}
-      {state === "behind" && <BehindHero />}
 
       <div className="sec-gap" />
       <section className="section" aria-label="This week">
         <div className="sec-head">
           <span className="label">This week</span>
-          <span className="t-xs dim num">{state === "behind" ? "Pick it up from the next one" : `${doneCount} of ${dueCount} done · on plan`}</span>
+          <span className="t-xs dim num">{state === "behind" ? "Pick it up from the next one" : `${doneCount} of ${dueCount} done`}</span>
         </div>
         <div className="week">
           {week.map((d, i) => (
@@ -123,7 +119,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
       <section className="section" aria-label="Today's targets" data-tour="targets">
         <div className="sec-head">
           <span className="label">{isRest ? "Rest day targets" : "Training day targets"}</span>
-          <Link href="/client/food">Meal plan</Link>
+          <Link prefetch={false} href="/client/food">Meal plan</Link>
         </div>
         <div className="facts">
           <div><div className="v num">{kcal(day).toLocaleString("en-GB")}</div><div className="k">kcal</div></div>
@@ -147,7 +143,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
           <div>
             <div className="pl">{F.coachMessage.from} · {F.coachMessage.at}</div>
             <p>{F.coachMessage.body}</p>
-            <div className="act"><Link href="/client/message">Reply</Link><Link href="/client/message">Voice note</Link></div>
+            <div className="act"><Link prefetch={false} href="/client/message">Reply</Link><Link prefetch={false} href="/client/message">Voice note</Link></div>
           </div>
         </div>
       </section>
@@ -155,7 +151,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
       <div className="sec-gap" />
       <section className="section" aria-label="Coming up">
         <span className="label" style={{ display: "block", marginBottom: 12 }}>Coming up</span>
-        <Link href="/client/check-in" className="row" style={{ textDecoration: "none" }}>
+        <Link prefetch={false} href="/client/check-in" data-tour="check-in" className="row" style={{ textDecoration: "none" }}>
           <div>
             <div className="rt">Weekly check-in</div>
             <div className="rs">
@@ -166,13 +162,13 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
                   : <>Due {F.checkIn.due} · about {F.checkIn.minutes} minutes · photos optional</>}
             </div>
           </div>
-          {checkin?.status === "submitted" ? <span className="chip calm">Sent</span> : <I.chevron />}
+          {checkin?.status === "submitted" ? <span className="chip calm">Sent</span> : <span className="accent">Open</span>}
         </Link>
       </section>
 
       <div className="sec-gap" />
       <section className="section" aria-label="Progress">
-        <div className="sec-head"><span className="label">Progress</span><Link href="/client/progress">Since you started</Link></div>
+        <div className="sec-head"><span className="label">Progress</span><Link prefetch={false} href="/client/progress">Since you started</Link></div>
         <div className="milestone">
           <div className="top">
             <span className="d-s">100 sessions with RDH</span>
@@ -208,8 +204,8 @@ function FromRhysButton() {
   const { hydrated, unread } = useUnread();
   const n = hydrated ? unread : 0;
   return (
-    <Link href="/client/coach" className="icon-btn" aria-label={n ? `From Rhys, ${n} new` : "From Rhys"}>
-      <I.chat />
+    <Link prefetch={false} href="/client/coach" className="top-text" aria-label={n ? `From Rhys, ${n} new` : "From Rhys"}>
+      From Rhys
       {n > 0 && <span className="dot" />}
     </Link>
   );
@@ -218,8 +214,8 @@ function FromRhysButton() {
 function BellButton() {
   const dot = useBellDot();
   return (
-    <Link href="/client/reminders" className="icon-btn" aria-label={dot ? "Reminders, new" : "Reminders"}>
-      <I.bell />
+    <Link prefetch={false} href="/client/reminders" className="top-text" aria-label={dot ? "Reminders, new" : "Reminders"}>
+      Reminders
       {dot && <span className="dot" />}
     </Link>
   );
@@ -230,8 +226,7 @@ function AnnouncementCard() {
   const { hydrated, card } = useUnread();
   if (!hydrated || !card) return null;
   return (
-    <Link href={`/client/coach?open=${card.id}`} className="ann-card" aria-label={`New from Rhys: ${card.title}`}>
-      <span className="bar" />
+    <Link prefetch={false} href={`/client/coach?open=${card.id}`} className="ann-card" aria-label={`New from Rhys: ${card.title}`}>
       <span>
         <span className="label accent" style={{ display: "block" }}>From Rhys{card.pinned ? " · pinned" : ""}</span>
         <span className="at" style={{ display: "block" }}>{card.title}</span>
@@ -243,14 +238,7 @@ function AnnouncementCard() {
 }
 
 function StartButton({ label = "Start session" }: { label?: string }) {
-  const { emit } = useFeedback();
-  return (
-    <Link href="/client/workout" style={{ textDecoration: "none" }} onClick={() => emit("confirm")}>
-      <motion.span className="btn btn-accent btn-lg btn-block" data-press="motion" whileTap={{ scale: 0.975 }} transition={spring.press}>
-        {label} <I.arrow />
-      </motion.span>
-    </Link>
-  );
+  return <StartSession href="/client/workout" label={label} ownerKey={DEMO_OWNER} workoutId={F.workout.id} />;
 }
 
 /** Shown until the client has done Rhys's onboarding steps. */
@@ -259,13 +247,12 @@ function StartHereCard() {
   const st = onboardingStatus(s.steps, s.clients[DEMO_CLIENT_ID]);
   if (st.finished || st.total === 0) return null;
   return (
-    <Link href="/client/start" className="st-card" aria-label={`Start here: ${st.done} of ${st.total} done`}>
+    <Link prefetch={false} href="/client/start" className="st-card" aria-label={`Start here: ${st.done} of ${st.total} done`}>
       <div>
         <div className="label accent">Start here · {st.done} of {st.total}</div>
         <div className="t" style={{ marginTop: 4 }}>{st.next ? `Next: ${st.next.title}` : "Nearly there"}</div>
-        <div className="s">A few quick things to get you set up.</div>
       </div>
-      <span aria-hidden>›</span>
+      <span className="t-s">Open</span>
       <div className="bar"><ProgressBar value={st.done} max={st.total} height={3} label="Setup progress" /></div>
     </Link>
   );
@@ -275,7 +262,7 @@ function TrainingHero() {
   const w = F.workout;
   const top = w.exercises[0]!;
   return (
-    <section className="hero" aria-label="Today's session" data-tour="today">
+    <section className="hero ascent" aria-label="Today's session" data-tour="today">
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title">{w.title}</h1>
       <div className="hero-sub">{w.subtitle}</div>
@@ -286,7 +273,6 @@ function TrainingHero() {
       </div>
       <StartButton />
       <div className="hero-note">
-        <span className="rule-accent" />
         <p><b style={{ color: "var(--ink)" }}>{top.ref.name}:</b> {top.note}</p>
       </div>
     </section>
@@ -305,7 +291,7 @@ function DoneHero() {
         <div><div className="v num"><AnimatedNumber value={19} /></div><div className="k">working sets</div></div>
         <div><div className="v num accent"><AnimatedNumber value={2} /></div><div className="k">PRs</div></div>
       </div>
-      <Link href="/client/workout/complete" className="btn btn-line btn-block" style={{ textDecoration: "none" }}>See your session</Link>
+      <Link prefetch={false} href="/client/workout/complete" className="btn btn-line btn-block" style={{ textDecoration: "none" }}>See your session</Link>
       <div className="hero-note">
         <span className="rule-accent" />
         <p>Rest day tomorrow. Hit your steps and eat your food, that's where the growing happens.</p>
@@ -344,7 +330,7 @@ function BehindHero() {
       </p>
       <StartButton label="Start the 40 min version" />
       <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
-        <Link href="/client/workout" className="btn btn-ghost" style={{ textDecoration: "none" }}>Full session instead</Link>
+        <Link prefetch={false} href="/client/workout" className="btn btn-ghost" style={{ textDecoration: "none" }}>Full session instead</Link>
       </div>
     </section>
   );
@@ -360,7 +346,8 @@ function Habits() {
   const plan = hydrated ? planForClient(setup, DEMO_CLIENT_ID) : null;
   const items = habitsForDay(plan?.habits?.body ?? [], weekdayOf(F.TODAY));
   const [done, setDone] = useState<Record<string, boolean>>({ h_weigh: true });
-  const isDone = (h: HabitDef) => done[h.id] ?? (h.kind === "target" && (TODAY_VALUES[h.id] ?? 0) >= (h.target ?? Infinity));
+  const [values, setValues] = useState(TODAY_VALUES);
+  const isDone = (h: HabitDef) => done[h.id] ?? (h.kind === "target" && (values[h.id] ?? 0) >= (h.target ?? Infinity));
   const count = items.filter(isDone).length;
   const toggle = (h: HabitDef) => {
     const was = isDone(h);
@@ -380,7 +367,7 @@ function Habits() {
       <div className="habits">
         {items.map((h) => {
           const on = isDone(h);
-          const value = TODAY_VALUES[h.id] ?? 0;
+          const value = values[h.id] ?? 0;
           const detail = (on && TODAY_DETAIL[h.id]) || h.detail;
           return (
             <Pressable key={h.id} className={`habit ${on ? "on" : ""}`} onClick={() => toggle(h)} aria-pressed={on} feedback={null} size="large">
@@ -409,6 +396,13 @@ function Habits() {
           );
         })}
       </div>
+      {items.some(h => h.id === "h_steps") && <details className="device-habit">
+        <summary>Import steps</summary>
+        <DeviceSteps day={F.TODAY} demo apply={steps => {
+          setValues(v => ({ ...v, h_steps: steps }));
+          setDone(d => { const next = { ...d }; delete next.h_steps; return next; });
+        }} />
+      </details>}
     </section>
   );
 }

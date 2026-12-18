@@ -36,8 +36,8 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   if (compact) {
     const next = ORDER[(ORDER.indexOf(pref) + 1) % ORDER.length]!;
     return (
-      <button className="theme-btn" aria-label={`Theme: ${LABEL[pref]}. Switch to ${LABEL[next]}`} onClick={() => { emit("selection"); set(next); }}>
-        <ThemeGlyph pref={pref} />
+      <button className="theme-btn top-text" aria-label={`Theme: ${LABEL[pref]}. Switch to ${LABEL[next]}`} onClick={() => { emit("selection"); set(next); }}>
+        Theme
       </button>
     );
   }
@@ -45,16 +45,9 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     <div className="seg" role="radiogroup" aria-label="Appearance">
       {ORDER.map((p) => (
         <button key={p} role="radio" aria-checked={pref === p} onClick={() => { emit("selection"); set(p); }}>
-          <ThemeGlyph pref={p} /> {LABEL[p]}
+          {LABEL[p]}
         </button>
       ))}
     </div>
   );
-}
-
-function ThemeGlyph({ pref }: { pref: ThemePref }) {
-  const S = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "square" as const };
-  if (pref === "light") return <svg {...S} aria-hidden><circle cx="12" cy="12" r="4.5" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></svg>;
-  if (pref === "dark") return <svg {...S} aria-hidden><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z" /></svg>;
-  return <svg {...S} aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor" stroke="none" /></svg>;
 }

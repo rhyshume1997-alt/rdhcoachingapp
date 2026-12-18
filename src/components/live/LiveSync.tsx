@@ -20,6 +20,13 @@ export function LiveSync({ ownerKey }: { ownerKey: string }) {
     const db = openOfflineDB(ownerKey);
     const transport = liveTransport(db);
     let alive = true;
+    // Polling an unchanged queue shouldn't trigger a React update.
+    const report = (waiting: number, parked: number) => {
+      if (!alive) return;
+      const offline = !navigator.onLine;
+      setState(prev => prev.waiting === waiting && prev.parked === parked && prev.offline === offline
+        ? prev : { waiting, parked, offline });
+    };
     const tick = async (force = false) => {
       if (busy.current || !alive) return;
       if (!force && Date.now() < nextAt.current) return;
@@ -35,8 +42,8 @@ export function LiveSync({ ownerKey }: { ownerKey: string }) {
           const after = await db.outbox.toArray();
           const p2 = after.filter((o) => o.attempts >= MAX_ATTEMPTS && o.lastError?.startsWith("parked:")).length;
           if (r.stoppedOnError === "signed out") window.location.href = "/signin";
-          if (alive) setState({ waiting: after.length - p2, parked: p2, offline: !navigator.onLine });
-        } else if (alive) setState({ waiting, parked, offline: !navigator.onLine });
+          report(after.length - p2, p2);
+        } else report(waiting, parked);
       } catch {
         // a blocked or cleared local database: try again at the next tick, never an unhandled rejection
         fails.current++;

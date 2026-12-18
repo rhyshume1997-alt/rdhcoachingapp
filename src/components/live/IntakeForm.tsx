@@ -7,7 +7,6 @@ import Link from "next/link";
 import { BackLink } from "@/components/ui/BackLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientShell } from "@/components/client/ClientShell";
-import { I } from "@/components/client/icons";
 import "@/components/client/checkin.css";
 import { QuestionField } from "@/components/checkin/QuestionField";
 import { DrawnCheck, Pressable } from "@/components/motion/primitives";
@@ -98,7 +97,7 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
     <ClientShell active="today" hideTabs live>
       <div className="ci">
         <header className="ci-top">
-          <Link href="/app" className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href="/app" className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)">Back</Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">{saved === "saving" ? "Saving…" : saved === "error" ? "Couldn't save. Check your signal." : saved === "saved" ? "Saved. Come back to it any time." : sentBefore ? "Rhys has asked again. Your last answers are filled in." : "Saves as you go"}</div>
@@ -121,7 +120,7 @@ export function IntakeForm({ form, initial, sentBefore }: { form: IntakeBody; in
       <div className="ci-go">
         <div className="t-xs muted" style={{ flex: 1 }}>{missing.length ? <>{missing.length} required left</> : <>Ready to send</>}</div>
         <SubmitButton type="button" className="btn btn-accent btn-lg" phase={sub.phase} haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
-          Send to Rhys <I.arrow />
+          Send to Rhys
         </SubmitButton>
       </div>
     </ClientShell>

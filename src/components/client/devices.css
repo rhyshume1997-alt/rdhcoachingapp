@@ -1,0 +1,17 @@
+.devices{padding-bottom:32px}
+.devices h2{margin:26px 0 8px}
+.device-panel{background:var(--raise);border-radius:18px;padding:20px;box-shadow:0 0 0 1px rgb(0 0 0 / .08),0 5px 14px rgb(0 0 0 / .06)}
+.device-panel h2{margin:0}
+.devices p,.device-read p{line-height:1.5;margin:8px 0 14px}
+.devices details,.device-habit{box-shadow:0 1px 0 var(--line)}
+.devices summary,.device-habit summary{display:flex;align-items:center;min-height:50px;font-weight:650;cursor:pointer;list-style:none}
+.devices summary::-webkit-details-marker,.device-habit summary::-webkit-details-marker{display:none}
+.devices summary:after,.device-habit summary:after{content:"Show";margin-left:auto;font-size:14px;color:var(--accent-ink)}
+.devices details[open] summary:after,.device-habit[open] summary:after{content:"Hide"}
+.device-habit{padding:0 14px;font-size:15px;background:var(--raise);border-radius:12px;margin:8px 0}
+.device-habit .device-read{padding-bottom:14px}
+.device-read .btn{min-height:46px;width:100%;white-space:normal}
+.device-read strong{display:block;font-size:26px;letter-spacing:-.04em}
+.device-actions{display:flex;gap:10px;flex-wrap:wrap}
+.device-actions .btn{flex:1 1 110px}
+.device-read .btn:active{box-shadow:var(--pressed-shadow);transform:translateY(1px)}

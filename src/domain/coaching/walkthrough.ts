@@ -47,11 +47,16 @@ export interface WalkStep { target: string; title: string; body: string }
  * the side nav on a laptop: the same elements, so either works.
  */
 export const CLIENT_WALK: WalkStep[] = [
-  { target: "today", title: "Today's session", body: "What Rhys has planned for today. On a training day, tap Start workout and log each set as you go." },
-  { target: "habits", title: "Daily habits", body: "Small jobs Rhys has picked for you. Tap one when it's done. Tap it again to undo." },
-  { target: "daily", title: "Rhys's questions", body: "A few quick questions from Rhys each day. Answer what you can." },
-  { target: "tab-food", title: "Food", body: "What to eat today, and what's left." },
-  { target: "tab-progress", title: "Progress", body: "Your lifts over time, and your best sets." },
+  { target: "today", title: "Today's session", body: "Your plan for today is here. Tap each highlight to practise. Nothing gets logged during the tour." },
+  { target: "start", title: "Start your workout", body: "Tap the bar or slide the handle to the right. After each set, check the weight and reps, then tap Log set." },
+  { target: "tab-train", title: "Train", body: "You can also find your workouts here. If you leave mid-session, you can pick up where you left off." },
+  { target: "habits", title: "Daily habits", body: "Come back to Today for your habits. Tick what you’ve done or enter a number, like your steps." },
+  { target: "save-habits", title: "Save your habits", body: "Tap Save to keep your progress. When you’re finished, choose Complete for the day." },
+  { target: "daily", title: "Daily questions", body: "These answers go to Rhys and save as you go. Skip anything that doesn’t apply." },
+  { target: "check-in", title: "Weekly check-in", body: "Open your check-in here to see what’s due and tell Rhys how the week went." },
+  { target: "journey", title: "The Journey", body: "Swipe through your phases. Open Wrapped to look back at your weeks, months and anniversaries." },
+  { target: "tab-food", title: "Food", body: "Find your meal plan and see what’s left for today." },
+  { target: "tab-progress", title: "Progress", body: "See how your lifts have changed and look back at your best sets." },
   { target: "tab-more", title: "More", body: "Your weekly check-in, bookings, Rhys's files and your account live here." },
 ];
 

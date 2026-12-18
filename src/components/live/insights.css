@@ -47,7 +47,7 @@
 .ins-cohorts table{border-collapse:separate;border-spacing:2px;font-size:13px;min-width:420px}
 .ins-cohorts caption{text-align:left;font-size:12.5px;color:var(--muted);padding-bottom:6px}
 .ins-cohorts th{text-align:left;font-weight:700;color:var(--muted-2);padding:4px 10px 4px 0;white-space:nowrap}
-.ins-cohorts thead th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ins-cohorts thead th{font-size:12px;letter-spacing:0;color:var(--dim)}
 .ins-cohorts td{padding:5px 10px;text-align:right;min-width:64px}
 .ins-co{border-radius:var(--r-xs);font-weight:700}
 .ins-co.none{color:var(--dim);text-align:center;background:none}

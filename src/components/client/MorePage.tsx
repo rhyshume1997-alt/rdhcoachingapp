@@ -34,6 +34,8 @@ export function MorePage() {
         <section key={g.id} className="section" aria-label={g.label} style={{ paddingBottom: 18 }}>
           <div className="sec-head"><span className="label">{g.label}</span></div>
           <List>
+            {g.id === "account" && <ListRow href="/client/devices" title="Connected devices" sub="Apple Watch, Garmin, Oura and Android" />}
+            {g.id === "account" && <ListRow href="/client?tour=replay" title="Show me round again" sub="Practise using the app" />}
             {MORE.filter((m) => m.group === g.id).map((m) => (
               <ListRow key={m.href} href={m.href} icon={m.icon} title={m.title} sub={m.sub} />
             ))}

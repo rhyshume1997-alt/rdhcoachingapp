@@ -1,8 +1,8 @@
 /* Train: the chosen workout under the tabs. Its colour runs down the left, like Rhys's editor. */
 .tt-panel{border:1px solid var(--line);border-left:4px solid var(--d);border-radius:var(--r-sm);background:var(--raise);padding:18px 16px 16px}
 .tt-head{display:grid;gap:6px;margin-bottom:14px}
-.tt-tag{justify-self:start;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-ink)}
-.tt-title{margin:0;font-family:var(--display);font-size:32px;line-height:.95;letter-spacing:.01em;text-transform:uppercase;font-weight:400}
+.tt-tag{justify-self:start;font-size:12px;font-weight:800;letter-spacing:0;color:var(--accent-ink)}
+.tt-title{margin:0;font-family:var(--text);font-weight:700;letter-spacing:-.025em;font-size:27px;line-height:.95;letter-spacing:0;font-weight:400}
 .tt-sub{margin:0;font-size:15px;color:var(--muted)}
 .tt-list{list-style:none;margin:0 0 16px;padding:0;border-top:1px solid var(--line)}
 .tt-list li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}

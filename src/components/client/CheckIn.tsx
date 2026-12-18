@@ -322,7 +322,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
       {proto}
       <div className="ci">
         <header className="ci-top">
-          <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)"><I.close /></Link>
+          <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)">Back</Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
             <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
@@ -393,7 +393,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
                   ) : (
                     <label className="ci-add">
                       <input type="file" accept="image/*" className="sr-only" onChange={(e) => { void addFiles(e.target.files, sl.id); e.target.value = ""; }} aria-label={`Add ${sl.label.toLowerCase()} photo`} />
-                      {busy === sl.id ? <span className="t-xs">Processing…</span> : <><I.camera /><span>{sl.label}</span></>}
+                      {busy === sl.id ? <span className="t-xs">Processing…</span> : <><span>{sl.label}</span></>}
                     </label>
                   )}
                 </div>
@@ -421,7 +421,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
             {c.media.filter((m) => m.slot === "extra").length < form.photos.extras && (
               <label className="ci-add ci-add-wide">
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void addFiles(e.target.files, "extra"); e.target.value = ""; }} aria-label="Attach images" />
-                {busy === "extra" ? <span className="t-xs">Processing…</span> : <><I.plus /><span>Attach images</span></>}
+                {busy === "extra" ? <span className="t-xs">Processing…</span> : <><span>Attach images</span></>}
               </label>
             )}
           </div>
@@ -435,7 +435,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           {missing.length ? <button type="button" className="ci-left" onClick={toMissing}>{missing.length} required left</button> : <>Ready to send</>}
         </div>
         <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" haptic={null} onClick={() => void send()} style={{ minWidth: 180 }} busyLabel="Sending…" doneLabel="Sent">
-          Send to Rhys <I.arrow />
+          Send to Rhys
         </SubmitButton>
       </div>
     </ClientShell>

@@ -7,9 +7,9 @@
 .bkc-grid{display:grid;gap:0;border-top:1px solid var(--line-2);border-left:1px solid var(--line-2)}
 .bkc-grid>*{border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
 .bkc-dh{display:grid;gap:2px;justify-items:center;align-content:start;padding:8px 2px 6px;font-size:13px;color:var(--muted)}
-.bkc-dw{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bkc-dw{font-size:12px;font-weight:800;letter-spacing:0;color:var(--muted)}
 .bkc-dn{font-family:var(--display);font-size:22px;line-height:1;font-weight:400;color:var(--ink);font-variant-numeric:tabular-nums}
-.bkc-dh.today{box-shadow:inset 0 -2px 0 var(--accent)}
+.bkc-dh.today{box-shadow:var(--control-shadow)}
 .bkc-dh.today .bkc-dn,.bkc-dh.today .bkc-dw{color:var(--accent-ink)}
 .bkc-dayb{position:relative;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;text-decoration:underline;text-underline-offset:2px}
 .bkc-dayb::after{content:"";position:absolute;inset:-12px -4px}
@@ -52,5 +52,5 @@
 
 /* a phone: a narrower time column so each day cell is a full-size target */
 @media (max-width:460px){ .bkc-dh{overflow:hidden} .bkc-dayb{white-space:normal;font-size:10px;line-height:1.15;text-align:center;max-width:100%;overflow-wrap:anywhere} .bkc-grid{grid-template-columns:44px repeat(7,minmax(0,1fr)) !important} .bkc-t{padding-right:4px;font-size:11px} .bkc-c{padding:0 2px} }
-.bkc-nav .cal-arrow{height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2);cursor:pointer}
+.bkc-nav .cal-arrow{height:44px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:var(--control-shadow);cursor:pointer}
 .bkc-nav .cal-arrow:disabled{opacity:.35;box-shadow:none;cursor:default}

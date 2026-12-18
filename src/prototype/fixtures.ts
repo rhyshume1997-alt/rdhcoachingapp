@@ -39,7 +39,7 @@ export const workout = {
       sets: [P("warmup", 8, 8, undefined, 60), P("warmup", 4, 4, undefined, 90), P("top", 6, 8, 1, 180), P("backoff", 8, 10, 2, 150, -0.1), P("backoff", 8, 10, 2, 150, -0.1)],
       last: [{ loadKg: 40, reps: 8 }, { loadKg: 60, reps: 4 }, { loadKg: 80, reps: 7, rir: 1 }, { loadKg: 72.5, reps: 9, rir: 2 }, { loadKg: 72.5, reps: 8, rir: 2 }],
       lastDate: "2026-11-28",
-      note: "If 80 moves well for 8, that's the job done. Don't chase 82.5 yet.",
+      note: "6 or 7 reps? Stick with 80 kg. Hit 8 with one left in the tank? Go up to 82.5 kg next time.",
     },
     {
       ref: lib("ex_seated_db_press"),

@@ -1,0 +1,57 @@
+.journey{position:relative;isolation:isolate;margin:0 20px 14px;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+.journey .ascent-photo{
+  pointer-events:none;position:absolute;z-index:-1;top:0;inset-inline:-20px;height:152px;
+  background:var(--bg);overflow:hidden;
+  mask-image:linear-gradient(transparent,#000 28%,#000 55%,transparent);
+}
+.journey .ascent-photo img{mix-blend-mode:luminosity;opacity:.24}
+[data-theme=light] .journey .ascent-photo img{opacity:.18}
+.journey .jy-head{min-height:54px;align-items:flex-end;padding-bottom:6px}
+.jy-head h2{padding-bottom:8px;text-shadow:var(--heading-shadow)}
+.journey .jy-head a{text-shadow:0 1px 4px var(--bg),0 1px 6px var(--bg)}
+@media(prefers-contrast:more),(forced-colors:active){
+  .journey .ascent-photo{display:none}
+  .journey .jy-head{min-height:44px}
+}
+.jy-head,.jy-line,.jy-lift,.jy-actions,.jy-nav,.jy-recap,.jy-story dl>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.jy-head h2{margin:0;font:710 24px/1.1 var(--headline);letter-spacing:-.03em}
+.journey :is(button,a){font-size:14px;font-weight:650;text-decoration:none;color:var(--accent-ink);min-height:44px;display:flex;align-items:center;transition:transform .13s}
+.journey :is(button,a):active{transform:scale(.975)}
+.journey button:disabled{color:var(--dim);opacity:.55;cursor:default}
+.jy-path,.jy-story{touch-action:pan-y pinch-zoom}
+.jy-line{font-size:15px;margin-top:4px;flex-wrap:wrap;gap:3px 8px}
+.jy-line span,.jy-time,.jy-lift small,.jy-nav span{font:500 13px/1.45 var(--text);font-variant-numeric:tabular-nums;color:var(--muted)}
+.jy-track{height:52px;padding-top:10px;pointer-events:none}
+.jy-track svg{display:block;width:100%;height:100%;overflow:visible}
+.jy-track path{fill:none;stroke:var(--ink);stroke-opacity:.35;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.jy-track path+path{stroke:var(--accent-ink);stroke-opacity:1;stroke-width:3}
+.jy-time{margin-top:6px}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=less]) .jy-track path+path{transition:stroke-dashoffset .36s ease-out}
+}
+@media(min-width:1024px){.journey .ascent-photo{inset-inline:0;border-radius:var(--r)}}
+.jy-frame p{margin:6px 0 0;font-size:14px;line-height:1.4}
+.journey .jy-lift{color:var(--ink);margin-top:9px}
+.jy-lift small{display:block;margin-top:2px}
+.jy-lift b{font-size:26px;color:var(--accent-ink);letter-spacing:-.04em}
+.jy-actions{flex-wrap:wrap;gap:0 8px}
+.jy-actions button{font-size:13px;color:var(--muted)}
+.jy-actions:empty{display:none}
+.journey .jy-recap{width:100%;padding:10px 13px;flex-wrap:wrap;gap:4px 8px;border-radius:var(--r-sm);color:var(--ink);background:var(--raise);box-shadow:0 0 0 1px rgb(0 0 0 / .15),0 3px 6px rgb(0 0 0 / .08);text-align:left}
+.jy-recap strong{color:var(--accent-ink);font-size:13px}
+.jy-dialog{margin:auto;padding:16px 20px 22px;width:min(440px,calc(100% - 24px));max-height:90dvh;background:var(--bg);color:var(--ink);border:none;border-radius:var(--r-lg);overscroll-behavior:contain;box-shadow:0 0 0 1px rgb(0 0 0 / .18),0 12px 50px rgb(0 0 0 / .3)}
+.jy-dialog::backdrop{background:rgb(0 0 0 / .7)}
+.jy-filters{display:grid;grid-template-columns:2fr 3fr;gap:8px;margin:12px 0}
+.jy-filters select{width:100%;min-width:0;font:600 16px var(--text);border:0;padding:0 6px;min-height:44px;background:var(--raise);color:var(--ink);border-radius:var(--r-sm)}
+.jy-story{padding:22px 0 8px}
+.jy-story h3{margin:10px 0 28px;font:740 clamp(28px,7.5vw,38px)/1.08 var(--headline);letter-spacing:-.035em;text-wrap:balance}
+.jy-story dl{margin:0}
+.jy-story dl>div{padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.jy-story dd{margin:0;font-size:24px;font-weight:700;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.jy-nav button{min-width:72px;justify-content:center;border-radius:var(--r-sm);background:var(--raise)}
+.jy-dialog p{text-align:center;margin:18px 0 0}
+@media(min-width:1024px){.dash .journey{margin:0}}
+@media(prefers-reduced-motion:no-preference){.jy-frame[data-still=false]{animation:jy-in .18s ease-out}}
+@keyframes jy-in{from{opacity:.55;transform:translateY(3px)}}
+
+.jy-story h3 span{display:block;margin-top:9px;color:var(--accent-ink);font-size:.84em}

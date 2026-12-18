@@ -7,6 +7,35 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
 });
 
+test("landscape tour keeps the spotlight and actions clear with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/client?tour=replay");
+  const ring = page.locator(".tour-ring");
+  await expect(ring).toHaveAttribute("data-highlight", "today");
+  await page.addStyleTag({ content: `
+    .tour-b { font-size: 22px !important }
+    .tour-t { font-size: 30px !important }
+    .tour-go button { font-size: 21px !important }
+  ` });
+  const card = page.locator(".tour-card");
+  const total = Number((await card.locator(".tour-n").innerText()).split(" of ")[1]);
+  for (let step = 1; step <= total; step++) {
+    await expect(card.locator(".tour-n")).toHaveText(`${step} of ${total}`);
+    await expect.poll(() => card.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const target = document.querySelector(".tour-ring")?.getBoundingClientRect();
+      const actions = el.querySelector(".tour-go")!.getBoundingClientRect();
+      return !!target && (box.bottom <= target.top || box.top >= target.bottom)
+        && box.top >= 0 && box.bottom <= innerHeight && actions.bottom <= box.bottom
+        && el.scrollWidth <= el.clientWidth && el.contains(document.activeElement);
+    })).toBe(true);
+    if (step < total) await page.keyboard.press("ArrowRight");
+  }
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+});
+
 test("the invite link makes the account and lands on Start here; it only works once", async ({ page }) => {
   await page.goto("/join/k7m2q9w4xh3p");
   await expect(page.getByRole("heading", { name: "Welcome to RDH, Jamie." })).toBeVisible();
@@ -36,8 +65,10 @@ test("Start here walks through every step, with the tour on Today, then says you
   await page.getByRole("button", { name: "Start the tour" }).click();
   const tour = page.getByRole("dialog", { name: "Tour of the app" });
   await expect(tour).toContainText("This is today");
-  for (let i = 0; i < 7; i++) await tour.getByRole("button", { name: "Next" }).click();
-  await expect(tour).toContainText("8 of 8");
+  const total = Number((await tour.locator(".tour-n").innerText()).split(" of ")[1]);
+  expect(total).toBeGreaterThanOrEqual(8);
+  for (let i = 1; i < total; i++) await tour.getByRole("button", { name: "Next" }).click();
+  await expect(tour).toContainText(`${total} of ${total}`);
   await expect(tour).toContainText("news and files from Rhys");
   await tour.getByRole("button", { name: "Done" }).click();
   await expect(page).toHaveURL(/\/client\/start$/);
@@ -56,6 +87,31 @@ test("Start here walks through every step, with the tour on Today, then says you
   await expect(page.getByRole("heading", { name: "You're set, Jay." })).toBeVisible();
   await page.getByRole("link", { name: "Go to Today" }).click();
   await expect(page.getByRole("link", { name: /Start here/ })).toHaveCount(0);
+});
+
+test("spotlights teach workout and habit taps without activating the controls", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/client/more");
+  await page.getByRole("link", { name: /Show me round again/ }).click();
+  const ring = page.locator(".tour-ring");
+  await expect(ring).toHaveAttribute("data-highlight", "today");
+  await ring.click();
+  await expect(ring).toHaveAttribute("data-highlight", "start");
+  await ring.click();
+  await expect(ring).toHaveAttribute("data-highlight", "tab-train");
+  await ring.click();
+  await expect(ring).toHaveAttribute("data-highlight", "habits");
+  const habit = page.locator(".habits .habit").first();
+  const before = await habit.getAttribute("aria-pressed");
+  await ring.click();
+  await expect(habit).toHaveAttribute("aria-pressed", before!);
+  await expect(page).toHaveURL(/\/client\?tour=replay$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(ring).toHaveAttribute("data-highlight", "habits");
+  await page.keyboard.press("Escape");
+  await expect(ring).toHaveCount(0);
+  await expect(page).toHaveURL(/\/client$/);
+  await expect(page.getByRole("link", { name: "Start here: 0 of 7 done" })).toBeVisible();
 });
 
 test("skipping the tour or a step is fine, and it can be picked up later", async ({ page }) => {

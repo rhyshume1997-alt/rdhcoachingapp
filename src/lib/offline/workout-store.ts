@@ -31,7 +31,8 @@ async function mutate(
     }
     const next = { ...fn(current), rev: current.rev + 1, updatedAt: now() };
     await db.sessions.put(next);
-    await db.outbox.add({ opId: uuid(), sessionId, kind, payload, createdAt: now(), attempts: 0, lastError: null });
+    const snapshot = typeof payload === "function" ? payload(next) : payload;
+    await db.outbox.add({ opId: uuid(), sessionId, kind, payload: snapshot, createdAt: now(), attempts: 0, lastError: null });
     return next;
   });
 }
@@ -162,19 +163,23 @@ export function completeSet(
   setId: string,
   values: { loadKg: number | null; reps: number | null; rir?: number | null },
 ) {
-  return db.sessions.get(sessionId).then((s) => {
-    const existing = s?.sets.find((x) => x.id === setId);
-    if (!existing) throw new Error("Set not found");
-    return upsertSet(db, sessionId, { ...existing, ...values, completedAt: now() });
-  });
+  return changeLoggedSet(db, sessionId, setId, { ...values, completedAt: now() });
 }
 
 /** Undo a completion. The set keeps its values, it just becomes incomplete again. */
 export function uncompleteSet(db: RdhOfflineDB, sessionId: string, setId: string) {
-  return db.sessions.get(sessionId).then((s) => {
-    const existing = s?.sets.find((x) => x.id === setId);
-    if (!existing) throw new Error("Set not found");
-    return upsertSet(db, sessionId, { ...existing, completedAt: null });
+  return changeLoggedSet(db, sessionId, setId, { completedAt: null });
+}
+
+// Read, change and enqueue the same row inside one write transaction.
+function changeLoggedSet(db: RdhOfflineDB, id: string, setId: string, patch: Partial<LoggedSet>) {
+  const payload = (session: OfflineSession) => session.sets.find(set => set.id === setId)!;
+  return mutate(db, id, "set.upsert", payload, session => {
+    const index = session.sets.findIndex(set => set.id === setId);
+    if (index < 0) throw new Error("Set not found");
+    const sets = session.sets.slice();
+    sets[index] = { ...sets[index]!, ...patch };
+    return { ...session, sets };
   });
 }
 

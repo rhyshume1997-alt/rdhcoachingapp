@@ -178,7 +178,7 @@ export function sessionHighlights(input: HighlightInput): Highlight[] {
 
   const plan = input.exercises.reduce((a, ex) => a + ex.plannedWorking, 0);
   const done = input.exercises.reduce((a, ex) => a + working(ex.sets).length, 0);
-  if (plan > 0 && done >= plan) out.push({ kind: "all_sets", title: "Every planned set done", detail: `${plan} of ${plan}. That's the job.` });
+  if (plan > 0 && done >= plan) out.push({ kind: "all_sets", title: "Every planned set done", detail: `${plan} of ${plan} sets logged.` });
 
   if (input.shortOnTime) {
     out.push({ kind: "short_day", title: `${input.shortOnTime.minutes} minutes and you still trained`, detail: "The main work stayed in. A short session beats a skipped one every time." });

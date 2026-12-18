@@ -37,6 +37,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     }
     const cap = (globalThis as unknown as { Capacitor?: { Plugins?: { Haptics?: Parameters<typeof createNativeHapticsAdapter>[0] } } }).Capacitor;
     if (cap?.Plugins?.Haptics) s.registerHaptics(createNativeHapticsAdapter(cap.Plugins.Haptics), "first");
+    type Bridge = { postMessage(kind: string): void };
+    const phone = window as Window & { rdhTap?: Bridge; webkit?: { messageHandlers?: { rdhTap?: Bridge } } };
+    const tap = phone.webkit?.messageHandlers?.rdhTap ?? phone.rdhTap;
+    if (tap) s.registerHaptics({ id: "native", supports: () => true, play: kind => tap.postMessage(kind) }, "first");
     const vib = createVibrationAdapter();
     if (vib) s.registerHaptics(vib);
     const ios = createIOSSwitchTickAdapter();

@@ -6,7 +6,7 @@
 .nav-i:hover{background:var(--raise);color:var(--ink)}
 .nav-i.off{color:var(--dim);cursor:default}
 .nav-i.off:hover{background:none;color:var(--dim)}
-.nav-i[aria-current="page"]{background:var(--raise-2);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent)}
+.nav-i[aria-current="page"]{background:var(--raise-2);color:var(--ink);box-shadow:none}
 .nav-i .c{font-size:12px;font-weight:700;color:var(--dim)}
 .nav-i .c.hot{color:var(--accent-ink)}
 /* a place with an icon and a word (Rhys's rail, the demo rail) */
@@ -41,9 +41,8 @@
 .tb-head .keys{margin-left:auto;display:flex;gap:12px;font-size:12px;color:var(--dim);align-items:center}
 .tbl{border-top:1px solid var(--line)}
 .tr{display:grid;grid-template-columns:minmax(160px,1.2fr) minmax(170px,1.6fr) 104px 132px 86px;align-items:center;gap:12px;min-height:58px;padding:0 12px 0 14px;border-bottom:1px solid var(--line-2);position:relative;cursor:default}
-.tr.th{min-height:34px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.tr.sel{background:var(--raise)}
-.tr.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+.tr.th{min-height:34px;font-size:12px;font-weight:700;letter-spacing:0;color:var(--dim)}
+.tr.sel{background:var(--accent-wash)}
 .tr:not(.th):hover{background:var(--bg-2)}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
 .who .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--raise-2);font-size:11px;font-weight:700;color:var(--muted);flex:none}
@@ -60,7 +59,7 @@
 .adh .bar>i.low{background:var(--attention)}
 .last{font-size:13px;color:var(--muted)}
 .acts{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:4px;opacity:0;transition:opacity .12s;background:var(--raise);padding:4px;border-radius:var(--r-sm);box-shadow:-12px 0 16px var(--raise)}
-.tr:hover .acts,.tr.sel .acts{opacity:1}
+.tr:hover .acts,.tr:focus-within .acts{opacity:1}
 .acts button{height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:12px;font-weight:700;color:var(--muted)}
 .acts button:hover{color:var(--ink);border-color:var(--line-3)}
 
@@ -106,7 +105,7 @@
 .cmdk{width:640px;max-width:92vw;background:var(--raise);border:1px solid var(--line-3);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
 .cmdk input{width:100%;height:58px;padding:0 20px;background:transparent;border:0;border-bottom:1px solid var(--line);font-size:18px;outline:none}
 .cmdk .grp{padding:8px 0}
-.cmdk .gl{padding:8px 20px 4px;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.cmdk .gl{padding:8px 20px 4px;font-size:12px;font-weight:700;letter-spacing:0;color:var(--dim)}
 .cmdk .it{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;font-size:14.5px;width:100%;text-align:left}
 .cmdk .it .hint{margin-left:auto;font-size:12px;color:var(--dim)}
 .cmdk .it.on{background:var(--raise-3);box-shadow:inset 2px 0 0 var(--accent)}
@@ -138,3 +137,19 @@
   .cw .pn-facts{flex-wrap:wrap;gap:16px 24px !important}
   .cw :is(.co-cols,.cu-grid){grid-template-columns:minmax(0,1fr)}
 }
+
+.rail .nav-i[aria-current]{background:var(--accent-wash);box-shadow:none;color:var(--accent-ink)}
+.rail .nav-ico-w svg{display:none}
+.rail .nav-i{min-height:42px}
+.cfacts .v,.wk-sum .v{font:700 clamp(27px,2.5vw,40px)/1.12 var(--text);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tbl .tr.th,.lv-tab thead th{font-weight:600;color:var(--muted)}
+.tb .filter{border:none;min-height:36px;font-size:14px}
+.tb .filter[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:var(--pressed-shadow)}
+@media(min-width:1000px) and (max-width:1410px){
+  .cw{grid-template-columns:205px minmax(0,1fr) minmax(300px,26vw)}
+  .cw .main{padding-inline:20px}
+  .cw .tr{grid-template-columns:minmax(112px,1.3fr) minmax(112px,1.5fr) 84px 106px 74px;gap:8px;padding-inline:8px}
+  .cw .cfacts button{padding-left:7px}
+}
+.cw .cfacts button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.cw .filter .n{opacity:1;color:var(--muted)}

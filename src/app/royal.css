@@ -1,0 +1,51 @@
+/* Only the curated Royal and Cobalt combinations use the secondary colour
+   as foreground detail. Custom colours keep the contrast-adjusted treatment. */
+:root:is(
+  [data-accent="p-080B11-D2D9E5-5020AB"],
+  [data-accent="p-080B11-D2D9E5-194DE4"],
+  [data-accent="p-080B11-57E1FF-194DE4"],
+  [data-accent="p-080B11-ED83FA-194DE4"],
+  [data-accent="p-080B11-FF861F-194DE4"],
+  [data-accent="p-080B11-FFBE91-194DE4"],
+  [data-accent="p-080B11-FF6576-194DE4"],
+  [data-accent="p-080B11-C1FC48-194DE4"]
+) {
+  --face-top: #235af2;
+  --face-bottom: #1440c8;
+  &[data-accent$="-5020AB"] {
+    --face-top: #6531c7;
+    --face-bottom: #40168e;
+  }
+  & .session-start {
+    color: var(--on-accent);
+    background: linear-gradient(176deg, var(--face-top), var(--accent) 66%, var(--face-bottom));
+  }
+  & .session-start:not(:active):not([data-dragging]) {
+    box-shadow: 0 0 0 1px rgb(8 11 17 / 16%), 0 2px 1px color-mix(in srgb, var(--accent-edge) 42%, transparent),
+      0 7px 14px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  & .session-grip { background: var(--session-tone); color: #080b11; }
+  & .journey .ascent-photo { background: color-mix(in srgb, var(--accent) 27%, var(--bg)); }
+  & .journey .ascent-photo img { opacity: .35; }
+  & .hero.ascent > .label { color: var(--accent-ink); }
+  & .journey .jy-head a { color: var(--ink); }
+  & .journey .jy-track path + path { stroke: var(--accent); }
+  & .top-text .dot { background: var(--accent); }
+  &[data-theme="dark"] {
+    & .journey .jy-track path + path { stroke: var(--session-tone); }
+    & .top-text .dot { background: var(--session-tone); }
+    & :is(.journey .jy-lift b, .app .tab[data-on], .st-card .label, .wk .ex-n, .fd-meal-top strong, .pg-up) {
+      color: var(--session-tone);
+    }
+    & .wk .set.next .tick { box-shadow: 0 0 0 1px var(--session-tone); }
+  }
+  &[data-theme="light"] {
+    /* Warm-up tags sit on the tinted background of the next set. */
+    --set-warmup: #814923;
+    & .journey .ascent-photo img { opacity: .2; }
+    & :is(.journey .jy-lift b, .fd-meal-top strong, .wk .ex-n, .pg-up) {
+      color: var(--ink);
+      background: linear-gradient(transparent 66%, var(--session-tone) 66% 94%, transparent 94%);
+    }
+  }
+}

@@ -70,7 +70,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                 <div key={c.macro}>
                   <div className="v num">{c.planned}<small>/{c.target}g</small></div>
                   <div className="k">{c.macro}</div>
-                  <div className="d">{c.ok ? "On your numbers" : diffText(c)}</div>
+                  <div className="d">{c.ok ? "On target" : diffText(c)}</div>
                 </div>
               ))}
             </div>
@@ -82,9 +82,10 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
             {day.meals.map((m) => {
               const t = roundMacros(mealTotals(m, foods));
               return (
-                <div key={m.id} className="fd-meal">
+                <article key={m.id} aria-label={m.title} className="fd-meal">
                   <div className="fd-meal-top">
-                    <span className="fd-meal-t">{m.title}</span>
+                    <h2 className="fd-meal-t">{m.title}</h2>
+                    <strong className="num">{t.kcal} kcal</strong>
                     <span className="fd-meal-m num">{m.time ? `${m.time} · ` : ""}P{t.protein} C{t.carbs} F{t.fat}</span>
                   </div>
                   {m.note && <p className="fd-meal-note">{m.note}</p>}
@@ -105,7 +106,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                       );
                     })}
                   </ul>
-                </div>
+                </article>
               );
             })}
             {swapsToday > 0 && (

@@ -32,14 +32,14 @@
 
 /* ranges editor */
 .vol-grid{display:grid;grid-template-columns:minmax(170px,1.4fr) repeat(4,78px) auto;gap:8px 12px;align-items:center;font-size:14px}
-.vol-grid .th{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.vol-grid .th{font-size:12px;font-weight:800;letter-spacing:0;color:var(--dim)}
 .vol-grid .m{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;border-bottom:1px solid var(--line-2)}
 .lv .vol-grid input.num{width:78px}
 
 /* template list */
 .tp-row{display:grid;grid-template-columns:minmax(200px,1.4fr) minmax(140px,1fr) minmax(200px,1.4fr);gap:12px;align-items:center;min-height:58px;padding:8px;border-bottom:1px solid var(--line-2);text-decoration:none;color:inherit;font-size:14px}
 a.tp-row:hover{background:var(--raise)}
-.tp-row.th{min-height:34px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);border-bottom-color:var(--line)}
+.tp-row.th{min-height:34px;font-size:12px;font-weight:800;letter-spacing:0;color:var(--dim);border-bottom-color:var(--line)}
 .tp-row .nm{font-weight:700;font-size:15px}
 .tp-row .s{font-size:12.5px;color:var(--dim);margin-top:2px}
 .tp-row .u{color:var(--muted)}

@@ -68,7 +68,6 @@ export function ProgressPage() {
           <div className="xx-week">
             <div className="top"><span className="label">This block so far</span><span className="t-xs muted num">{blockDone} of {blockPlanned} planned sessions</span></div>
             <ProgressBar value={blockDone} max={blockPlanned} label="Planned sessions done this block" />
-            <div className="t-s">{blockDone / blockPlanned >= 0.9 ? "That's what turning up looks like. It's most of the work." : blockDone / blockPlanned >= 0.7 ? "Most weeks, every session. That's what moves the numbers." : "Every planned session you get in counts. Rest days never count against you."}</div>
           </div>
         </section>
       )}

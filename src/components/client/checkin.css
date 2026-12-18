@@ -6,7 +6,7 @@
 .ci-prog{height:3px;background:var(--line-2);position:sticky;top:calc(58px + var(--safe-t));z-index:30}
 .ci-prog>div{height:100%;background:var(--accent);transform-origin:0 50%}
 .ci-sec{padding:26px 20px 6px;border-bottom:1px solid var(--line)}
-.ci-h{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;letter-spacing:.012em;text-transform:uppercase;margin:0 0 14px}
+.ci-h{font-family:var(--text);font-weight:700;letter-spacing:-.025em;font-size:25px;line-height:1.16;letter-spacing:0;margin:0 0 14px}
 .ci-h2{font-size:14px;font-weight:800;margin:22px 0 4px}
 .ci-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ci-slot{position:relative;aspect-ratio:3/4;border-radius:var(--r-sm);overflow:hidden;background:var(--raise)}
@@ -40,7 +40,7 @@
 /* "From your logs this week": the client's own numbers, read only. Plain ink, no colour: nothing here is earned or to beat */
 .ci-logs{margin:18px 20px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--raise)}
 .ci-logs-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
-.ci-logs-h h2{margin:0;font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.ci-logs-h h2{margin:0;font-size:13px;font-weight:800;letter-spacing:0;}
 .ci-logs-h span{font-size:11.5px;color:var(--muted-2)}
 .ci-logs-list{list-style:none;margin:0;padding:0}
 .ci-logs-list li{display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:10px;padding:7px 0;border-top:1px solid var(--line-2);font-size:14px}

@@ -27,8 +27,8 @@ export function Walkthrough({ steps, auto, replay, home, label = "Tour of the ap
 
   const close = (how: "done" | "skipped") => {
     setOpen(false);
-    void walkEndAction(how).catch(() => {});
     if (replay) router.replace(home, { scroll: false });
+    else void walkEndAction(how).catch(() => {});
   };
 
   if (!open) return null;

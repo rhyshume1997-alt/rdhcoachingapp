@@ -1,9 +1,38 @@
 import { expect, test } from "@playwright/test";
 import { clearLocal, freshWorkout, makePng, outboxKinds } from "./helpers";
 
+test("rest changes survive a reload and skipped rests stay dismissed", async ({ page }) => {
+  await freshWorkout(page);
+  await page.locator(".log-btn").click();
+  const timer = page.locator(".dock .rest");
+  await expect(timer).toBeVisible();
+  const deadline = () => page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(k => k.startsWith("rdh:rest:"));
+    return key ? JSON.parse(sessionStorage.getItem(key)!).endsAt : null;
+  });
+  const original = await deadline();
+  await timer.getByText("+15", { exact: true }).click();
+  expect(await deadline()).toBe(original + 15000);
+  await page.reload();
+  await expect(timer).toBeVisible();
+  expect(await deadline()).toBe(original + 15000);
+  await timer.getByText("Skip", { exact: true }).click();
+  await page.reload();
+  await expect(page.locator(".log-btn")).toBeVisible();
+  await expect(timer).toHaveCount(0);
+  expect(await deadline()).toBeNull();
+});
+
 test("short on time: a 35 minute version adapts the plan and says what changed", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await clearLocal(page, "/client/workout");
-  await page.getByRole("button", { name: "Short on time?" }).click();
+  const shorter = page.getByRole("button", { name: "Short on time?" });
+  await expect(shorter).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = (await shorter.boundingBox())!;
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  // Tap above the label, inside the extended hit area.
+  await shorter.click({ position: { x: bounds.width / 2, y: 3 } });
   await page.getByRole("radio", { name: "35 min", exact: true }).click();
   await expect(page.getByText(/become a superset/).first()).toBeVisible();
   await page.getByRole("button", { name: "Use this version" }).click();
@@ -16,6 +45,7 @@ test("short on time: a 35 minute version adapts the plan and says what changed",
 
 test("methods Rhys hasn't allowed can't be switched on, and too little time is flagged", async ({ page }) => {
   await clearLocal(page, "/client/workout");
+  await page.getByRole("button", { name: "Short on time?" }).click();
   await page.getByRole("radio", { name: "25 min", exact: true }).click();
   await page.getByRole("checkbox", { name: /Rest-pause sets/ }).click();
   await page.getByRole("checkbox", { name: /Cluster sets/ }).click();

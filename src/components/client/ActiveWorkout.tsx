@@ -4,13 +4,13 @@ import { FoldText } from "@/components/ui/FoldText";
 import { CloseX, useDismiss } from "@/components/ui/Dismiss";
 import { submit as submitTok } from "@/lib/motion/tokens";
 import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
-import { AnimatePresence, motion, useAnimationControls } from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClientShell, ProtoBar } from "./ClientShell";
-import { I } from "./icons";
+import { SectionIntro } from "./SectionIntro";
 import "./workout.css";
-import { AnimatedNumber, ChalkPuff, DrawnCheck, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
+import { AnimatedNumber, ChalkPuff, Pressable, ProgressBar, useInterval } from "@/components/motion/primitives";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring, tween, ui } from "@/lib/motion/tokens";
 import { destroyOfflineDB, openOfflineDB, type OfflineSession } from "@/lib/offline/db";
@@ -199,6 +199,32 @@ function Elapsed({ since }: { since: string }) {
   return <span aria-label="Elapsed time">{mmss(Math.floor((now - new Date(since).getTime()) / 1000))}</span>;
 }
 
+type Rest = { endsAt: number; total: number; factId?: string; factPr?: boolean };
+
+// Only the countdown needs a render every second. The session owns the deadline.
+function RestTimer({ rest, factsOn, change }: { rest: Rest; factsOn: boolean; change: (value: Rest | null) => void }) {
+  const { emit } = useFeedback();
+  const [, tick] = useState(0);
+  useInterval(() => tick(n => n + 1), 1000);
+  const restLeft = Math.max(0, Math.ceil((rest.endsAt - Date.now()) / 1000));
+  return (
+    <motion.div className="rest" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.snap}>
+      <div>
+        <div className="rl">Rest</div>
+        <div className="rv num" aria-live="off">{mmss(restLeft)}</div>
+      </div>
+      <div />
+      <div className="rb">
+        <button onClick={() => { emit("selection"); change({ ...rest, endsAt: rest.endsAt - 15000 }); }}>−15</button>
+        <button onClick={() => { emit("selection"); change({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 }); }}>+15</button>
+        <button onClick={() => { emit("selection"); change(null); }}>Skip</button>
+      </div>
+      <div className="rest-bar"><motion.div animate={{ scaleX: Math.max(0, restLeft / rest.total) }} transition={{ duration: 1, ease: "linear" }} /></div>
+      {factsOn && factById(rest.factId) && <LiftFactLine fact={factById(rest.factId)!} variant="rest" pr={rest.factPr} />}
+    </motion.div>
+  );
+}
+
 type Field = "load" | "reps";
 
 export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
@@ -209,11 +235,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const { emit, celebrate } = useFeedback();
   const db = useMemo(() => (typeof window === "undefined" ? null : openOfflineDB(OWNER)), [OWNER]);
   const [session, setSession] = useState<OfflineSession | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const [kp, setKp] = useState<{ setId: string; field: Field; buf: string } | null>(null);
+  const [kp, setKp] = useState<{ setId: string; field: Field } | null>(null);
   const [toast, setToast] = useState<{ text: string; undoSetId?: string; key: number } | null>(null);
   /** the rest under way, and the fact picked for it (kept with it, so a reload shows the same one); `factPr` when it followed a PB */
-  const [rest, setRest] = useState<{ endsAt: number; total: number; factId?: string; factPr?: boolean } | null>(null);
+  const [rest, setRest] = useState<Rest | null>(null);
   const [factsOn] = useLiftFactsOn();
   const [prSets, setPrSets] = useState<Record<string, string>>({});
   const [info, setInfo] = useState<string | null>(null);
@@ -223,12 +248,12 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   /** "Short on time?" open: the time-fit choices for a session that's started but has no sets logged */
   const [replanning, setReplanning] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const noteInput = useRef<HTMLTextAreaElement>(null);
   const [noteFor, setNoteFor] = useState<{ exId: string; text: string } | null>(null);
   const [calcFor, setCalcFor] = useState<string | null>(null);
   /** the set whose PR tag gets a puff of chalk: set by the tap that logged it, cleared when it's gone */
   const [puff, setPuff] = useState<string | null>(null);
   const [planSheet, setPlanSheet] = useState(false);
-  const [sessionNote, setSessionNote] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // load or create the durable session
@@ -249,15 +274,17 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       }
       const resumed = s.sets.some((x) => x.completedAt);
       setSession(s);
-      setSessionNote(s.notes ?? "");
       try {
         const rs = JSON.parse(sessionStorage.getItem(`rdh:rest:${s.id}`) ?? "null");
-        if (rs && rs.endsAt > Date.now()) { setNow(Date.now()); setRest(rs); }
+        if (rs && rs.endsAt > Date.now()) setRest(rs);
         setPrSets(JSON.parse(sessionStorage.getItem(`rdh:prs:${s.id}`) ?? "{}"));
       } catch {
         /* ignore */
       }
-      if (resumed) showToast(`Picked up where you left off · ${s.sets.filter((x) => x.completedAt).length} sets saved`);
+      if (resumed) {
+        const count = s.sets.filter(x => x.completedAt).length;
+        showToast(`Picked up where you left off · ${count} ${count === 1 ? "set" : "sets"} saved`);
+      }
     })();
     const on = () => setOnline(navigator.onLine);
     on();
@@ -271,18 +298,25 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
 
-  // the whole screen only re-renders each second while a rest timer is running; the elapsed clock is
-  // its own small component (a render per second made every set row re-measure on an iPhone)
-  useInterval(() => setNow(Date.now()), rest ? 1000 : null);
+  const sessionId = session?.id;
+  const changeRest = useCallback((value: Rest | null) => {
+    setRest(value);
+    if (!sessionId) return;
+    try {
+      const key = "rdh:rest:" + sessionId;
+      if (value) sessionStorage.setItem(key, JSON.stringify(value));
+      else sessionStorage.removeItem(key);
+    } catch { /* The timer still works without storage. */ }
+  }, [sessionId]);
 
-  const restLeft = rest ? Math.ceil((rest.endsAt - now) / 1000) : 0;
   useEffect(() => {
-    if (rest && restLeft <= 0) {
-      setRest(null);
+    if (!rest) return;
+    const timeout = setTimeout(() => {
+      changeRest(null);
       emit("confirm");
-      if (session) sessionStorage.removeItem(`rdh:rest:${session.id}`);
-    }
-  }, [restLeft, rest, emit, session]);
+    }, Math.max(0, rest.endsAt - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [rest, changeRest, emit]);
 
   const showToast = useCallback((text: string, undoSetId?: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -303,11 +337,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const workingDone = working.filter((s) => s.completedAt).length;
 
   const startRest = (sec: number, fact?: { id: string; pr: boolean }) => {
-    if (!session || sec <= 0) return setRest(null);
+    if (!session || sec <= 0) return changeRest(null);
     const r = { endsAt: Date.now() + sec * 1000, total: sec, factId: fact?.id, factPr: fact?.pr || undefined };
-    setNow(Date.now());
-    setRest(r);
-    sessionStorage.setItem(`rdh:rest:${session.id}`, JSON.stringify(r));
+    changeRest(r);
   };
 
   const logSet = async (id: string | null) => {
@@ -315,7 +347,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const s = byId[id];
     if (!s || s.completedAt || claimed.current.has(id)) return;
     const v = valuesOf(s, sets, ctx);
-    if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load", buf: "" }); return; }
+    if (v.needsLoad) { emit("selection"); setKp({ setId: id, field: "load" }); return; }
     const done: LoggedSet = { ...s, loadKg: v.loadKg, reps: v.reps, completedAt: new Date().toISOString() };
     const prev = session;
     const optimistic = { ...session, sets: session.sets.map((x) => (x.id === id ? done : x)) };
@@ -433,7 +465,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     showToast(toId ? `Swapped to ${d.library[toId]?.name}. Rhys will see it.` : `Back to ${p.ref.name}`);
   };
 
-  const saveSessionNote = async () => {
+  const saveSessionNote = async (sessionNote: string) => {
     if (!db || !session || sessionNote === (session.notes ?? "")) return;
     const saved = await setSessionNotes(db, session.id, sessionNote.trim().slice(0, 1000));
     setSession(saved);
@@ -465,7 +497,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     emit("confirm");
     const saved = await uncompleteSet(db, session.id, id);
     setSession(saved);
-    setRest(null);
+    changeRest(null);
     const { [id]: _, ...rest } = prSets;
     setPrSets(rest);
     sessionStorage.setItem(`rdh:prs:${session.id}`, JSON.stringify(rest));
@@ -494,7 +526,6 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       setTimeout(() => setConfirmFinish(false), 4000);
       return;
     }
-    emit("success");
     const r = await fin.run(async () => {
       try { await finishSession(db, session.id); }
       catch (e) {
@@ -505,7 +536,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       return { ok: true };
     });
     // green for a moment, then the finish screen
-    if (r) window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
+    if (r) {
+      emit("success");
+      window.setTimeout(() => router.push(d.paths.complete(session.id)), submitTok.seeMs);
+    }
   };
 
   const reset = async () => {
@@ -529,10 +563,9 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   );
 
   // Escape closes whichever sheet is open (the keypad keeps what was typed, like a tap outside)
-  const openSheet = kp ? "kp" : info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
+  const openSheet = info ? "info" : calcFor ? "calc" : noteFor ? "note" : planSheet ? "plan" : swapFor ? "swap" : null;
   useDismiss(!!openSheet, () => {
-    if (kp) { void commitField(kp.setId, kp.field, kp.buf); setKp(null); }
-    else if (info) setInfo(null);
+    if (info) setInfo(null);
     else if (calcFor) setCalcFor(null);
     else if (noteFor) setNoteFor(null);
     else if (planSheet) setPlanSheet(false);
@@ -568,16 +601,16 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <header className="wk-top">
           <div className="wk-top-row">
             <Pressable className="icon-btn" data-back="" aria-label="Back to today (your session keeps running)" onClick={() => router.push(d.paths.today)} size="small">
-              <I.close />
+              Back
             </Pressable>
             <div className="wk-title">
               <div className="d-s">{d.workout.title}{d.workout.subtitle ? ` · ${d.workout.subtitle}` : ""}</div>
               <div className="clock num">
                 <Elapsed since={session.startedAt} />
                 {session.plan ? (
-                  <> · <button className="ver" onClick={() => { emit("selection"); setPlanSheet(true); }}>{session.plan.minutes}-min version</button></>
+                  <Pressable className="ver" size="small" feedback={null} onClick={() => { emit("selection"); setPlanSheet(true); }}><span>{session.plan.minutes}-min version</span></Pressable>
                 ) : !locked ? (
-                  <> · <button className="ver" onClick={() => { emit("selection"); setReplanning(true); }}><I.clock size={13} /> Short on time?</button></>
+                  <Pressable className="ver" size="small" feedback={null} onClick={() => { emit("selection"); setReplanning(true); }}><span>Short on time?</span></Pressable>
                 ) : null}
               </div>
             </div>
@@ -589,9 +622,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             <ProgressBar value={workingDone} max={working.length || 1} height={3} label="Working sets completed" />
           </div>
         </header>
+        <SectionIntro section="workout" title={d.workout.title} />
 
         <div className="wk-status">
-          <span className="sv"><I.device /> {online ? "Saved on this device" : "Offline · still saving on this device"}</span>
+          <span className="sv">{claimed.current.size ? "Saving on this device…" : online ? "Saved on this device" : "Offline · still saving on this device"}</span>
           <span className="num"><AnimatedNumber value={workingDone} durationS={0.3} /> / {working.length} working sets</span>
         </div>
 
@@ -599,7 +633,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
 
         <section className="wk-notes">
           <label className="label" htmlFor="wk-notes">Notes for this workout</label>
-          <textarea id="wk-notes" value={sessionNote} onChange={(e) => setSessionNote(e.target.value)} onBlur={saveSessionNote} rows={3} maxLength={1000} placeholder="How it felt, anything you want Rhys to see…" />
+          <textarea id="wk-notes" key={session.id} defaultValue={session.notes ?? ""} onBlur={(e) => void saveSessionNote(e.currentTarget.value)} rows={3} maxLength={1000} placeholder="How it felt, anything you want Rhys to see…" />
           <div className="t-xs dim">Saved on your phone and sent with your session.</div>
         </section>
       </div>
@@ -612,28 +646,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               {toast.text}
               {toast.undoSetId && (
                 <button onClick={() => { const id = toast.undoSetId!; setToast(null); void undo(id); }}>
-                  <I.undo /> Undo
+                  Undo
                 </button>
               )}
             </motion.div>
           )}
         </AnimatePresence>
         <AnimatePresence initial={false}>
-          {rest && restLeft > 0 && (
-            <motion.div className="rest" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.snap}>
-              <div>
-                <div className="rl">Rest</div>
-                <div className="rv num" aria-live="off">{mmss(restLeft)}</div>
-              </div>
-              <div />
-              <div className="rb">
-                <button onClick={() => { emit("selection"); setRest({ ...rest, endsAt: rest.endsAt - 15000 }); }}>−15</button>
-                <button onClick={() => { emit("selection"); setRest({ ...rest, endsAt: rest.endsAt + 15000, total: rest.total + 15 }); }}>+15</button>
-                <button onClick={() => { emit("selection"); setRest(null); }}>Skip</button>
-              </div>
-              <div className="rest-bar"><motion.div animate={{ scaleX: Math.max(0, restLeft / rest.total) }} transition={{ duration: 1, ease: "linear" }} /></div>
-              {factsOn && factById(rest.factId) && <LiftFactLine fact={factById(rest.factId)!} variant="rest" pr={rest.factPr} />}
-            </motion.div>
+          {rest && (
+            <RestTimer rest={rest} factsOn={factsOn} change={changeRest} />
           )}
         </AnimatePresence>
         {nextSet && nextPlan && nextVals ? (
@@ -650,13 +671,13 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())}>Add weight</Pressable>
             ) : (
               <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
-                <DrawnCheck done size={20} stroke={3} /> Log set
+                Log set
               </Pressable>
             )}
           </div>
         ) : (
           <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
-            {confirmFinish ? "Tap again to finish" : <>Finish workout <I.arrow /></>}
+            {confirmFinish ? "Tap again to finish" : "Finish workout"}
           </SubmitButton>
         )}
       </div>
@@ -716,7 +737,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             <div className="ex-name">{cur.name}</div>
             <div className="ex-sub">{swapped && <span className="ex-swapped">Swapped from {p.ref.name} · </span>}{musclesLabel(cur)} · {loadingNote(cur)}</div>
           </div>
-          <Pressable className="ex-more" aria-label={`${cur.name}: cues, demo and swaps`} onClick={() => setInfo(p.ref.id)} size="small"><I.info /></Pressable>
+          <Pressable className="ex-more" aria-label={`${cur.name}: cues, demo and swaps`} onClick={() => setInfo(p.ref.id)} size="small">Info</Pressable>
         </div>
         {(() => {
           const sum = summariseSets(p.sets);
@@ -729,16 +750,16 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         })()}
         <ul className="ex-cues" aria-label={`How to do ${cur.name}`}>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ul>
         <div className="ex-tools">
-          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}><I.play size={12} /> {cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
-          <button onClick={() => { emit("selection"); setCalcFor(p.ref.id); }}><I.calc size={15} /> Calc</button>
-          <button onClick={() => { emit("selection"); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}><I.note size={15} /> {notes[cur.id] ? "Note" : "Add note"}</button>
-          {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}><I.swap size={15} /> Swap</button>}
+          <button onClick={() => { emit("selection"); setInfo(p.ref.id); }}>{cur.clip ? "Demo" : !cur.demo ? "How to" : parseDemoUrl(cur.demo.url)?.kind === "link" ? "Guide" : "Demo"}</button>
+          <button onClick={() => { emit("selection"); setCalcFor(p.ref.id); }}>Calc</button>
+          <button onClick={() => { emit("selection"); setNoteFor({ exId: cur.id, text: notes[cur.id] ?? "" }); }}>{notes[cur.id] ? "Note" : "Add note"}</button>
+          {canSwap && <button onClick={() => { emit("selection"); setSwapFor(p.ref.id); }} aria-label={`Swap ${cur.name}`}>Swap</button>}
         </div>
         {notes[cur.id] && (
           <div className="ex-mynote"><FoldText lead="Your note" text={notes[cur.id]!} /><button type="button" className="ex-mynote-edit" onClick={() => setNoteFor({ exId: cur.id, text: notes[cur.id]! })}>Edit</button></div>
         )}
         {p.note && !swapped && (
-          <div className="ex-cue"><span className="rule-accent" /><FoldText lead="Rhys:" text={p.note} /></div>
+          <div className="ex-cue"><FoldText lead="Rhys:" text={p.note} /></div>
         )}
         {renderAim(p, exSets)}
         <div className="sets" role="table" aria-label={`${cur.name} sets`}>
@@ -751,19 +772,21 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             const done = !!s.completedAt;
             return (
               <Fragment key={s.id}>
-              <SetRow done={done} isNext={isNext}>
+              <SetRow done={done && !claimed.current.has(s.id)} isNext={isNext}>
                 <span className={`st ${s.type}`} data-set={s.type}>{s.type === "top" ? "TOP" : s.type === "backoff" ? "B/O" : s.type === "warmup" ? `W${s.setIndex + 1}` : s.type === "amrap" ? "MAX" : s.type === "restpause" ? "RP" : s.type === "cluster" ? "CL" : labelFor(s).replace("Set ", "")}</span>
                 <span className="prev num">{s.prescription?.technique ? techShort(s) : last ? `${fmtLoad(last.loadKg, sbw)} × ${last.reps}` : "—"}</span>
-                <button className={`cell num ${v.enteredLoad ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "load" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "load", buf: "" }); }} aria-label={v.needsLoad ? "Load, not set yet" : `Load, ${v.loadKg} kilograms${v.enteredLoad ? "" : " suggested"}`}>
+                <button className={`cell num ${v.enteredLoad ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "load" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "load" }); }} aria-label={v.needsLoad ? "Load, not set yet" : `Load, ${v.loadKg} kilograms${v.enteredLoad ? "" : " suggested"}`}>
                   {v.needsLoad ? "?" : fmtLoad(v.loadKg, sbw)}
                 </button>
-                <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps", buf: "" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
+                <button className={`cell num ${v.enteredReps ? "entered" : "suggested"} ${kp?.setId === s.id && kp.field === "reps" ? "active" : ""}`} onClick={() => { emit("selection"); setKp({ setId: s.id, field: "reps" }); }} aria-label={`Reps, ${v.reps}${v.enteredReps ? "" : " suggested"}`}>
                   {v.reps}
                 </button>
                 {prSets[s.id] ? <motion.span className="pr-tag" initial={{ scale: ui.enterScale, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={tween.popover.in} title={prSets[s.id]}>PR<ChalkPuff play={puff === s.id} onDone={() => setPuff(null)} /></motion.span> : <span className="cell rir num">{s.prescription?.rir ?? "–"}</span>}
-                <Pressable className="tick" size="small" feedback={null} aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
-                  <DrawnCheck done={done} size={20} stroke={3} />
-                </Pressable>
+                <button type="button" className="tick" aria-pressed={done} aria-label={done ? "Undo set" : "Log set with these values"} onClick={() => (done ? undo(s.id) : logSet(s.id))}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" strokeWidth="3" pathLength="1" />
+                  </svg>
+                </button>
               </SetRow>
               {s.prescription?.technique && <div className="tech-hint">{techHint(s.prescription.technique, s.prescription.rir)}</div>}
               </Fragment>
@@ -777,92 +800,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   function renderKeypad() {
     if (!kp) return null;
     const s = byId[kp.setId]!;
-    const p = planById[s.exerciseId]!;
-    const ref = refOf(d, s, p);
-    const v = valuesOf(s, sets, ctx);
-    const bw = ref.loading === "bodyweight";
-    const shown = (f: Field) => (kp.field === f && kp.buf !== "" ? kp.buf : f === "load" ? fmtLoad(v.loadKg, bw) : String(v.reps));
-    const press = (k: string) => {
-      emit("selection");
-      setKp((prev) => {
-        if (!prev) return prev;
-        let b = prev.buf;
-        if (k === "del") b = b.slice(0, -1);
-        else if (k === ".") b = prev.field === "reps" || b.includes(".") ? b : (b || "0") + ".";
-        else b = (b + k).slice(0, 6);
-        return { ...prev, buf: b };
-      });
-    };
-    const step = (dir: 1 | -1) => {
-      emit("selection");
-      const base = kp.buf !== "" ? Number(kp.buf) : kp.field === "load" ? v.loadKg : v.reps;
-      const inc = kp.field === "load" ? ref.incrementKg : 1;
-      const nv = Math.max(0, Math.round((base + dir * inc) * 100) / 100);
-      setKp({ ...kp, buf: String(nv) });
-    };
-    const next = async () => {
-      emit("confirm");
-      await commitField(kp.setId, kp.field, kp.buf);
-      if (kp.field === "load") setKp({ setId: kp.setId, field: "reps", buf: "" });
-      else setKp(null);
-    };
-    const switchTo = async (f: Field) => {
-      if (f === kp.field) return;
-      emit("selection");
-      await commitField(kp.setId, kp.field, kp.buf);
-      setKp({ setId: kp.setId, field: f, buf: "" });
-    };
     return (
-      <>
-        <motion.div className="scrim" key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={async () => { await commitField(kp.setId, kp.field, kp.buf); setKp(null); }} />
-        <motion.div
-          className="sheet"
-          key="sheet"
-          role="dialog"
-          aria-label="Enter set values"
-          initial={{ y: "100%", x: "-50%" }}
-          animate={{ y: 0, x: "-50%", transition: tween.sheet.in }}
-          exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
-          drag="y"
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0.05, bottom: 0.7 }}
-          onDragEnd={(_, info) => { if (info.offset.y > 90 || info.velocity.y > 600) { void commitField(kp.setId, kp.field, kp.buf); setKp(null); } }}
-        >
-          <div className="grab" />
-          <div className="kp-head">
-            <div>
-              <div className="kp-ctx">{ref.name} · {labelFor(s)}</div>
-              <div className="kp-fields">
-                {(["load", "reps"] as Field[]).map((f) => (
-                  <button key={f} className={`kp-field ${kp.field === f ? "on" : ""}`} onClick={() => switchTo(f)}>
-                    <div className="fl">{f === "load" ? (bw ? "ADDED KG" : "KG") : "REPS"}</div>
-                    <div className="fv num" style={{ color: kp.field === f && kp.buf === "" ? "var(--muted-2)" : undefined }}>
-                      {shown(f)}{kp.field === f && <span className="caret" />}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="t-xs dim" style={{ textAlign: "right" }}>
-              Target<br /><span className="num" style={{ color: "var(--muted)" }}>{s.prescription ? `${s.prescription.repsMin}–${s.prescription.repsMax} @ RIR ${s.prescription.rir ?? "–"}` : ""}</span>
-              {(v.enteredLoad || v.enteredReps) && (
-                <button className="kp-reset" onClick={() => resetToSuggestion(s.id)}>Use suggested <span className="num">{fmtLoad(v.suggested.loadKg, bw)} × {v.suggested.reps}</span></button>
-              )}
-            </div>
-          </div>
-          <div className="kp">
-            {["7", "8", "9"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
-            <Key className="fn" onPress={() => step(1)}>+{kp.field === "load" ? ref.incrementKg : 1}</Key>
-            {["4", "5", "6"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
-            <Key className="fn" onPress={() => step(-1)}>−{kp.field === "load" ? ref.incrementKg : 1}</Key>
-            {["1", "2", "3"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
-            <Key className="go" onPress={next}>{kp.field === "load" ? "Next" : "Done"}</Key>
-            <Key onPress={() => press(".")} disabled={kp.field === "reps"}>.</Key>
-            <Key onPress={() => press("0")}>0</Key>
-            <Key className="fn" onPress={() => press("del")} aria-label="Delete">⌫</Key>
-          </div>
-        </motion.div>
-      </>
+      <SetKeypad key={s.id} s={s} exercise={refOf(d, s, planById[s.exerciseId]!)} label={labelFor(s)}
+        v={valuesOf(s, sets, ctx)} field={kp.field} commitField={commitField}
+        resetToSuggestion={resetToSuggestion} onField={field => setKp({ setId: s.id, field })} close={() => setKp(null)} />
     );
   }
 
@@ -890,19 +831,21 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const last = lastOf(d, p, s);
     const presc = p.sets[s.setIndex]!;
     const b = basisFor(d, p, ref.id);
+    const effort = presc.rir === 0 ? "Aim for technical failure. Stop when you can’t do another clean rep."
+      : presc.rir == null ? "" : `Leave ${presc.rir} ${presc.rir === 1 ? "rep" : "reps"} in the tank.`;
     if (v.needsLoad) {
       return (
         <div className="ex-aim">
           <span className="label">First time</span>
-          <span className="muted">Pick a weight you&apos;d get {presc.repsMin}–{presc.repsMax} reps with {presc.rir ?? 1} left. Tap the ? to put it in.</span>
+          <span className="muted">Choose a weight for {presc.repsMin === presc.repsMax ? presc.repsMax : `${presc.repsMin}–${presc.repsMax}`} reps. {effort} Tap ? to enter the weight.</span>
         </div>
       );
     }
     const why = (() => {
       switch (v.suggested.why) {
-        case "add_load": return `you hit ${last?.reps} last time, so +${ref.incrementKg}kg`;
-        case "add_rep": return `one more rep than last time`;
-        case "repeat": return `same weight, aim for ${presc.repsMin}`;
+        case "add_load": return `You hit ${last?.reps ?? presc.repsMax} last time. Go up ${ref.incrementKg} kg.`;
+        case "add_rep": return "Keep the weight. Aim for one more rep.";
+        case "repeat": return `Keep the weight and aim for ${presc.repsMin} reps.`;
         case "calc": return b ? `from your best recent set, ${b.loadKg} × ${b.reps}` : "";
         case "derived": return `${Math.round(Math.abs(presc.loadDropFromTop ?? 0) * 100)}% under your top set`;
         default: return "";
@@ -913,7 +856,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <div className="ex-aim">
         <span className="label">{v.enteredLoad || v.enteredReps ? "Your numbers" : "Aim for"}</span>
         <b className="num">{fmtLoad(v.loadKg, bw)}{bw ? "" : "kg"} × {v.reps}{tech}</b>
-        {!(v.enteredLoad || v.enteredReps) && why && <span className="muted">· {why}</span>}
+        {!(v.enteredLoad || v.enteredReps) && why && <span className="muted">{why}</span>}
+        {presc.rir === 0 && !presc.technique && <span className="muted">{effort}</span>}
       </div>
     );
   }
@@ -949,10 +893,10 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <>
         <div className="label accent">Your note · {name}</div>
         <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Seat height, grip, which pin. It'll be here every time you do this one, and Rhys can see it.</p>
-        <textarea className="note-input" value={noteFor.text} maxLength={500} rows={4} onChange={(e) => setNoteFor({ ...noteFor, text: e.target.value })} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
+        <textarea className="note-input" ref={noteInput} defaultValue={noteFor.text} maxLength={500} rows={4} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           {notes[noteFor.exId] && <button className="btn btn-line" onClick={() => saveNote(noteFor.exId, "")}>Delete</button>}
-          <Pressable className="btn btn-accent" style={{ flex: 1 }} feedback="confirm" onClick={() => saveNote(noteFor.exId, noteFor.text)}>Save note</Pressable>
+          <Pressable className="btn btn-accent" style={{ flex: 1 }} feedback="confirm" onClick={() => saveNote(noteFor.exId, noteInput.current?.value ?? noteFor.text)}>Save note</Pressable>
         </div>
       </>
     ));
@@ -993,7 +937,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
             <ol>{cur.cues.map((c) => <li key={c}>{c}</li>)}</ol>
             {slotSets.some((x) => !x.completedAt) && (
               <button className="btn btn-line btn-block" style={{ marginTop: 14 }} onClick={() => { emit("selection"); setInfo(null); setSwapFor(exId); }}>
-                <I.swap size={16} /> Kit taken? Swap it
+                Kit taken? Swap it
               </button>
             )}
           </div>
@@ -1149,9 +1093,113 @@ function loadingNote(ref: LibraryExercise) {
   }
 }
 
+// Draft digits stay inside the sheet so editing a set does not redraw every exercise.
+function SetKeypad({ s, exercise, label, v, field, commitField, resetToSuggestion, onField, close }: {
+  s: LoggedSet;
+  exercise: LibraryExercise;
+  label: string;
+  v: ReturnType<typeof valuesOf>;
+  field: Field;
+  commitField: (id: string, field: Field, raw: string) => Promise<void>;
+  resetToSuggestion: (id: string) => Promise<void>;
+  onField: (field: Field) => void;
+  close: () => void;
+}) {
+  const { emit } = useFeedback();
+  const [buf, setBuf] = useState("");
+  const present = useIsPresent();
+  const saving = useRef(false);
+  const bw = exercise.loading === "bodyweight";
+  const shown = (f: Field) => (field === f && buf !== "" ? buf : f === "load" ? fmtLoad(v.loadKg, bw) : String(v.reps));
+  const press = (k: string) => {
+    if (saving.current) return;
+    emit("selection");
+    setBuf((b) => {
+      if (k === "del") b = b.slice(0, -1);
+      else if (k === ".") b = field === "reps" || b.includes(".") ? b : (b || "0") + ".";
+      else b = (b + k).slice(0, 6);
+      return b;
+    });
+  };
+  const step = (dir: 1 | -1) => {
+    if (saving.current) return;
+    emit("selection");
+    const base = buf !== "" ? Number(buf) : field === "load" ? v.loadKg : v.reps;
+    const inc = field === "load" ? exercise.incrementKg : 1;
+    const nv = Math.max(0, Math.round((base + dir * inc) * 100) / 100);
+    setBuf(String(nv));
+  };
+  const switchTo = async (next: Field | null) => {
+    if (next === field || saving.current) return;
+    saving.current = true;
+    try {
+      await commitField(s.id, field, buf);
+      if (next) {
+        setBuf("");
+        onField(next);
+      } else close();
+    } finally {
+      saving.current = false;
+    }
+  };
+  useDismiss(present, () => { void switchTo(null); });
+  return (
+    <>
+      <motion.div className="scrim" key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => void switchTo(null)} />
+      <motion.div
+        className="sheet"
+        key="sheet"
+        role="dialog"
+        aria-label="Enter set values"
+        initial={{ y: "100%", x: "-50%" }}
+        animate={{ y: 0, x: "-50%", transition: tween.sheet.in }}
+        exit={{ y: "100%", x: "-50%", transition: tween.sheet.out }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.05, bottom: 0.7 }}
+        onDragEnd={(_, info) => { if (info.offset.y > 90 || info.velocity.y > 600) { void switchTo(null); } }}
+      >
+        <div className="grab" />
+        <div className="kp-head">
+          <div>
+            <div className="kp-ctx">{exercise.name} · {label}</div>
+            <div className="kp-fields">
+              {(["load", "reps"] as Field[]).map((f) => (
+                <button key={f} className={`kp-field ${field === f ? "on" : ""}`} onClick={() => { if (f !== field) emit("selection"); void switchTo(f); }}>
+                  <div className="fl">{f === "load" ? (bw ? "ADDED KG" : "KG") : "REPS"}</div>
+                  <div className="fv num" style={{ color: field === f && buf === "" ? "var(--muted-2)" : undefined }}>
+                    {shown(f)}{field === f && <span className="caret" />}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="t-xs dim" style={{ textAlign: "right" }}>
+            Target<br /><span className="num" style={{ color: "var(--muted)" }}>{s.prescription ? `${s.prescription.repsMin}–${s.prescription.repsMax} @ RIR ${s.prescription.rir ?? "–"}` : ""}</span>
+            {(v.enteredLoad || v.enteredReps) && (
+              <button className="kp-reset" onClick={() => resetToSuggestion(s.id)}>Use suggested <span className="num">{fmtLoad(v.suggested.loadKg, bw)} × {v.suggested.reps}</span></button>
+            )}
+          </div>
+        </div>
+        <div className="kp">
+          {["7", "8", "9"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
+          <Key className="fn" onPress={() => step(1)}>+{field === "load" ? exercise.incrementKg : 1}</Key>
+          {["4", "5", "6"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
+          <Key className="fn" onPress={() => step(-1)}>−{field === "load" ? exercise.incrementKg : 1}</Key>
+          {["1", "2", "3"].map((k) => <Key key={k} onPress={() => press(k)}>{k}</Key>)}
+          <Key className="go" onPress={() => { emit("confirm"); void switchTo(field === "load" ? "reps" : null); }}>{field === "load" ? "Next" : "Done"}</Key>
+          <Key onPress={() => press(".")} disabled={field === "reps"}>.</Key>
+          <Key onPress={() => press("0")}>0</Key>
+          <Key className="fn" onPress={() => press("del")} aria-label="Delete">⌫</Key>
+        </div>
+      </motion.div>
+    </>
+  );
+}
+
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} onClick={e => { if (e.detail === 0 && !disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
     </motion.button>
   );
@@ -1159,16 +1207,18 @@ function Key({ children, onPress, className = "", disabled, ...rest }: { childre
 
 /** A set row. Completing pulses the accent wash once and pops the check (level 2). */
 function SetRow({ done, isNext, children }: { done: boolean; isNext: boolean; children: React.ReactNode }) {
-  const bg = useAnimationControls();
+  const flash = useRef<HTMLSpanElement>(null);
   const prevDone = useRef(done);
   useEffect(() => {
-    if (done && !prevDone.current) void bg.start({ opacity: [0, 1, 0], transition: { duration: 0.7, times: [0, 0.15, 1] } });
+    if (done && !prevDone.current && document.documentElement.dataset.motion !== "less") {
+      flash.current?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 0 }], 440);
+    }
     prevDone.current = done;
-  }, [done, bg]);
+  }, [done]);
   return (
-    <motion.div role="row" className={`set ${done ? "done" : ""} ${isNext ? "next" : ""}`} layout="position">
-      <motion.span className="bg" animate={bg} />
+    <div role="row" className={`set ${done ? "done" : ""} ${isNext ? "next" : ""}`}>
+      <span className="bg" ref={flash} />
       {children}
-    </motion.div>
+    </div>
   );
 }

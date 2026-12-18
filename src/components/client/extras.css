@@ -1,17 +1,17 @@
 /* Extra cardio, goals, library, billing, bring a friend, more. Hairlines, small radii, tokens only. */
 .xx-chips{display:flex;flex-wrap:wrap;gap:8px}
-.xx-chip{min-height:40px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2);font-weight:700;font-size:14px;color:var(--ink)}
-.xx-chip:active{box-shadow:inset 0 2px 0 var(--line-2)}
-.xx-chip[aria-checked="true"],.xx-chip[aria-pressed="true"]{border-color:var(--accent-ink);background:var(--accent-wash);box-shadow:inset 0 -2px 0 var(--accent)}
+.xx-chip{min-height:40px;padding:0 14px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);box-shadow:var(--control-shadow);font-weight:700;font-size:14px;color:var(--ink)}
+.xx-chip:active{box-shadow:var(--pressed-shadow)}
+.xx-chip[aria-checked="true"],.xx-chip[aria-pressed="true"]{border-color:var(--accent-ink);background:var(--accent-wash);box-shadow:var(--control-shadow)}
 .xx-form{display:grid;gap:16px}
 .xx-f{display:grid;gap:6px;min-width:0}
-.xx-f>span,.xx-fl{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2)}
+.xx-f>span,.xx-fl{font-size:12px;font-weight:800;letter-spacing:0;color:var(--muted-2)}
 .xx-f input,.xx-f select,.xx-f textarea{min-width:0;max-width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--ink);font:inherit;font-size:16px}
 .xx-f textarea{padding:10px 12px;min-height:72px;resize:vertical}
 .xx-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .xx-step{display:grid;grid-template-columns:52px 1fr 52px;align-items:stretch;border:1px solid var(--line-3);border-radius:var(--r-sm);overflow:hidden;background:var(--raise)}
-.xx-step button{font-size:22px;font-weight:700;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2)}
-.xx-step button:active{box-shadow:inset 0 2px 0 var(--line-2);background:var(--raise-2)}
+.xx-step button{font-size:22px;font-weight:700;color:var(--ink);box-shadow:var(--control-shadow)}
+.xx-step button:active{box-shadow:var(--pressed-shadow);background:var(--raise-2)}
 .xx-step input{border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;text-align:center;font-family:var(--display);font-size:28px;min-height:52px;background:transparent}
 .xx-err{margin:0;color:var(--attention);font-size:13.5px}
 .xx-week{border:1px solid var(--line);border-radius:var(--r);background:var(--raise);padding:16px;display:grid;gap:10px}
@@ -23,7 +23,7 @@
 .xx-list .t{font-weight:700;font-size:15px}
 .xx-list .s{font-size:13.5px;color:var(--muted)}
 .xx-link{font-size:13.5px;font-weight:700;color:var(--muted);text-decoration:underline;text-underline-offset:3px;min-height:40px;padding:0 4px}
-.xx-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:var(--r-xs);border:1px solid var(--line-3);color:var(--muted)}
+.xx-tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:0;padding:3px 7px;border-radius:var(--r-xs);border:1px solid var(--line-3);color:var(--muted)}
 .xx-tag.ok{border-color:var(--ink);color:var(--ink)}
 .xx-tag.wait{border-style:dashed}
 
@@ -58,8 +58,8 @@
 
 /* More */
 .mo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mo-tile{display:grid;gap:4px;align-content:start;min-height:92px;padding:14px;border:1px solid var(--line-3);border-radius:var(--r);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2);color:var(--ink);text-decoration:none}
-.mo-tile:active{box-shadow:inset 0 2px 0 var(--line-2);background:var(--raise-2)}
+.mo-tile{display:grid;gap:4px;align-content:start;min-height:92px;padding:14px;border:1px solid var(--line-3);border-radius:var(--r);background:var(--raise);box-shadow:var(--control-shadow);color:var(--ink);text-decoration:none}
+.mo-tile:active{box-shadow:var(--pressed-shadow);background:var(--raise-2)}
 .mo-tile b{font-size:15.5px}
 .mo-tile span{font-size:13px;color:var(--muted);line-height:1.35}
 .mo-tile svg{color:var(--muted-2)}

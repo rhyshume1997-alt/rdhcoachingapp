@@ -10,7 +10,7 @@
 .ui-list{border-top:1px solid var(--line)}
 .ui-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:64px;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--line-2);background:none;font:inherit;color:var(--ink);text-align:left;text-decoration:none;cursor:pointer}
 .ui-row-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ui-row-eye{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ui-row-eye{font-size:12px;font-weight:800;letter-spacing:0;color:var(--muted)}
 .ui-row-t{font-size:16px;font-weight:700}
 .ui-row-s{font-size:14px;line-height:1.4;color:var(--muted)}
 .ui-row-end{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:700}
@@ -33,3 +33,10 @@
 
 /* a workout's number in its colour (Train) */
 .tr-day{width:30px;height:30px;border-radius:var(--r-sm);background:var(--d);color:var(--bg);display:grid;place-items:center;font-family:var(--display);font-size:20px;line-height:1}
+
+.ui-list .ui-row{grid-template-columns:minmax(0,1fr) auto;min-height:66px;padding-block:13px}
+.ui-row-text{overflow-wrap:anywhere}
+.ui-list .ui-row-t{letter-spacing:-.015em}
+.ui-list .ui-row-eye{font-size:13px;font-weight:500}
+.ui-head-row>div:first-child{min-width:0}
+@media(hover:hover) and (pointer:fine){.ui-row:not(.ui-row-static):hover .ui-row-t{text-decoration:underline;text-underline-offset:4px}}

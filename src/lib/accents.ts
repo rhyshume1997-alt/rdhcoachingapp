@@ -1,5 +1,5 @@
 /**
- * The accent colours a person can pick, and nothing else. Only the accent tokens change
+ * Classic accent choices. For full themes see palettes.ts. Only the accent tokens change
  * (--accent, -hi, -edge, -ink, -wash, -wash-2, --on-accent and --paper-accent); ink, paper, warm,
  * success green and the RAG colours stay fixed whatever someone picks. Share cards, story PNGs,
  * Lifting Lab images and the logo draw with their own fixed RDH blue (share-card.ts, proof-story.ts).
@@ -13,8 +13,13 @@
  */
 
 export const ACCENTS = ["blue", "teal", "sea", "slate", "rose"] as const;
-export type Accent = (typeof ACCENTS)[number];
-export const DEFAULT_ACCENT: Accent = "blue";
+export type Classic = (typeof ACCENTS)[number];
+export type Palette = `p-${string}-${string}-${string}`;
+export type Accent = Classic | Palette;
+export const PALETTE_FORMAT = "p-[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}";
+const validPalette = new RegExp("^" + PALETTE_FORMAT + "$");
+export const isPalette = (v: unknown): v is Palette => typeof v === "string" && validPalette.test(v);
+export const DEFAULT_ACCENT: Palette = "p-080B11-D2D9E5-5020AB";
 export const ACCENT_KEY = "rdh:accent:v1";
 
 export const THEME_PREFS = ["light", "dark", "system"] as const;
@@ -29,7 +34,7 @@ export interface AccentTokens {
 }
 export interface AccentDef { label: string; light: AccentTokens; dark: AccentTokens; paper: string }
 
-export const ACCENT_DEFS: Record<Accent, AccentDef> = {
+export const ACCENT_DEFS: Record<Classic, AccentDef> = {
   blue: {
     label: "Soft blue",
     light: { accent: "#6A93D5", hi: "#7DA2DC", edge: "#4E77BA", ink: "#3A62A6", onAccent: "#0E1B30" },
@@ -70,7 +75,7 @@ export const SURFACES = {
 /** how strong the accent washes are (selected rows, chips) */
 export const WASH = { light: [0.14, 0.24], dark: [0.13, 0.22] } as const;
 
-export const isAccent = (v: unknown): v is Accent => typeof v === "string" && (ACCENTS as readonly string[]).includes(v);
+export const isAccent = (v: unknown): v is Accent => isPalette(v) || (typeof v === "string" && (ACCENTS as readonly string[]).includes(v));
 export const isThemeChoice = (v: unknown): v is ThemeChoice => typeof v === "string" && (THEME_PREFS as readonly string[]).includes(v);
 
 export interface Pref { accent: Accent; theme: ThemeChoice }
@@ -108,18 +113,15 @@ const vars = (t: AccentTokens, paper: string, wash: readonly [number, number]) =
   `--accent-wash:${rgba(t.accent, wash[0])};--accent-wash-2:${rgba(t.accent, wash[1])};--paper-accent:${paper}`;
 
 /**
- * The rules for every accent but the default (that one is :root in globals.css). Keyed on
+ * The rules for every classic accent. Keyed on
  * <html data-accent>, which the server sets from the stored choice (live) or the boot script sets
  * from this phone's storage (demo), so the right colour is there on the first paint.
  * `.accent-scope[data-accent]` lets the picker show a swatch's button in its own colour.
  */
 export function accentCss(): string {
-  return ACCENTS.filter((a) => a !== DEFAULT_ACCENT).map((a) => {
+  return ACCENTS.map((a) => {
     const d = ACCENT_DEFS[a];
     return `:root[data-accent="${a}"],.accent-scope[data-accent="${a}"]{${vars(d.light, d.paper, WASH.light)}}` +
       `:root[data-accent="${a}"][data-theme="dark"],:root[data-theme="dark"] .accent-scope[data-accent="${a}"]{${vars(d.dark, d.paper, WASH.dark)}}`;
-  }).join("\n") +
-    // the default inside a scope, for the picker's own swatch while another colour is on
-    `\n.accent-scope[data-accent="blue"]{${vars(ACCENT_DEFS.blue.light, ACCENT_DEFS.blue.paper, WASH.light)}}` +
-    `:root[data-theme="dark"] .accent-scope[data-accent="blue"]{${vars(ACCENT_DEFS.blue.dark, ACCENT_DEFS.blue.paper, WASH.dark)}}`;
+  }).join("\n");
 }

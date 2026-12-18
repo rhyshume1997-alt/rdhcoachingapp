@@ -11,6 +11,22 @@ test("logging sets survives a hard reload", async ({ page }) => {
   await expect(page.getByText(/Picked up where you left off/)).toBeVisible();
 });
 
+test("Today shows saved sets and resumes the same workout on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await freshWorkout(page);
+  for (const count of [0, 1, 2]) {
+    if (count) await page.locator(".log-btn").click();
+    await page.getByRole("button", { name: /Back to today/ }).click();
+    await expect(page.locator(".ann-card")).toBeVisible();
+    const name = ["Resume session", "Resume · 1 set saved", "Resume · 2 sets saved"][count]!;
+    const resume = page.getByRole("link", { name, exact: true });
+    await expect(resume).toBeInViewport({ ratio: 1 });
+    await resume.click();
+    await expect(page.locator(".log-btn")).toBeVisible();
+    await expect(page.locator(".set.done")).toHaveCount(count);
+  }
+});
+
 test("rapid repeated taps never double-log a set", async ({ page }) => {
   await freshWorkout(page);
   const first = page.locator(".set").first().locator(".tick");
@@ -37,6 +53,27 @@ test("custom keypad edits the set without the OS keyboard", async ({ page }) => 
   await page.locator(".key.go").dispatchEvent("pointerdown");
   await expect(page.locator(".set").first().locator(".cell").nth(1)).toHaveText("12");
   expect(await page.locator("input:focus, textarea:focus").count()).toBe(0);
+});
+
+test("keypad keeps decimal weight and reps separate across Next, Escape and reload", async ({ page }) => {
+  await freshWorkout(page);
+  const cells = page.locator(".set").first().locator(".cell");
+  await cells.first().click();
+  const keypad = page.getByRole("dialog", { name: "Enter set values" });
+  const key = (name: string) => keypad.getByRole("button", { name, exact: true });
+  await key("4").tap();
+  await key("2").tap();
+  await key(".").tap();
+  await key("5").press("Enter");
+  await key("Next").tap();
+  await expect(key("Done")).toBeVisible();
+  await expect(key(".")).toBeDisabled();
+  await key("9").press("Space");
+  await page.keyboard.press("Escape");
+  await expect(keypad).toHaveCount(0);
+  await page.reload();
+  await expect(cells.first()).toHaveText("42.5");
+  await expect(cells.nth(1)).toHaveText("9");
 });
 
 test("top set at the suggested target registers a personal record", async ({ page }) => {
@@ -71,8 +108,20 @@ test.describe("reduced motion", () => {
   });
 });
 
-test("home has no wasted first screen: session and start button above the fold", async ({ page }) => {
-  await page.goto("/client");
-  const btn = page.getByRole("link", { name: /Start session/ });
-  await expect(btn).toBeInViewport();
-});
+for (const [width, height] of [[320, 640], [360, 740], [390, 844], [412, 839]] as const) {
+  test(`Start session clears the bottom tabs after Today loads at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/client");
+    // Setup and the pinned announcement appear only after local data loads.
+    await expect(page.locator(".st-card")).toBeVisible();
+    await expect(page.locator(".ann-card")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The Journey" })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const start = page.getByRole("link", { name: "Start session" });
+    await expect(start).toBeInViewport({ ratio: 1 });
+    const action = await start.boundingBox();
+    const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+    expect(action!.y + action!.height).toBeLessThanOrEqual(nav!.y - 8);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+}

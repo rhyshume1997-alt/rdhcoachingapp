@@ -1,4 +1,6 @@
 import "server-only";
+import { journey, journeyTarget, type JourneyData, type Stage } from "@/domain/engagement/journey";
+import { liftPoints, monthlyWrapped, wrappedOnToday } from "@/domain/engagement/hooks";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid, uuid } from "../crypto";
 import { londonDate } from "../env";
@@ -28,10 +30,11 @@ async function habitDays(c: Tx, clientId: string, today: string): Promise<HabitD
   const plan = await habitsFor(c, clientId);
   const ticks = await all<{ d: string; n: number }>(c, "select to_char(day, 'YYYY-MM-DD') d, count(distinct habit_key)::int n from habit_log where done and day <= $1 group by day order by day", [today]);
   if (!ticks.length) return [];
+  const counts = new Map(ticks.map(t => [t.d, t.n]));
   const out: HabitDay[] = [];
   for (let d = ticks[0]!.d; d <= today; d = addDays(d, 1)) {
     const due = plan ? habitsForDay(plan.body, weekdayOf(d)).length : 0;
-    const done = ticks.find((t) => t.d === d)?.n ?? 0;
+    const done = counts.get(d) ?? 0;
     // a habit ticked from an older plan still counts as ticked; it can't count more than was due
     if (due || done) out.push({ date: d, due, done: due ? Math.min(done, due) : done });
   }
@@ -71,13 +74,25 @@ export interface MyGame {
   /** points earned today, for the Today screen */
   today: number;
   badges: Badge[];
+  journey?: JourneyData;
+  wrappedName?: string;
 }
 
-export async function myGame(who: Me): Promise<MyGame> {
+export async function myGame(who: Me, onToday = false): Promise<MyGame> {
   return asUser(who, async (c) => {
     const f = await gameFacts(who, c);
     const ev = pointEvents(f);
-    return { level: levelOf(totalPoints(ev)), today: totalPoints(ev.filter((e) => e.date === f.today)), badges: badges(f) };
+    const game: MyGame = { level: levelOf(totalPoints(ev)), today: totalPoints(ev.filter((e) => e.date === f.today)), badges: badges(f) };
+    if (!onToday) return game;
+    // Reuse the signed-in client's facts. Only summaries and public phase text leave the server.
+    const stages = await all<Stage>(c, `select title, coalesce(goal, '') goal, to_char(starts_on, 'YYYY-MM-DD') "startsOn", weeks
+      from roadmap_phase where client_id = $1 order by starts_on`, [who.clientId]);
+    const points = liftPoints(f.sets, f.refs);
+    const history = Object.fromEntries(Object.entries(points).map(([id, sets]) =>
+      [id, { exerciseId: id, name: f.refs[id]!.name, points: sets }]));
+    game.journey = journey({ ...f, stages, target: journeyTarget(f.goals, history, f.today) });
+    if (wrappedOnToday(f.today)) game.wrappedName = monthlyWrapped(f)?.name;
+    return game;
   });
 }
 

@@ -16,8 +16,8 @@ const ITEMS: { name: string; what: string; status: Status; cost: string; note?: 
   { name: "Calendly", what: "Only if you'd rather keep using it. The built-in booker already does free and taken slots, greying out and limits a week.", status: "Phase 1", cost: "Your Calendly plan" },
   { name: "Mailchimp", what: "New clients tagged in your list, ex-clients moved to a different tag. Nothing health-related is sent.", status: "Phase 1", cost: "Your Mailchimp plan" },
   { name: "Zapier or webhooks", what: "Send events (new client, check-in in, notice given) to your own tools.", status: "Phase 2", cost: "Your Zapier plan" },
-  { name: "Apple Health and Health Connect", what: "Steps and workouts in automatically. Needs the app in the App Store and Play Store, not just the web app.", status: "Phase 2", cost: "Apple developer account £79 a year" },
-  { name: "Garmin, Fitbit, Whoop", what: "Steps, sleep and cardio in automatically. Each needs its own approval.", status: "Phase 2", cost: "Free APIs, approval needed" },
+  { name: "Apple Health and Health Connect", what: "Read steps on request in the phone builds. Browser users can import daily totals from a CSV.", status: "Phase 2", cost: "Phone builds in testing" },
+  { name: "Apple Watch, Garmin and Oura", what: "Share steps through the phone’s health app. Direct vendor connections and automatic background sync are separate work.", status: "Phase 2", cost: "Compatible device required" },
   { name: "WhatsApp Business messages", what: "Reminders sent by WhatsApp. Paid per message, needs Meta approval and opt-in, and health details can't go through it. Push and email do the same job for free.", status: "not advised", cost: "Per message, from Meta" },
 ];
 

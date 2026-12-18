@@ -66,7 +66,7 @@ test("ending coaching is one step, confirmed, and can be undone", async ({ page 
   await page.getByRole("button", { name: "End my coaching" }).click();
   await page.getByRole("button", { name: "End my coaching" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Notice sent to Rhys" })).toBeVisible();
-  await expect(page.getByText("Your coaching ends on 14 December 2026", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your coaching ends on 14 January 2027", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Keep my coaching" }).click();
   await expect(page.getByRole("status").filter({ hasText: "You're staying on" })).toBeVisible();
 });

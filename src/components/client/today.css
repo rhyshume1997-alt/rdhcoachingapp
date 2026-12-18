@@ -37,3 +37,11 @@
 .hc-btns .btn[disabled]{opacity:.5}
 .hc-err{color:var(--attention);font-weight:600;margin:0 0 8px}
 .hc-note{margin:8px 0 0}
+
+.lv-quick .lv-qchip{
+  flex:1;justify-content:center;border:0;background:var(--raise);box-shadow:var(--control-shadow);
+  padding:0 8px;font-size:14px;transition:box-shadow .14s ease,background-color .14s ease;
+}
+.lv-quick .lv-qchip:active,.hn-step:active{box-shadow:var(--pressed-shadow)}
+.app .lv-quick{padding-block:6px;margin-block:-6px;gap:10px}
+@media(max-width:359px){.lv-quick .lv-qchip{font-size:13px;padding:0 5px}}

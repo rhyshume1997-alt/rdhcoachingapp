@@ -1,7 +1,7 @@
 /* "Did you know": a lifting fact with its PubMed source. Quiet, never in the way. */
 .lf{min-width:0}
 .lf-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.lf-l{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2)}
+.lf-l{font-size:12px;font-weight:700;letter-spacing:0;color:var(--muted-2)}
 .lf-src{font-size:12px;font-weight:700;color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;padding:4px 0;margin:-4px 0}
 .lf-t{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--muted)}
 

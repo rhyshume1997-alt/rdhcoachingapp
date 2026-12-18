@@ -115,7 +115,7 @@ function Card({ c }: { c: WrappedCard }) {
         <>
           <div className="hk-wr-eyebrow">Sessions</div>
           <div className="hk-wr-big"><CountUp value={c.done} from={0} /> <small>of {c.planned}</small></div>
-          <p className="hk-wr-say">{c.done >= c.planned ? "Every planned session done. That's the job." : "Planned sessions done. Each week counts up to the plan, never past it."}</p>
+          <p className="hk-wr-say">{c.done >= c.planned ? "You completed every planned session." : "Planned sessions done. Each week counts up to the plan, never past it."}</p>
         </>
       );
     case "prs":

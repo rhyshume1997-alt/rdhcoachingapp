@@ -1,15 +1,15 @@
 /* The client's booking calendar. Free looks tappable (raised edge), yours is the blue fill,
    free has a small plus, busy is a flat fill, and Rhys's closed hours are just empty. Hairlines, small radii. */
 .cal-nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;margin-bottom:8px}
-.cal-arrow{height:44px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:inset 0 -2px 0 var(--line-2);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
-.cal-arrow:active:not(:disabled){scale:.97;box-shadow:inset 0 2px 0 var(--line-2)}
+.cal-arrow{height:44px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--raise);font-size:22px;line-height:1;color:var(--ink);box-shadow:var(--control-shadow);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
+.cal-arrow:active:not(:disabled){scale:.97;box-shadow:var(--pressed-shadow)}
 .cal-arrow:disabled{opacity:.35;box-shadow:none}
 .cal-wk{display:grid;justify-items:center;gap:1px;text-align:center}
 .cal-wk b{font-size:15px}
 .cal-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;font-size:11.5px;color:var(--muted)}
 .cal-key span{display:inline-flex;align-items:center;gap:5px}
 .cal-key .k{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line-3)}
-.cal-key .k.free{background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2)}
+.cal-key .k.free{background:var(--raise);box-shadow:var(--control-shadow)}
 .cal-key .k.yours{background:var(--accent);border-color:transparent}
 .cal-key .k.busy{background:var(--line);border-color:transparent}
 .cal-key .k.train{width:6px;height:6px;border-radius:50%;border:0;background:var(--warm)}
@@ -32,11 +32,11 @@
 .cal-c{height:44px;border-radius:var(--r-xs);display:grid;place-items:center;font-size:11px;font-weight:700;min-width:0;overflow:hidden;border:1px solid transparent}
 .cal-c.none{background:transparent}
 .cal-c.none.train{background:transparent}
-.cal-c.free{border-color:var(--line-3);background:var(--raise);box-shadow:inset 0 -2px 0 var(--line-2);color:var(--accent-ink);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
-.cal-c.free:active{scale:.97;box-shadow:inset 0 2px 0 var(--line-2)}
+.cal-c.free{border-color:var(--line-3);background:var(--raise);box-shadow:var(--control-shadow);color:var(--accent-ink);transition:transform var(--m-micro,120ms) var(--m-ease-out,ease-out)}
+.cal-c.free:active{scale:.97;box-shadow:var(--pressed-shadow)}
 .cal-c.free:not(.sel)::after{content:"+";font-size:17px;font-weight:500;line-height:1;opacity:.75}
-.cal-c.free.sel{border-color:var(--accent-ink);background:var(--accent-wash);box-shadow:inset 0 -2px 0 var(--accent);font-size:15px}
-.cal-c.yours{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
+.cal-c.free.sel{border-color:var(--accent-ink);background:var(--accent-wash);box-shadow:var(--control-shadow);font-size:15px}
+.cal-c.yours{background:var(--accent);color:var(--on-accent);box-shadow:var(--control-shadow)}
 .cal-c.yours.moving{background:var(--accent-wash);color:var(--accent-ink);border:1px dashed var(--accent-ink);box-shadow:none}
 .cal-c.busy{background:var(--line);color:var(--dim);border-color:transparent}
 .cal-c.too_soon{background:transparent;border:1px dashed var(--line-2)}
@@ -59,16 +59,16 @@
 .bd-df{font-size:11px;font-weight:700;opacity:.8;white-space:nowrap}
 .bd-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--warm)}
 .bd-dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.bd-dayt{margin:0;font-family:var(--display);font-size:24px;line-height:1;font-weight:400;letter-spacing:.02em;text-transform:uppercase}
+.bd-dayt{margin:0;font-family:var(--text);font-weight:700;letter-spacing:-.025em;font-size:20px;line-height:1.16;letter-spacing:0;}
 .bd-train{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .bd-train .bd-dot{position:static}
 .bd-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .bd-slot{display:grid;justify-items:center;align-content:center;gap:1px;min-height:54px;padding:6px 4px;border:1px solid var(--line-3);border-radius:var(--r-sm);background:var(--raise);color:var(--ink);font:inherit;text-align:center}
 .bd-slot b{font-size:17px;font-weight:800}
 .bd-slot span{font-size:12px;font-weight:700}
-.bd-slot.free{cursor:pointer;box-shadow:inset 0 -2px 0 var(--line-2)}
+.bd-slot.free{cursor:pointer;box-shadow:var(--control-shadow)}
 .bd-slot.free:hover{border-color:var(--ink)}
-.bd-slot.free.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:inset 0 -2px 0 var(--accent-edge)}
+.bd-slot.free.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:var(--control-shadow)}
 .bd-slot.busy,.bd-slot.too_soon{background:transparent;border-style:dashed;color:var(--muted)}
 .bd-slot.yours{background:var(--accent-wash);border-color:var(--accent-ink);color:var(--accent-ink)}
 .bd-slot.moving{outline:2px dashed var(--accent-ink);outline-offset:1px}

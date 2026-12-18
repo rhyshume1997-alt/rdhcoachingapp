@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { DrawnCheck, Pressable } from "@/components/motion/primitives";
+import { DeviceSteps } from "@/components/client/DeviceSteps";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useToast } from "@/components/feedback/Toast";
 import { HabitRing } from "@/components/client/game/Game";
@@ -27,7 +28,7 @@ const countsFor = (def: HabitDef, x: { done: boolean; value: number | null }) =>
  * sensible step from the last number they wrote; nothing is saved until they tap Save. The box ticks
  * itself once the number counts. A weigh-in is only a number: no praise, nothing compared.
  */
-function HabitNumber({ def, on, value, last, locked, onChange }: { def: HabitDef; on: boolean; value: number | null; last: number | null; locked: boolean; onChange: (v: number | null, ok: boolean) => void }) {
+function HabitNumber({ day, busy, def, on, value, last, locked, onChange }: { day: string; busy: boolean; def: HabitDef; on: boolean; value: number | null; last: number | null; locked: boolean; onChange: (v: number | null, ok: boolean) => void }) {
   const { emit } = useFeedback();
   const [buf, setBuf] = useState(habitBoxText(value));
   const [err, setErr] = useState<string | null>(null);
@@ -47,6 +48,7 @@ function HabitNumber({ def, on, value, last, locked, onChange }: { def: HabitDef
   const hint = def.detail ?? (def.kind === "target" ? `Target ${fmtNum(def.target ?? 0)} ${def.unit ?? ""}`.trim() : null);
   const unitWord = def.unit ? ` ${def.unit}` : "";
   return (
+    <>
     <div className={`habit habit-n ${on ? "on" : ""}`}>
       <span className="box" aria-hidden><DrawnCheck done={on} size={18} stroke={3} /></span>
       <label htmlFor={`hn-${def.id}`}>
@@ -62,6 +64,11 @@ function HabitNumber({ def, on, value, last, locked, onChange }: { def: HabitDef
         {def.unit && <span className="hn-unit">{def.unit}</span>}
       </span>
     </div>
+    {!locked && /^steps?$/i.test(def.unit?.trim() ?? "") && <details className="device-habit">
+      <summary>Import steps</summary>
+      <DeviceSteps day={day} disabled={busy} apply={steps => set(String(steps))} />
+    </details>}
+    </>
   );
 }
 
@@ -162,7 +169,7 @@ export function HabitsCard({ days: initial, today, save, closedKey, onTodayTicks
           const x = draft[def.id] ?? { done: false, value: null };
           const on = countsFor(def, x);
           return def.kind !== "tick" ? (
-            <HabitNumber key={`${day}-${def.id}`} def={def} on={on} value={x.value} last={last} locked={false}
+            <HabitNumber day={day} busy={busy} key={`${day}-${def.id}`} def={def} on={on} value={x.value} last={last} locked={false}
               onChange={(v, ok) => {
                 setBad((b) => { const s = new Set(b[day] ?? []); if (ok) s.delete(def.id); else s.add(def.id); return { ...b, [day]: s }; });
                 if (ok) edit(def.id, { done: false, value: v });
@@ -182,7 +189,7 @@ export function HabitsCard({ days: initial, today, save, closedKey, onTodayTicks
       {cur.habits.length > 0 && (
         <div className="hc-foot" ref={foot}>
           {error && <p className="t-xs hc-err" role="alert">{error}</p>}
-          <div className="hc-btns">
+          <div className="hc-btns" data-tour="save-habits">
             <button type="button" className={`btn${cur.completed ? " btn-accent" : ""}`} disabled={busy || !dirty || invalid} onClick={() => void send(false)}>Save</button>
             {!cur.completed && <button type="button" className="btn btn-accent" disabled={busy || invalid} onClick={() => void send(true)}>Complete for the day</button>}
           </div>

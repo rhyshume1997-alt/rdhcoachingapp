@@ -96,7 +96,7 @@ export function assessAim(aim: Aim, weeks: WeekData[], ctx: { phase: Phase; toda
       const done = last2.reduce((a, w) => a + Math.min(w.sessionsDone, w.sessionsPlanned), 0); // extra never counts
       const ratio = planned ? done / planned : 1;
       const headline = `${done} of ${planned} planned sessions, last 2 weeks`;
-      if (ratio >= 0.9) return res(label, "on", headline, "Every one done. That's the job.");
+      if (ratio >= 0.9) return res(label, "on", headline, "Keep the same training schedule this week.");
       if (ratio >= 0.75) return res(label, "close", headline, "Missed one. Don't make it up, just get the next one done.");
       return res(label, "off", headline, "A few missed lately. Message Rhys and the plan can fit round your week.");
     }

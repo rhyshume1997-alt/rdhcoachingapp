@@ -55,7 +55,7 @@ describe("the first-login walkthrough", () => {
       expect(s.body).not.toMatch(/not [^.]*, but /i);
     }
     expect(new Set(CLIENT_WALK.map((s) => s.target)).size).toBe(CLIENT_WALK.length);
-    expect(CLIENT_WALK.map((s) => s.target)).toEqual(["today", "habits", "daily", "tab-food", "tab-progress", "tab-more"]);
+    expect(CLIENT_WALK.map((s) => s.target)).toEqual(["today", "start", "tab-train", "habits", "save-habits", "daily", "check-in", "journey", "tab-food", "tab-progress", "tab-more"]);
     expect(CLIENT_WALK.at(-1)!.body).toBe("Your weekly check-in, bookings, Rhys's files and your account live here.");
     expect(RHYS_WALK.find((s) => s.target === "rhys-setup")!.body).toMatch(/questions, habits, programmes and reminders/);
   });
