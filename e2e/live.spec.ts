@@ -97,6 +97,18 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   // demo screens are shut in live mode
   await rhys.goto("/coach");
   await expect(rhys).toHaveURL(/\/rhys$/);
+  // A returning coach on iPhone can find the tour even after skipping it.
+  await rhys.setViewportSize({ width: 390, height: 844 });
+  for (let pass = 0; pass < 2; pass++) {
+    await rhys.getByRole("button", { name: "Coach tour" }).click();
+    for (const target of ["rhys-today", "rhys-clients", "rhys-checkins", "rhys-bookings", "rhys-more"]) {
+      await expect(walk.locator(".tour-ring")).toHaveAttribute("data-highlight", target);
+      await walk.getByRole("button", { name: target === "rhys-more" ? "Done" : "Next" }).click();
+    }
+    await expect(walk).toHaveCount(0);
+  }
+  await expect(rhys.getByRole("link", { name: "Appearance" })).toHaveAttribute("href", "/rhys/settings");
+  await rhys.setViewportSize({ width: 1280, height: 900 });
 });
 
 test("Rhys adds a client, writes a programme and targets, and makes an invite", async () => {

@@ -10,7 +10,7 @@ self.addEventListener("push", (e) => {
   const url = typeof m.url === "string" && m.url.startsWith("/") && !m.url.startsWith("//") ? m.url : "/app";
   e.waitUntil(self.registration.showNotification(title, {
     body, tag: typeof m.tag === "string" ? m.tag : undefined, data: { url },
-    icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+    icon: "/icons/royal/icon-192.png", badge: "/icons/royal/icon-192.png",
   }));
 });
 

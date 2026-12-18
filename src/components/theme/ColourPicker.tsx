@@ -108,6 +108,11 @@ export function ColourPicker({ mode, initial, onDone, where = "Account" }: {
         {isPalette(accent) && !templates.some(([, id]) => id === accent) && <option value={accent}>Custom colours</option>}
         {templates.map(([name,id]) => <option key={id} value={id}>{name}</option>)}
       </select>
+      {mode === "settings" && accent !== DEFAULT_ACCENT && (
+        <button type="button" className="btn btn-line" onClick={() => pickAccent(DEFAULT_ACCENT)}>
+          Try Royal Purple &amp; Platinum
+        </button>
+      )}
       <div className="palette-fields">
         {["Primary", "Secondary", "Buttons"].map((label, index) => (
           <label key={label}>{label}

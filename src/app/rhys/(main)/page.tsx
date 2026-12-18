@@ -50,15 +50,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
 
   return (
     <>
-      <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
-      <div className="mh">
+      <div className="mh coach-today-head">
         <div>
           <div className="label">{longDate(b.today)}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 0" }}>Today</h1>
           <div className="sub">{needs ? `${plural(needs, "person needs", "people need")} you.` : "Nobody needs you right now."}{todays.length ? ` ${plural(todays.length, "session")} booked.` : ""}</div>
         </div>
-        {/* nobody needs Rhys: the notebook, here, or with the "All quiet" words below when the page is empty */}
-        {!needs && !nothing && <QuietNow size={80} className="mh-drawing" />}
+        <div className="coach-shortcuts">
+          <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
+          <Link href="/rhys/settings" className="btn btn-accent">Appearance</Link>
+        </div>
       </div>
       {pushConfigured() && <PushAuto vapidKey={vapidPublicKey()} who="rhys" />}
 

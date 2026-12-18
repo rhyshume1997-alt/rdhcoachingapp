@@ -14,23 +14,27 @@ import { walkEndAction, walkShownAction } from "@/server/actions/walkthrough";
  */
 export function Walkthrough({ steps, auto, replay, home, label = "Tour of the app" }: { steps: WalkStep[]; auto: boolean; replay: boolean; home: string; label?: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"auto" | "manual" | null>(null);
   const started = useRef(false);
 
   useEffect(() => {
     if (started.current || !(auto || replay)) return;
     started.current = true;
     // after the page has laid out, so the steps can find what's on screen
-    setTimeout(() => setOpen(true), 0);
+    setTimeout(() => setOpen(replay ? "manual" : "auto"), 0);
     if (auto && !replay) void walkShownAction().catch(() => {});
   }, [auto, replay]);
 
   const close = (how: "done" | "skipped") => {
-    setOpen(false);
+    setOpen(null);
     if (replay) router.replace(home, { scroll: false });
-    else void walkEndAction(how).catch(() => {});
+    else if (open === "auto") void walkEndAction(how).catch(() => {});
   };
 
-  if (!open) return null;
-  return <Tour steps={steps} label={label} onDone={() => close("done")} onSkip={() => close("skipped")} />;
+  return <>
+    {home === "/rhys" && (
+      <button type="button" className="btn btn-line" onClick={() => setOpen("manual")}>Coach tour</button>
+    )}
+    {open && <Tour steps={steps} label={label} onDone={() => close("done")} onSkip={() => close("skipped")} />}
+  </>;
 }

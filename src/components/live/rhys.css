@@ -1,6 +1,15 @@
 /* Rhys's live workspace: rail + one column */
 .cw.lv{grid-template-columns:224px minmax(0,1fr)}
 .lv .main{max-width:1000px}
+.lv .coach-today-head{flex-wrap:wrap;gap:16px}
+.coach-today-head .label{color:var(--accent-ink)}
+.coach-today-head h1{font-weight:790;font-stretch:105%;letter-spacing:-.032em}
+.coach-shortcuts{display:flex;gap:10px;flex-wrap:wrap}
+.coach-shortcuts .btn{min-height:44px;text-decoration:none}
+@media(max-width:820px){
+  .coach-shortcuts{width:100%}
+  .coach-shortcuts .btn{flex:1 1 auto}
+}
 .lv-sec{margin-top:36px}
 .lv-sec h2{margin:0 0 14px}
 .lv-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2);text-decoration:none;color:inherit}
@@ -77,7 +86,7 @@
 @media (max-width:820px){
   .cw.lv{grid-template-columns:1fr}
   .cw.lv .rail{display:none}  /* the phone nav (PhoneNav) takes over: four places and More along the bottom */
-  .lv .main{padding:18px 16px 60px}
+  .lv .main{padding:calc(18px + var(--safe-t)) 16px calc(84px + var(--safe-b))}
   /* the workout's name gets the whole line; subtitle under it, then move and remove */
   .pg-wh{grid-template-columns:auto minmax(0,1fr)}
   .pg-ws{grid-column:2/-1}

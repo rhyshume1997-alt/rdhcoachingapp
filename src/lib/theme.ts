@@ -31,6 +31,10 @@ export function cachePalette(a: Accent) {
 /** Runs inline in <head>. Server preferences always win. */
 export const themeBootScript = `(function(){
   var h=document.documentElement,s=h.getAttribute("data-theme-pref"),p=s||"system",a=h.dataset.accent;
+  if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches)h.dataset.installed="true";
+  try {
+    if((JSON.parse(localStorage.getItem("rdh:feedback-settings:v1")||"null")||{}).reducedMotion)h.dataset.motion="less";
+  } catch {}
   try {
     if(s){
       localStorage.setItem("${THEME_KEY}",s);

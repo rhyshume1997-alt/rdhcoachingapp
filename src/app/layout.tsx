@@ -12,10 +12,10 @@ import { prefForPage } from "@/server/live/prefs";
 
 export const metadata: Metadata = {
   title: { default: "RDH Coaching", template: "%s · RDH Coaching" },
-  description: "RDH Coaching client and coach app (Phase 0 prototype, synthetic data).",
+  description: "Training, nutrition and progress with RDH Coaching.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "RDH", statusBarStyle: "default" },
-  icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }] },
+  icons: { icon: [{ url: "/icons/royal/icon-192.png", sizes: "192x192" }], apple: [{ url: "/icons/royal/apple-touch-icon.png", sizes: "180x180" }] },
 };
 
 export const viewport: Viewport = {
@@ -46,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       {/* the motion tokens as CSS variables, so every stylesheet presses and fades alike */}
       <body style={{ ...uiCssVars, ...motionCssVars }}>
+        <div className="rdh-launch" aria-hidden="true" />
         <PalettePreview />
         <FeedbackProvider><ToastProvider>{children}</ToastProvider></FeedbackProvider>
       </body>
