@@ -30,7 +30,7 @@ function ClipPlayer({ src, name }: { src: string; name: string }) {
     return (
       <button className="demo-frame demo-poster" onClick={() => setOn(true)} aria-label={`Play ${name} clip`}>
         <span className="demo-play"><I.play size={22} /></span>
-        <span className="t-xs">Rhys&apos;s clip · tap to play</span>
+        <span className="t-xs">Rhys&apos;s clip, tap to play</span>
       </button>
     );
   return (
@@ -47,7 +47,7 @@ function LinkOrEmbed({ url, label, name, empty }: { url?: string; label?: string
     return (
       <a className="demo-link" href={d.url} target="_blank" rel="noopener noreferrer">
         <span className="demo-ico"><I.link /></span>
-        <span><b>{label ?? "Open guide"}</b><span className="t-xs muted" style={{ display: "block" }}>{d.host} · opens in a new tab</span></span>
+        <span><b>{label ?? "Open guide"}</b><span className="t-xs muted" style={{ display: "block" }}>{d.host}, opens in a new tab</span></span>
         <I.chevron />
       </a>
     );

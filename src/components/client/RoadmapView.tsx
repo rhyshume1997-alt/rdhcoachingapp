@@ -53,7 +53,7 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
             <section className="section rm-this" aria-label="This week" data-phase={current.kind}>
               <div className="rm-this-top">
                 <span className="rm-this-l">This week</span>
-                <span className="num">Week {week} of {current.weeks}{now.week ? ` · from ${fmtDay(now.week.weekStart)}` : ""}</span>
+                <span className="num">Week {week} of {current.weeks}{now.week ? `, from ${fmtDay(now.week.weekStart)}` : ""}</span>
               </div>
               {now.week?.targetKg != null && <p className="rm-target">Aiming for about <b className="num">{kg(now.week.targetKg)}</b> by the end of the week</p>}
               {now.week && now.week.points.length > 0 ? (
@@ -138,7 +138,7 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
                       <span className="rm-ph-t">{p.title}</span>
                       <span className="rm-ph-s">{st === "done" ? "Done" : st === "now" ? "Now" : "Next"}</span>
                     </div>
-                    <div className="rm-ph-d num"><span className="rm-kind">{PHASE_LABEL[p.kind]}</span> {fmtShort(p.startsOn)} to {fmtShort(endsOn(p))} · {p.weeks} {p.weeks === 1 ? "week" : "weeks"}</div>
+                    <div className="rm-ph-d num"><span className="rm-kind">{PHASE_LABEL[p.kind]}</span> {fmtShort(p.startsOn)} to {fmtShort(endsOn(p))}, {p.weeks} {p.weeks === 1 ? "week" : "weeks"}</div>
                     {p.goal && <div className="rm-ph-g">{p.goal}</div>}
                     {wks.length > 0 && (
                       <details className="rm-wks" open={st === "now"}>
@@ -147,7 +147,7 @@ export function RoadmapView({ roadmap: r, current, week, results, overall: o, to
                           {wks.map((w) => (
                             <li key={w.d} data-now={today >= w.d && today < addDays(w.d, 7) ? "" : undefined}>
                               <div className="rm-wk-top"><b>Week {w.n}</b><span className="muted num">{fmtDay(w.d)}</span>{w.x!.targetKg != null && <span className="num rm-wk-kg">{kg(w.x!.targetKg)}</span>}</div>
-                              {w.x!.points.length > 0 && <div className="rm-wk-p">{w.x!.points.join(" · ")}</div>}
+                              {w.x!.points.length > 0 && <div className="rm-wk-p">{w.x!.points.join(", ")}</div>}
                             </li>
                           ))}
                         </ol>

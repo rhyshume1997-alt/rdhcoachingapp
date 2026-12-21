@@ -89,7 +89,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                   <div className="fd-meal-top">
                     <h2 className="fd-meal-t">{m.title}</h2>
                     <strong className="num">{t.kcal} kcal</strong>
-                    <span className="fd-meal-m num">{m.time ? `${m.time} · ` : ""}P{t.protein} C{t.carbs} F{t.fat}</span>
+                    <span className="fd-meal-m num">{m.time ? `${m.time}, ` : ""}P{t.protein} C{t.carbs} F{t.fat}</span>
                   </div>
                   {m.note && <p className="fd-meal-note">{m.note}</p>}
                   <ul className="fd-items">
@@ -102,7 +102,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                         <li key={key} className={`fd-item ${mySwaps[key] ? "swapped" : ""}`}>
                           <div>
                             <div className="rt">{it.grams}g {f.name.toLowerCase()}</div>
-                            <div className="rs num">P{mm.protein} C{mm.carbs} F{mm.fat} · {mm.kcal} kcal</div>
+                            <div className="rs num">P{mm.protein} C{mm.carbs} F{mm.fat}, {mm.kcal} kcal</div>
                           </div>
                           <Pressable className="sw" aria-label={`Swap ${f.name}`} onClick={() => setSwapping({ key, item: it })}>Swap</Pressable>
                         </li>
@@ -110,8 +110,8 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                     })}
                   </ul>
                   {target && <div className="meal-balance num">
-                    <strong>After {m.title.toLowerCase()} on plan · {balance(targetKcal(target) - through.kcal, " kcal")}</strong>
-                    <div>Protein {balance(target.proteinG - through.protein, "g")} · Carbs {balance(target.carbsG - through.carbs, "g")} · Fat {balance(target.fatG - through.fat, "g")}</div>
+                    <strong>After {m.title.toLowerCase()} on plan, {balance(targetKcal(target) - through.kcal, " kcal")}</strong>
+                    <div>Protein {balance(target.proteinG - through.protein, "g")}, Carbs {balance(target.carbsG - through.carbs, "g")}, Fat {balance(target.fatG - through.fat, "g")}</div>
                   </div>}
                 </article>
               );
@@ -168,7 +168,7 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
                         }}>
                           <span>
                             <span className="rt" style={{ display: "block" }}>{o.food.name}</span>
-                            <span className="rs num" style={{ display: "block" }}>{changeText(o.change)}{o.food.source === "label" ? " · label" : ""}</span>
+                            <span className="rs num" style={{ display: "block" }}>{changeText(o.change)}{o.food.source === "label" ? ", label" : ""}</span>
                           </span>
                           <span className="g num">{o.grams}g</span>
                         </Pressable>
@@ -188,5 +188,5 @@ export function MealPlanView({ plan, foods, targets, swaps: mySwaps, onSwap, hyd
 
 function changeText(c: { protein: number; carbs: number; fat: number; kcal: number }) {
   const parts = (["protein", "carbs", "fat"] as const).filter((k) => Math.abs(c[k]) >= 2).map((k) => `${c[k] > 0 ? "+" : "−"}${g(Math.abs(c[k]))} ${k}`);
-  return parts.length ? `${parts.join(", ")} · ${c.kcal > 0 ? "+" : c.kcal < 0 ? "−" : ""}${Math.abs(c.kcal)} kcal` : "Same macros, near enough";
+  return parts.length ? `${parts.join(", ")}, ${c.kcal > 0 ? "+" : c.kcal < 0 ? "−" : ""}${Math.abs(c.kcal)} kcal` : "Same macros, near enough";
 }

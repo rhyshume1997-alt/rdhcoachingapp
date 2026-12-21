@@ -134,8 +134,8 @@ export function CardioView({ today, target, entries, hydrated, onLog, onRemove, 
             {mine.map((e) => (
               <li key={e.id}>
                 <div>
-                  <div className="t">{isCardio(e.kind) ? KIND_LABEL[e.kind] : describeOffPlan(e).replace(/^./, (c) => c.toUpperCase())} · <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num"> · {e.distanceKm} km</span> : null}</div>
-                  <div className="s">{fmtDay(e.date)}{e.effort ? ` · ${EFFORT_LABEL[e.effort].split(",")[0]}` : e.rpe ? ` · effort ${e.rpe}/10` : ""}{isCardio(e.kind) ? "" : " · doesn't count toward cardio"}{e.note ? ` · ${e.note}` : ""}</div>
+                  <div className="t">{isCardio(e.kind) ? KIND_LABEL[e.kind] : describeOffPlan(e).replace(/^./, (c) => c.toUpperCase())}, <span className="num">{e.minutes} min</span>{e.distanceKm ? <span className="num">, {e.distanceKm} km</span> : null}</div>
+                  <div className="s">{fmtDay(e.date)}{e.effort ? `, ${EFFORT_LABEL[e.effort].split(",")[0]}` : e.rpe ? `, effort ${e.rpe}/10` : ""}{isCardio(e.kind) ? "" : ", doesn't count toward cardio"}{e.note ? `, ${e.note}` : ""}</div>
                 </div>
                 {removing === e.id ? (
                   <span className="xx-confirm">

@@ -103,13 +103,13 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
         <div className="co-dh">
           <div>
             <h2 className="d-l" style={{ margin: 0 }}>{client.name}</h2>
-            <div className="t-s muted">{tier ?? "No tier"} · {st.label}</div>
+            <div className="t-s muted">{tier ?? "No tier"}, {st.label}</div>
           </div>
           {client.id === DEMO_CLIENT_ID && <Link href="/client/start" className="btn btn-line" style={{ textDecoration: "none" }}>See it as {first} →</Link>}
         </div>
 
         <div className="co-block">
-          <div className="label">1 · Invite</div>
+          <div className="label">1, Invite</div>
           {inv === "none" || inv === "expired" ? (
             <>
               <p className="t-s muted" style={{ margin: "6px 0 10px" }}>{inv === "expired" ? "The last link ran out. Make a new one." : `${first} gets their own login from this link. It works once and lasts ${INVITE_DAYS} days.`}</p>
@@ -124,7 +124,7 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
                 <code aria-label="Invite link">{link}</code>
                 <button className="btn btn-line" onClick={() => { emit("selection"); Promise.resolve(navigator.clipboard?.writeText(link)).then(() => flash("Copied."), () => flash("Couldn't copy. Press and hold the link to copy it.")); }}>Copy</button>
               </div>
-              <p className="t-xs dim" style={{ margin: "6px 0 0" }}>For {c.email} · made {fmt(c.invite!.sentAt)} · runs out {fmt(c.invite!.expiresAt)}. Sending it by email from here comes with Phase 1; for now paste it into a message.</p>
+              <p className="t-xs dim" style={{ margin: "6px 0 0" }}>For {c.email}, made {fmt(c.invite!.sentAt)}, runs out {fmt(c.invite!.expiresAt)}. Sending it by email from here comes with Phase 1; for now paste it into a message.</p>
               <button className="cs-link" onClick={invite}>Make a new link (the old one stops working)</button>
             </>
           ) : (
@@ -133,7 +133,7 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
         </div>
 
         <div className="co-block">
-          <div className="label">2 · A video just for {first}</div>
+          <div className="label">2, A video just for {first}</div>
           <label className="cs-field wide" style={{ marginTop: 8 }}><span>Loom, YouTube or Vimeo link</span>
             <input value={c.welcomeVideoUrl ?? ""} onChange={(e) => set({ welcomeVideoUrl: e.target.value })} placeholder="https://www.loom.com/share/…" />
           </label>
@@ -144,7 +144,7 @@ function Clients({ clientId, onPick, flash }: { clientId: string; onPick: (c: st
         </div>
 
         <div className="co-block">
-          <div className="label">3 · How far they&apos;ve got</div>
+          <div className="label">3, How far they&apos;ve got</div>
           <ol className="co-steps">
             {activeSteps(s.steps).map((x, i) => {
               const d = c.done[x.id];

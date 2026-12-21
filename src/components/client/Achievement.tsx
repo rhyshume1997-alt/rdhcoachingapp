@@ -116,6 +116,6 @@ function Preview({story,lab,pr,close}:{story:Story;lab?:string;pr:boolean;close:
         ? <a className="btn btn-accent" href={ready.url} download="rdh-story.png">Save image</a>
         : <button type="button" className="btn btn-accent" disabled={!ready} onClick={()=>void share()}>Share</button>}
     </div>
-    {lab && ready && <ShareToLiftingLab className="story-lab" blob={ready.blob} caption={numbers ? lab : "Personal record · "+story.title} fileName="rdh-story.png" />}
+    {lab && ready && <ShareToLiftingLab className="story-lab" blob={ready.blob} caption={numbers ? lab : "Personal record, "+story.title} fileName="rdh-story.png" />}
   </dialog>;
 }

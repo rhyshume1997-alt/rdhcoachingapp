@@ -182,7 +182,7 @@ function Answered({ a }: { a: MyAsk }) {
   return (
     <div className="pfc-done">
       <div className="t pf-quote">{kind === "testimonial" ? `"${what}"` : what}</div>
-      <div className="s">{kind === "testimonial" ? "Your words" : "A win"} · {isUsable(use) ? "Rhys can use it" : "Rhys can't use it"}</div>
+      <div className="s">{kind === "testimonial" ? "Your words" : "A win"}, {isUsable(use) ? "Rhys can use it" : "Rhys can't use it"}</div>
       <select aria-label={`What Rhys can do with ${kind === "testimonial" ? "your words" : "this win"}`} value={use ?? ""} disabled={pending} onChange={(e) => {
         const next = e.target.value as ProofUse;
         const before = use;

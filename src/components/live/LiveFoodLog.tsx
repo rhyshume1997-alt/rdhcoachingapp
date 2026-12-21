@@ -26,7 +26,7 @@ const NO_MEALS: SavedMeal[] = [];
 /** An id made on the phone, so a send that's retried after a lost reply is still one entry (the server dedupes on it) */
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
 const intOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
-const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.proteinG ? `${e.proteinG}g P` : null, e.carbsG ? `${e.carbsG}g C` : null, e.fatG ? `${e.fatG}g F` : null].filter(Boolean).join(" · ") || "–");
+const macroLine = (e: FoodEntry) => (e.kind === "kcal" ? "Calories only" : [e.proteinG ? `${e.proteinG}g P` : null, e.carbsG ? `${e.carbsG}g C` : null, e.fatG ? `${e.fatG}g F` : null].filter(Boolean).join(", ") || "–");
 
 /**
  * The Food tab's top half: today's bars draining as the client adds what they've eaten, the
@@ -76,7 +76,7 @@ export function LiveFoodLog({ complete = false, today, entries: initial, targets
     const calories = bar("kcal", targetKcal(target), total.kcal).text;
     if (list.some(e => e.proteinG == null || e.carbsG == null || e.fatG == null)) return calories;
     return [calories, bar("protein", target.proteinG, total.proteinG).text,
-      bar("carbs", target.carbsG, total.carbsG).text, bar("fat", target.fatG, total.fatG).text].join(" · ");
+      bar("carbs", target.carbsG, total.carbsG).text, bar("fat", target.fatG, total.fatG).text].join(", ");
   };
 
   // one id per Undo, so a double tap (or a retry after a lost reply) puts it back once
@@ -208,8 +208,8 @@ export function LiveFoodLog({ complete = false, today, entries: initial, targets
           <button type="button" disabled={logging} onClick={() => dismiss(true)}>Dismiss</button></div>
         <div aria-live="polite">
           <h3>{idea.name}</h3>
-          <p className="t-s muted">{"meal" in idea ? idea.meal.items.every(isSourced) ? idea.meal.items.map(itemLabel).join(" · ") : "Your saved meal" : `${idea.amount}${idea.food.unit} · Your previous portion`}</p>
-          <p className="num">{idea.kcal} kcal · {idea.macros.proteinG}g protein · {idea.macros.carbsG}g carbs · {idea.macros.fatG}g fat</p>
+          <p className="t-s muted">{"meal" in idea ? idea.meal.items.every(isSourced) ? idea.meal.items.map(itemLabel).join(", ") : "Your saved meal" : `${idea.amount}${idea.food.unit}, Your previous portion`}</p>
+          <p className="num">{idea.kcal} kcal, {idea.macros.proteinG}g protein, {idea.macros.carbsG}g carbs, {idea.macros.fatG}g fat</p>
         </div>
         <div className="familiar-actions">
           <Pressable className="btn btn-line" disabled={logging} feedback="confirm" onClick={() => void logIdea()}>{logging ? "Logging…" : "Log this"}</Pressable>
@@ -218,7 +218,7 @@ export function LiveFoodLog({ complete = false, today, entries: initial, targets
       </section>}
       {yesterday > 0 && !copied && (
         <SubmitButton phase={copySub.phase} type="button" haptic="confirm" className="btn btn-lg btn-block fl-copy-y" busyLabel="Copying…" doneLabel="Copied" onClick={() => void copyYesterday()}>
-          Copy yesterday <span className="dim num">· {yesterday === 1 ? "1 thing" : `${yesterday} things`}</span>
+          Copy yesterday <span className="dim num">{yesterday === 1 ? "1 thing" : `${yesterday} things`}</span>
         </SubmitButton>
       )}
       </div>
@@ -235,7 +235,7 @@ export function LiveFoodLog({ complete = false, today, entries: initial, targets
             {entries.map((e) => (
               <li key={e.id}>
                 <span className="t">{e.at || "–"}</span>
-                <span className="m">{e.name ? <><b>{e.name}</b>{e.amount}{e.unit} · {macroLine(e)}</> : e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
+                <span className="m">{e.name ? <><b>{e.name}</b>{e.amount}{e.unit}, {macroLine(e)}</> : e.kind === "total" ? "Day's totals" : macroLine(e)}</span>
                 <span className="k">{fmt(e.kcal)} kcal</span>
                 <button type="button" className="fl-undo" onClick={() => { emit("confirm"); void remove(e, true); }} aria-label={`Undo ${fmt(e.kcal)} kcal${e.at ? ` from ${e.at}` : ""}`}>Undo</button>
               </li>

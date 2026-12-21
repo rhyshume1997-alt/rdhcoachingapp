@@ -128,7 +128,7 @@ export function RemindersView(p: RemindersViewProps) {
                 <li key={r.key}>
                   <div className="rm-t">{r.title}</div>
                   <div className="rm-b">{r.body}</div>
-                  <div className="t-xs dim">{when(r.sentAt)} · {r.via}</div>
+                  <div className="t-xs dim">{when(r.sentAt)}, {r.via}</div>
                 </li>
               ))}
             </ul>

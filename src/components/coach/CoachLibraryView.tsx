@@ -100,7 +100,7 @@ export function CoachLibraryView({ items, tiers, today, onSave, onToggle, flash,
               <div className="lib-row">
                 <div>
                   <div><b>{i.title}</b><span className={i.published ? "chip calm" : "chip"} style={{ marginLeft: 8 }}>{i.published ? "Live" : "Draft"}</span></div>
-                  <div className="t-s muted">{i.category} · {KINDS.find((k) => k.id === i.kind)?.label} · {i.tierIds.length ? i.tierIds.map(tierName).join(", ") : "Every tier"}</div>
+                  <div className="t-s muted">{i.category}, {KINDS.find((k) => k.id === i.kind)?.label}, {i.tierIds.length ? i.tierIds.map(tierName).join(", ") : "Every tier"}</div>
                 </div>
                 <div className="lib-acts">
                   <button className="btn btn-line btn-sm" aria-label={`Edit ${i.title}`} onClick={() => setDraft(i)}>Edit</button>

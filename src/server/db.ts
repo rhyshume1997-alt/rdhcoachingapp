@@ -84,10 +84,13 @@ export function asUser<T>(who: Who, fn: (c: Tx) => Promise<T>): Promise<T> {
  * Queries from reads running side by side queue on the connection, so a page with ten reads
  * takes one connection from the pool, not ten.
  */
-export function together<T>(who: Who, fn: () => Promise<T>): Promise<T> {
+export function together<T>(who: Who, fn: () => Promise<T>, readOnly = false): Promise<T> {
   const s = shared.getStore();
-  if (s && sameWho(s.who, who)) return fn();
-  return inTx(asUserSetup(who), (c) => shared.run({ who, c: oneAtATime(c) }, fn));
+  if (s && sameWho(s.who, who) && !readOnly) return fn();
+  return inTx(async c => {
+    if (readOnly) await c.query("set transaction read only");
+    await asUserSetup(who)(c);
+  }, (c) => shared.run({ who, c: oneAtATime(c) }, fn));
 }
 
 /**

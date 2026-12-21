@@ -30,11 +30,10 @@ export function ReviewPanel({ r, name, offPlan }: { r: Review; name: string; off
       {r.patterns.length > 0 && (
         <ul className="rv-list rv-pat" aria-label="Patterns">{r.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
-      {r.charts.length > 0 ? (
+      {r.charts.length > 0 && <details className="review-fold trend-charts">
+        <summary>View trends ({r.charts.length})</summary>
         <div className="mc-grid">{r.charts.map((c) => <MiniChart key={c.id} c={c} />)}</div>
-      ) : (
-        <p className="t-xs dim" style={{ margin: "8px 0 0" }}>Charts show up once there are two check-ins or two weeks of logs to draw.</p>
-      )}
+      </details>}
     </section>
   );
 }

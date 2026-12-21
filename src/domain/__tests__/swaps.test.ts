@@ -72,6 +72,6 @@ describe("exercise swaps", () => {
   });
 
   it("muscle labels read like a person wrote them", () => {
-    expect(musclesLabel(lib("ex_incline_smith"))).toBe("Upper chest · front delts · triceps");
+    expect(musclesLabel(lib("ex_incline_smith"))).toBe("Upper chest, front delts, triceps");
   });
 });

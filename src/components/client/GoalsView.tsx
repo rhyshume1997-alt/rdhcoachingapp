@@ -149,7 +149,7 @@ function LiftBody({ g }: { g: ClientGoal }) {
           {steps.map((x) => (
             <li key={x.pct} className={x.passed ? "on" : ""}>
               <span className="bx"><DrawnCheck done={!!x.passed} size={14} stroke={3} /></span>
-              <span><span className="t">{x.label}</span><span className="num"> · {fmtKg(x.loadKg)} × {x.reps}</span></span>
+              <span><span className="t">{x.label}</span><span className="num">, {fmtKg(x.loadKg)} × {x.reps}</span></span>
               <span className="w">{x.passed ? `Passed ${fmtShort(x.passed.date)}` : "To come"}</span>
             </li>
           ))}
@@ -184,7 +184,7 @@ function EventBody({ by }: { by: string }) {
   const ev = mapEventGoal(by, TODAY, phases);
   return (
     <>
-      <div className="gl-pct"><span className="n num">{ev.weeks}</span><span className="k">weeks to go · {fmtDate(by)}</span></div>
+      <div className="gl-pct"><span className="n num">{ev.weeks}</span><span className="k">weeks to go, {fmtDate(by)}</span></div>
       {ev.phases.length > 0 && (
         <>
           <div className="gl-phases" aria-label="Phases between now and then">{ev.phases.map((p) => <span key={p.title + p.from} title={p.title}>{p.title}</span>)}</div>

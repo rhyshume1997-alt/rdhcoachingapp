@@ -74,7 +74,7 @@ export function CoachWorkspace() {
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <Pressable className="btn btn-line" onClick={() => setCmdk(true)}>Assign programme</Pressable>
-            <Pressable className="btn btn-accent" onClick={() => flash("Review mode: 7 check-ins queued")}>Start check-ins · 7</Pressable>
+            <Pressable className="btn btn-accent" onClick={() => flash("Review mode: 7 check-ins queued")}>Start check-ins, 7</Pressable>
           </div>
         </div>
 
@@ -108,7 +108,7 @@ export function CoachWorkspace() {
             <AnimatePresence initial={false}>
               {rows.map((c) => (
                 <motion.div layout="position" key={c.id} role="row" className={`tr ${c.id === selId ? "sel" : ""}`} onClick={() => setSelId(c.id)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-                  <div className="who"><span className="av">{c.initials}</span><div style={{ minWidth: 0 }}><div className="nm">{c.name}</div><div className="tg">{c.tags.join(" · ")}</div></div></div>
+                  <div className="who"><span className="av">{c.initials}</span><div style={{ minWidth: 0 }}><div className="nm">{c.name}</div><div className="tg">{c.tags.join(", ")}</div></div></div>
                   <div className="why">{c.reason ?? whyFromFlags(c)}</div>
                   <div className="ph">{c.phase}<div className="w">wk {c.week}</div></div>
                   <div className="adh2"><Adh v={c.training} label="T" /><Adh v={c.nutrition} label="F" /></div>
@@ -125,7 +125,7 @@ export function CoachWorkspace() {
             <h3 className="d-s">Check-in queue</h3>
             {F.reviewQueue.map((q) => (
               <div className="qi" key={q.client}>
-                <div><div className="n">{q.client}</div><div className="m">{q.submitted}{q.flags.length ? " · " + q.flags.join(" · ") : ""}</div></div>
+                <div><div className="n">{q.client}</div><div className="m">{q.submitted}{q.flags.length ? ", " + q.flags.join(", ") : ""}</div></div>
                 <span className="t-xs dim num">~{q.est}</span>
               </div>
             ))}
@@ -154,7 +154,7 @@ export function CoachWorkspace() {
 
 function whyFromFlags(c: F.CoachClient) {
   const m: Record<F.Flag, string> = { checkin_due: "Check-in due", missed_sessions: "Missed sessions", weight_off_trend: "Weight off trend", low_sleep: "Low sleep", unread: "Unread message", new_pr: "New PR", onboarding: "Onboarding", phase_change: "Phase change soon" };
-  return c.flags.map((f) => m[f]).join(" · ") || "On track";
+  return c.flags.map((f) => m[f]).join(", ") || "On track";
 }
 
 function Adh({ v, label }: { v: number | null; label: string }) {
@@ -224,7 +224,7 @@ function WeightChart({ c }: { c: F.CoachClient }) {
         {segs.map((s, i) => <motion.path key={i} d={s} fill="none" stroke="var(--accent)" strokeWidth={2.2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />)}
       </svg>
       <div className="chart-cap">
-        <span>7-day avg · <span className="num">{lastAvg.toFixed(1)}kg</span></span>
+        <span>7-day avg, <span className="num">{lastAvg.toFixed(1)}kg</span></span>
         <span className="num">{weekly >= 0 ? "+" : ""}{weekly}kg/wk</span>
         <span style={{ color: missing ? "var(--attention)" : undefined }}>{missing} days missing</span>
       </div>
@@ -248,14 +248,14 @@ function ClientPanel({ c, onPrev, onNext, onToast }: { c: F.CoachClient; onPrev:
           <button onClick={onNext} className="kb">Next <span className="kbd">]</span></button>
         </div>
         <div className="pn-name"><h2 className="d-l" style={{ margin: 0 }}>{c.name}</h2><span className={`chip ${c.status === "active" ? "calm" : c.status === "onboarding" ? "accent" : ""}`}>{c.status}</span></div>
-        <div className="pn-meta">{c.phase} · week {c.week} · last check-in {c.lastCheckIn}</div>
+        <div className="pn-meta">{c.phase}, week {c.week}, last check-in {c.lastCheckIn}</div>
       </div>
-      <div className="pn-sec"><span className="label">Bodyweight · 8 weeks</span><WeightChart c={c} /></div>
+      <div className="pn-sec"><span className="label">Bodyweight, 8 weeks</span><WeightChart c={c} /></div>
       <div className="pn-sec">
-        <span className="label">Nutrition prescription · carbs in 5g steps</span>
+        <span className="label">Nutrition prescription, carbs in 5g steps</span>
         {draft.map((d, i) => (
           <div className="mac" key={d.id}>
-            <div><div className="dt">{d.label} · {d.daysPerWeek}×/wk</div><div className="mx num">P {d.proteinG} · F {d.fatG} · <b style={{ color: "var(--ink)" }}><AnimatedNumber value={kcal(d)} durationS={0.35} /></b> kcal</div></div>
+            <div><div className="dt">{d.label}, {d.daysPerWeek}×/wk</div><div className="mx num">P {d.proteinG}, F {d.fatG}, <b style={{ color: "var(--ink)" }}><AnimatedNumber value={kcal(d)} durationS={0.35} /></b> kcal</div></div>
             <div><div className="stepper" aria-label={`${d.label} carbs`}>
               <button onClick={() => step(i, -1)} aria-label="Carbs minus 5 grams">−</button>
               <span className={`sv num ${d.carbsG !== base[i]!.carbsG ? "changed" : ""}`}>{d.carbsG}</span>
@@ -284,7 +284,7 @@ function ClientPanel({ c, onPrev, onNext, onToast }: { c: F.CoachClient; onPrev:
       </div>
       <div className="pn-sec">
         <span className="label">Recent</span>
-        {[["Sat", "Check-in submitted · hunger 6/10, sleep 7.1h"], ["Fri", "Lower 2 · 2 PRs · hack squat 140×8"], ["Thu", "Message: “Can I swap leg ext for sissy squats?”"], ["Mon", "Week 6 started · Growth block 2"]].map(([t, x]) => (
+        {[["Sat", "Check-in submitted, hunger 6/10, sleep 7.1h"], ["Fri", "Lower 2, 2 PRs, hack squat 140×8"], ["Thu", "Message: “Can I swap leg ext for sissy squats?”"], ["Mon", "Week 6 started, Growth block 2"]].map(([t, x]) => (
           <div className="tl" key={x}><span className="t">{t}</span><span>{x}</span></div>
         ))}
       </div>
@@ -299,15 +299,15 @@ function CommandPalette({ onClose, onPick }: { onClose: () => void; onPick: (id:
   useEffect(() => ref.current?.focus(), []);
   const items = useMemo(() => {
     const all = [
-      ...F.coachClients.map((c) => ({ id: c.id, group: "Clients", label: c.name, hint: `${c.phase} · wk ${c.week}` })),
+      ...F.coachClients.map((c) => ({ id: c.id, group: "Clients", label: c.name, hint: `${c.phase}, wk ${c.week}` })),
       { id: "a1", group: "Actions", label: "Assign programme…", hint: "A" },
       { id: "a2", group: "Actions", label: "Adjust macros…", hint: "N" },
       { id: "a3", group: "Actions", label: "Edit check-in questions", hint: "" },
-      { id: "p1", group: "Programmes", label: "Upper / Lower · 4 day · Growth", hint: "v4 · 14 clients" },
-      { id: "p2", group: "Programmes", label: "Full Body · 3 day · Busy weeks", hint: "v2 · 6 clients" },
-      { id: "e1", group: "Exercises", label: "Incline Smith Press", hint: "Chest · Smith" },
-      { id: "e2", group: "Exercises", label: "Hack Squat", hint: "Quads · Plate loaded" },
-      { id: "m1", group: "Meals", label: "Chicken burrito bowl", hint: "612 kcal · 48P" },
+      { id: "p1", group: "Programmes", label: "Upper / Lower, 4 day, Growth", hint: "v4, 14 clients" },
+      { id: "p2", group: "Programmes", label: "Full Body, 3 day, Busy weeks", hint: "v2, 6 clients" },
+      { id: "e1", group: "Exercises", label: "Incline Smith Press", hint: "Chest, Smith" },
+      { id: "e2", group: "Exercises", label: "Hack Squat", hint: "Quads, Plate loaded" },
+      { id: "m1", group: "Meals", label: "Chicken burrito bowl", hint: "612 kcal, 48P" },
     ];
     const t = q.trim().toLowerCase();
     return t ? all.filter((x) => x.label.toLowerCase().includes(t) || x.group.toLowerCase().includes(t)) : all.slice(0, 9);

@@ -62,7 +62,7 @@ export function DiaryBookingDrawer({ setup: s, now, bookingId, lastDay, label, n
               <div>
                 <div className="label">Booking</div>
                 <h2 className="d-s" style={{ margin: "4px 0 0" }}>{nameOf(b.clientId)}</h2>
-                <p className="t-s muted" style={{ margin: "2px 0 0" }}>{type?.name ?? "Session"} · {long(b.date)}, {b.start}</p>
+                <p className="t-s muted" style={{ margin: "2px 0 0" }}>{type?.name ?? "Session"}, {long(b.date)}, {b.start}</p>
               </div>
               <button ref={closeRef} className="cs-link" onClick={onClose}>Close</button>
             </div>

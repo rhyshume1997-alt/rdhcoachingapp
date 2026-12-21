@@ -136,7 +136,7 @@ export function WorkoutComplete({ sessionId }: { sessionId?: string }) {
         <BackLink href="/client?state=done" label="Today" />
         {data.demo && <div className="cp-demo">Showing a demo session</div>}
         <FinishHead marks={marks} play={playMarks} />
-        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {F.workout.title}</motion.div>
+        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged, {F.workout.title}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>
           Done.
         </motion.h1>
@@ -242,8 +242,8 @@ function buildHighlights(data: Loaded, prIds: string[], roadmap: Parameters<type
 }
 
 function prDetail(r: PersonalRecord) {
-  if (r.kind === "heaviest") return `${fmtKg(r.loadKg)} × ${r.reps} · heaviest ever (was ${fmtKg(r.previous ?? 0)})`;
-  if (r.kind === "e1rm") return `${fmtKg(r.loadKg)} × ${r.reps} · strongest set yet`;
+  if (r.kind === "heaviest") return `${fmtKg(r.loadKg)} × ${r.reps}, heaviest ever (was ${fmtKg(r.previous ?? 0)})`;
+  if (r.kind === "e1rm") return `${fmtKg(r.loadKg)} × ${r.reps}, strongest set yet`;
   return r.loadKg > 0 ? `${r.reps} reps at ${fmtKg(r.loadKg)} (was ${r.previous})` : `${r.reps} reps (was ${r.previous})`;
 }
 
@@ -281,7 +281,7 @@ function ShareSheet({ data, onClose }: { data: ShareCardData; onClose: () => voi
         <CloseX onClose={onClose} />
         <div className="share-prev">
           <div className="rc">
-            <div className="rc-k">RDH Coaching · Training receipt</div>
+            <div className="rc-k">RDH Coaching, Training receipt</div>
             <div className="rc-t">{data.title}</div>
             <div className="rc-d">{data.date}</div>
             <div className="rc-dash" />

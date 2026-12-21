@@ -12,7 +12,7 @@ import { accentCss, DEFAULT_ACCENT } from "@/lib/accents";
 import { prefForPage } from "@/server/live/prefs";
 
 export const metadata: Metadata = {
-  title: { default: "RDH Coaching", template: "%s · RDH Coaching" },
+  title: { default: "RDH Coaching", template: "%s | RDH Coaching" },
   description: "Training, nutrition and progress with RDH Coaching.",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "RDH", statusBarStyle: "default" },

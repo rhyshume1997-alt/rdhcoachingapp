@@ -78,7 +78,7 @@ export function ProgressPage() {
             <div className="paper-note">
               <span className="pr" />
               <div>
-                <div className="pl">Rhys · {fmtDay(lastWin.sentAt)}</div>
+                <div className="pl">Rhys, {fmtDay(lastWin.sentAt)}</div>
                 <p>{lastWin.text}</p>
                 <div className="act"><Link href="/client/coach" style={{ fontSize: 13.5, fontWeight: 700, color: "var(--paper-ink)", textUnderlineOffset: 3 }}>Everything from Rhys</Link></div>
               </div>
@@ -95,7 +95,7 @@ export function ProgressPage() {
             <div key={l.exerciseId} className="pg-lift">
               <div>
                 <div className="rt">{l.name}</div>
-                <div className="rs num">{set(l.then)} in {fmtMonth(l.since)} · <b>{set(l.now)}</b> now</div>
+                <div className="rs num">{set(l.then)} in {fmtMonth(l.since)}, <b>{set(l.now)}</b> now</div>
               </div>
               {l.changePct > 0 ? <span className="pg-up num" aria-label={`${l.changePct} percent stronger`}>+{l.changePct}%</span> : <span className="pg-flat">Holding</span>}
             </div>
@@ -124,8 +124,8 @@ export function ProgressPage() {
                 <ProgressBar value={m.journey} max={1} label={`${g.label}: ${pct}% of the way from where you started`} />
                 <GoalChartToggle points={h.points} targetKg={g.targetKg!} reps={g.reps!} map={m} today={F.TODAY} label={g.label} />
                 <div className="gs num">
-                  {m.hit ? "Done. Rhys will set the next one." : `${p.best ? `Best so far ${set(p.best)}${p.toGoKg ? ` · ${fmtKg(p.toGoKg)} to go` : " · reps to go"} · ` : ""}At your rate, about ${fmtMonth(m.realisticBy)}`}
-                  {g.note && !m.hit ? ` · ${g.note.toLowerCase()}` : ""}
+                  {m.hit ? "Done. Rhys will set the next one." : `${p.best ? `Best so far ${set(p.best)}${p.toGoKg ? `, ${fmtKg(p.toGoKg)} to go` : ", reps to go"}, ` : ""}At your rate, about ${fmtMonth(m.realisticBy)}`}
+                  {g.note && !m.hit ? `, ${g.note.toLowerCase()}` : ""}
                 </div>
               </div>
             );

@@ -66,8 +66,8 @@ test("calculator fills the next set and the client can still overwrite it", asyn
   const entered = page.locator(".set .cell.entered").first();
   await expect(entered).toBeVisible();
   await entered.click();
-  await page.locator(".key").filter({ hasText: /^9$/ }).dispatchEvent("pointerdown");
-  await page.locator(".key.go").dispatchEvent("pointerdown");
+  await page.locator(".key").filter({ hasText: /^9$/ }).tap();
+  await page.locator(".key.go").tap();
   await expect(page.locator(".set .cell.entered").filter({ hasText: /^9$/ }).first()).toBeVisible();
 });
 

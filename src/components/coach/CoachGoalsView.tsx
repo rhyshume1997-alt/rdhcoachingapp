@@ -61,11 +61,11 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
   return (
     <div className="au-cols">
       <div>
-        <h2 className="label au-h">Waiting for you · {waiting.length}</h2>
+        <h2 className="label au-h">Waiting for you, {waiting.length}</h2>
         {waiting.length === 0 ? <p className="t-s muted">Nothing waiting.</p> : waiting.map((g) => (
           <div key={g.id} className="cg-goal">
             <div className="h"><b>{nameOf(g.clientId)}: {g.title}</b><span className="au-tag">{KIND[g.kind]}</span></div>
-            <div className="t-s muted">{goalDetail(g)}{g.why ? ` · Why: ${g.why}` : ""}</div>
+            <div className="t-s muted">{goalDetail(g)}{g.why ? `, Why: ${g.why}` : ""}</div>
             <div className="cg-acts">
               <input aria-label={`Note to ${nameOf(g.clientId)}`} placeholder="Note back (optional)" maxLength={200} value={notes[g.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [g.id]: e.target.value }))} />
               <button className="btn btn-accent t-xs" disabled={busy === g.id} onClick={() => agree(g)}>Agree it</button>
@@ -73,7 +73,7 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
           </div>
         ))}
 
-        <h2 className="label au-h" style={{ marginTop: 32 }}>Agreed · {agreed.length}</h2>
+        <h2 className="label au-h" style={{ marginTop: 32 }}>Agreed, {agreed.length}</h2>
         {agreed.length === 0 ? <p className="t-s muted">None yet.</p> : (
           <ul className="cg-agreed">
             {byClient.map(([clientId, gs]) => (
@@ -83,7 +83,7 @@ export function CoachGoalsView({ today, goals, nameOf, cardio, onAgree, onTarget
                   {gs.map((g) => (
                     <li key={g.id} className="cg-agreed-li">
                       {justAgreed.has(g.id) && <MeetLine key="agreed" play className="cg-meet" />}
-                      <span>{goalLine(g)}{g.status === "rhys" && <span className="t-xs dim"> · set by you</span>}</span>
+                      <span>{goalLine(g)}{g.status === "rhys" && <span className="t-xs dim">, set by you</span>}</span>
                       {onArchive && <button className="cg-link" onClick={() => onArchive(g)} aria-label={`Take ${g.title} off ${first(g.clientId)}'s goals`}>Take it off</button>}
                     </li>
                   ))}

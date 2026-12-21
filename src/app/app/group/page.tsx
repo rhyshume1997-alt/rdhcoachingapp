@@ -51,8 +51,8 @@ export default async function Page() {
                   <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, display: "grid", gap: 8 }}>
                     {pr.calls.filter((c) => c.day >= today).map((c) => (
                       <li key={c.id} style={{ overflowWrap: "anywhere" }}>
-                        <strong>{c.title}</strong> · {fmtDate(c.day)}, {c.atTime}
-                        {c.zoomUrl && <> · <a href={c.zoomUrl} target="_blank" rel="noopener noreferrer">Join on Zoom</a></>}
+                        <strong>{c.title}</strong>, {fmtDate(c.day)}, {c.atTime}
+                        {c.zoomUrl && <>, <a href={c.zoomUrl} target="_blank" rel="noopener noreferrer">Join on Zoom</a></>}
                       </li>
                     ))}
                   </ul>
@@ -69,7 +69,7 @@ export default async function Page() {
           })()}
           {g.focus && (
             <div style={{ marginBottom: 20 }}>
-              <div className="label">This week's focus{g.focusOn ? ` · from ${fmtDate(g.focusOn)}` : ""}</div>
+              <div className="label">This week's focus{g.focusOn ? `, from ${fmtDate(g.focusOn)}` : ""}</div>
               <p style={{ margin: "8px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{g.focus}</p>
             </div>
           )}

@@ -81,7 +81,7 @@ export function PriceRow({ client, single = false }: { client: ClientPrice; sing
       {!single && (
         <div className="pay-who">
           <span className="t">{client.name}</span>
-          <span className="s">{[client.tier, STATUS[client.status]].filter(Boolean).join(" · ")}</span>
+          <span className="s">{[client.tier, STATUS[client.status]].filter(Boolean).join(", ")}</span>
         </div>
       )}
       <label className="pay-f pay-f-price" htmlFor={`${id}-p`}>

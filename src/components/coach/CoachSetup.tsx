@@ -216,7 +216,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             return (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setOpenQ(null); emit("selection"); }}>
                 {TAB_NAME[t]}
-                <span className="cs-v">{v.published ? `v${v.published.version}` : "not live"}{v.draft ? " · edited" : ""}</span>
+                <span className="cs-v">{v.published ? `v${v.published.version}` : "not live"}{v.draft ? ", edited" : ""}</span>
               </button>
             );
           })}
@@ -230,7 +230,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
               <Pressable className="btn btn-accent" feedback="selection" onClick={() => setConfirm(true)}>Publish to {clients.length} client{clients.length === 1 ? "" : "s"}</Pressable>
             </>
           ) : livePub ? (
-            <span>Live for {clients.length} client{clients.length === 1 ? "" : "s"} · v{livePub.version}, published {fmtDate(livePub.publishedAt)}. Edit anything below and it saves as a draft.</span>
+            <span>Live for {clients.length} client{clients.length === 1 ? "" : "s"}, v{livePub.version}, published {fmtDate(livePub.publishedAt)}. Edit anything below and it saves as a draft.</span>
           ) : (
             <span>Nothing written yet.</span>
           )}
@@ -261,7 +261,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
             <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish changes" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
               <CloseX onClose={() => setConfirm(false)} />
-              <div className="label accent">{tier.name} · {TAB_NAME[tab].toLowerCase()}</div>
+              <div className="label accent">{tier.name}, {TAB_NAME[tab].toLowerCase()}</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(livePub?.version ?? 0) + 1}?</h2>
               {problems.length > 0 ? (
                 <>
@@ -302,7 +302,7 @@ export function CoachSetup({ live: liveMode, demo }: { live?: LiveSetupProps; de
               <ul className="cs-all">
                 {drafts.map((d) => (
                   <li key={`${d.tierId}-${d.kind}`}>
-                    <b>{d.name || "Untitled tier"}</b> · {TAB_NAME[d.kind].toLowerCase()} · {d.clients} client{d.clients === 1 ? "" : "s"}
+                    <b>{d.name || "Untitled tier"}</b>, {TAB_NAME[d.kind].toLowerCase()}, {d.clients} client{d.clients === 1 ? "" : "s"}
                     {d.problem && <span className="cs-all-p">Stays a draft: {d.problem}</span>}
                   </li>
                 ))}
@@ -344,7 +344,7 @@ function Tiers({ setup, current, onPick, adding, setAdding, onAdd }: {
         return (
           <button key={t.id} role="tab" aria-selected={t.id === current} className="cs-tierbtn" onClick={() => onPick(t.id)}>
             <span className="tn">{t.name || "Untitled tier"}{edited && <span className="dot" aria-label="unpublished changes" />}</span>
-            <span className="tc">{n} client{n === 1 ? "" : "s"} · {p.checkin.published ? questionCount(p.checkin.published.body) : 0} questions · {p.habits.published?.body.length ?? 0} habits{daily ? ` · ${daily} daily` : ""}</span>
+            <span className="tc">{n} client{n === 1 ? "" : "s"}, {p.checkin.published ? questionCount(p.checkin.published.body) : 0} questions, {p.habits.published?.body.length ?? 0} habits{daily ? `, ${daily} daily` : ""}</span>
           </button>
         );
       })}
@@ -736,7 +736,7 @@ export function HabitsPreview({ hs, weekday }: { hs: HabitDef[]; weekday?: numbe
   const hidden = hs.length - shown.length;
   return (
     <div className="cs-hp">
-      <div className="label" style={{ padding: "16px 16px 10px" }} suppressHydrationWarning>Daily habits · {DAY_LONG[today - 1]}</div>
+      <div className="label" style={{ padding: "16px 16px 10px" }} suppressHydrationWarning>Daily habits, {DAY_LONG[today - 1]}</div>
       {shown.length === 0 && <p className="t-s muted" style={{ padding: "0 16px" }}>Nothing on today.</p>}
       {shown.map((h) => (
         <div key={h.id} className="cs-hp-row">

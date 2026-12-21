@@ -67,8 +67,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         {accuracy && week.length > 0 && (accuracy.percent == null
           ? <p className="t-s muted">Finish a day with all three macros logged to see your weekly accuracy.</p>
           : <details className="fl-copy">
-              <summary><strong className="num">{accuracy.percent}%</strong> · All macros in range on {accuracy.hits} of {accuracy.count} complete days</summary>
-              <p>Protein {accuracy.protein}/{accuracy.count} · Carbs {accuracy.carbs}/{accuracy.count} · Fat {accuracy.fat}/{accuracy.count}</p>
+              <summary><strong className="num">{accuracy.percent}%</strong>, All macros in range on {accuracy.hits} of {accuracy.count} complete days</summary>
+              <p>Protein {accuracy.protein}/{accuracy.count}, Carbs {accuracy.carbs}/{accuracy.count}, Fat {accuracy.fat}/{accuracy.count}</p>
               <p className="t-s muted">Compared with your current plan. Training targets apply on scheduled days and days you trained. Without a schedule we use training targets if available. Manual switches on Food only change your daily view.</p>
               <p className="t-s muted">Within {TOLERANCE.protein}g protein, {TOLERANCE.carbs}g carbs and {TOLERANCE.fat}g fat. Only completed days with all three macros count.</p>
             </details>)}

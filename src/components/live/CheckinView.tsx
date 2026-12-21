@@ -118,8 +118,14 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
  * reply. Folded to one line when it's not the one to deal with now; it opens on click.
  */
 export function CheckinView({ c, showName = false, folded = false, review, strip, snippets }: { c: CheckinRow; showName?: boolean; folded?: boolean; review?: CheckinReview | null; strip?: WeekNumbers | null; snippets?: Snippet[] }) {
-  const title = `${showName ? `${c.clientFullName} · ` : ""}Due ${fmtDate(c.dueOn, "day")}`;
-  const meta = `Sent ${fmtDate(c.submittedAt, "day")}${c.reviewedAt ? ` · replied ${fmtDate(c.reviewedAt, "day")}` : ""}`;
+  const title = `${showName ? `${c.clientFullName}, ` : ""}Due ${fmtDate(c.dueOn, "day")}`;
+  const meta = `Sent ${fmtDate(c.submittedAt, "day")}${c.reviewedAt ? `, replied ${fmtDate(c.reviewedAt, "day")}` : ""}`;
+  if (showName && c.reply == null) {
+    return <details className="ck lv-card review-fold queue-entry" id={`ck-${c.id}`} open={!folded}>
+      <summary className="ck-h"><span>{c.clientFullName}<small>{meta}, Due {fmtDate(c.dueOn)}</small></span></summary>
+      <Body c={c} review={review} strip={strip} snippets={snippets} />
+    </details>;
+  }
   if (folded) {
     return (
       <details id={`ck-${c.id}`} className="ck ck-fold">

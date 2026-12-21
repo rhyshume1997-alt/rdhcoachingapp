@@ -118,3 +118,81 @@
 .lv .coach-inbox .lv-row:not(:first-of-type) .s{margin:0}
 .lv .coach-inbox .reply-text{color:var(--muted)}
 .lv .coach-daybook .lv-sec>h2{font:700 13px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lv .client-find{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.lv .client-find input{flex:1;min-width:min(100%,140px);font-size:16px;min-height:46px;padding:8px 12px}
+.lv .client-find button{min-height:46px;font:600 14px var(--text);padding:0 12px;color:var(--ink);background:var(--raise);border:none;border-radius:10px}
+.lv .client-find button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.lv .review-next{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;color:var(--ink);font:600 17px var(--text);margin:20px 0 32px}
+.lv .review-next small,.lv .review-fold>summary small{display:block;color:var(--muted);font:400 14px/1.45 var(--text);margin-top:3px;overflow-wrap:anywhere}
+.lv .review-next .btn{min-height:46px;min-width:98px}
+.lv .coach-week{margin:24px 0 34px;max-width:740px}
+.lv .coach-week h2{display:inline;font:480 29px/1.15 var(--editorial);letter-spacing:-.02em;margin-right:14px}
+.lv .coach-week>span{display:inline-block;font-size:14px;color:var(--muted)}
+.lv .coach-week table{display:table;table-layout:fixed;border-collapse:collapse;margin-top:12px;width:100%;font-size:clamp(14px,3.9vw,17px);font-variant-numeric:tabular-nums}
+.lv .coach-week :is(th,td){text-align:right;padding:10px 0 10px 6px;line-height:1.35;color:var(--muted);font-weight:400}
+.lv .coach-week th:first-child{text-align:left;padding-left:0}
+.lv .coach-week tbody tr{border-top:1px solid var(--line)}
+.lv .coach-week tbody th{color:var(--ink)}
+.lv .coach-week thead th{font-weight:550;font-size:13px}
+.lv .coach-week td:last-child{font-weight:650;color:var(--ink)}
+.lv .coach-week small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.lv .review-fold{border-top:1px solid var(--line)}
+.lv .review-fold>summary{position:relative;list-style:none;padding:16px 28px 16px 0;cursor:pointer;font:600 17px/1.3 var(--text)}
+.lv .review-fold>summary::-webkit-details-marker{display:none}
+.lv .review-fold>summary:after{position:absolute;content:"";right:6px;top:42%;width:8px;height:8px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0}
+.lv .review-fold[open]>summary:after{transform:rotate(225deg)}
+.lv .review-fold[open]>summary{color:var(--accent-ink)}
+.lv .review-fold[open]{padding-bottom:22px}
+.lv .review-fold>summary+.lv-sec{margin-top:0}
+.lv .review-fold>summary+:is(#checkins,#training,#food,#win)>h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.lv .review-optional:not(:has(section)){display:none}
+
+.lv .coach-week th:first-child{width:36%}
+.lv .coach-week table tbody td{vertical-align:top}
+.lv .main .ck.queue-entry{margin:0;padding:0;border-top:1px solid var(--line)}
+.lv .main .queue-entry>summary.ck-h{display:block;margin:0;padding:18px 26px 18px 0;font-size:18px}
+.lv .main .queue-entry[open]{padding-bottom:24px}
+.lv .trend-charts{margin-top:14px}
+.lv .trend-charts>summary{font-size:15px}
+.lv .cl-page .lv-session{background:none;border:0;border-radius:0;box-shadow:none;padding:12px 0 20px;margin:0}
+.lv .cl-page .lv-log{display:table;width:100%;table-layout:fixed}
+.lv .cl-page .lv-log td:first-child{width:53%;overflow-wrap:anywhere}
+.lv .cl-page .lv-log td:last-child{text-align:right}
+.lv .cl-page .lv-session .ck-h{margin-bottom:4px;color:var(--accent-ink)}
+@media(max-width:760px){
+  .lv .main .ck-fold>summary{grid-template-columns:minmax(0,1fr) 16px;gap:4px 10px;padding:14px 0}
+  .lv .main .ck-fold>summary svg{grid-column:2;grid-row:1/3}
+  .lv .main .ck-fold>summary span{overflow-wrap:anywhere}
+  .lv .main .ck-fold>summary .s{grid-column:1;color:var(--muted)}
+  .lv .main .ck-fold .ck-body{padding-inline:0}
+}
+.lv .coach-week:has(+.coach-trend-link){margin-bottom:2px}
+.lv .coach-trend-link{color:var(--accent-ink);display:inline-flex;align-items:center;min-height:50px;margin-bottom:20px;font-weight:600;text-decoration:none}
+.lv .member-look,.lv .read-trends{max-width:640px;margin:20px auto 64px;overflow-wrap:anywhere}
+.lv .member-look{padding:24px 16px;background:var(--bg);color:var(--ink);border-radius:18px;box-shadow:0 4px 28px #0004}
+.lv .member-look section{margin-block:26px}
+.lv .member-look h2,.lv .read-trends h2,.lv .read-trends h1{font:480 34px/1.12 var(--editorial);letter-spacing:-.03em;margin:30px 0 16px}
+.lv .member-look h2{margin:6px 0 22px}
+.lv .member-look h3,.lv .read-trends h3{font:600 21px/1.2 var(--text);margin:6px 0}
+.lv .read-trends [aria-live] h3{font:480 44px/1 var(--editorial);margin:26px 0 4px}
+.lv .read-trends svg[role=img]{display:block;width:100%;margin-top:18px}
+.lv .read-row{display:flex;align-items:baseline;justify-content:space-between;text-decoration:none;color:var(--ink);gap:12px;padding:14px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.42}
+.lv .read-row>:nth-child(2){text-align:right}
+.lv .read-row b,.lv .read-row strong{font-weight:600;font-variant-numeric:tabular-nums}
+.lv .read-row small,.lv .read-trends small,.lv .member-look small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+.lv .trend-range{display:flex;margin:0 0 18px;gap:6px}
+.lv .trend-range button{color:var(--muted);font:600 15px var(--text);background:none;min-height:44px;border:0;flex:1;border-radius:9px}
+.lv .trend-range button[aria-pressed=true]{background:var(--raise);color:var(--accent-ink);box-shadow:0 3px 9px #0004}
+.lv .read-trends select{width:100%;min-height:48px;font-size:16px}
+.lv .read-trends details:target>summary{color:var(--accent-ink)}
+.lv .member-look [inert] :is(button,a){display:none}
+.lv .member-look .fb{padding:0}
+.lv .coach-mast{flex-wrap:wrap;gap:12px}
+
+.lv .mh:has(.mh-act .btn-line){flex-wrap:wrap;gap:12px}
+.lv .preview-note{color:var(--muted);font-size:14px;margin:18px 0}
+.lv .meal-entries summary{cursor:pointer;color:var(--accent-ink);min-height:44px}
+.lv .read-trends .read-row>span:only-child{width:100%}
+.compare-logs{margin:0 0 20px}
+.compare-logs select{margin-bottom:8px}
+.lv .read-trends .compare-logs select{color:var(--accent-ink)}

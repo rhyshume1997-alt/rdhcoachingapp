@@ -490,3 +490,50 @@ export async function removePushSubscription(who: Who, endpoint: string): Promis
 export async function myTrainingDays(who: Me): Promise<number[]> {
   return asUser(who, async (c) => (await readPrefs(c, who.clientId)).trainingDays);
 }
+
+
+const activityCopy={
+  food: "logged food",
+  food_done: "completed their food diary",
+  habits: "updated their habits or measurements",
+  habits_done: "completed their habits for the day",
+  daily: "answered daily questions",
+  cardio: "logged cardio",
+  checkin: "submitted a check-in",
+  pr: "set a personal record",
+  swap: "changed a meal",
+} as const;
+type ActivityKind=keyof typeof activityCopy;
+
+export function activityPath(id:string,kind:string){
+  const base=`/rhys/clients/${id}`;
+  switch(kind){
+    case "checkin":return base+"#checkins";
+    case "food":case "food_done":return base+"/trends#food-history";
+    case "swap":return base+"/meals";
+    case "habits":case "habits_done":return base+"/trends#habits";
+    case "cardio":return base+"/trends#cardio-log";
+    case "daily":return base+"/trends";
+    case "pr":case "coach_session_done":return base+"#training";
+    default:return base;
+  }
+}
+
+// Resolve both ends from the authenticated client's membership. The phone
+// never supplies a recipient, display name, message or arbitrary destination.
+export async function noteActivity(who:Who & {clientId:string},kind:ActivityKind,ref:string){
+  if(who.role!=="client" || !ref || ref.length>120)return;
+  const member=await asUser(who,c=>one<{coach:string}>(c,"select coach_id coach from client where id=$1 and user_id=$2 and status='active'",[who.clientId,who.userId]));
+  if(!member)return;
+  const coach:Who={role:"coach",userId:member.coach};
+  const d=await asUser(coach,async c=>{
+    const cl=await one<{name:string}>(c,"select preferred_name as name from client where id=$1 and coach_id=$2 and user_id=$3 and status='active'",[who.clientId,coach.userId,who.userId]);
+    if(!cl)return null;
+    const key=`${kind}:${who.clientId}:${ref}`;
+    const hasPush=await one(c,"select 1 from push_subscription where user_id=$1 limit 1",[coach.userId]);
+    const channel:Reminder["channel"]=hasPush && !inQuietHours(londonTime(new Date()),DEFAULT_QUIET)?"push":"inbox";
+    const row=await one<{id:string|null}>(c,"select record_notification(null,$1,$2,$3,$4,$5) id",["activity_"+kind,key,cl.name,activityCopy[kind],channel]);
+    return row?.id ? {key,channel} : null;
+  });
+  if(d?.channel==="push")await deliver(coach,{...d,clientId:null,kind:"activity_"+kind,title:"RDH Coaching",body:"New client activity. Open RDH to review.",email:null,url:activityPath(who.clientId,kind)},false);
+}

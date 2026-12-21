@@ -116,7 +116,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
                   <div className="label">Other bookings this week</div>
                   {calls.map((b) => {
                     const label = `${nameOf(b.clientId)}, ${s.types.find((t) => t.id === b.typeId)?.name}, ${fmt(b.date, { weekday: "long", day: "numeric", month: "long" })} ${b.start}`;
-                    return <div key={b.id} className="t-s"><b>{nameOf(b.clientId)}</b> · {s.types.find((t) => t.id === b.typeId)?.name} · {fmt(b.date, { weekday: "short", day: "numeric" })} {b.start}{onCancelBooking && <> · <button className="cs-link" onClick={() => onCancelBooking(b.id, label)}>Move or cancel</button></>}</div>;
+                    return <div key={b.id} className="t-s"><b>{nameOf(b.clientId)}</b>, {s.types.find((t) => t.id === b.typeId)?.name}, {fmt(b.date, { weekday: "short", day: "numeric" })} {b.start}{onCancelBooking && <>, <button className="cs-link" onClick={() => onCancelBooking(b.id, label)}>Move or cancel</button></>}</div>;
                   })}
                 </div>
               )}

@@ -96,7 +96,7 @@ export function RoadmapEditorView({ value: r, onChange: save, onStart, today, fi
       </section>
 
       <aside className="cp-status" aria-label="How it's going">
-        <div className="label">{current ? `${current.title} · week ${week} of ${current.weeks}` : "No phase running today"}</div>
+        <div className="label">{current ? `${current.title}, week ${week} of ${current.weeks}` : "No phase running today"}</div>
         {current && (
           <>
             <div className="rm-now" style={{ borderTop: 0, paddingTop: 8 }}>

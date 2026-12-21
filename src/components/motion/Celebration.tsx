@@ -12,7 +12,7 @@ export interface CelebrationSpec {
   moment?: CelebrationMoment;
   eyebrow: string; // "PERSONAL RECORD"
   title: string; // "INCLINE PRESS"
-  detail?: string; // "80kg × 8 · best was 80kg × 7"
+  detail?: string; // "80kg × 8, best was 80kg × 7"
   /** no banner: the screen already presents the achievement itself */
   quiet?: boolean;
   /** false when it isn't inside a tap (e.g. on arriving at a screen): haptics only ever run inside the gesture */

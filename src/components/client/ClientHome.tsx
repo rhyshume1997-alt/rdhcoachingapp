@@ -139,7 +139,7 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
         <div className="paper-note">
           <span className="pr" />
           <div>
-            <div className="pl">{F.coachMessage.from} · {F.coachMessage.at}</div>
+            <div className="pl">{F.coachMessage.from}, {F.coachMessage.at}</div>
             <p>{F.coachMessage.body}</p>
             <div className="act"><Link prefetch={false} href="/client/message">Reply</Link><Link prefetch={false} href="/client/message">Voice note</Link></div>
           </div>
@@ -154,10 +154,10 @@ export function ClientHome({ state, tour = false }: { state: HomeState; tour?: b
             <div className="rt">Weekly check-in</div>
             <div className="rs">
               {checkin?.status === "submitted"
-                ? <>Sent to Rhys · replies come in Messages</>
+                ? <>Sent to Rhys, replies come in Messages</>
                 : checkin
-                  ? <>Due {F.checkIn.due} · started, saved on this phone</>
-                  : <>Due {F.checkIn.due} · about {F.checkIn.minutes} minutes · photos optional</>}
+                  ? <>Due {F.checkIn.due}, started, saved on this phone</>
+                  : <>Due {F.checkIn.due}, about {F.checkIn.minutes} minutes, photos optional</>}
             </div>
           </div>
           {checkin?.status === "submitted" ? <span className="chip calm">Sent</span> : <span className="accent">Open</span>}
@@ -204,7 +204,7 @@ function FromRhysButton() {
   return (
     <Link prefetch={false} href="/client/coach" className="top-text" aria-label={n ? `From Rhys, ${n} new` : "From Rhys"}>
       From Rhys
-      {n > 0 && <span className="dot" />}
+      {n > 0 && <strong>{n}</strong>}
     </Link>
   );
 }
@@ -214,7 +214,7 @@ function BellButton() {
   return (
     <Link prefetch={false} href="/client/reminders" className="top-text" aria-label={dot ? "Reminders, new" : "Reminders"}>
       Reminders
-      {dot && <span className="dot" />}
+      {dot && <strong>New</strong>}
     </Link>
   );
 }
@@ -226,7 +226,7 @@ function AnnouncementCard() {
   return (
     <Link prefetch={false} href={`/client/coach?open=${card.id}`} className="ann-card" aria-label={`New from Rhys: ${card.title}`}>
       <span>
-        <span className="label accent" style={{ display: "block" }}>From Rhys{card.pinned ? " · pinned" : ""}</span>
+        <span className="label accent" style={{ display: "block" }}>From Rhys{card.pinned ? ", pinned" : ""}</span>
         <span className="at" style={{ display: "block" }}>{card.title}</span>
         <span className="ab">{card.body.split("\n")[0]}</span>
       </span>
@@ -247,7 +247,7 @@ function StartHereCard() {
   return (
     <Link prefetch={false} href="/client/start" className="st-card" aria-label={`Start here: ${st.done} of ${st.total} done`}>
       <div>
-        <div className="label accent">Start here · {st.done} of {st.total}</div>
+        <div className="label accent">Start here, {st.done} of {st.total}</div>
         <div className="t" style={{ marginTop: 4 }}>{st.next ? `Next: ${st.next.title}` : "Nearly there"}</div>
       </div>
       <span className="t-s">Open</span>
@@ -263,7 +263,7 @@ function TrainingHero() {
     <section className="hero ascent" aria-label="Today's session" data-tour="today">
       <div className="label">Today's session</div>
       <h1 className="d-xl hero-title">{w.title}</h1>
-      <div className="hero-sub">{w.subtitle} · {w.exercises.length} exercises · {F.plannedMinutes} min</div>
+      <div className="hero-sub">{w.subtitle}, {w.exercises.length} exercises, {F.plannedMinutes} min</div>
       <StartButton />
       <div className="hero-note">
         <b>From Rhys</b>
@@ -277,7 +277,7 @@ function DoneHero() {
   return (
     <section className="hero" aria-label="Session complete" data-tour="today">
       <Drawing name="notebook" size={80} className="hero-drawing" />
-      <div className="label accent">Session complete · 10:42</div>
+      <div className="label accent">Session complete, 10:42</div>
       <motion.h1 className="d-xl hero-title" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring.snap}>Upper 3. Done.</motion.h1>
       <div className="hero-sub">Two PRs. That's the week finished on plan.</div>
       <div className="hero-facts">

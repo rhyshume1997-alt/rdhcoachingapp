@@ -256,10 +256,10 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   const ask = phone.getByRole("dialog", { name: "Enter set values" });
   for (let guard = 0; guard < 20 && (await phone.locator(".set.done").count()) < 3; guard++) {
     if (await ask.isVisible()) {
-      for (const k of ["4", "0"]) await phone.locator(".key").filter({ hasText: new RegExp(`^${k}$`) }).dispatchEvent("pointerdown");
-      await phone.locator(".key.go").dispatchEvent("pointerdown"); // Next: on to reps
+      for (const k of ["4", "0"]) await phone.locator(".key").filter({ hasText: new RegExp(`^${k}$`) }).tap();
+      await phone.locator(".key.go").tap(); // Next: on to reps
       await expect(phone.locator(".key.go")).toHaveText("Done");
-      await phone.locator(".key.go").dispatchEvent("pointerdown");
+      await phone.locator(".key.go").tap();
       await expect(ask).toBeHidden();
     } else {
       await log.click();
@@ -277,10 +277,10 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await phone.context().setOffline(true);
   for (let guard = 0; guard < 20 && (await phone.locator(".set.done").count()) < 5; guard++) {
     if (await ask.isVisible()) {
-      for (const k of ["2", "0"]) await phone.locator(".key").filter({ hasText: new RegExp(`^${k}$`) }).dispatchEvent("pointerdown");
-      await phone.locator(".key.go").dispatchEvent("pointerdown");
+      for (const k of ["2", "0"]) await phone.locator(".key").filter({ hasText: new RegExp(`^${k}$`) }).tap();
+      await phone.locator(".key.go").tap();
       await expect(phone.locator(".key.go")).toHaveText("Done");
-      await phone.locator(".key.go").dispatchEvent("pointerdown");
+      await phone.locator(".key.go").tap();
       await expect(ask).toBeHidden();
     } else {
       await log.click();
@@ -392,7 +392,7 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(phone.getByRole("heading", { name: "Sent to Rhys" })).toBeVisible();
   // the envelope closes and the seal presses on, because of the Send tap; then the receipt
   await expect(phone.locator(".ci-seal")).toHaveAttribute("data-moment", "play");
-  await expect(phone.getByRole("note").filter({ hasText: /^Sent to Rhys · \d\d:\d\d$/ })).toBeVisible();
+  await expect(phone.getByRole("note").filter({ hasText: /^Sent to Rhys at \d\d:\d\d$/ })).toBeVisible();
   // a small burst from one cannon and the thumbs-up; it never takes taps, and a tap clears it
   const cele = phone.locator('[data-celebration="checkIn"]');
   await expect(cele).toHaveAttribute("data-size", "small");
@@ -437,9 +437,9 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(rhys.getByRole("status").filter({ hasText: "Reply sent" })).toBeVisible();
   // it moves to Replied, folded to one line
   await expect(rhys.getByRole("region", { name: "Replied" }).locator("details")).toHaveCount(1);
-  // that was the last one waiting: the notebook and "All replied · HH:MM" draw in, because of the tap
+  // that was the last one waiting: the notebook and "All replied at HH:MM" draw in, because of the tap
   const waitingList = rhys.getByRole("region", { name: "Waiting" });
-  await expect(waitingList.getByText(/^All replied · \d\d:\d\d$/)).toBeVisible();
+  await expect(waitingList.getByText(/^All replied at \d\d:\d\d$/)).toBeVisible();
   await expect(waitingList.locator(".lv-quiet-line")).toHaveAttribute("data-moment", "play");
 
   await phone.goto("/app");
@@ -515,7 +515,7 @@ test("Rhys publishes a short Q&A and asks Sam; Sam answers it; Rhys reads it", a
   await rhys.getByLabel("Question", { exact: true }).fill("What do you want from coaching?");
   await rhys.getByLabel("They have to answer this").check();
   await rhys.getByRole("button", { name: "Publish" }).click();
-  await expect(rhys.getByText(/Live · v\d+/)).toBeVisible();
+  await expect(rhys.getByText(/Live, v\d+/)).toBeVisible();
   await rhys.screenshot({ path: "test-results/live-intake-editor.png" });
 
   await rhys.goto(samPage);
@@ -645,13 +645,13 @@ test("Rhys publishes daily questions for Sam's tier; Sam answers on Today; Rhys 
   const dialog = rhys.getByRole("dialog", { name: "Publish changes" });
   await expect(dialog).toContainText("How did you sleep?");
   await dialog.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+  await expect(rhys.getByText(/^Live for \d+ clients?, v1/)).toBeVisible();
   await rhys.screenshot({ path: "test-results/live-daily-setup.png" });
   // saved a moment after the last change
   await rhys.waitForTimeout(1500);
   await rhys.reload();
   await rhys.getByRole("tab", { name: /Daily questions/ }).click();
-  await expect(rhys.getByText(/^Live for \d+ clients? · v1/)).toBeVisible();
+  await expect(rhys.getByText(/^Live for \d+ clients?, v1/)).toBeVisible();
 
   await phone.goto("/app");
   const dq = phone.getByRole("region", { name: "Daily questions" });
@@ -717,7 +717,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
   await expect(rhys.getByText("Squat PR. Proper work, Sam.")).toBeVisible();
 
   await phone.goto("/app");
-  await expect(phone.getByText("From Rhys · pinned")).toBeVisible();
+  await expect(phone.getByText("Pinned by Rhys")).toBeVisible();
   await phone.getByText("Deload week").first().click();
   await expect(phone).toHaveURL(/\/app\/from-rhys/);
   await expect(phone.getByText("Easy week. Same exercises, two sets each.")).toBeVisible();
@@ -733,7 +733,7 @@ test("Rhys sends an announcement with a PDF and a win; Sam reads them", async ()
   expect(res.headers()["cache-control"]).toMatch(/no-store/);
   await popup.close();
   // once read, the pinned card leaves Today
-  await expect.poll(async () => { await phone.goto("/app"); return phone.getByText("From Rhys · pinned").count(); }, { timeout: 15_000 }).toBe(0);
+  await expect.poll(async () => { await phone.goto("/app"); return phone.getByText("Pinned by Rhys").count(); }, { timeout: 15_000 }).toBe(0);
   // Rhys sees it was read
   await rhys.goto("/rhys/updates");
   await expect(rhys.getByText(/Read by 1 of 1/)).toBeVisible();
@@ -775,7 +775,7 @@ test("Rhys brings in a roadmap sheet; Sam sees this week's goals and the bigger 
   await rhys.getByRole("link", { name: "Roadmap" }).click();
   await rhys.getByLabel("Roadmap sheet").setInputFiles({ name: "Sam Phase Map.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const from = rhys.getByRole("region", { name: "From the sheet" });
-  await expect(from).toContainText(/2 phases · 3 weeks · 3 month, quarter and year blocks/);
+  await expect(from).toContainText(/2 phases, 3 weeks, 3 month, quarter and year blocks/);
   await from.getByRole("button", { name: "Replace Sam's roadmap with this" }).click();
   await rhys.getByRole("alertdialog", { name: "Replace Sam's roadmap?" }).getByRole("button", { name: "Replace it" }).click();
   await expect(rhys.getByText("Brought in 2 phases and 3 weeks. Sam sees it now.")).toBeVisible();
@@ -1091,6 +1091,10 @@ test("Sam adds food twice; the bars drop by what Sam typed, and undo puts it bac
   // Rhys sees today so far on Sam's page
   await rhys.goto("/rhys/clients");
   await rhys.getByRole("link", { name: /^Sam/ }).first().click();
+  const comparison = rhys.getByRole("region", {name:"Weekly comparison"});
+  await expect(comparison).toBeVisible();
+  await expect(comparison.getByText("Food logged")).toBeVisible();
+  await rhys.locator("summary").filter({hasText:"Food and targets"}).click();
   await expect(rhys.getByTestId("food-so-far")).toContainText("2 entries");
   if (process.env.SHOTS_DIR) await rhys.screenshot({ path: `${process.env.SHOTS_DIR}/r-client.png` });
 
@@ -1152,7 +1156,7 @@ test("Sam scans a packet; the numbers are Open Food Facts', it shows by name, an
     await sheet.getByLabel("Or type the barcode").fill("5000157024671");
     await sheet.getByRole("button", { name: "Look up" }).click();
     await expect(sheet).toContainText("Beanz");
-    await expect(sheet).toContainText("Per 100g: 4.8g protein · 15.5g carbs · 0.4g fat");
+    await expect(sheet).toContainText("Per 100g: 4.8g protein, 15.5g carbs, 0.4g fat");
     const amount = sheet.getByLabel("How much you had (g)");
     await expect(amount).toHaveValue("200");
     await expect(sheet).toContainText("That's 10g protein, 31g carbs, 1g fat, 173 kcal.");
@@ -1366,7 +1370,7 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   const ask = rhys.locator(".pf-row").filter({ hasText: "Ask Sam for a few words?" });
   await ask.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Asked" })).toBeVisible();
-  await expect(rhys.getByRole("region", { name: "Your asks" })).toContainText("Sam · A few words");
+  await expect(rhys.getByRole("region", { name: "Your asks" })).toContainText("Sam, A few words");
 
   // Sam answers on the phone, with first-name consent
   await phone.goto("/app");
@@ -1485,7 +1489,7 @@ test("Sam adds a PB to Team wins; Bo sees it with no name and no numbers; Rhys c
   // Rhys sees who (they're his clients), and can hide it from everyone
   await rhys.goto("/rhys/proof");
   const team = rhys.getByRole("region", { name: "Team wins" });
-  await expect(team).toContainText("Sam · they added it");
+  await expect(team).toContainText("Sam, they added it");
   await expect(rhys.getByRole("article", { name: "Sam: win" })).toBeVisible();
   await team.getByRole("button", { name: "Hide" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Hidden" })).toBeVisible();
@@ -1560,7 +1564,7 @@ test("Rhys archives a client; they're on Past clients with a hello ready, and Rh
   await rhys.goto("/rhys/clients?past");
   const list = rhys.getByRole("region", { name: "Past clients" });
   await expect(list).toContainText(/^Kit/);
-  await expect(list).toContainText(/Archived .* · with you/);
+  await expect(list).toContainText(/Archived .*, with you/);
   const wa = list.getByRole("link", { name: "Message Kit on WhatsApp" });
   const href = (await wa.getAttribute("href"))!;
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);

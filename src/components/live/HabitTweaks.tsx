@@ -101,7 +101,7 @@ export function HabitTweaks({ clientId, name, tierName, list, initial }: {
                 <li key={h.id} className={`cs-q ${isOpen ? "open" : ""} ${off ? "qt-off" : ""}`}>
                   <div className="cs-q-row">
                     <span className="cs-n num">{i + 1}</span>
-                    <span className="qt-label">{shown.label}{shown.kind === "target" && <span className="dim" style={{ fontWeight: 400 }}> · {shown.target?.toLocaleString("en-GB")} {shown.unit}</span>}{shown.kind === "log" && <span className="dim" style={{ fontWeight: 400 }}> · write {shown.unit}</span>}</span>
+                    <span className="qt-label">{shown.label}{shown.kind === "target" && <span className="dim" style={{ fontWeight: 400 }}>, {shown.target?.toLocaleString("en-GB")} {shown.unit}</span>}{shown.kind === "log" && <span className="dim" style={{ fontWeight: 400 }}>, write {shown.unit}</span>}</span>
                     <span className="cs-tag">{h.days.length ? daysLabel(h.days) : "Every day"}</span>
                     {changed && !off && <span className="cs-tag qt-changed">Changed for {first}</span>}
                     {off && <span className="cs-tag">Hidden</span>}

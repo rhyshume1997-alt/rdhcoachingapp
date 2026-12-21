@@ -26,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <PageHead back={{ href: "/rhys/templates", label: "Programme templates" }} eyebrow="Template"
         title={<>{sm.name}{sm.archived && <span className="chip">Archived</span>}</>}
-        sub={[sm.version ? `v${sm.version}, saved ${fmtDate(sm.savedAt)}` : "Not saved as a version yet", usageWords(sm.usage)].join(" · ")}
+        sub={[sm.version ? `v${sm.version}, saved ${fmtDate(sm.savedAt)}` : "Not saved as a version yet", usageWords(sm.usage)].join(", ")}
         action={sm.version && !sm.archived ? (applying ? <Link className="btn btn-ghost" href={base}>Close</Link> : <Link className="btn btn-accent" href={`${base}?apply`}>Apply to clients</Link>) : null} />
       {sm.note && <p className="lv-lead">{sm.note}</p>}
       {sm.archived && <p className="lv-banner">Archived. It can&apos;t be applied until you bring it back. Clients keep what they&apos;ve got.</p>}

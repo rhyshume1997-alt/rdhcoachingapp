@@ -9,4 +9,4 @@ export function goalDetail(g: ClientGoal) {
 }
 
 /** One line for an agreed goal, without saying the weight twice. */
-export const goalLine = (g: ClientGoal) => [g.title, g.kind === "lift" && g.title.includes(`${g.targetKg}kg`) ? "" : goalDetail(g)].filter(Boolean).join(" · ");
+export const goalLine = (g: ClientGoal) => [g.title, g.kind === "lift" && g.title.includes(`${g.targetKg}kg`) ? "" : goalDetail(g)].filter(Boolean).join(", ");

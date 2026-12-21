@@ -21,7 +21,7 @@ export async function LadderSection({ coach, clientId, name }: { coach: Who; cli
       {l.tier ? (
         <div className="ld-now">
           <b>{l.tier.name}</b>
-          <span className="t-xs dim">since {fmtDate(l.since, "year")}{l.next ? ` · next is ${l.next.name}` : " · the top tier"}</span>
+          <span className="t-xs dim">since {fmtDate(l.since, "year")}{l.next ? `, next is ${l.next.name}` : ", the top tier"}</span>
         </div>
       ) : <p className="sub" style={{ margin: 0 }}>Not on a tier yet. Pick one under Settings below.</p>}
 
@@ -49,7 +49,7 @@ export async function LadderSection({ coach, clientId, name }: { coach: Who; cli
       {l.moves.length > 0 && (
         <ul className="ld-log" aria-label="Tier changes">
           {l.moves.map((m) => {
-            const line = `${fmtDate(m.at, "year")} · ${m.fromName ? `${m.fromName} to ${m.toName}` : `put on ${m.toName}`}, ${m.how === "auto" ? "moved up by the app" : "by you"}.`;
+            const line = `${fmtDate(m.at, "year")}, ${m.fromName ? `${m.fromName} to ${m.toName}` : `put on ${m.toName}`}, ${m.how === "auto" ? "moved up by the app" : "by you"}.`;
             return (
               <li key={m.id}>
                 {m.reasons.length ? <details><summary>{line}</summary><ul>{m.reasons.map((x) => <li key={x}>{x}</li>)}</ul></details> : line}

@@ -153,7 +153,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
           <div className="seg bk-types" role="radiogroup" aria-label="Session type">
             {types.map((t) => (
               <button key={t.id} role="radio" aria-checked={t.id === type.id} onClick={() => { emit("selection"); setTypeId(t.id); setPicked(null); }}>
-                {t.name} · {t.minutes} min
+                {t.name}, {t.minutes} min
               </button>
             ))}
           </div>
@@ -174,7 +174,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
           <button className="cal-arrow" aria-label="Week before" disabled={week === 0} onClick={() => go(-1)}>‹</button>
           <div className="cal-wk">
             <b>{weekLabel}</b>
-            <span className="t-xs dim num">{fmt(wk.monday, { day: "numeric", month: "short" })} – {fmt(addDays(wk.monday, 6), { day: "numeric", month: "short" })} · {wk.free} free</span>
+            <span className="t-xs dim num">{fmt(wk.monday, { day: "numeric", month: "short" })} – {fmt(addDays(wk.monday, 6), { day: "numeric", month: "short" })}, {wk.free} free</span>
           </div>
           <button className="cal-arrow" aria-label="Week after" disabled={week >= weeks - 1} onClick={() => go(1)}>›</button>
         </div>
@@ -240,7 +240,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
               initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: duration.fast * ui.exitFactor } }}
               transition={{ duration: duration.base, ease: ease.out }}>
               <div className="rm-ol">{type.name}{moving ? `: move from ${short(moving.date)}, ${moving.start}` : ""}</div>
-              <div className="t-s muted">{long(picked.date)}, {picked.start}–{pickedCell.end}{type.where ? ` · ${type.where}` : ""}</div>
+              <div className="t-s muted">{long(picked.date)}, {picked.start}–{pickedCell.end}{type.where ? `, ${type.where}` : ""}</div>
               {error && <p className="bk-err" role="alert">{error}</p>}
               <div className="st-go">
                 <SubmitButton type="button" phase={sub.phase} className="btn btn-accent btn-lg" onClick={() => void confirm()} busyLabel={moving ? "Moving…" : "Booking…"} doneLabel={moving ? "Moved" : "Booked"}>
@@ -267,7 +267,7 @@ export function BookCalendarView({ setup: s, me, now, monday, weeks, trainingDay
               return (
                 <li key={b.id} className={moving?.id === b.id ? "cal-li-moving" : undefined}>
                   <div className="rm-t">{t.name}</div>
-                  <div className="rm-b">{long(b.date)}, {b.start}–{endOf(b)}{t.where ? ` · ${t.where}` : ""}</div>
+                  <div className="rm-b">{long(b.date)}, {b.start}–{endOf(b)}{t.where ? `, ${t.where}` : ""}</div>
                   <div className="bk-acts">
                     <a className="btn btn-line" href={ics} download={`rdh-${b.date}-${b.start.replace(":", "")}.ics`}>Add to calendar</a>
                     {okMove && moving?.id !== b.id && <button className="btn btn-line" onClick={() => startMove(b)} aria-label={`Move ${t.name} on ${long(b.date)}, ${b.start}`}>Move</button>}

@@ -190,7 +190,7 @@ export function ClientTemplateBar({ clientId, name, origin, choices, canCopy, pr
     <div className="lv-card org" aria-label="Templates" role="region">
       {confirmBar}
       <div className="from">
-        {pub ? <><b>{sourceWords(pub.source)}</b>{pub.edited && <span className="chip attention" style={{ marginLeft: 8 }}>Changed since</span>}{pub.latest > pub.source.version && <> · <Link className="lv-link" href={`/rhys/templates/programme/${pub.source.templateId}`}>v{pub.latest} is out</Link></>}</>
+        {pub ? <><b>{sourceWords(pub.source)}</b>{pub.edited && <span className="chip attention" style={{ marginLeft: 8 }}>Changed since</span>}{pub.latest > pub.source.version && <>, <Link className="lv-link" href={`/rhys/templates/programme/${pub.source.templateId}`}>v{pub.latest} is out</Link></>}</>
           : <>Written for {name}, not from a template.</>}
         {draft?.source && <div className="t-xs" style={{ marginTop: 4 }}>The draft is {sourceWords(draft.source).replace(/^From/, "from")}.</div>}
       </div>

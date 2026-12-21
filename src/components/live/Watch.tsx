@@ -81,7 +81,7 @@ export function PastClients({ rows, today }: { rows: PastRow[]; today: string })
         <div key={r.clientId} className="wt-row">
           <div className="wt-main">
             <div className="wt-name"><Link href={`/rhys/clients/${r.clientId}`} prefetch={false}>{r.fullName ?? r.name}</Link></div>
-            <div className="wt-meta">{WHY[r.why]} {fmtDate(r.stoppedOn, r.stoppedOn.slice(0, 4) === today.slice(0, 4) ? undefined : "year")} · with you {r.with}</div>
+            <div className="wt-meta">{WHY[r.why]} {fmtDate(r.stoppedOn, r.stoppedOn.slice(0, 4) === today.slice(0, 4) ? undefined : "year")}, with you {r.with}</div>
             {r.wins.length > 0 ? (
               <ul className="wt-why" aria-label="Their best lifts with you">{r.wins.map((w) => <li key={w.exerciseId} className="num">{jumpText(w)}</li>)}</ul>
             ) : <div className="wt-also">No lift to compare from their time with you.</div>}

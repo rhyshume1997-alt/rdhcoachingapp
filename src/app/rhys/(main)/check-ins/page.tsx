@@ -1,3 +1,4 @@
+import { RevealClientSection } from "@/components/live/RevealClientSection";
 import { CheckinView } from "@/components/live/CheckinView";
 import { CoachHeader } from "@/components/live/CoachIdentity";
 import { requireCoach } from "@/server/auth";
@@ -25,12 +26,12 @@ export default async function Page() {
   ]);
   return (
     <>
+      <RevealClientSection />
       <CoachHeader title="Check-ins" summary={waiting.length ? `${waiting.length} waiting for a reply.` : "Nothing waiting for a reply."} />
       {waiting.length > 1 && <p className="sub coach-keys">Send &amp; next (Ctrl + Enter) takes you to the next check-in.</p>}
       <section className="lv-sec" aria-label="Waiting">
-        <h2 className="d-s">Waiting</h2>
         {waiting.length === 0 && <AllReplied lastReplyAt={lastReplyAt} />}
-        {waiting.map((r) => <CheckinView key={r.id} c={r} showName review={reviews.get(r.id)} strip={strips.get(r.id)} snippets={snippets} />)}
+        {waiting.map((r) => <CheckinView key={r.id} c={r} showName folded={waiting.length>1} review={reviews.get(r.id)} strip={strips.get(r.id)} snippets={snippets} />)}
       </section>
       {replied.length > 0 && (
         <section className="lv-sec" aria-label="Replied">

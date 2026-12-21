@@ -93,7 +93,7 @@ export function PasskeyList({ keys }: { keys: PasskeyRow[] }) {
             <li key={k.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <span>
                 <span className="rm-t" style={{ display: "block" }}>{k.label || "Passkey"}</span>
-                <span className="t-xs dim">Added {k.createdAt}{k.lastUsedAt ? ` · last used ${k.lastUsedAt}` : ""}</span>
+                <span className="t-xs dim">Added {k.createdAt}{k.lastUsedAt ? `, last used ${k.lastUsedAt}` : ""}</span>
               </span>
               <button className="btn btn-ghost t-xs" onClick={() => void remove(k)} aria-label={`Remove ${k.label || "passkey"}`}>Remove</button>
             </li>

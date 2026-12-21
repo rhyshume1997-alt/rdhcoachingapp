@@ -36,7 +36,7 @@ export default async function Page() {
             <div key={c.id} className={"paper-note lv-reply"+(i===0 ? " latest-reply" : "")} style={{ marginBottom: 12 }}>
               <div className="pr" />
               <div>
-                <div className="pl">{c.reply == null ? "Sent" : "Check-in"} · {dayMonth(c.dueOn)}</div>
+                <div className="pl">{c.reply == null ? "Sent" : "Check-in"}, {dayMonth(c.dueOn)}</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
                 {c.reply != null && <ReplyExtras x={c.extras} />}
               </div>

@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
         <li key={d.day} data-active={d.sessions > 0 || undefined}>
           <span className="sr-only">{date(d.day)}, {sessions(d.sessions)}</span>
           <span aria-hidden>{date(d.day,{weekday:"short"})}</span>
-          <b aria-hidden>{d.sessions || "·"}</b>
+          <b aria-hidden>{d.sessions}</b>
         </li>)}</ol>
       <section>
         <h3>Strength</h3>
@@ -45,9 +45,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
       <section>
         <h3>Nutrition</h3>
         {food && food.percent != null ? <>
-          <p><strong>{food.percent}%</strong> · All macros in range on {food.hits} of {food.count} complete {food.count === 1 ? "day" : "days"}</p>
+          <p><strong>{food.percent}%</strong>, All macros in range on {food.hits} of {food.count} complete {food.count === 1 ? "day" : "days"}</p>
           <details><summary>View breakdown</summary>
-            <p>Protein {food.protein}/{food.count} · Carbs {food.carbs}/{food.count} · Fat {food.fat}/{food.count}</p>
+            <p>Protein {food.protein}/{food.count}, Carbs {food.carbs}/{food.count}, Fat {food.fat}/{food.count}</p>
             <p>Based on your current plan, within {TOLERANCE.protein}g of protein, {TOLERANCE.carbs}g of carbs and {TOLERANCE.fat}g of fat. Only completed days with all three macros count. Training targets apply on scheduled or trained days, or by default without a schedule. Manual day switches only affect the daily view.</p>
           </details>
         </> : <p>{food ? "No complete days with all three macros logged." : "Your macro comparison will appear once you have targets."}</p>}

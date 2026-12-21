@@ -146,7 +146,7 @@ export function HabitsCard({ days: initial, today, save, closedKey, onTodayTicks
     : cur.completed ? (isToday ? "Done for today." : `Done for ${label(day).toLowerCase()}.`)
     : dirty ? "Not saved yet."
     : doneNow === cur.habits.length ? "All ticked. Complete the day when you're ready."
-    : `${cur.habits.length - doneNow} to tick${isToday ? ` · ${POINTS.habit} points each` : ""}`;
+    : `${cur.habits.length - doneNow} to tick${isToday ? `, ${POINTS.habit} points each` : ""}`;
 
   return (
     <section className="section hc" aria-label="Daily habits" data-tour="habits">
@@ -160,7 +160,7 @@ export function HabitsCard({ days: initial, today, save, closedKey, onTodayTicks
       <div className="seg hc-days" role="radiogroup" aria-label="Which day">
         {days.map((d) => (
           <button key={d.day} type="button" role="radio" aria-checked={day === d.day} onClick={() => switchDay(d.day)}>
-            {label(d.day)}{d.completed ? <span className="hc-done"> · done</span> : null}
+            {label(d.day)}{d.completed ? <span className="hc-done">, done</span> : null}
           </button>
         ))}
       </div>

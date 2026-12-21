@@ -95,13 +95,13 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
         <List>
           {t.checkin.state !== "none" && (
             <ListRow href="/app/check-in" title="Weekly check-in"
-              sub={t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)} · about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today · about ${t.checkin.minutes} min` : "Still to do. Send it when you can."} />
+              sub={t.checkin.state === "sent" ? "Sent this week. Nice one." : t.checkin.state === "upcoming" ? `Due ${longDate(t.checkin.dueOn!)}, about ${t.checkin.minutes} min` : t.checkin.state === "due" ? `Due today, about ${t.checkin.minutes} min` : "Still to do. Send it when you can."} />
           )}
           {t.reply && (
             <section className="paper-note lv-reply" aria-label="Rhys's reply">
               <div className="pr" />
               <div>
-                <div className="pl">Rhys · your check-in</div>
+                <div className="pl">Your check-in from Rhys</div>
                 {t.reply.text && <ReplyText text={t.reply.text} />}
                 <ReplyExtras x={t.reply.extras} />
               </div>
@@ -118,7 +118,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
         <div className="right">
           <Link prefetch={false} href="/app/reminders" className="top-text" aria-label={unread ? `Reminders, ${unread} new` : "Reminders"}>
             Reminders
-            {unread > 0 && <span className="dot" />}
+            {unread > 0 && <strong>{unread}</strong>}
           </Link>
           <Link prefetch={false} href="/app/account" className="top-text" aria-label="Your account">Account</Link>
         </div>
@@ -154,7 +154,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
         ) : w ? (
           <>
             <h1 className="d-xxl hero-title">{w.title}</h1>
-            {"exercises" in w && <div className="hero-sub">{w.subtitle && w.subtitle + " · "}{w.exercises} {w.exercises === 1 ? "exercise" : "exercises"}</div>}
+            {"exercises" in w && <div className="hero-sub">{w.subtitle && w.subtitle + ", "}{w.exercises} {w.exercises === 1 ? "exercise" : "exercises"}</div>}
             <div className="hero-foot" style={{ marginTop: 16 }}>
               <StartSession
                 href={`/app/workout/${t.active?.templateId ?? t.next!.id}`}
@@ -217,7 +217,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
         <>
           <div className="sec-gap" />
           <section className="section" aria-label="Food today">
-            <div className="sec-head"><span className="label">Food today · {foodDay === "training" ? "training day" : "rest day"}</span><Link prefetch={false} href="/app/food?add=1">Add food</Link></div>
+            <div className="sec-head"><span className="label">Food today, {foodDay === "training" ? "training day" : "rest day"}</span><Link prefetch={false} href="/app/food?add=1">Add food</Link></div>
             <Link prefetch={false} href="/app/food" className="fl-dash" aria-label="Food: see and add what you've eaten">
               <FoodBars target={t.targets[foodDay]} eaten={eaten} only={["kcal", "protein"]} compact />
             </Link>
@@ -266,7 +266,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
       <section className="section" aria-label="Progress">
         <List>
           {g && <ListRow href="/app/badges" title="Level and badges" sub={fresh ? "New badges to see" : "Your points and milestones"} />}
-          {m?.lastRecord && <ListRow href="/app/progress" eyebrow={`Latest PR · ${shortDate(m.lastRecord.date)}`} title={m.lastRecord.name} sub={m.lastRecord.text} />}
+          {m?.lastRecord && <ListRow href="/app/progress" eyebrow={`Latest PR, ${shortDate(m.lastRecord.date)}`} title={m.lastRecord.name} sub={m.lastRecord.text} />}
           <ListRow href="/app/team" title="Team wins" sub="What other people Rhys coaches have hit lately. No names." />
         </List>
         {wrapped && <WrappedLink name={wrapped} />}
@@ -279,7 +279,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
             <div className="paper-note lv-recap">
               <div className="pr" />
               <div>
-                <div className="pl">{m.recap.title} · {shortDate(m.recap.from)} to {shortDate(m.recap.to)}</div>
+                <div className="pl">{m.recap.title}, {shortDate(m.recap.from)} to {shortDate(m.recap.to)}</div>
                 <dl>
                   {m.recap.lines.map((l) => <div key={l.k}><dt>{l.k}</dt><dd className="num">{l.v}</dd></div>)}
                 </dl>
@@ -300,7 +300,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
           </div>
         )}
         <List>
-          {news && <ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "From Rhys · pinned" : "New from Rhys"} title={news.title} />}
+          {news && <ListRow href={`/app/from-rhys?open=${news.id}`} eyebrow={news.pinned ? "Pinned by Rhys" : "New from Rhys"} title={news.title} />}
           {intake && <ListRow href="/app/questions" title="Answer Rhys's questions" sub="So Rhys knows where you're starting from. It saves as you go" />}
           <InstallRow />
           {booking && canBook && (

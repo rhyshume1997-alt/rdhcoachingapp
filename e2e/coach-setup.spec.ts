@@ -19,7 +19,7 @@ test("Rhys adds a question, publishes, and a client on The Standard gets it", as
   const modal = page.getByRole("dialog", { name: "Publish changes" });
   await expect(modal).toContainText("How was the new split?");
   await modal.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByText(/Live for \d+ clients · v5/)).toBeVisible();
+  await expect(page.getByText(/Live for \d+ clients, v5/)).toBeVisible();
 
   await page.goto("/client/check-in");
   await expect(page.getByText("How was the new split?")).toBeVisible();

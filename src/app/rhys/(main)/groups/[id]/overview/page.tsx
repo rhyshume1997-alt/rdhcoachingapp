@@ -39,8 +39,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   {r.weeks.map((w, i) => <span key={i} role="listitem" className="ov-wk" data-s={w} aria-label={`Week ${i + 1}: ${WK_SAY[w]}`}>{WK[w]}</span>)}
                 </div>
                 <div className="muted">
-                  {r.lifts === 0 ? "No lifts picked" : `Lifts ${r.lifts} · first test ${r.startTested} of ${r.lifts} · re-test ${r.endTested} of ${r.lifts}`}
-                  {r.pct !== null && ` · ${r.pct > 0 ? "+" : ""}${r.pct}% on their lifts`}
+                  {r.lifts === 0 ? "No lifts picked" : `Lifts ${r.lifts}, first test ${r.startTested} of ${r.lifts}, re-test ${r.endTested} of ${r.lifts}`}
+                  {r.pct !== null && `, ${r.pct > 0 ? "+" : ""}${r.pct}% on their lifts`}
                 </div>
               </li>
             ))}

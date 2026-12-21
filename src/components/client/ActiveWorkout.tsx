@@ -188,7 +188,7 @@ const valuesOf = (s: LoggedSet, all: LoggedSet[], ctx: Ctx) => {
     needsLoad: !enteredLoad && sg.why === "first" && sg.loadKg === 0 && (s.performedExerciseId ? ctx.d.library[s.performedExerciseId]?.loading : undefined) !== "bodyweight",
   };
 };
-const fmtLoad = (kg: number, bw: boolean) => (bw ? (kg > 0 ? `+${kg}` : "BW") : Number.isInteger(kg) ? `${kg}` : kg.toFixed(1).replace(/\.0$/, ""));
+const fmtLoad = (kg: number, bw: boolean) => (bw ? (kg > 0 ? `+${kg}` : "BW") : `${kg}`);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
 /** How long the session's been going. It ticks on its own, so only this little span re-renders each second. */
@@ -201,7 +201,7 @@ function Elapsed({ since }: { since: string }) {
 type Rest = { endsAt: number; total: number; factId?: string; factPr?: boolean };
 
 // Only the countdown needs a render every second. The session owns the deadline.
-function RestTimer({ rest, factsOn, change }: { rest: Rest; factsOn: boolean; change: (value: Rest | null) => void }) {
+function RestTimer({ rest, change }: { rest: Rest; change: (value: Rest | null) => void }) {
   const { emit } = useFeedback();
   const [, tick] = useState(0);
   useInterval(() => tick(n => n + 1), 1000);
@@ -219,7 +219,6 @@ function RestTimer({ rest, factsOn, change }: { rest: Rest; factsOn: boolean; ch
         <button onClick={() => { emit("selection"); change(null); }}>Skip</button>
       </div>
       <div className="rest-bar"><motion.div animate={{ scaleX: Math.max(0, restLeft / rest.total) }} transition={{ duration: 1, ease: "linear" }} /></div>
-      {factsOn && factById(rest.factId) && <LiftFactLine fact={factById(rest.factId)!} variant="rest" pr={rest.factPr} />}
     </motion.div>
   );
 }
@@ -282,7 +281,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       }
       if (resumed) {
         const count = s.sets.filter(x => x.completedAt).length;
-        showToast(`Picked up where you left off · ${count} ${count === 1 ? "set" : "sets"} saved`);
+        showToast(`Picked up where you left off, ${count} ${count === 1 ? "set" : "sets"} saved`);
       }
     })();
     const on = () => setOnline(navigator.onLine);
@@ -328,10 +327,14 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const { plans, planById, order: ORDER } = ctx;
   const byId = useMemo(() => Object.fromEntries(sets.map((s) => [s.id, s])), [sets]);
   const nextId = ORDER.find((id) => byId[id] && !byId[id]!.completedAt) ?? null;
-  // sets a tap has logged that aren't saved on the phone yet: quick taps on Log each take the
-  // next set, never the same one twice, and an earlier save landing can't un-tick a later one
   const claimed = useRef(new Set<string>());
-  const nextUnclaimed = () => ORDER.find((id) => byId[id] && !byId[id]!.completedAt && !claimed.current.has(id)) ?? null;
+  // Keep an accidental second tap from logging the following set or finishing.
+  const [tapGuard, setTapGuard] = useState(false);
+  useEffect(() => {
+    if (!tapGuard) return;
+    const timeout = window.setTimeout(() => setTapGuard(false), 350);
+    return () => window.clearTimeout(timeout);
+  }, [tapGuard]);
   const working = sets.filter((s) => s.type !== "warmup");
   const workingDone = working.filter((s) => s.completedAt).length;
 
@@ -403,7 +406,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const gain = !rec ? undefined : rec.kind === "heaviest" ? `+${Number(delta.toFixed(2))}kg`
       : rec.kind === "reps_at_load" ? `+${delta} ${delta === 1 ? "rep" : "reps"}`
       : `Estimated max up ${fmtKg(delta)}`;
-    showToast(rec ? result : `Set logged · ${result}`, id, gain);
+    showToast(rec ? result : `Logged ${result}`, id, gain);
   };
 
   /** one fact per rest, for the exercise just done (a strength one after a PB); ids shown this session are kept so none repeat */
@@ -433,7 +436,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     }
     setReplanning(false);
     window.scrollTo({ top: 0 });
-    if (plan) showToast(`${plan.minutes}-min version · ${plan.changes.length} change${plan.changes.length === 1 ? "" : "s"}`);
+    if (plan) showToast(`${plan.minutes}-min version, ${plan.changes.length} change${plan.changes.length === 1 ? "" : "s"}`);
   };
 
   const saveNote = async (exId: string, text: string) => {
@@ -548,6 +551,8 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
   const fitBase = d.fitBase;
   const nextSet = nextId ? byId[nextId] : null;
   const nextPlan = nextSet ? planById[nextSet.exerciseId] : null;
+  const nextExercise = nextSet && nextPlan ? refOf(d, nextSet, nextPlan) : null;
+  const bwNext = nextExercise?.loading === "bodyweight";
   const nextVals = nextSet ? valuesOf(nextSet, sets, ctx) : null;
 
   const proto = (
@@ -602,7 +607,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               Back
             </Pressable>
             <div className="wk-title">
-              <div className="d-s">{d.workout.title}{d.workout.subtitle ? ` · ${d.workout.subtitle}` : ""}</div>
+              <div className="d-s">{d.workout.title}{d.workout.subtitle ? `  ${d.workout.subtitle}` : ""}</div>
               <div className="clock num">
                 <Elapsed since={session.startedAt} />
                 {session.plan ? (
@@ -623,12 +628,15 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         <SectionIntro section="workout" title={d.workout.title} />
 
         <div className="wk-status">
-          <span className="sv" role="status">{claimed.current.size ? "Saving on this device…" : online ? "" : "Offline · still saving on this device"}</span>
+          <span className="sv" role="status">{claimed.current.size ? "Saving on this device…" : online ? "" : "Offline, still saving on this device"}</span>
           <span className="num"><AnimatedNumber value={workingDone} durationS={0.3} /> / {working.length} working sets</span>
         </div>
 
         {renderExercises()}
 
+        {rest && factsOn && factById(rest.factId) && (
+          <LiftFactLine fact={factById(rest.factId)!} variant="rest" pr={rest.factPr} />
+        )}
         <section className="wk-notes">
           <label className="label" htmlFor="wk-notes">Notes for this workout</label>
           <div className="wk-feel" role="group" aria-label="How did the session feel?">
@@ -667,29 +675,35 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
         </AnimatePresence>
         <AnimatePresence initial={false}>
           {rest && (
-            <RestTimer rest={rest} factsOn={factsOn && !toast?.record} change={changeRest} />
+            <RestTimer rest={rest} change={changeRest} />
           )}
         </AnimatePresence>
-        {nextSet && nextPlan && nextVals ? (
+        {nextSet && nextExercise && nextVals ? (
           <div className="dock-next">
-            <div style={{ minWidth: 0 }}>
-              <div className="nx-l">Next · {labelFor(nextSet)} {nextSet.type === "warmup" ? "warm-up" : ""}</div>
-              <div className="nx-t">{refOf(d, nextSet, nextPlan).name}</div>
-              <div className="nx-v num">
-                {nextVals.needsLoad ? "?" : fmtLoad(nextVals.loadKg, refOf(d, nextSet, nextPlan).loading === "bodyweight")}
-                {refOf(d, nextSet, nextPlan).loading === "bodyweight" ? "" : <span style={{ fontSize: 18 }}>kg</span>} × {nextVals.reps}
-              </div>
+            <div className="nx-title">
+              <strong>{nextExercise.name}</strong>
+              <span>{nextSet.type === "warmup" ? `Warm-up ${nextSet.setIndex + 1}` : labelFor(nextSet)}</span>
             </div>
-            {nextVals.needsLoad ? (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())}>Add weight</Pressable>
-            ) : (
-              <Pressable className="btn btn-accent log-btn" size="large" feedback={null} onClick={() => logSet(nextUnclaimed())} aria-label={`Log ${labelFor(nextSet)} set: ${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
-                Log set
-              </Pressable>
-            )}
+            <Pressable className="nx-edit" feedback="selection" onClick={() => setKp({ setId: nextSet.id, field: "load" })}>
+              <span>{bwNext ? "Added weight" : "Weight"}</span>
+              <b className="num">{nextVals.needsLoad ? "Add" : bwNext && !nextVals.loadKg ? "None" : `${nextVals.loadKg} kg`}</b>
+            </Pressable>
+            <Pressable className="nx-edit" feedback="selection" onClick={() => setKp({ setId: nextSet.id, field: "reps" })}>
+              <span>Reps</span>
+              <b className="num">{nextVals.reps}</b>
+            </Pressable>
+            <Pressable className="btn btn-accent log-btn" size="large" feedback={null}
+              disabled={tapGuard}
+              onClick={() => {
+                if (!nextVals.needsLoad) setTapGuard(true);
+                void logSet(nextSet.id);
+              }}
+              aria-label={nextVals.needsLoad ? undefined : `Log set, ${labelFor(nextSet)}, ${bwNext ? "bodyweight plus " : ""}${nextVals.loadKg} kilograms for ${nextVals.reps} reps`}>
+              {nextVals.needsLoad ? "Add weight" : "Log set"}
+            </Pressable>
           </div>
         ) : (
-          <SubmitButton type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
+          <SubmitButton disabled={tapGuard} type="button" phase={fin.phase} className="btn btn-accent btn-lg btn-block" haptic={null} onClick={() => void finish()} busyLabel="Finishing…" doneLabel="Finished">
             {confirmFinish ? "Tap again to finish" : "Finish workout"}
           </SubmitButton>
         )}
@@ -752,7 +766,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
               aria-label={`History for ${cur.name}`} onClick={() => { emit("selection"); setHistoryFor(cur); }}>
               <span className="ex-name">{cur.name}</span><span className="history-label">History</span>
             </button>
-            {(swapped || loadingNote(cur) !== "total kg") && <div className="ex-sub">{swapped && <span className="ex-swapped">Swapped from {p.ref.name} · </span>}{loadingNote(cur)}</div>}
+            {(swapped || loadingNote(cur) !== "total kg") && <div className="ex-sub">{swapped && <span className="ex-swapped">Swapped from {p.ref.name}, </span>}{loadingNote(cur)}</div>}
           </div>
           <Pressable className="ex-more" aria-label={`Tools for ${cur.name}`} aria-haspopup="dialog" onClick={() => setInfo(p.ref.id)} size="small">Tools</Pressable>
         </div>
@@ -761,7 +775,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
           return (
             <div className="ex-plan" aria-label={`${cur.name}: what Rhys has planned`}>
               {sum.kinds.map((k) => <span key={k.type} className="set-chip" data-set={k.type}>{k.text}</span>)}
-              {(sum.reps || sum.rest) && <span className="ex-plan-t">{[sum.reps, sum.rest].filter(Boolean).join(" · ")}</span>}
+              {(sum.reps || sum.rest) && <span className="ex-plan-t">{[sum.reps, sum.rest].filter(Boolean).join(", ")}</span>}
             </div>
           );
         })()}
@@ -901,7 +915,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     const name = d.library[noteFor.exId]?.name ?? noteFor.exId;
     return sheet("note", `Note for ${name}`, () => setNoteFor(null), (
       <>
-        <div className="label accent">Your note · {name}</div>
+        <div className="label accent">Your note, {name}</div>
         <p className="t-xs muted" style={{ margin: "6px 0 10px" }}>Seat height, grip, which pin. It'll be here every time you do this one, and Rhys can see it.</p>
         <textarea className="note-input" ref={noteInput} defaultValue={noteFor.text} maxLength={500} rows={4} placeholder="e.g. Seat 4, pin 3. Left shoulder felt better with a narrower grip." />
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
@@ -977,7 +991,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
       <Pressable key={e.id} className="swap-opt" size="large" feedback={null} onClick={() => void doSwap(slotId, e.id === p.ref.id ? null : e.id)}>
         <span className="so-main">
           <span className="so-name">{e.name}</span>
-          <span className="so-sub">{e.equipment} · {musclesLabel({ primary: e.primary })}</span>
+          <span className="so-sub">{e.equipment}, {musclesLabel({ primary: e.primary })}</span>
         </span>
         <span className="so-side">
           {tag && <span className="so-tag">{tag}</span>}
@@ -987,7 +1001,7 @@ export function ActiveWorkout({ source: d }: { source: WorkoutSource }) {
     );
     return sheet("swap", `Swap ${cur.name}`, () => setSwapFor(null), (
       <>
-        <div className="label accent">Swap · {cur.name}</div>
+        <div className="label accent">Swap, {cur.name}</div>
         <h3 className="d-m" style={{ margin: "4px 0 4px" }}>Kit taken?</h3>
         <p className="t-xs muted" style={{ margin: "0 0 12px" }}>
           Do one of these instead. Sets, reps and rest don&apos;t change, and the weights come from the last time you did it.
@@ -1042,7 +1056,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
   const [load, setLoad] = useState(basis ? String(basis.loadKg) : "");
   const [reps, setReps] = useState(basis ? String(basis.reps) : "");
   const [r, setR] = useState(String(basis?.rir ?? rir));
-  if (bodyweight) return <><div className="label accent">Calculator · {name}</div><p className="t-s muted">Bodyweight lifts are tracked by reps. Add weight once you pass {repsMax} clean reps.</p></>;
+  if (bodyweight) return <><div className="label accent">Calculator, {name}</div><p className="t-s muted">Bodyweight lifts are tracked by reps. Add weight once you pass {repsMax} clean reps.</p></>;
   const L = Number(load), N = Number(reps), K = Number(r) || 0;
   const e1rm = L > 0 && N > 0 && N <= 12 ? e1rmWithRir({ loadKg: L, reps: N, rir: K }) : 0;
   const reps2 = Array.from(new Set([repsMin, Math.round((repsMin + repsMax) / 2), repsMax, 5, 12])).filter((x) => x > 0).sort((a, b) => a - b);
@@ -1052,7 +1066,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
   const stack = plates && top ? platesPerSide(top.loadKg, plates) : null;
   return (
     <>
-      <div className="label accent">Calculator · {name}</div>
+      <div className="label accent">Calculator, {name}</div>
       <p className="t-xs muted" style={{ margin: "6px 0 12px" }}>
         {basis ? <>Starts from your best recent set. Change it to any set you&apos;ve done.</> : <>Type a recent set to get targets.</>}
       </p>
@@ -1065,7 +1079,7 @@ function CalcBody({ name, increment, basis, rir, repsMin, repsMax, bodyweight, t
       {N > 12 && <p className="t-xs" style={{ color: "var(--attention)" }}>Use a set of 12 reps or fewer. Any higher and the estimate is guesswork.</p>}
       {e1rm > 0 && (
         <>
-          <div className="calc-sum">Estimated max <b className="num">{Math.round(e1rm * 10) / 10}kg</b> · targets leave {rir} rep{rir === 1 ? "" : "s"} in the tank, rounded down to {increment}kg</div>
+          <div className="calc-sum">Estimated max <b className="num">{Math.round(e1rm * 10) / 10}kg</b>, targets leave {rir} rep{rir === 1 ? "" : "s"} in the tank, rounded down to {increment}kg</div>
           <div className="calc-table" role="table" aria-label="Suggested loads">
             {rows.map((row) => {
               const inRange = row.reps >= repsMin && row.reps <= repsMax;
@@ -1173,7 +1187,7 @@ function SetKeypad({ s, exercise, label, v, field, commitField, resetToSuggestio
         <div className="grab" />
         <div className="kp-head">
           <div>
-            <div className="kp-ctx">{exercise.name} · {label}</div>
+            <div className="kp-ctx">{exercise.name}, {s.type === "warmup" ? `warm-up ${s.setIndex + 1}` : label}</div>
             <div className="kp-fields">
               {(["load", "reps"] as Field[]).map((f) => (
                 <button key={f} className={`kp-field ${field === f ? "on" : ""}`} onClick={() => { if (f !== field) emit("selection"); void switchTo(f); }}>
@@ -1186,7 +1200,13 @@ function SetKeypad({ s, exercise, label, v, field, commitField, resetToSuggestio
             </div>
           </div>
           <div className="t-xs dim" style={{ textAlign: "right" }}>
-            Target<br /><span className="num" style={{ color: "var(--muted)" }}>{s.prescription ? `${s.prescription.repsMin}–${s.prescription.repsMax} @ RIR ${s.prescription.rir ?? "–"}` : ""}</span>
+            {s.prescription && <>
+              Target<br />
+              <span className="num" style={{ color: "var(--muted)" }}>
+                {s.prescription.repsMin === s.prescription.repsMax ? s.prescription.repsMin : `${s.prescription.repsMin}–${s.prescription.repsMax}`} reps
+                {s.prescription.rir != null && <><br />{s.prescription.rir} in reserve</>}
+              </span>
+            </>}
             {(v.enteredLoad || v.enteredReps) && (
               <button className="kp-reset" onClick={() => resetToSuggestion(s.id)}>Use suggested <span className="num">{fmtLoad(v.suggested.loadKg, bw)} × {v.suggested.reps}</span></button>
             )}
@@ -1210,9 +1230,9 @@ function SetKeypad({ s, exercise, label, v, field, commitField, resetToSuggestio
 
 function Key({ children, onPress, className = "", disabled, ...rest }: { children: React.ReactNode; onPress: () => void; className?: string; disabled?: boolean; "aria-label"?: string }) {
   return (
-    <motion.button className={`key ${className}`} data-press="motion" whileTap={{ scale: ui.press, backgroundColor: "var(--raise-3)" }} transition={tween.micro.in} onPointerDown={(e) => { e.preventDefault(); if (!disabled) onPress(); }} onClick={e => { if (e.detail === 0 && !disabled) onPress(); }} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
+    <button type="button" className={`key ${className}`} onClick={onPress} disabled={disabled} style={disabled ? { opacity: 0.3 } : undefined} {...rest}>
       {children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -1250,7 +1270,7 @@ function ExerciseHistory({ exercise, history }: { exercise: LibraryExercise; his
   }
   return <div className="lift-history">
     <h2>{exercise.name}</h2>
-    <p className="muted">{days.size ? "Recent working sets · weight × reps" : "Your working sets will appear here after your first session."}</p>
-    {Array.from(days, ([day, sets]) => <div key={day}><strong>{day}</strong><p className="num">{sets.join("   ·   ")}</p></div>)}
+    <p className="muted">{days.size ? "Recent working sets, weight × reps" : "Your working sets will appear here after your first session."}</p>
+    {Array.from(days, ([day, sets]) => <div key={day}><strong>{day}</strong><p className="num">{sets.join("  ,   ")}</p></div>)}
   </div>;
 }

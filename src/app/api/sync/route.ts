@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { celebrateSession } from "@/server/live/activity";
 import { getSession } from "@/server/auth";
 import { json, sameOrigin } from "@/server/http/guard";
 import { applyOp, SyncRefused, type SyncOp, type SyncSession } from "@/server/live/client";
@@ -25,6 +27,11 @@ export async function POST(req: Request) {
   if (!body.op || typeof body.op.kind !== "string") return json({ error: "no op" }, 400);
   try {
     const result = await applyOp({ userId: s.userId, role: "client", clientId: s.clientId }, body.op, body.session);
+    if(result==="applied" && body.session?.status==="finished" && body.op.kind.startsWith("session.")){
+      const who={userId:s.userId,role:"client" as const,clientId:s.clientId};
+      const id=body.session.id;
+      after(async()=>{try{await celebrateSession(who,id)}catch{console.error("PR notification failed")}});
+    }
     return json({ ok: true, result });
   } catch (e) {
     if (e instanceof SyncRefused) return json({ error: e.message }, 422);

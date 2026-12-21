@@ -36,7 +36,7 @@ export function RecentChips({ foods, onAdded }: { foods: RecentFood[]; onAdded: 
 
   return (
     <div className="fl-recent" role="group" aria-label="Had lately">
-      <span className="fl-recent-h">Had lately · one tap adds it again</span>
+      <span className="fl-recent-h">Had lately, one tap adds it again</span>
       <div className="fl-recent-row">
         {foods.map((f) => {
           const key = `${f.source}:${f.code}:${f.amount}`;
@@ -88,7 +88,7 @@ export function SavedMealChips({ meals, onAdded, onRemoved }: { meals: SavedMeal
   return (
     <div className="fl-recent" role="group" aria-label="Your meals">
       <span className="fl-recent-h fl-meals-h">
-        <span>{editing ? "Tap a meal to remove it" : "Your meals · one tap adds the lot"}</span>
+        <span>{editing ? "Tap a meal to remove it" : "Your meals, one tap adds the lot"}</span>
         <button type="button" className="fl-edit" onClick={() => { emit("selection"); setEditing((v) => !v); }}>{editing ? "Done" : "Edit"}</button>
       </span>
       <div className="fl-recent-row">

@@ -29,7 +29,7 @@ export function TrainTabs({ workouts, plans, nextId, activeId }: { workouts: W[]
         <div className="tt-head">
           {tag && <span className="tt-tag">{tag}</span>}
           <h2 className="tt-title">{w.title}</h2>
-          <p className="tt-sub">{[w.subtitle, `${items.length || w.exercises} ${(items.length || w.exercises) === 1 ? "exercise" : "exercises"}`].filter(Boolean).join(" · ")}</p>
+          <p className="tt-sub">{[w.subtitle, `${items.length || w.exercises} ${(items.length || w.exercises) === 1 ? "exercise" : "exercises"}`].filter(Boolean).join(", ")}</p>
         </div>
         {items.length > 0 && (
           <ol className="tt-list" aria-label={`In ${w.title}`}>
@@ -41,7 +41,7 @@ export function TrainTabs({ workouts, plans, nextId, activeId }: { workouts: W[]
                   <span className="tt-ex">
                     <span className="tt-exn">{e.name}{e.supersetGroup && <span className="tt-ss">Superset {e.supersetGroup}</span>}</span>
                     <span className="tt-sets">{sum.kinds.map((k) => <span key={k.type} className="set-chip" data-set={k.type}>{k.text}</span>)}</span>
-                    {(sum.reps || sum.rest) && <span className="tt-meta">{[sum.reps, sum.rest].filter(Boolean).join(" · ")}</span>}
+                    {(sum.reps || sum.rest) && <span className="tt-meta">{[sum.reps, sum.rest].filter(Boolean).join(", ")}</span>}
                   </span>
                 </li>
               );

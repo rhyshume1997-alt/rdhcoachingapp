@@ -24,7 +24,7 @@ export function BookPage() {
         const r = book(s, DEMO_CLIENT_ID, tierId, type.id, day, start, DEMO_NOW, `bk_${Date.now().toString(36)}`);
         if (r.error) return r.error;
         setS(r.setup);
-        logActivity(`You booked a ${type.name.toLowerCase()}`, `${fmtDay(day)}, ${start} · ${type.where}`);
+        logActivity(`You booked a ${type.name.toLowerCase()}`, `${fmtDay(day)}, ${start}, ${type.where}`);
         return null;
       }}
       onCancel={async (b, t) => {

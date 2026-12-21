@@ -198,7 +198,7 @@ export interface TemplateUser { clientId: string; name: string; version: number 
 export interface TemplateUsage { usedBy: number; older: number; edited: number; drafts: number; clients: TemplateUser[] }
 
 /**
- * "Used by 12 clients · 3 on an older version". A client counts once they've a published
+ * "Used by 12 clients, 3 on an older version". A client counts once they've a published
  * version from this template; a draft from it that's not out yet is counted on its own.
  */
 export function templateUsage<B>(facts: ClientPlanFacts<B>[], templateId: string, latest: number, same: (a: B, b: B) => boolean): TemplateUsage {
@@ -220,7 +220,7 @@ export function usageWords(u: TemplateUsage): string {
   if (u.older) parts.push(`${u.older} on an older version`);
   if (u.edited) parts.push(`${u.edited} changed since`);
   if (u.drafts) parts.push(`${u.drafts} draft${u.drafts === 1 ? "" : "s"} not published`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 /** "From Hybrid – 4 day, v3", for a client's programme. */

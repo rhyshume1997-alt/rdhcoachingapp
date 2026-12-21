@@ -33,7 +33,7 @@ export default async function Page() {
                 <Link href={`/rhys/groups/${g.id}`} prefetch={false} className="lv-row">
                   <span>
                     <span className="t">{g.name}</span>
-                    <span className="s">{g.members === 1 ? "1 person" : `${g.members} people`}{g.focus ? ` · Focus set ${g.focusOn ? fmtDate(g.focusOn) : ""}` : " · No focus yet"}</span>
+                    <span className="s">{g.members === 1 ? "1 person" : `${g.members} people`}{g.focus ? `, Focus set ${g.focusOn ? fmtDate(g.focusOn) : ""}` : ", No focus yet"}</span>
                   </span>
                   <LinkPending />
                 </Link>

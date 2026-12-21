@@ -64,9 +64,9 @@ export function CoachLibrary() {
       <main className="main">
         <div className="mh">
           <div>
-            <div className="label">Your library · swaps</div>
+            <div className="label">Your library, swaps</div>
             <h1 className="d-xl" style={{ margin: "8px 0 0" }}>{ex.name}</h1>
-            <div className="sub">{ex.equipment} · {musclesLabel(ex)}</div>
+            <div className="sub">{ex.equipment}, {musclesLabel(ex)}</div>
           </div>
           <button className="btn btn-ghost t-xs" onClick={() => { resetSwapRules(); flash("Swaps put back to the demo setup"); }}>Reset demo</button>
         </div>
@@ -83,7 +83,7 @@ export function CoachLibrary() {
               return (
                 <li key={id} className="cl-pick">
                   <span className="cl-num num">{i + 1}</span>
-                  <span className="cl-pname">{p.name}<span className="cl-psub">{p.equipment} · {musclesLabel({ primary: p.primary })}{p.kit === ex.kit ? " · same kit" : ""}</span></span>
+                  <span className="cl-pname">{p.name}<span className="cl-psub">{p.equipment}, {musclesLabel({ primary: p.primary })}{p.kit === ex.kit ? ", same kit" : ""}</span></span>
                   <span className="cs-acts">
                     <button onClick={() => setRule({ ...rule, picks: moveItem(rule.picks, i, i - 1) })} disabled={i === 0} aria-label={`Move ${p.name} up`}>↑</button>
                     <button onClick={() => setRule({ ...rule, picks: moveItem(rule.picks, i, i + 1) })} disabled={i === rule.picks.length - 1} aria-label={`Move ${p.name} down`}>↓</button>
@@ -117,7 +117,7 @@ export function CoachLibrary() {
       <aside className="cs-preview" aria-label="Client preview">
         <div className="label" style={{ marginBottom: 10 }}>What a client sees</div>
         <div className="cs-phone cl-phone">
-          <div className="label accent">Swap · {ex.name}</div>
+          <div className="label accent">Swap, {ex.name}</div>
           <div className="d-m" style={{ margin: "4px 0 10px" }}>Kit taken?</div>
           {preview.length === 0 && <p className="t-s muted">Nothing to offer. They&apos;ll be told to message you.</p>}
           {preview.some((o) => o.source === "rhys") && <div className="label" style={{ margin: "8px 0 4px" }}>Rhys&apos;s picks</div>}
@@ -142,7 +142,7 @@ function PreviewRow({ e }: { e: LibraryExercise }) {
   return (
     <div className="cl-prow">
       <b>{e.name}</b>
-      <span className="t-xs muted">{e.equipment} · {musclesLabel({ primary: e.primary })}</span>
+      <span className="t-xs muted">{e.equipment}, {musclesLabel({ primary: e.primary })}</span>
     </div>
   );
 }

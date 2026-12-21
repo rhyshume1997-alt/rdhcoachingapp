@@ -22,3 +22,9 @@ export function ClientTabs({ id, name }: { id: string; name: string }) {
     </nav>
   );
 }
+
+export function ViewLink({id}:{id:string}) {
+  const base=`/rhys/clients/${id}`;
+  const preview=usePathname()===base+"/view";
+  return <Link className="btn btn-line" href={preview?base:base+"/view"}>{preview?"Exit view":"Client view"}<LinkPending/></Link>;
+}

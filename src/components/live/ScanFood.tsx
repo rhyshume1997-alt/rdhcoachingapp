@@ -148,7 +148,7 @@ function Found({ p, onAdded, again }: { p: ScannedProduct; onAdded: (e: FoodEntr
   return (
     <form className="scan-found" onSubmit={(e) => { e.preventDefault(); void add(); }}>
       <div className="scan-name"><b>{p.name}</b>{p.brand && <span>{p.brand}</span>}</div>
-      <p className="scan-per">Per 100{p.unit}: {g1(p.per100.proteinG)} protein · {g1(p.per100.carbsG)} carbs · {g1(p.per100.fatG)} fat</p>
+      <p className="scan-per">Per 100{p.unit}: {g1(p.per100.proteinG)} protein, {g1(p.per100.carbsG)} carbs, {g1(p.per100.fatG)} fat</p>
       <label className="st-field"><span>How much you had ({p.unit})</span><input name="amount" inputMode="numeric" pattern="[0-9]*" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <p className="fl-sum">That&apos;s <b className="num">{m.proteinG}g</b> protein, <b className="num">{m.carbsG}g</b> carbs, <b className="num">{m.fatG}g</b> fat, <b className="num">{fmt(kcal)}</b> kcal.</p>
       <p className="scan-check">Check it matches the pack. If it doesn&apos;t, type it in instead.</p>

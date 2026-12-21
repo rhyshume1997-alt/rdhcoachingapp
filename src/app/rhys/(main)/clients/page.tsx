@@ -1,3 +1,4 @@
+import { ClientFinder } from "@/components/live/ClientFinder";
 import Link from "next/link";
 import { LinkPending } from "@/components/live/LinkPending";
 import { CoachHeader } from "@/components/live/CoachIdentity";
@@ -25,7 +26,7 @@ function Row({ c, today }: { c: ClientRow; today: string }) {
   return (
     <Link href={`/rhys/clients/${c.id}`} prefetch={false} className="cl-tr">
       <span className="coach-person">
-        <span><span className="nm">{c.fullName}</span>{notes.length > 0 && <span className="s">{notes.join(" · ")}</span>}</span>
+        <span><span className="nm">{c.fullName}</span>{notes.length > 0 && <span className="s">{notes.join(", ")}</span>}</span>
       </span>
       <span className="muted">{c.tierName ?? <span className="dim">No tier</span>}</span>
       <span>{c.joined ? ago(c.lastSession, today) ?? <span className="dim">Not yet</span> : <span className="dim">–</span>}</span>
@@ -52,9 +53,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const importing = sp.import != null;
   return (
     <>
-      <CoachHeader title="Clients" summary={current.length ? "Waiting check-ins appear first." : "Add your first client to get started."} />
+      <CoachHeader title="Clients" summary={current.length ? "Find a client or see who needs a reply." : "Add your first client to get started."} />
       <div className="coach-client-actions">
-        {!adding && <Link className="btn btn-accent" href="/rhys/clients?add">Add client</Link>}
+        {!adding && <Link className="lv-link" href="/rhys/clients?add">Add client</Link>}
         <Link className="lv-link" href="/rhys/clients?import">Bring clients across</Link>
       </div>
 
@@ -73,20 +74,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
 
       <section className="lv-sec" aria-label="Your clients">
         {current.length === 0 ? <p className="sub">No clients yet. Use Add client, then send them their invite link.</p> : (
-          <div className="coach-directory">
+          <ClientFinder rows={current.map(c=>({id:c.id,name:c.fullName,waiting:c.checkinWaiting>0,row:<Row c={c} today={today} />}))} header={
             <div className="cl-tr th" aria-hidden>
               <span>Name</span><span>Tier</span><span>Last trained</span>
               <span title="Finished sessions in the last 14 days, against what you planned">Sessions, 2 weeks</span><span>Check-in</span>
             </div>
-            {current.map((c) => <Row key={c.id} c={c} today={today} />)}
-          </div>
+          } />
         )}
       </section>
       {archived.length > 0 && (
-        <section className="lv-sec">
-          <h2 className="d-s">Archived</h2>
+        <details className="review-fold">
+          <summary>Archived ({archived.length})</summary>
           {archived.map((c) => <Link key={c.id} href={`/rhys/clients/${c.id}`} prefetch={false} className="lv-row"><div className="t">{c.fullName}</div><span className="lv-pill">Archived</span></Link>)}
-        </section>
+        </details>
       )}
       </>}
     </>

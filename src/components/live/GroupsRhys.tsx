@@ -145,7 +145,7 @@ export function GroupEditor({ group }: { group: GroupDetail }) {
           <ul className="gp-members">
             {group.members.map((m) => (
               <li key={m.id} className="lv-row">
-                <span><span className="t">{m.fullName}</span><span className="s">{[m.tierName, m.joined ? null : "Hasn't joined yet", m.status === "paused" ? "Paused" : null].filter(Boolean).join(" · ") || " "}</span></span>
+                <span><span className="t">{m.fullName}</span><span className="s">{[m.tierName, m.joined ? null : "Hasn't joined yet", m.status === "paused" ? "Paused" : null].filter(Boolean).join(", ") || " "}</span></span>
                 <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove(m.id, m.name)} aria-label={`Take ${m.fullName} out of the group`}>Take out</button>
               </li>
             ))}

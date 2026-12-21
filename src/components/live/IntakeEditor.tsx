@@ -121,7 +121,7 @@ export function IntakeEditor({ initial, counts }: { initial: IntakeState; counts
               <Pressable className="btn btn-accent" feedback={null} onClick={publish} disabled={pending}>Publish</Pressable>
             </>
           ) : published ? (
-            <span>Live · v{published.version}, published {fmtDate(published.publishedAt)}. {initial.answered} {initial.answered === 1 ? "client has" : "clients have"} answered. Edit anything below and it saves as a draft.</span>
+            <span>Live, v{published.version}, published {fmtDate(published.publishedAt)}. {initial.answered} {initial.answered === 1 ? "client has" : "clients have"} answered. Edit anything below and it saves as a draft.</span>
           ) : (
             <span>Nothing written yet.</span>
           )}

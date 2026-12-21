@@ -141,7 +141,7 @@ export function ExerciseEditor({ exercises }: { exercises: LiveExercise[] }) {
             const demo = demoWord(e);
             return (
               <div key={e.id} className="ex-row" role="row">
-                <span role="cell" className="nm">{e.name}{e.archived ? <span className="t-xs dim" style={{ fontWeight: 400 }}> · archived</span> : null}</span>
+                <span role="cell" className="nm">{e.name}{e.archived ? <span className="t-xs dim" style={{ fontWeight: 400 }}>, archived</span> : null}</span>
                 <span role="cell" className="mu">{e.equipment || <span className="dim">–</span>}</span>
                 <span role="cell" className="mu">{e.primary.length ? e.primary.map(muscle).join(", ") : <span className="dim">–</span>}</span>
                 <span role="cell" className="mu">{demo ?? <span className="dim">None</span>}</span>
@@ -169,7 +169,7 @@ function ImportPanel({ preview, pending, onSave, onCancel }: { preview: ImportPr
       {preview.problem ? <p className="lv-msg err">{preview.problem}</p> : (
         <>
           <p style={{ margin: "8px 0" }}>
-            <b>{adds}</b> to add · <b>{updates}</b> to update{same ? <> · {same} unchanged</> : null}{bad.length ? <> · <b>{bad.length}</b> left out</> : null}
+            <b>{adds}</b> to add, <b>{updates}</b> to update{same ? <>, {same} unchanged</> : null}{bad.length ? <>, <b>{bad.length}</b> left out</> : null}
           </p>
           {preview.ignoredColumns.length > 0 && <p className="t-xs muted">Columns I don&apos;t know, so they&apos;re ignored: {preview.ignoredColumns.join(", ")}.</p>}
           {bad.length > 0 && (

@@ -42,7 +42,7 @@ export async function renderShareCard(d: ShareCardData): Promise<Blob> {
   };
   const dash = () => { x.strokeStyle = "rgba(22,19,14,.35)"; x.setLineDash([10, 10]); x.lineWidth = 3; x.beginPath(); x.moveTo(L + 70, y); x.lineTo(R - 70, y); x.stroke(); x.setLineDash([]); };
 
-  text("RDH COACHING · TRAINING RECEIPT", 30, "t", accent, 800); y += 120;
+  text("RDH COACHING   TRAINING RECEIPT", 30, "t", accent, 800); y += 120;
   text(d.title.toUpperCase(), 150, "d"); y += 64;
   text(d.date, 34, "t", muted, 600); y += 60; dash(); y += 90;
 
@@ -116,7 +116,7 @@ export async function renderPrCard(d: ShareCardData, theme: "light" | "dark" = "
   x.strokeStyle = t.line; x.lineWidth = 3; x.beginPath(); x.moveTo(L, 1340); x.lineTo(R, 1340); x.stroke();
   put(d.date.toUpperCase(), 40, "t", t.muted, 1420, 700);
   if (d.firstName) put(`LIFTED BY ${d.firstName.toUpperCase()}`, 40, "t", t.muted, 1480, 700);
-  put("COACHED BY RHYS · RDH COACHING", 34, "t", t.muted, 1780, 700);
+  put("COACHED BY RHYS   RDH COACHING", 34, "t", t.muted, 1780, 700);
   return await new Promise((res) => c.toBlob((b) => res(b!), "image/png"));
 }
 

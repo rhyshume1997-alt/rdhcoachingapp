@@ -95,7 +95,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
               return (
                 <li key={b.id}>
                   <div className="rm-t">{t.name}</div>
-                  <div className="rm-b">{fmtDay(b.date, { weekday: "long", day: "numeric", month: "long" })}, {b.start}–{endOf(b)} · {t.where}</div>
+                  <div className="rm-b">{fmtDay(b.date, { weekday: "long", day: "numeric", month: "long" })}, {b.start}–{endOf(b)}, {t.where}</div>
                   <div className="bk-acts">
                     <a className="btn btn-line" href={ics} download={`rdh-${b.date}-${b.start.replace(":", "")}.ics`}>Add to calendar</a>
                     {ok ? (
@@ -124,11 +124,11 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
           <div className="seg bk-types" role="radiogroup" aria-label="Session type">
             {types.map((t) => (
               <button key={t.id} role="radio" aria-checked={t.id === type.id} onClick={() => { emit("selection"); setTypeId(t.id); setSlot(null); setPicked(null); }}>
-                {t.name} · {t.minutes} min
+                {t.name}, {t.minutes} min
               </button>
             ))}
           </div>
-          <div className="t-xs dim" style={{ marginTop: 8 }}>{type.where} · up to {type.perWeek} a week · book {type.noticeHours}+ hours ahead</div>
+          <div className="t-xs dim" style={{ marginTop: 8 }}>{type.where}, up to {type.perWeek} a week, book {type.noticeHours}+ hours ahead</div>
         </section>
       )}
 
@@ -173,7 +173,7 @@ export function BookView({ setup: s, me, now, hydrated, coachName, onBook, onCan
           {slot && (
             <motion.div className="bk-confirm" ref={showConfirm} style={{ transformOrigin: "top center" }} initial={{ opacity: 0, scale: ui.enterScale }} animate={{ opacity: 1, scale: 1, transition: tween.popover.in }} exit={{ opacity: 0, scale: ui.enterScale, transition: tween.popover.out }}>
               <div className="rm-ol">{type.name}</div>
-              <div className="t-s muted">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}, {slot}–{slots.find((x) => x.start === slot)?.end} · {type.where}</div>
+              <div className="t-s muted">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}, {slot}–{slots.find((x) => x.start === slot)?.end}, {type.where}</div>
               {error && <p className="bk-err" role="alert">{error}</p>}
               <div className="st-go">
                 <Pressable className="btn btn-accent btn-lg" feedback={null} onClick={() => void doBook()} disabled={busy}>{busy ? "Booking…" : "Book it"}</Pressable>

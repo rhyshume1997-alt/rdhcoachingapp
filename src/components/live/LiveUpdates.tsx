@@ -146,7 +146,7 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
           <div key={a.id} className="lv-card">
             <div className="lv-acts" style={{ justifyContent: "space-between" }}>
               <b>{a.title}</b>
-              <span className="t-xs dim">{day(a.sentAt)} · {audienceLabel(a.audience, tierName, clientName)}{a.pinned ? " · pinned" : ""}</span>
+              <span className="t-xs dim">{day(a.sentAt)}, {audienceLabel(a.audience, tierName, clientName)}{a.pinned ? ", pinned" : ""}</span>
             </div>
             <p style={{ whiteSpace: "pre-wrap", margin: "8px 0" }}>{a.body}</p>
             {a.fileId && <p className="t-xs dim" style={{ margin: "0 0 8px" }}>With {files.find((f) => f.id === a.fileId)?.title ?? "a file that's since been removed"}</p>}
@@ -185,8 +185,8 @@ export function LiveUpdates({ announcements, files, tiers, clients }: { announce
         {files.map((f) => (
           <div key={f.id} className="lv-card">
             <div className="lv-acts" style={{ justifyContent: "space-between" }}>
-              <span><b>{f.title}</b>{f.note && <span className="t-xs dim"> · {f.note}</span>}</span>
-              <span className="t-xs dim">{fmtBytes(f.sizeBytes)} · {f.inAnnouncementOnly ? "With an announcement" : audienceLabel(f.audience as Audience, tierName, clientName)} · {day(f.addedAt)}</span>
+              <span><b>{f.title}</b>{f.note && <span className="t-xs dim">, {f.note}</span>}</span>
+              <span className="t-xs dim">{fmtBytes(f.sizeBytes)}, {f.inAnnouncementOnly ? "With an announcement" : audienceLabel(f.audience as Audience, tierName, clientName)}, {day(f.addedAt)}</span>
             </div>
             <div className="lv-acts" style={{ marginTop: 8 }}>
               <a className="lv-x" href={`/api/files/${f.id}`} target="_blank" rel="noopener">Open</a>
@@ -234,7 +234,7 @@ export function WinBox({ clientId, name, wins }: { clientId: string; name: strin
       {msg.ok && <p className="lv-msg ok">{msg.ok}</p>}
       {wins.length > 0 && (
         <div style={{ marginTop: 12 }}>
-          {wins.map((w) => <p key={w.id} className="t-xs dim" style={{ margin: "4px 0" }}>{day(w.sentAt)} · {w.text}</p>)}
+          {wins.map((w) => <p key={w.id} className="t-xs dim" style={{ margin: "4px 0" }}>{day(w.sentAt)}, {w.text}</p>)}
         </div>
       )}
     </div>

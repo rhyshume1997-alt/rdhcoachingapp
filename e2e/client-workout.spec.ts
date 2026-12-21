@@ -18,7 +18,7 @@ test("Today shows saved sets and resumes the same workout on a narrow phone", as
     if (count) await page.locator(".log-btn").click();
     await page.getByRole("button", { name: /Back to today/ }).click();
     await expect(page.locator(".ann-card")).toBeVisible();
-    const name = ["Resume session", "Resume · 1 set saved", "Resume · 2 sets saved"][count]!;
+    const name = ["Resume session", "Resume, 1 set saved", "Resume, 2 sets saved"][count]!;
     const resume = page.getByRole("link", { name, exact: true });
     await expect(resume).toBeInViewport({ ratio: 1 });
     await resume.click();
@@ -48,9 +48,9 @@ test("custom keypad edits the set without the OS keyboard", async ({ page }) => 
   await freshWorkout(page);
   await page.locator(".set").first().locator(".cell").nth(1).click();
   await expect(page.getByRole("dialog", { name: "Enter set values" })).toBeVisible();
-  await page.locator(".key").filter({ hasText: /^1$/ }).dispatchEvent("pointerdown");
-  await page.locator(".key").filter({ hasText: /^2$/ }).dispatchEvent("pointerdown");
-  await page.locator(".key.go").dispatchEvent("pointerdown");
+  await page.locator(".key").filter({ hasText: /^1$/ }).tap();
+  await page.locator(".key").filter({ hasText: /^2$/ }).tap();
+  await page.locator(".key.go").tap();
   await expect(page.locator(".set").first().locator(".cell").nth(1)).toHaveText("12");
   expect(await page.locator("input:focus, textarea:focus").count()).toBe(0);
 });
@@ -94,7 +94,7 @@ test("works offline", async ({ page, context }) => {
   await freshWorkout(page);
   await context.setOffline(true);
   await page.locator(".log-btn").click();
-  await expect(page.getByText("Offline · still saving on this device")).toBeVisible();
+  await expect(page.getByText("Offline, still saving on this device")).toBeVisible();
   await expect(page.locator(".set.done")).toHaveCount(1);
   await context.setOffline(false);
 });
@@ -124,3 +124,32 @@ for (const [width, height] of [[320, 640], [360, 740], [390, 844], [412, 839]] a
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 }
+
+test("small phone controls edit the visible set and ignore an accidental second tap", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await freshWorkout(page);
+  const dock = page.locator(".dock-next");
+  const log = dock.locator(".log-btn");
+  await expect(dock.getByRole("button")).toHaveCount(3);
+  for (const button of await dock.getByRole("button").all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const box = await button.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(56);
+    expect(box!.width).toBeGreaterThanOrEqual(130);
+  }
+  await dock.getByRole("button", { name: /Reps/ }).tap();
+  const keypad = page.getByRole("dialog", { name: "Enter set values" });
+  await keypad.getByRole("button", { name: "9", exact: true }).tap();
+  await keypad.getByRole("button", { name: "Done", exact: true }).tap();
+  await expect(log).toHaveAccessibleName(/9 reps/);
+  await expect(keypad).toHaveCount(0);
+  const box = (await log.boundingBox())!;
+  const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await tap();
+  await tap();
+  await expect(page.locator(".set.done")).toHaveCount(1);
+  await expect(log).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Undo", exact: true }).tap();
+  await expect(page.locator(".set.done")).toHaveCount(0);
+  await expect(log).toHaveAccessibleName(/9 reps/);
+});

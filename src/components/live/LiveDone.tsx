@@ -136,7 +136,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
       <div className="cp" onPointerDown={skipAll}>
         <BackLink href="/app/train" label="Train" />
         <FinishHead marks={marks} play={playMarks} />
-        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged · {s?.title ?? "Done"}</motion.div>
+        <motion.div className="label accent" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(0.05) }}>Session logged, {s?.title ?? "Done"}</motion.div>
         <motion.h1 className="cp-stamp" initial={reduced ? { opacity: 0 } : { scale: 1.35, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring.reward, delay: d(0.1) }}>Done.</motion.h1>
         <motion.div className="cp-underline" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: d(0.35), ease: [0.22, 1, 0.36, 1] }} />
         <FirstSession marks={marks} play={playMarks} />
@@ -152,6 +152,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
             {f.records.length > 0 && (
               <motion.section className="cp-prs" aria-label="Personal records" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.95) }}>
                 <div className="cp-prs-h"><span className="chip solid">PR ×{f.records.length}</span><span className="label" style={{ color: "var(--paper-accent)" }}>Personal records</span></div>
+                <p className="pr-message"><strong>Well done on {f.records[0]!.name}.</strong> {f.records.length>1?"More than one personal best today. Brilliant work.":"That’s a new personal best. Be proud of that one."}<small>Rhys, Automatic PR message</small></p>
                 {f.records.map((p) => (
                   <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div><SharePr exercise={p.name} loadKg={p.record.loadKg} reps={p.record.reps} date={ctx.today} liftingLab /></div>
                 ))}
@@ -175,7 +176,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
                 </p>
                 {beat >= 3 && g.unlocked.length > 0 && (
                   <motion.div className="gm-unlocked" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={beats.pop}>
-                    <div className="label accent">{g.unlocked.length === 1 ? "New badge" : `${g.unlocked.length} new badges`} · tap to see it</div>
+                    <div className="label accent">{g.unlocked.length === 1 ? "New badge" : `${g.unlocked.length} new badges`}, tap to see it</div>
                     <ul className="gm-badges" style={{ marginTop: 10 }}>
                       {g.unlocked.map((b) => <BadgeCard key={b.id} b={b} isNew onSeen={mark} />)}
                     </ul>

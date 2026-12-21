@@ -125,7 +125,7 @@ describe("saved meals and copying", () => {
 
   it("labels items and meals plainly", () => {
     expect(itemLabel({ source: "cofid", ref: "11-788", amount: 50, name: "Oats", unit: "g" })).toBe("Oats 50g");
-    expect(itemLabel({ kind: "macros", proteinG: 30, carbsG: 0, fatG: 10 })).toBe("30g P · 10g F");
+    expect(itemLabel({ kind: "macros", proteinG: 30, carbsG: 0, fatG: 10 })).toBe("30g P, 10g F");
     expect(itemLabel({ kind: "kcal", kcal: 1250 })).toBe("1,250 kcal");
     expect(mealSummary({ items: [{ source: "cofid", ref: "11-788", amount: 50, name: "Oats", unit: "g" }, { kind: "kcal", kcal: 100 }] })).toBe("Oats and 1 more");
   });

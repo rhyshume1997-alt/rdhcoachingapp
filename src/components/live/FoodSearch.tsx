@@ -10,7 +10,7 @@ import { SubmitButton, useSubmitState } from "@/components/feedback/Submit";
 
 const newId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
 const fmt = (n: number) => n.toLocaleString("en-GB");
-const per100Line = (f: Pick<PickFood, "per100" | "unit">) => (f.per100 ? `Per 100${f.unit}: ${g1(f.per100.proteinG)} protein · ${g1(f.per100.carbsG)} carbs · ${g1(f.per100.fatG)} fat` : null);
+const per100Line = (f: Pick<PickFood, "per100" | "unit">) => (f.per100 ? `Per 100${f.unit}: ${g1(f.per100.proteinG)} protein, ${g1(f.per100.carbsG)} carbs, ${g1(f.per100.fatG)} fat` : null);
 
 type Off = { k: "idle" } | { k: "looking"; term: string } | { k: "done"; term: string; foods: PickFood[] } | { k: "failed"; term: string; why: string };
 
@@ -87,7 +87,7 @@ function FoodList({ label, foods, pick }: { label: string; foods: PickFood[]; pi
           <li key={foodKey(f)}>
             <button type="button" className="fs-row" onClick={() => pick(f)}>
               <span className="n">{f.name}</span>
-              <span className="s">{f.lastAmount ? `Last time ${f.lastAmount}${f.unit}` : f.brand ? f.brand : f.per100 ? `${g1(f.per100.proteinG)} P · ${g1(f.per100.carbsG)} C · ${g1(f.per100.fatG)} F per 100${f.unit}` : ""}</span>
+              <span className="s">{f.lastAmount ? `Last time ${f.lastAmount}${f.unit}` : f.brand ? f.brand : f.per100 ? `${g1(f.per100.proteinG)} P, ${g1(f.per100.carbsG)} C, ${g1(f.per100.fatG)} F per 100${f.unit}` : ""}</span>
             </button>
           </li>
         ))}

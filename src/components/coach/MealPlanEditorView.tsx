@@ -88,7 +88,7 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
   return (
     <div className="cp-meals">
       <div className={`cs-status ${hasDraft ? "draft" : ""}`}>
-        <span>{hasDraft ? `Edited. ${first} still has ${published ? `v${published.version}` : "nothing"} until you publish.` : published ? `Live for ${first} · v${published.version}. Edit anything and it saves as a draft.` : `No plan for ${first} yet. Add a meal to start.`}{saveState ? ` ${saveState}` : ""}</span>
+        <span>{hasDraft ? `Edited. ${first} still has ${published ? `v${published.version}` : "nothing"} until you publish.` : published ? `Live for ${first}, v${published.version}. Edit anything and it saves as a draft.` : `No plan for ${first} yet. Add a meal to start.`}{saveState ? ` ${saveState}` : ""}</span>
         {hasDraft && <>
           <button className="btn btn-ghost" onClick={onDiscard}>Throw away changes</button>
           <Pressable className="btn btn-accent" feedback="selection" onClick={() => setConfirm(true)}>Publish</Pressable>
@@ -124,7 +124,7 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
               <div className="cp-meal-head">
                 <input className="cp-meal-title" aria-label="Meal name" value={m.title} onChange={(e) => editDay((d) => { d.meals[mi]!.title = e.target.value; })} />
                 <input className="cp-meal-time" aria-label="Time" placeholder="Time" value={m.time ?? ""} onChange={(e) => editDay((d) => { d.meals[mi]!.time = e.target.value; })} />
-                <span className="cp-meal-mac num">P{t.protein} C{t.carbs} F{t.fat} · {t.kcal} kcal</span>
+                <span className="cp-meal-mac num">P{t.protein} C{t.carbs} F{t.fat}, {t.kcal} kcal</span>
                 <div className="cs-acts">
                   <button disabled={mi === 0} aria-label="Move up" onClick={() => editDay((d) => { const [x] = d.meals.splice(mi, 1); d.meals.splice(mi - 1, 0, x!); })}>↑</button>
                   <button disabled={mi === day.meals.length - 1} aria-label="Move down" onClick={() => editDay((d) => { const [x] = d.meals.splice(mi, 1); d.meals.splice(mi + 1, 0, x!); })}>↓</button>
@@ -180,7 +180,7 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
                 const [dt, mealId, idx] = k.split(":");
                 const orig = published?.body.days.find((d) => d.dayType === dt)?.meals.find((m) => m.id === mealId);
                 const o = orig?.items[Number(idx)];
-                return <li key={k}><b>{orig?.title ?? "Meal"}</b> · {targets.find((t) => t.id === dt)?.label}<div>{o ? `${o.grams}g ${foods[o.foodId]?.name.toLowerCase()}` : "?"} → {it.grams}g {foods[it.foodId]?.name.toLowerCase()}</div></li>;
+                return <li key={k}><b>{orig?.title ?? "Meal"}</b>, {targets.find((t) => t.id === dt)?.label}<div>{o ? `${o.grams}g ${foods[o.foodId]?.name.toLowerCase()}` : "?"} → {it.grams}g {foods[it.foodId]?.name.toLowerCase()}</div></li>;
               })}
             </ul>
           )}
@@ -194,7 +194,7 @@ export function MealPlanEditorView({ first, body: current, published, hasDraft, 
             <motion.div className="cs-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setConfirm(false)} />
             <motion.div className="cs-modal" role="dialog" aria-modal="true" aria-label="Publish meal plan" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={spring.snap}>
               <CloseX onClose={() => setConfirm(false)} />
-              <div className="label accent">{first} · meal plan</div>
+              <div className="label accent">{first}, meal plan</div>
               <h2 className="d-m" style={{ margin: "6px 0 14px" }}>Publish v{(published?.version ?? 0) + 1}?</h2>
               {check.errors.length > 0 && <><p className="t-s" style={{ color: "var(--attention)", margin: "0 0 8px" }}>Sort these first:</p><ul className="cs-problems">{check.errors.map((x) => <li key={x}>{x}</li>)}</ul></>}
               {check.errors.length === 0 && check.warnings.length > 0 && <><p className="t-s muted" style={{ margin: "0 0 8px" }}>Worth a look, but you can still publish:</p><ul className="cs-problems">{check.warnings.map((x) => <li key={x}>{x}</li>)}</ul></>}

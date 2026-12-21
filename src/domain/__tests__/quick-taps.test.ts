@@ -69,6 +69,6 @@ describe("recent scans", () => {
   });
 
   it("labels a chip with the food and how much", () => {
-    expect(recentLabel({ name: "Greek yoghurt", amount: 150, unit: "g" })).toBe("Greek yoghurt · 150g");
+    expect(recentLabel({ name: "Greek yoghurt", amount: 150, unit: "g" })).toBe("Greek yoghurt, 150g");
   });
 });

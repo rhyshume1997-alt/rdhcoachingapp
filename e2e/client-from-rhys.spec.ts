@@ -37,8 +37,8 @@ test("More reaches From Rhys, and the dot clears once read", async ({ page }) =>
 test("progress shows lifts then and now, Rhys's targets and the next milestone", async ({ page }) => {
   await page.goto("/client/progress");
   await expect(page.getByRole("heading", { name: "Since you started" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Strength" })).toContainText("105kg × 8 in Sept 2025 · 140kg × 8 now");
-  await expect(page.getByRole("region", { name: "Rhys's targets" })).toContainText("Best so far 80kg × 7 · 5kg to go");
+  await expect(page.getByRole("region", { name: "Strength" })).toContainText("105kg × 8 in Sept 2025, 140kg × 8 now");
+  await expect(page.getByRole("region", { name: "Rhys's targets" })).toContainText("Best so far 80kg × 7, 5kg to go");
   await expect(page.getByRole("region", { name: "Next milestone" })).toContainText("100 sessions with RDH");
   await expect(page.getByRole("region", { name: "Next milestone" })).toContainText("Rest days never count against you.");
 });

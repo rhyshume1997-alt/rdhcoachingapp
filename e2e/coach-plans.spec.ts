@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test("Rhys sees how Jamie's phase is going, and can hide the weight aim", async ({ page }) => {
   await page.goto("/coach/plans");
   const status = page.getByRole("complementary", { name: "How it's going" });
-  await expect(status).toContainText("Growth block 2 · week 6 of 16");
+  await expect(status).toContainText("Growth block 2, week 6 of 16");
   await expect(status).toContainText("Mostly on track");
   await page.getByLabel("Show Jamie the weight trend aim").uncheck();
   await expect(status).toContainText("(hidden from client)");
@@ -32,7 +32,7 @@ test("a client with no roadmap can be started", async ({ page }) => {
 
 test("Rhys changes an amount, publishes, and Jamie sees the new plan", async ({ page }) => {
   await page.goto("/coach/plans?tab=meals");
-  await expect(page.getByText(/Live for Jamie · v3/)).toBeVisible();
+  await expect(page.getByText(/Live for Jamie, v3/)).toBeVisible();
   await page.getByLabel("Grams").first().fill("100");
   await expect(page.getByText(/Jamie still has v3 until you publish/)).toBeVisible();
   await page.goto("/client/food");
@@ -42,7 +42,7 @@ test("Rhys changes an amount, publishes, and Jamie sees the new plan", async ({ 
   const dlg = page.getByRole("dialog", { name: "Publish meal plan" });
   await expect(dlg).toContainText("Publish v4?");
   await dlg.getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByText(/Live for Jamie · v4/)).toBeVisible();
+  await expect(page.getByText(/Live for Jamie, v4/)).toBeVisible();
   await page.goto("/client/food");
   await expect(page.getByText("100g porridge oats, dry")).toBeVisible();
 });

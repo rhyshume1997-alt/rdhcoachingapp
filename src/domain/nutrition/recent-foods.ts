@@ -30,5 +30,5 @@ export function recentFoods(rows: RecentRow[], max = RECENT_MAX): RecentFood[] {
   return out;
 }
 
-/** The chip's words: the food and how much, e.g. "Greek yoghurt · 150g". */
-export const recentLabel = (f: Pick<RecentFood, "name" | "amount" | "unit">) => `${f.name} · ${f.amount}${f.unit}`;
+/** The chip's words: the food and how much, e.g. "Greek yoghurt, 150g". */
+export const recentLabel = (f: Pick<RecentFood, "name" | "amount" | "unit">) => `${f.name}, ${f.amount}${f.unit}`;

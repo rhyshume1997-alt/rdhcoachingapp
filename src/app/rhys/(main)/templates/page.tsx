@@ -16,7 +16,7 @@ function Row({ t }: { t: TemplateSummary }) {
   return (
     <Link href={href(t)} className="tp-row">
       <span><div className="nm">{t.name}</div>{t.note && <div className="s">{t.note.length > 90 ? `${t.note.slice(0, 90)}…` : t.note}</div>}</span>
-      <span className="u">{t.version ? `v${t.version}, saved ${fmtDate(t.savedAt)}` : "Draft, not saved yet"}{t.hasDraft && t.version ? " · draft open" : ""}<div className="s">{t.detail}</div></span>
+      <span className="u">{t.version ? `v${t.version}, saved ${fmtDate(t.savedAt)}` : "Draft, not saved yet"}{t.hasDraft && t.version ? ", draft open" : ""}<div className="s">{t.detail}</div></span>
       <span className="u">{usageWords(t.usage)}</span>
     </Link>
   );

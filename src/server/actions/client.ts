@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireClient } from "../auth";
-import { isLive } from "../env";
+import { isLive, londonDate } from "../env";
 import { setFoodDayComplete } from "../live/food-day";
 import { addFoodEntry, logFood, removeFoodEntry, saveHabitDay } from "../live/client";
 import type { FoodEntry } from "@/domain/nutrition/food-left";
@@ -14,7 +14,7 @@ import type { SavedMeal } from "@/domain/nutrition/saved-meals";
 import { saveDaily } from "../live/daily";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
-import { markAllRead, notifyCoach, saveMyPrefs } from "../live/reminders";
+import { noteActivity, markAllRead, notifyCoach, saveMyPrefs } from "../live/reminders";
 import { logCardio, myCoachAndName, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
 
 /** Tell Rhys after the response has gone, so the client isn't kept waiting on push services. */
@@ -35,30 +35,39 @@ const me = async () => {
  */
 export async function saveHabitDayAction(day: string, entries: { habitKey: string; done: boolean; value: number | null }[], complete: boolean) {
   const clean = Array.isArray(entries) ? entries.map((e) => ({ habitKey: String(e?.habitKey), done: !!e?.done, value: e?.value == null ? null : Number(e.value) })) : [];
-  const r = await saveHabitDay(await me(), String(day), clean, !!complete);
+  const who=await me();
+  const r = await saveHabitDay(who, String(day), clean, !!complete);
   revalidatePath("/app");
+  if (r.ok && (complete || clean.some(e=>e.done || e.value!=null))) {const ref=String(day);tellRhys(()=>noteActivity(who,complete?"habits_done":"habits",ref));}
   return r;
 }
 
-/** Today's (or yesterday's) answers to Rhys's daily questions, as they stand. No points, nobody's told. */
+/** Today's (or yesterday's) answers to Rhys's daily questions, as they stand. No points. */
 export async function saveDailyAction(day: string, answers: Record<string, string | number | null>) {
-  return saveDaily(await me(), String(day), answers ?? {});
+  const who=await me();
+  const r=await saveDaily(who,String(day),answers??{});
+  if(r.ok && r.saved>0)tellRhys(()=>noteActivity(who,"daily",String(day)));
+  return r;
 }
 
 export async function logFoodAction(_: { error?: string; ok?: boolean }, f: FormData): Promise<{ error?: string; ok?: boolean }> {
   const n = (k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : Number(v); };
-  const r = await logFood(await me(), { proteinG: n("protein"), carbsG: n("carbs"), fatG: n("fat") });
+  const who=await me();
+  const r = await logFood(who, { proteinG: n("protein"), carbsG: n("carbs"), fatG: n("fat") });
   revalidatePath("/app/food");
   revalidatePath("/app");
+  if (r.ok) {const ref=londonDate();tellRhys(()=>noteActivity(who,"food",ref));}
   return r.ok ? { ok: true } : { error: r.error };
 }
 
 /** Add what they've just eaten: macros in grams, or calories only. `id` (made on the phone) makes a retry safe: the same id never adds twice. */
 export async function addFoodAction(v: { id?: string | null; kind: "macros" | "kcal"; proteinG?: number | null; carbsG?: number | null; fatG?: number | null; kcal?: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const num = (x: unknown) => (x == null || x === "" ? null : Number(x));
-  const r = await addFoodEntry(await me(), { id: v?.id == null ? null : String(v.id), kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
+  const who=await me();
+  const r = await addFoodEntry(who, { id: v?.id == null ? null : String(v.id), kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
   revalidatePath("/app");
   revalidatePath("/app/food");
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
   return r;
 }
 
@@ -71,9 +80,11 @@ export async function lookupBarcodeAction(code: string): Promise<Lookup> {
 /** Add a scanned packet: the server works out the grams from Open Food Facts' numbers and the amount. */
 export async function addScannedFoodAction(v: { id?: string | null; code: string; amount: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const amount = v?.amount == null || (v.amount as unknown) === "" ? null : Number(v.amount);
-  const r = await addScannedFood(await me(), { id: v?.id == null ? null : String(v.id), code: String(v?.code ?? ""), amount });
+  const who=await me();
+  const r = await addScannedFood(who, { id: v?.id == null ? null : String(v.id), code: String(v?.code ?? ""), amount });
   revalidatePath("/app");
   revalidatePath("/app/food");
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
   return r;
 }
 
@@ -115,8 +126,10 @@ export async function cancelMyBookingAction(id: string) {
 }
 
 export async function logCardioAction(entry: CardioInput) {
-  const r = await logCardio(await me(), entry ?? {});
+  const who=await me();
+  const r = await logCardio(who, entry ?? {});
   revalidatePath("/app/cardio");
+  if (r.ok && (!!r.id)) {const ref=r.id!;tellRhys(()=>noteActivity(who,"cardio",ref));}
   return r;
 }
 
@@ -144,8 +157,10 @@ export async function withdrawGoalAction(id: string) {
 }
 
 export async function setMealSwapAction(mealId: string, position: number, foodId: string | null) {
-  const r = await setMealSwap(await me(), String(mealId), Number(position), foodId == null ? null : String(foodId));
+  const who=await me();
+  const r = await setMealSwap(who, String(mealId), Number(position), foodId == null ? null : String(foodId));
   revalidatePath("/app/meals");
+  if (r.ok) {const ref=londonDate()+":"+mealId+":"+position;tellRhys(()=>noteActivity(who,"swap",ref));}
   return r;
 }
 
@@ -174,15 +189,19 @@ export async function searchOffAction(term: string): Promise<OffSearch> {
 /** Add a food picked from search: which food and how much. The server works the numbers out from the source. */
 export async function addSourcedFoodAction(v: { id?: string | null; source: string; ref: string; amount: number | null }): Promise<{ ok: true; entry: FoodEntry } | { ok: false; error: string }> {
   const amount = v?.amount == null || (v.amount as unknown) === "" ? null : Number(v.amount);
-  const r = await addSourcedFood(await me(), { id: v?.id == null ? null : String(v.id), source: String(v?.source ?? ""), ref: String(v?.ref ?? ""), amount });
+  const who=await me();
+  const r = await addSourcedFood(who, { id: v?.id == null ? null : String(v.id), source: String(v?.source ?? ""), ref: String(v?.ref ?? ""), amount });
   foodChanged();
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
   return r;
 }
 
 /** Yesterday's food, added to today in one go. `batchId` (made on the phone) makes a retry safe. */
 export async function copyYesterdayAction(batchId: string): Promise<Many> {
-  const r = await copyYesterday(await me(), String(batchId ?? ""));
+  const who=await me();
+  const r = await copyYesterday(who, String(batchId ?? ""));
   foodChanged();
+  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,"food",ref));}
   return r;
 }
 
@@ -202,8 +221,10 @@ export async function saveMealAction(v: { id: string; name: string; entryIds?: s
 
 /** Add every item of a saved meal to today. */
 export async function addSavedMealAction(mealId: string, batchId: string): Promise<Many> {
-  const r = await addSavedMeal(await me(), String(mealId ?? ""), String(batchId ?? ""));
+  const who=await me();
+  const r = await addSavedMeal(who, String(mealId ?? ""), String(batchId ?? ""));
   foodChanged();
+  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,"food",ref));}
   return r;
 }
 
@@ -215,8 +236,10 @@ export async function deleteSavedMealAction(id: string): Promise<{ ok: boolean; 
 
 /** "Complete the day" for today's food, or reopen it. Only today, and only with something logged. */
 export async function completeFoodDayAction(done: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
-  const r = await setFoodDayComplete(await me(), !!done);
+  const who=await me();
+  const r = await setFoodDayComplete(who, !!done);
   revalidatePath("/app/food");
   revalidatePath("/app");
+  if (r.ok && (done)) {const ref=londonDate();tellRhys(()=>noteActivity(who,"food_done",ref));}
   return r;
 }

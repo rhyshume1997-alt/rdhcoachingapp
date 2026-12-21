@@ -73,7 +73,7 @@ export function Journey({ data, live = false }: { data: JourneyData; live?: bool
             {progress && phase && <span>{active ? `Week ${progress.week} of ${phase.weeks}` : progress.week ? "Finished" : "Coming up"}</span>}
           </div>
           {progress && phase && <>
-            <div className="jy-time">{active ? `${progress.percent}% through · ${duration(progress.remaining)} left` : date(phase.startsOn)} · {date(progress.end)}</div>
+            <div className="jy-time">{active ? `${progress.percent}% through, ${duration(progress.remaining)} left` : date(phase.startsOn)}, {date(progress.end)}</div>
           </>}
           {phase?.goal && <details className="jy-details">
             <summary>Phase goal</summary>
@@ -81,7 +81,7 @@ export function Journey({ data, live = false }: { data: JourneyData; live?: bool
           </details>}
           {lift && <Link className="jy-lift" href={root + "/progress"}>
             <span>{lift.label}<small>{lift.percent === 100 ? "Goal reached" : lift.estimate
-              ? (lift.trend ? "At your pace" : "Estimate") + " · about " + lift.estimate + (lift.estimate === 1 ? " week" : " weeks") + " left"
+              ? (lift.trend ? "At your pace" : "Estimate") + ", about " + lift.estimate + (lift.estimate === 1 ? " week" : " weeks") + " left"
               : "Your next step is to hit the target reps"}</small></span>
             <b aria-label={lift.percent + "% from your starting point"}>{lift.percent}%</b>
           </Link>}

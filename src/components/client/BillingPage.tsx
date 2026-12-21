@@ -71,7 +71,7 @@ export function BillingPage() {
           <div className="xx-big num">{gbp(sub.amountPence)}<small>a month</small></div>
           <div className="t-s muted">
             {sub.status === "ending" && sub.endsOn ? `Ends on ${fmt(sub.endsOn)}. No more payments.` : `Next payment ${fmt(sub.nextPaymentOn)}`}
-            {" · "}{sub.method.kind === "card" ? `${sub.method.brand} ending ${sub.method.last4}` : `Direct Debit ending ${sub.method.last4}`}
+            {", "}{sub.method.kind === "card" ? `${sub.method.brand} ending ${sub.method.last4}` : `Direct Debit ending ${sub.method.last4}`}
           </div>
         </div>
       </section>

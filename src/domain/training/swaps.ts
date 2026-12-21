@@ -149,7 +149,7 @@ export function alignHistory(today: SetPrescription[], previousWorking: PrevSet[
 /** Rhys's rule for an exercise, or the default (no picks, matches on). */
 export const ruleFor = (rules: Record<string, SwapRule>, id: string): SwapRule => rules[id] ?? DEFAULT_RULE;
 
-/** "Upper chest · front delts · triceps" */
+/** "Upper chest, front delts, triceps" */
 export function musclesLabel(e: Pick<LibraryExercise, "primary" | "secondary">): string {
-  return [...e.primary, ...(e.secondary ?? [])].map((m, i) => (i === 0 ? MUSCLE_LABEL[m] : MUSCLE_LABEL[m].toLowerCase())).join(" · ");
+  return [...e.primary, ...(e.secondary ?? [])].map((m, i) => (i === 0 ? MUSCLE_LABEL[m] : MUSCLE_LABEL[m].toLowerCase())).join(", ");
 }

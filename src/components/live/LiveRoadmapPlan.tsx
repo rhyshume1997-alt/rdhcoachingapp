@@ -108,14 +108,14 @@ export function LiveRoadmapPlan({ clientId, first, roadmap, plan, showWeight }: 
         <section className="lv-card" aria-label="From the sheet" style={{ marginTop: 12 }}>
           <div className="label">From {sheet.name}</div>
           {sheet.problemsAll.length > 0 && <p className="lv-msg err" role="alert">{sheet.problemsAll.join(" ")}</p>}
-          <p style={{ margin: "8px 0" }}><b>{sheet.roadmap.phases.length}</b> phases · <b>{sheet.rows}</b> weeks · <b>{sheet.plan.spans.length}</b> month, quarter and year blocks</p>
+          <p style={{ margin: "8px 0" }}><b>{sheet.roadmap.phases.length}</b> phases, <b>{sheet.rows}</b> weeks, <b>{sheet.plan.spans.length}</b> month, quarter and year blocks</p>
           <ol className="rp-prev">
             {sheet.roadmap.phases.map((p, i) => {
               const w = p.aims.find((a) => a.kind === "weight");
               return (
                 <li key={i} data-phase={p.kind}>
-                  <b>{p.title}</b> <span className="muted">{PHASE_LABEL[p.kind]} · from {fmt(p.startsOn)} · {p.weeks} weeks</span>
-                  {w && w.kind === "weight" && <span className="muted"> · weight {w.minPctPerWeek}% to {w.maxPctPerWeek}% a week</span>}
+                  <b>{p.title}</b> <span className="muted">{PHASE_LABEL[p.kind]}, from {fmt(p.startsOn)}, {p.weeks} weeks</span>
+                  {w && w.kind === "weight" && <span className="muted">, weight {w.minPctPerWeek}% to {w.maxPctPerWeek}% a week</span>}
                 </li>
               );
             })}
@@ -139,7 +139,7 @@ export function LiveRoadmapPlan({ clientId, first, roadmap, plan, showWeight }: 
           </p>
           {byPhase.map((ph) => (
             <details key={ph.id} className="rp-ph" data-phase={ph.kind} open={ph.rows.some((r) => r.weekStart <= today() && today() < addWeek(r.weekStart))}>
-              <summary><span className="rp-ph-t">{ph.title}</span><span className="muted"> · {ph.rows.length} {ph.rows.length === 1 ? "week" : "weeks"} from {fmt(ph.rows[0]!.weekStart)}</span></summary>
+              <summary><span className="rp-ph-t">{ph.title}</span><span className="muted">, {ph.rows.length} {ph.rows.length === 1 ? "week" : "weeks"} from {fmt(ph.rows[0]!.weekStart)}</span></summary>
               {ph.rows.map((r) => (
                 <div key={r.weekStart} className="rp-wk">
                   <div className="rp-wk-d"><b>Week {r.weekNo}</b><span>{fmt(r.weekStart)}</span></div>

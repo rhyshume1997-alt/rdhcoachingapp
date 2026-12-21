@@ -52,7 +52,7 @@ export function CoachPlans({ clientId, tab }: { clientId: string; tab: PlansTab 
         <div className="cp-bar">
           <label className="cs-field inline"><span>Client</span>
             <select value={client.id} onChange={(e) => { go(e.target.value, tab); emit("selection"); }} aria-label="Client">
-              {coachClients.map((c) => <option key={c.id} value={c.id}>{c.name} · {setup.tiers.find((t) => t.id === setup.clientTier[c.id])?.name ?? "No tier"}</option>)}
+              {coachClients.map((c) => <option key={c.id} value={c.id}>{c.name}, {setup.tiers.find((t) => t.id === setup.clientTier[c.id])?.name ?? "No tier"}</option>)}
             </select>
           </label>
           <div className="cs-tabs" role="tablist" style={{ marginTop: 0, borderBottom: 0 }}>

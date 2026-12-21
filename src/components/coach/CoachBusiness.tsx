@@ -64,7 +64,7 @@ export function CoachBusiness() {
                   {ending.map((s) => (
                     <div key={s.clientId} className="cg-goal">
                       <div className="h"><b>{nameOf(s.clientId)}</b><span className="au-tag">Ends {fmt(s.endsOn!)}</span></div>
-                      <div className="t-s muted">Notice given {fmt(s.noticeGivenOn!)}{s.endReason ? ` · ${s.endReason}` : ""}. No more payments will be taken. Worth a message, never a hard sell.</div>
+                      <div className="t-s muted">Notice given {fmt(s.noticeGivenOn!)}{s.endReason ? `, ${s.endReason}` : ""}. No more payments will be taken. Worth a message, never a hard sell.</div>
                     </div>
                   ))}
                 </>
@@ -79,7 +79,7 @@ export function CoachBusiness() {
                       <td><b>{nameOf(s.clientId)}</b></td>
                       <td>{tierName(s.tierId)}</td>
                       <td className="num">{gbp(s.amountPence)}</td>
-                      <td>{s.method.kind === "card" ? `Card ·${s.method.last4}` : `Direct Debit ·${s.method.last4}`}</td>
+                      <td>{s.method.kind === "card" ? `Card ending in ${s.method.last4}` : `Direct Debit ending in ${s.method.last4}`}</td>
                       <td className="num">{s.status === "ending" ? "N/A" : fmt(s.nextPaymentOn)}</td>
                       <td>{s.status === "past_due" ? <span className="cg-flag">{STATUS[s.status]}</span> : STATUS[s.status]}</td>
                     </tr>

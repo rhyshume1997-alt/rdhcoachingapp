@@ -53,7 +53,7 @@ export function DeviceSteps({ day, demo = false, apply, disabled = false, habit 
     </button>}
     <div role="status">
       {preview && <><strong className="num">{preview.steps.toLocaleString("en-GB")} steps</strong>
-        <p className="t-s muted">{preview.day} · {demo ? "Sample" : hub ?? "CSV"}</p>
+        <p className="t-s muted">{preview.day}, {demo ? "Sample" : hub ?? "CSV"}</p>
         <p className="t-s">{canSave ? "Saving replaces today’s step total and shares it with your coach." : apply ? demo ? "Replaces the demo total on this screen." : "Replaces this day’s step entry. Check it before you save your habits." : "Preview only. Open Daily habits to check your step targets."}</p></>}
       {note && <p className="t-s">{note}</p>}
     </div>

@@ -70,7 +70,7 @@ export function CoachUpdates() {
                 <li key={a.id} className="cu-item">
                   <div>
                     <div className="cu-t">{a.title}{a.pinned && <span className="cs-tag req" style={{ marginLeft: 8 }}>Pinned</span>}</div>
-                    <div className="cu-s">{fmtWhen(a.sentAt)} · {label(a.audience)} ({size(a.audience)}){file ? ` · ${file.title}` : ""}</div>
+                    <div className="cu-s">{fmtWhen(a.sentAt)}, {label(a.audience)} ({size(a.audience)}){file ? `, ${file.title}` : ""}</div>
                   </div>
                   <div className="cs-acts">
                     <button onClick={() => { setData((d) => ({ ...d, announcements: d.announcements.map((x) => (x.id === a.id ? { ...x, pinned: !x.pinned } : x)) })); emit("selection"); }}>{a.pinned ? "Unpin" : "Pin"}</button>
@@ -222,7 +222,7 @@ function Files({ data, setData, size, label, flash, onRemove }: { data: FromRhys
       {error.length > 0 && <ul className="cu-problems" role="alert">{error.map((p) => <li key={p}>{p}</li>)}</ul>}
       {staged && (
         <div className="cu-stage">
-          <div className="cu-stage-file"><span className="cu-pdf">PDF</span>{staged.fileName} · {fmtBytes(staged.sizeBytes)}</div>
+          <div className="cu-stage-file"><span className="cu-pdf">PDF</span>{staged.fileName}, {fmtBytes(staged.sizeBytes)}</div>
           <div className="cu-grid">
             <label className="cs-field"><span>Name clients see</span><input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
             <label className="cs-field"><span>Note (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. For when you're away" /></label>
@@ -241,7 +241,7 @@ function Files({ data, setData, size, label, flash, onRemove }: { data: FromRhys
             <span className="cu-pdf">PDF</span>
             <div>
               <div className="cu-t">{f.title}</div>
-              <div className="cu-s">{fmtBytes(f.sizeBytes || demoPdfSize(f.id))} · {label(f.audience)} ({size(f.audience)}){f.note ? ` · ${f.note}` : ""}</div>
+              <div className="cu-s">{fmtBytes(f.sizeBytes || demoPdfSize(f.id))}, {label(f.audience)} ({size(f.audience)}){f.note ? `, ${f.note}` : ""}</div>
             </div>
             <div className="cs-acts">
               <button onClick={() => { const w = window.open("", "_blank"); if (w) w.opener = null; void openPdf(f.id, w); }}>Open</button>
@@ -292,7 +292,7 @@ function Wins({ data, setData, flash }: { data: FromRhys; setData: SetData; flas
         <>
           <div className="label" style={{ margin: "22px 0 8px" }}>Sent</div>
           <ul className="cu-sent">
-            {sent.map((w) => <li key={w.id}><b>{nameOf(w.clientId).split(" ")[0]}</b> · {fmtWhen(w.sentAt)}<div>{w.text}</div></li>)}
+            {sent.map((w) => <li key={w.id}><b>{nameOf(w.clientId).split(" ")[0]}</b>, {fmtWhen(w.sentAt)}<div>{w.text}</div></li>)}
           </ul>
         </>
       )}

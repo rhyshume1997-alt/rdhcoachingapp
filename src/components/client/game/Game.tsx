@@ -139,7 +139,7 @@ export const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDa
 
 /**
  * One badge, drawn as a stamp. Locked ones are a faint stamp with how to get them. A new one waits
- * as a note ("New badge · Tap to see it") until it's tapped: that tap presses the stamp down onto
+ * as a note ("New badge, Tap to see it") until it's tapped: that tap presses the stamp down onto
  * the card (with its own sound and buzz), and it keeps a "New" tag until next time. Seen ones just
  * sit there, still. Reduced motion shows the stamp without the press.
  */

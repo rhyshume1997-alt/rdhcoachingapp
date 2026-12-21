@@ -252,7 +252,7 @@ function PracticeStep({ body, extra, done, onDone, onLater }: { body: string; ex
       <p>{body}</p>
       {extra}
       <div className="pr-box" aria-label="Practice set">
-        <div className="pr-ex"><b>Goblet squat</b><span className="t-xs dim">Practice · not saved</span></div>
+        <div className="pr-ex"><b>Goblet squat</b><span className="t-xs dim">Practice, not saved</span></div>
         <div className="pr-vals">
           <div className="pr-val">
             <button aria-label="Less weight" onClick={() => { emit("selection"); setKg((v) => Math.max(0, v - 2.5)); }}>−</button>

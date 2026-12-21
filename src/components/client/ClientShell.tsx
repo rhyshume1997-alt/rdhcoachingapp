@@ -84,7 +84,7 @@ export function ClientShell({ active, children, hideTabs = false, live = false, 
 export function ProtoBar({ items }: { items: { href: string; label: string; current?: boolean }[] }) {
   return (
     <div className="proto-bar" aria-label="Prototype navigation">
-      <div className="pt">Prototype · synthetic data</div>
+      <div className="pt">Prototype, synthetic data</div>
       {items.map((i) => (
         <Link key={i.href} href={i.href} aria-current={i.current ? "true" : undefined}>
           {i.label}

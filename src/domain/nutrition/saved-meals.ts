@@ -68,11 +68,11 @@ export function readItems(json: unknown): MealItem[] {
   });
 }
 
-/** A short line for an item: "Porridge oats, dry 50g" or "30g P · 50g C · 10g F" or "250 kcal". */
+/** A short line for an item: "Porridge oats, dry 50g" or "30g P, 50g C, 10g F" or "250 kcal". */
 export function itemLabel(i: MealItem): string {
   if (isSourced(i)) return `${i.name} ${i.amount}${i.unit}`;
   if (i.kind === "kcal") return `${i.kcal.toLocaleString("en-GB")} kcal`;
-  return [i.proteinG ? `${i.proteinG}g P` : null, i.carbsG ? `${i.carbsG}g C` : null, i.fatG ? `${i.fatG}g F` : null].filter(Boolean).join(" · ");
+  return [i.proteinG ? `${i.proteinG}g P` : null, i.carbsG ? `${i.carbsG}g C` : null, i.fatG ? `${i.fatG}g F` : null].filter(Boolean).join(", ");
 }
 
 /** "Porridge oats, dry and 2 more" for a chip's label. */

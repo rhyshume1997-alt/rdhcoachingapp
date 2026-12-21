@@ -93,10 +93,10 @@ test("sending a check-in closes the envelope and presses the seal on; a revisit 
   await sendCheckIn(page);
   await expect(page.locator(".ci-env-art")).toHaveAttribute("data-moment", "play");
   await expect(page.locator(".ci-seal")).toHaveAttribute("data-moment", "play");
-  await expect(page.getByRole("note").filter({ hasText: /^Sent to Rhys · \d\d:\d\d$/ })).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: /^Sent to Rhys at \d\d:\d\d$/ })).toBeVisible();
   await page.reload();
   await expect(page.locator(".ci-seal")).toHaveAttribute("data-moment", "still");
-  await expect(page.getByRole("note").filter({ hasText: /^Sent to Rhys · \d\d:\d\d$/ })).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: /^Sent to Rhys at \d\d:\d\d$/ })).toBeVisible();
 });
 
 test.describe("with reduced motion", () => {

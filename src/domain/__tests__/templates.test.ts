@@ -119,7 +119,7 @@ describe("version tracking", () => {
     const u = templateUsage(all, T, 3, sameProgramme);
     expect(u).toMatchObject({ usedBy: 3, older: 2, edited: 1, drafts: 1 });
     expect(u.clients.map((c) => c.name)).toEqual(["Ana", "Bo", "Cy", "Ed"]);
-    expect(usageWords(u)).toBe("Used by 3 clients · 2 on an older version · 1 changed since · 1 draft not published");
+    expect(usageWords(u)).toBe("Used by 3 clients, 2 on an older version, 1 changed since, 1 draft not published");
     expect(usageWords(templateUsage([], T, 3, sameProgramme))).toBe("Not given to anyone yet");
     expect(sourceWords({ templateId: T, templateName: "Hybrid – 4 day", version: 3 })).toBe("From Hybrid – 4 day, v3");
   });

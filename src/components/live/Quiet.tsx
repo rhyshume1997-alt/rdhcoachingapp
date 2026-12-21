@@ -20,7 +20,7 @@ function useCleared(what: string): number | null {
 
 /**
  * The waiting list on Check-ins is empty. When Rhys's reply to the last one did it, the notebook
- * wipes in and a hairline draws under "All replied · 18:42"; any other time it's just there, still.
+ * wipes in and a hairline draws under "All replied at 18:42"; any other time it's just there, still.
  */
 export function AllReplied({ lastReplyAt }: { lastReplyAt: string | null }) {
   const tapped = useCleared("replied");
@@ -29,7 +29,7 @@ export function AllReplied({ lastReplyAt }: { lastReplyAt: string | null }) {
   return (
     <div className="lv-quiet" key={play ? "play" : "still"}>
       <Reveal play={play} from="left" duration={moment.settle}><Drawing name="notebook" size={96} /></Reveal>
-      <p className="lv-quiet-t">All replied{at ? <> · <span className="num">{hhmm(at)}</span></> : null}</p>
+      <p className="lv-quiet-t">All replied{at ? <> at <span className="num">{hhmm(at)}</span></> : null}</p>
       <DrawLine play={play} origin="left" duration={moment.settle} delay={moment.settle} className="lv-quiet-line" />
     </div>
   );

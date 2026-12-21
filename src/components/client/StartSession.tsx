@@ -28,7 +28,7 @@ export function StartSession({ href, label: idleLabel, ownerKey, workoutId, acti
     return () => subscription.unsubscribe();
   }, [ownerKey, workoutId, activeId]);
   const label = saved === null ? idleLabel : saved === 0 ? "Resume session"
-    : `Resume · ${saved} ${saved === 1 ? "set" : "sets"} saved`;
+    : `Resume, ${saved} ${saved === 1 ? "set" : "sets"} saved`;
   const { emit } = useFeedback();
   const router = useRouter();
   const drag = useRef<{ id: number; x: number; end: number } | null>(null);

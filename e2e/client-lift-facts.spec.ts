@@ -9,7 +9,7 @@ import { clearLocal, freshWorkout } from "./helpers";
 test("a logged set's rest shows a fact with its PubMed source, and the finish screen shows one", async ({ page }) => {
   await freshWorkout(page);
   await page.locator(".log-btn").click();
-  const fact = page.locator(".dock .rest").getByRole("complementary", { name: "Did you know" });
+  const fact = page.locator(".wk").getByRole("complementary", { name: "Did you know" });
   await expect(fact).toBeVisible();
   await expect(fact).toContainText("Did you know");
   const src = fact.getByRole("link", { name: /^Source/ });
@@ -20,13 +20,13 @@ test("a logged set's rest shows a fact with its PubMed source, and the finish sc
 
   // a reload shows the same fact for the same rest
   await page.reload();
-  await expect(page.locator(".dock .rest .lf")).toHaveAttribute("data-fact", first!);
+  await expect(page.locator(".wk .lf-rest")).toHaveAttribute("data-fact", first!);
 
   // the rest never gets in the way: the next set logs straight away, with a different fact
   await page.locator(".log-btn").click();
   await expect(page.locator(".set.done")).toHaveCount(2);
-  await expect(page.locator(".dock .rest .lf")).toBeVisible();
-  await expect(page.locator(".dock .rest .lf")).not.toHaveAttribute("data-fact", first!);
+  await expect(page.locator(".wk .lf-rest")).toBeVisible();
+  await expect(page.locator(".wk .lf-rest")).not.toHaveAttribute("data-fact", first!);
 
   await clearLocal(page, "/client/workout/complete");
   const end = page.getByRole("complementary", { name: "Did you know" });
@@ -45,7 +45,7 @@ test("switching facts off on More hides them in rests and on the finish screen",
   await freshWorkout(page);
   await page.locator(".log-btn").click();
   await expect(page.locator(".dock .rest")).toBeVisible();
-  await expect(page.locator(".dock .lf")).toHaveCount(0);
+  await expect(page.locator(".wk .lf-rest")).toHaveCount(0);
 
   await clearLocal(page, "/client/workout/complete");
   await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();

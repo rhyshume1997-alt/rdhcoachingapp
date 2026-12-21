@@ -78,7 +78,7 @@ function Suggestions({ board }: { board: ProofBoard }) {
       <AnimatePresence initial={false}>
         {board.suggestions.map((s) => (
           <motion.div key={s.key} className="pf-row" {...fade(reduce)}>
-            <div><div className="t">{s.text}</div><div className="s">{s.why} · {day(s.milestone.date)}</div></div>
+            <div><div className="t">{s.text}</div><div className="s">{s.why}, {day(s.milestone.date)}</div></div>
             <div className="pf-acts">
               <Btn type="button" className="btn btn-accent pf-btn" disabled={pending} onClick={() => run(() => askAction(s.clientId, s.ask, s.key), { title: "Asked", body: `${first(s.name)} will see it in the app.` })}>Ask</Btn>
               <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => run(() => dismissAction(s.key), { title: "Hidden", body: "It won't come back for this one.", action: { label: "Undo", onClick: () => run(() => undismissAction(s.key), { title: "Back in the list" }) } })}>Not now</Btn>
@@ -149,7 +149,7 @@ function Usable({ a, team, lab }: { a: AskView; team?: "on" | "off" | "hidden"; 
         <Chip s={a.status} />
       </div>
       <p className="pf-hint" style={{ marginTop: 4 }}>
-        {a.name} · {u.who ? "with their first name" : "without their name (“A client”)"}{a.stars ? ` · ${"★".repeat(a.stars)}${"☆".repeat(5 - a.stars)}` : ""} · said yes {day(a.answeredAt!)}
+        {a.name}, {u.who ? "with their first name" : "without their name (“A client”)"}{a.stars ? `, ${"★".repeat(a.stars)}${"☆".repeat(5 - a.stars)}` : ""}, said yes {day(a.answeredAt!)}
       </p>
       {!open ? (
         <div className="pf-acts" style={{ justifyContent: "flex-start", marginTop: 10 }}>
@@ -209,7 +209,7 @@ function Bank({ board }: { board: ProofBoard }) {
             <div key={w.key} className={`pf-win ${w.kind}`}>
               <span className="pf-rule" aria-hidden />
               <div>
-                <div className="k">{KIND[w.kind]} · {day(w.date)}</div>
+                <div className="k">{KIND[w.kind]}, {day(w.date)}</div>
                 <div className="t">{w.title}: {w.from ? `${w.from} → ` : ""}{w.big}</div>
                 <div className="s">{w.detail}</div>
               </div>
@@ -235,7 +235,7 @@ function Asks({ asks }: { asks: AskView[] }) {
       {asks.map((a) => (
         <div key={a.id} className="pf-row">
           <div>
-            <div className="t">{a.name} · {ASKED[a.kind]}</div>
+            <div className="t">{a.name}, {ASKED[a.kind]}</div>
             <div className="s">
               {a.kind === "win" && a.win ? `${a.win.title}: ${a.win.from ? `${a.win.from} → ` : ""}${a.win.big}. ` : ""}
               {a.kind === "testimonial" && a.quote ? `"${a.quote.length > 120 ? `${a.quote.slice(0, 119)}…` : a.quote}" ` : ""}
@@ -261,7 +261,7 @@ function Team({ items }: { items: CoachTeamItem[] }) {
         <div key={t.id} className={`pf-team${t.hidden ? " hidden" : ""}`}>
           <div>
             <div className="t">{t.line}</div>
-            <div className="s">{t.name} · {t.postedBy === "client" ? "they added it" : "you added it"}{t.numbers ? ` · ${t.numbers}` : ""}{t.hidden ? " · hidden" : ""}</div>
+            <div className="s">{t.name}, {t.postedBy === "client" ? "they added it" : "you added it"}{t.numbers ? `, ${t.numbers}` : ""}{t.hidden ? ", hidden" : ""}</div>
           </div>
           <Btn type="button" className="btn btn-ghost pf-btn" disabled={pending} onClick={() => run(() => hideTeamWinAction(t.id, !t.hidden), { title: t.hidden ? "Showing again" : "Hidden", body: t.hidden ? undefined : "Nobody sees it in Team wins now." })}>{t.hidden ? "Show" : "Hide"}</Btn>
         </div>

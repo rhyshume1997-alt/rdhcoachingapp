@@ -43,7 +43,7 @@
 .pg-exs select{font-size:15px;font-weight:700}
 .pg-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pg-sumt{font-size:13px;color:var(--muted);padding:0 4px}
-.pg-sumt+.pg-sumt::before{content:"·";margin-right:8px;color:var(--dim)}
+.pg-sumt+.pg-sumt{margin-left:8px}
 .pg-sets{display:grid;gap:0;border:1px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden}
 .pg-set{display:grid;grid-template-columns:40px minmax(100px,1fr) 236px 110px 108px 80px 32px;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line-2);font-size:14px}
 .pg-set:first-child{border-top:0}

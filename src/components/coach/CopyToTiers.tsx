@@ -103,7 +103,7 @@ export function CopyToTiers({ kind, setup, fromTier, update, flash, staleCount }
             <motion.div className="ct-modal" role="dialog" aria-modal="true" aria-label={`Copy ${what} to other tiers`}
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12, transition: { duration: duration.fast, ease: ease.out } }} transition={spring.snap}>
               <CloseX onClose={close} />
-              <div className="label accent">{from.name} · {WHAT[kind].label}</div>
+              <div className="label accent">{from.name}, {WHAT[kind].label}</div>
               {copied ? (
                 <>
                   <h2 className="d-m" style={{ margin: "6px 0 10px" }}>Copied as drafts</h2>

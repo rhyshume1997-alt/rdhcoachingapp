@@ -68,7 +68,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
                       <span className="fr-dot" data-on={unread || undefined} aria-label={unread ? "New" : undefined} />
                       <span className="fr-ann-t">
                         <span className="rt">{a.title}</span>
-                        <span className="rs">{fmtDay(a.sentAt)}{a.pinned ? " · pinned" : ""}{file ? " · PDF attached" : ""}</span>
+                        <span className="rs">{fmtDay(a.sentAt)}{a.pinned ? ", pinned" : ""}{file ? ", PDF attached" : ""}</span>
                       </span>
                       <span className="fr-chev" aria-hidden><I.chevron /></span>
                     </Pressable>
@@ -100,7 +100,7 @@ export function FromRhysView({ announcements, files, wins, read: readIds, hydrat
                   <div key={w.id} className="paper-note">
                     <span className="pr" />
                     <div>
-                      <div className="pl">Rhys · {fmtDay(w.sentAt)}</div>
+                      <div className="pl">Rhys, {fmtDay(w.sentAt)}</div>
                       <p style={{ marginBottom: 0 }}>{w.text}</p>
                     </div>
                   </div>
@@ -137,7 +137,7 @@ function FileRow({ f, open, sizeOf }: { f: CoachFile; open: FileOpener; sizeOf?:
       <span className="fr-pdf" aria-hidden>PDF</span>
       <span>
         <span className="rt">{f.title}</span>
-        <span className="rs">{[f.note, fmtBytes(size)].filter(Boolean).join(" · ")}</span>
+        <span className="rs">{[f.note, fmtBytes(size)].filter(Boolean).join(", ")}</span>
         {failed && <span className="rs" style={{ color: "var(--attention)" }}>Couldn&apos;t open that one. Ask Rhys to send it again.</span>}
       </span>
       <Pressable className="btn btn-line fr-open" onClick={go} aria-label={`Open ${f.title}`}>Open</Pressable>

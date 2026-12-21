@@ -18,7 +18,7 @@ export function ReplyExtras({ x }: { x: Extras | null | undefined }) {
       {x.loom && <LoomReply embed={x.loom} />}
       {x.numbers && numbersLine(x.numbers).length > 0 && (
         <section aria-label="Your numbers">
-          <div className="rx-h">Your last 4 weeks · {fmtDate(x.numbers.from)} to {fmtDate(x.numbers.to)}</div>
+          <div className="rx-h">Your last 4 weeks, {fmtDate(x.numbers.from)} to {fmtDate(x.numbers.to)}</div>
           <ul className="rx-nums">{numbersLine(x.numbers).map((l) => <li key={l}>{l}</li>)}</ul>
           {x.numbers.lifts.risers.length > 0 && (
             <ul className="rx-risers">
@@ -32,7 +32,7 @@ export function ReplyExtras({ x }: { x: Extras | null | undefined }) {
       )}
       {!!x.photos?.items.length && (
         <section aria-label={`Your ${x.photos.slot} photos`}>
-          <div className="rx-h">{x.photos.items.length > 1 ? "Then and now" : "Your photo"} · {x.photos.slot}</div>
+          <div className="rx-h">{x.photos.items.length > 1 ? "Then and now" : "Your photo"}, {x.photos.slot}</div>
           <div className="rx-photos">
             {x.photos.items.map((p) => (
               <figure key={p.mediaId}>

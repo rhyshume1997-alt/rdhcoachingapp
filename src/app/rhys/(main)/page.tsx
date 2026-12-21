@@ -1,3 +1,4 @@
+import {unreadCount} from "@/server/live/reminders";
 import Link from "next/link";
 import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
@@ -34,7 +35,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export default async function Page({ searchParams }: { searchParams: Promise<{ tour?: string }> }) {
   const s = await requireCoach();
   // the first-login walkthrough: whether it starts by itself on this visit (read only), or "Show me round again"
-  const [b, proof, walk, sp] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0), startsNow(s, s.tokenHash).catch(() => false), searchParams]);
+  const [b, proof, walk, sp, unread] = await Promise.all([todayBoard(s), proofSuggestionCount(s).catch(() => 0), startsNow(s, s.tokenHash).catch(() => false), searchParams,unreadCount(s)]);
   const grouped = Object.values(b.alerts.reduce<Record<string, { id: string; name: string; lines: string[] }>>((m, a) => {
     (m[a.clientId] ??= { id: a.clientId, name: a.name, lines: [] }).lines.push(a.text);
     return m;
@@ -54,6 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       <div className="coach-mast">
         <Wordmark height={23} />
         <time dateTime={b.today}>{longDate(b.today)}</time>
+        <Link className="lv-link" href="/rhys/activity">Activity{unread>0?" ("+unread+")":""}</Link>
       </div>
       <Walkthrough steps={RHYS_WALK} auto={walk} replay={sp.tour === "1"} home="/rhys" />
       <header className="coach-day">
@@ -151,7 +153,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
               <div className="label" style={{ margin: "14px 0 2px" }}>{label as string}</div>
               {(list as typeof todays).map((x) => (
                 <Link key={x.id} href={`/rhys/bookings?booking=${x.id}`} prefetch={false} className="lv-row">
-                  <div><div className="t"><span className="num">{x.start}</span> · {x.name}</div><div className="s">{x.session} · {x.minutes} min</div></div>
+                  <div><div className="t"><span className="num">{x.start}</span>, {x.name}</div><div className="s">{x.session}, {x.minutes} min</div></div>
                   <span />
                 </Link>
               ))}

@@ -38,7 +38,7 @@ export function TimeOffBox({ items, today }: { items: TimeOff[]; today: string }
         <ul className="av-list">
           {items.map((t) => (
             <li key={t.id}>
-              <span><b className="num">{when(t)}</b>{t.note ? <span className="t-xs dim"> · {t.note}</span> : null}</span>
+              <span><b className="num">{when(t)}</b>{t.note ? <span className="t-xs dim">, {t.note}</span> : null}</span>
               <button className="cs-link" disabled={pending} aria-label={`Remove time off: ${when(t)}`} onClick={() => start(async () => { emit("selection"); await removeTimeOffAction(t.id); router.refresh(); })}>Remove</button>
             </li>
           ))}

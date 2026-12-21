@@ -16,7 +16,7 @@ import { canEditHabitDay, habitEditableDays, type HabitEntryIn } from "@/domain/
 import { linkedPrefill, writeLinkedAnswers } from "./daily";
 import { uniqueHabits } from "@/domain/coaching/client-habits";
 import { habitsFor, readTweak } from "./questions";
-import { notifyCoach } from "./reminders";
+import { noteActivity, notifyCoach } from "./reminders";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
 import { RECENT_DAYS, recentFoods, type RecentFood, type RecentRow } from "@/domain/nutrition/recent-foods";
 
@@ -506,6 +506,10 @@ export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession)
   // once the session's saved: Rhys hears it's done (once per session, by its id). A failed note never fails the sync.
   const f = finished as { coachId: string; name: string; title: string; sessionId: string } | null;
   if (f) await notifyCoach(f.coachId, who.clientId, { kind: "session_done", name: f.name, session: f.title }, f.sessionId).catch((e) => console.error("session note failed", (e as Error).message));
+  if(result==="applied" && op.kind==="checkin.submit"){
+    const ref=String((op.payload as {id:string}).id);
+    await noteActivity(who,"checkin",ref).catch(()=>console.error("check-in notification failed"));
+  }
   return result;
 }
 

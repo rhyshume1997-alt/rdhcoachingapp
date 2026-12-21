@@ -82,7 +82,7 @@ export function offPlanItem(e: CardioEntry): HistoryItem {
   const what = describeOffPlan(e);
   const title = what.charAt(0).toUpperCase() + what.slice(1);
   const bits = [e.kind === "class" || e.kind === "sport" || e.kind === "gym" ? `${e.minutes} min` : null, e.rpe ? `effort ${e.rpe}/10` : null].filter(Boolean);
-  return { id: e.id, date: e.date, title, sub: bits.join(" · "), offPlan: true, finished: true };
+  return { id: e.id, date: e.date, title, sub: bits.join(", "), offPlan: true, finished: true };
 }
 
 /** Plan sessions and off-plan ones together, newest first. Off-plan ones are marked, never hidden. */

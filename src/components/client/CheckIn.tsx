@@ -291,8 +291,8 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
             <Reveal play={justSent} from="top" duration={moment.settle} className="ci-env-art"><Drawing name="envelope" size={80} /></Reveal>
             <Stamp play={justSent} delay={moment.settle} duration={moment.seal} className="ci-seal"><DrawnCheck done size={18} stroke={3} color="var(--on-accent)" /></Stamp>
           </div>
-          <p className="ci-receipt num" role="note">Sent to Rhys · {new Date(c.submittedAt!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</p>
-          <div className="label accent" style={{ marginTop: 22 }}>Check-in sent · {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
+          <p className="ci-receipt num" role="note">Sent to Rhys at {new Date(c.submittedAt!).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</p>
+          <div className="label accent" style={{ marginTop: 22 }}>Check-in sent, {new Date(c.submittedAt!).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1 className="d-xl" style={{ margin: "8px 0 10px" }}>Sent to Rhys</h1>
           <p className="t-s muted" style={{ margin: 0 }}>{demo ? <>Rhys will go through it and reply in Messages. The notification won&apos;t have any of your details in it.</> : <>Rhys will go through it and reply. You&apos;ll see the reply on Today.</>}</p>
           {sentBefore != null && (
@@ -325,7 +325,7 @@ export function CheckInForm({ published, version, formId, ownerKey, dueOn, prefi
           <Link href={todayHref} className="icon-btn" data-back="" aria-label="Back to today (your answers are saved)">Back</Link>
           <div className="ci-tt">
             <div className="d-s">{form.title}</div>
-            <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]} · {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
+            <div className="t-xs muted">Due {DAY_LONG[form.dueDay - 1]}, {saved === "saving" ? "Saving…" : "Saved on this device"}</div>
           </div>
           <div className="ci-count num" aria-label={`${answered} of ${questions.length} answered`}>{answered}/{questions.length}</div>
         </header>

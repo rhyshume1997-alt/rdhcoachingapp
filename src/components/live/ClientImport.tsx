@@ -59,7 +59,7 @@ export function ClientImport({ tiers, emails, today }: { tiers: { id: string; na
           <div className="label">From your spreadsheet</div>
           {preview.problem ? <p className="lv-msg err">{preview.problem}</p> : (
             <>
-              <p style={{ margin: "8px 0" }}><b>{chosen.length}</b> to add{adds.length !== chosen.length ? <> · {adds.length - chosen.length} unticked</> : null}{left.length ? <> · <b>{left.length}</b> left out</> : null}</p>
+              <p style={{ margin: "8px 0" }}><b>{chosen.length}</b> to add{adds.length !== chosen.length ? <>, {adds.length - chosen.length} unticked</> : null}{left.length ? <>, <b>{left.length}</b> left out</> : null}</p>
               {preview.ignoredColumns.length > 0 && <p className="t-xs muted">Not brought across: {preview.ignoredColumns.join(", ")}.</p>}
 
               {preview.packages.length > 0 && (
@@ -85,7 +85,7 @@ export function ClientImport({ tiers, emails, today }: { tiers: { id: string; na
                     <label key={r.line} className="lv-row" style={{ cursor: "pointer" }}>
                       <div>
                         <div className="t">{r.name} <span className="t-xs dim">{r.email}</span></div>
-                        <div className="s">{[r.pkg || "No package", r.startedOn ? `since ${day(r.startedOn)}` : null, r.startKg != null ? `started ${kg(r.startKg)}` : null, r.currentKg != null ? `now ${kg(r.currentKg)}` : null].filter(Boolean).join(" · ")}</div>
+                        <div className="s">{[r.pkg || "No package", r.startedOn ? `since ${day(r.startedOn)}` : null, r.startKg != null ? `started ${kg(r.startKg)}` : null, r.currentKg != null ? `now ${kg(r.currentKg)}` : null].filter(Boolean).join(", ")}</div>
                         {r.warnings.length > 0 && <div className="s" style={{ color: "var(--warm)" }}>{r.warnings.join(" ")}</div>}
                       </div>
                       <input type="checkbox" aria-label={`Bring ${r.name}`} checked={!off.has(r.line)} onChange={() => toggle(r.line)} />

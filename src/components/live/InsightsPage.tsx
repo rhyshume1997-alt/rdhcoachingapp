@@ -240,7 +240,7 @@ export function InsightsPage({ d }: { d: Insights }) {
 function Cohorts({ rows }: { rows: Insights["cohorts"] }) {
   if (!rows.length) return <p className="dim">Retention by start month shows once clients have started.</p>;
   const cell = (v: number | null) => {
-    if (v == null) return <td className="ins-co none"><span className="sr-only">not yet</span><span aria-hidden>·</span></td>;
+    if (v == null) return <td className="ins-co none"><span className="sr-only">not yet</span><span aria-hidden>–</span></td>;
     const k = Math.round(8 + (v / 100) * 62);
     return <td className="ins-co num" style={{ background: `color-mix(in srgb, var(--ink) ${k}%, var(--raise))`, color: k > 42 ? "var(--bg)" : "var(--ink)" }}>{v}%</td>;
   };

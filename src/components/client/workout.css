@@ -1,4 +1,5 @@
-.wk{padding-bottom:calc(150px + var(--safe-b))}
+.wk{padding-bottom:calc(228px + var(--safe-b))}
+.wk:has(~ .dock .rest){padding-bottom:calc(300px + var(--safe-b))}
 .wk-top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(6px + var(--safe-t)) 8px 0}
 .wk-top-row{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:4px;min-height:52px}
 .wk-title{text-align:center;line-height:1.1}
@@ -38,7 +39,8 @@
 .set.next::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:var(--accent)}
 /* the kind of set, in its colour (data-set, globals.css): warm-ups, top sets, back-offs look different at a glance */
 .st{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:38px;padding:0 6px;border-radius:var(--r-xs);font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--k);background:var(--kw)}
-.st.warmup{border:1px dashed var(--k)}
+.wk .set .st{background:none;color:var(--muted);letter-spacing:0;font-size:13px}
+.wk .set.next .st{color:var(--accent-ink)}
 .prev{font-size:13px;color:var(--dim);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cell{height:48px;border-radius:var(--r-sm);background:var(--raise);display:grid;place-items:center;font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.01em;color:var(--muted-2);border:1px solid transparent;touch-action:manipulation}
 .cell.entered{color:var(--ink)}
@@ -54,16 +56,25 @@
 
 /* bottom dock */
 .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:430px;z-index:50;background:var(--bg-2);border-top:1px solid var(--line);padding:12px 16px calc(12px + var(--safe-b))}
-.dock-next{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px}
-.dock-next .nx-l{font-size:12px;font-weight:700;letter-spacing:0;color:var(--muted-2)}
-.dock-next .nx-t{font-size:15px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dock-next .nx-v{font:760 clamp(19px,5.6vw,23px)/1.18 var(--text);letter-spacing:-.03em;margin-top:2px;overflow-wrap:anywhere}
-.log-btn{min-height:60px;min-width:148px;font-size:17px}
-.rest{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;margin-bottom:12px}
+.dock-next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nx-title{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:15px}
+.nx-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx-title span{flex:none;font-size:14px;color:var(--muted)}
+.nx-edit{display:grid;justify-items:center;align-content:center;min-height:64px;background:color-mix(in srgb,var(--ink) 7%,var(--bg-2));border-radius:var(--r-sm);box-shadow:0 2px 4px #0003;touch-action:manipulation}
+.nx-edit span{font-size:13px;color:var(--muted);font-weight:550}
+.nx-edit b{font:680 24px/1.2 var(--text);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.dock .log-btn{grid-column:1/-1;min-height:66px!important;font-size:19px;touch-action:manipulation}
+.dock .log-btn:disabled{opacity:1}
+@media(max-height:500px) and (min-width:440px){
+  .dock-next{grid-template-columns:1fr 1fr 1.2fr}
+  .dock .log-btn{grid-column:auto}
+  .dock .nx-edit b{font-size:19px}
+}
+.rest{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-bottom:10px}
 .rest .rl{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--accent-ink)}
 .rest .rv{font:760 28px/1.1 var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .rest .rb{display:flex;gap:6px}
-.rest .rb button{min-width:48px;height:40px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px;font-weight:700;color:var(--muted)}
+.rest .rb button{min-width:50px;height:48px;background:color-mix(in srgb,var(--ink) 7%,var(--bg-2));border-radius:var(--r-sm);font-size:13px;font-weight:700;color:var(--muted)}
 .rest-bar{grid-column:1/-1;height:2px;background:var(--line-2);overflow:hidden}
 .rest-bar>div{height:100%;background:var(--accent);transform-origin:0 50%}
 
@@ -74,20 +85,21 @@
 .kp-head{display:grid;grid-template-columns:1fr auto;align-items:end;padding:0 6px 10px}
 .kp-ctx{font-size:12px;font-weight:700;letter-spacing:0;color:var(--muted-2)}
 .kp-fields{display:flex;gap:8px;margin-top:8px}
-.kp-field{min-width:92px;padding:6px 12px 8px;border-radius:var(--r-sm);border:1px solid var(--line);text-align:left}
+.kp-field{flex:1;min-width:92px;padding:6px 12px 8px;border-radius:var(--r-sm);border:1px solid var(--line);text-align:left}
 .kp-field.on{border-color:var(--accent);background:var(--accent-wash)}
 .kp-field .fl{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--muted-2)}
 .kp-field .fv{font:740 28px/1.15 var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
 .kp-field .caret{display:inline-block;width:2px;height:28px;background:var(--accent);margin-left:2px;vertical-align:-3px}
 .kp{display:grid;grid-template-columns:repeat(3,1fr) 1.1fr;gap:6px}
+.key:active{background:var(--raise-3);transform:scale(.97)}
 .key{height:56px;border-radius:var(--r-sm);background:var(--raise-2);font:700 22px/1 var(--text);font-variant-numeric:tabular-nums;display:grid;place-items:center;touch-action:manipulation;user-select:none}
 .key.fn{font-family:var(--text);font-size:14px;font-weight:700;color:var(--muted)}
 .key.go{background:var(--accent);color:var(--on-accent);font-family:var(--text);font-size:16px;font-weight:800;grid-row:span 2;height:auto}
 
 /* toast */
 /* the in-workout dock note; not the app toast (Toast.tsx), so it has its own name */
-.wk-toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);line-height:1.35;padding-top:8px;padding-bottom:8px}
-.wk-toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:40px;padding:0 10px;border-radius:var(--r-sm);color:var(--bg);white-space:nowrap;flex:none}
+.wk-toast{position:absolute;left:50%;bottom:calc(100% + 10px);z-index:55;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:0 8px 0 16px;min-height:48px;border-radius:var(--r-sm);font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);line-height:1.35;padding-top:2px;padding-bottom:2px}
+.wk-toast button{display:inline-flex;align-items:center;gap:6px;font-weight:800;min-height:48px;padding:0 14px;border-radius:var(--r-sm);color:var(--bg);white-space:nowrap;flex:none}
 
 /* info sheet */
 .info{padding:6px 10px 6px}
@@ -211,7 +223,7 @@
 @media(max-width:359px){
   .dock-next{gap:8px}
   .dock .log-btn{min-width:116px;padding-inline:12px}
-  .dock-next .nx-t{font-size:14px}
+  .nx-title{font-size:14px}
 }
 .wk .wk-finish{
   min-height:44px;font-size:14px;color:var(--ink);border:none;background:var(--raise);box-shadow:var(--control-shadow)

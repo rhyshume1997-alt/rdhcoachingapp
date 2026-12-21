@@ -1,5 +1,6 @@
+
 import { notFound } from "next/navigation";
-import { ClientTabs } from "@/components/live/ClientTabs";
+import { ClientTabs, ViewLink } from "@/components/live/ClientTabs";
 import { PageHead } from "@/components/live/PageHead";
 import { fmtDate } from "@/lib/dates";
 import { requireCoach } from "@/server/auth";
@@ -18,9 +19,9 @@ export default async function Layout({ children, params }: { children: React.Rea
     <>
       <PageHead
         back={{ href: "/rhys/clients", label: "Clients" }}
-        eyebrow="Client"
+        action={c.joined && c.status !== "archived" ? <ViewLink id={id}/> : undefined}
         title={<>{c.fullName}{status && <span className={`chip${c.status === "paused" || c.status === "archived" ? "" : " calm"}`}>{status}</span>}</>}
-        sub={[c.email, c.startedOn ? `started ${fmtDate(c.startedOn, "year")}` : null].filter(Boolean).join(" · ")}
+        sub={c.startedOn ? `Started ${fmtDate(c.startedOn, "year")}` : undefined}
       />
       <ClientTabs id={c.id} name={c.name} />
       {children}

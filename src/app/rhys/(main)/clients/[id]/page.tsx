@@ -8,7 +8,9 @@ import { LadderSection } from "@/components/live/LadderRhys";
 import { PaymentsSection } from "@/components/live/PaymentsClientSection";
 import { AccessPanel, ClientSettings, TargetsForm } from "@/components/live/RhysForms";
 import { WinBox } from "@/components/live/LiveUpdates";
-import { JumpMenu } from "@/components/live/JumpMenu";
+import { CoachWeek } from "@/components/live/CoachWeek";
+import { RevealClientSection } from "@/components/live/RevealClientSection";
+import { coachFortnight } from "@/server/live/coach-fortnight";
 import { goalLine } from "@/components/coach/goal-text";
 import { chunkText, summariseSets } from "@/domain/training/log-summary";
 import { fmtDate } from "@/lib/dates";
@@ -29,23 +31,19 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
 /** Sessions drawn in full; the rest of the 15 open from "Show all". */
 const SHOWN = 3;
 
-/**
- * A client at a glance, in the order Rhys deals with them: a check-in waiting, what they've
- * trained, food targets, programme, goals, a win to send, then settings and access. Someone who
- * hasn't joined yet gets Access first, since the invite is the only thing to do. A row of links
- * along the top jumps to each part.
- */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string }> }) {
   const s = await requireCoach();
   const { id } = await params;
   const invite = (await searchParams).invite;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar] = await together(s, () => Promise.all([
-    tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id),
+  const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar, week] = await together(s, () => Promise.all([
+    tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id), c.joined ? coachFortnight(s,id) : null,
   ]));
-  const waiting = checkins.filter((k) => !k.reply).length;
-  const review = checkins[0] && !checkins[0].reply ? await checkinReview(s, checkins[0].id) : null;
+  const waiting = checkins.filter((k) => k.reply == null).length;
+  // A video-only reply has an empty string. Only null is waiting.
+  checkins.sort((a,b)=>Number(a.reply!=null)-Number(b.reply!=null));
+  const review = checkins[0] && checkins[0].reply == null ? await checkinReview(s, checkins[0].id) : null;
   const proposed = goals.filter((g) => g.status === "proposed").length;
   const agreed = goals.filter((g) => g.status !== "proposed");
   const session = (x: (typeof sessions)[number]) => {
@@ -54,7 +52,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div key={x.id} className="lv-session">
         <div className="ck-h">
           <b>{x.title}</b>
-          <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? " · in progress" : x.status === "abandoned" ? " · stopped" : ""}{x.minutes ? ` · fitted to ${x.minutes} min` : ""}</span>
+          <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? ", in progress" : x.status === "abandoned" ? ", stopped" : ""}{x.minutes ? `, fitted to ${x.minutes} min` : ""}</span>
         </div>
         {lines.length > 0 ? (
           <table className="lv-tab lv-log" style={{ marginTop: 6 }}>
@@ -65,7 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <td className="lv-sets">
                     {l.chunks.map((ch, j) => (
                       <span key={j}>
-                        {j > 0 && <span className="sep">·</span>}
+                        {j > 0 && <span className="sep">,</span>}
                         {chunkText(ch).split(", ").map((part, k) => <span key={k} data-set>{k > 0 ? ", " : ""}{part}</span>)}
                         {ch.rir.some((r) => r != null) && <span className="rir">RIR {ch.rir.map((r) => r ?? "–").join(", ")}</span>}
                       </span>
@@ -88,26 +86,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <AccessPanel id={c.id} joined={c.joined} name={c.name} inviteLive={c.inviteLive} inviteExpires={c.inviteExpires} canEmail={canEmailSignIn()} email={c.email ?? ""} />
     </section>
   );
-  const jumps = [
-    ...(c.joined ? [] : [{ id: "access", label: "Access" }]),
-    { id: "checkins", label: "Check-ins" }, { id: "training", label: "Training" }, { id: "daily", label: "Daily answers" }, { id: "off-plan", label: "Off plan" },
-    { id: "food", label: "Food" }, { id: "goals", label: "Goals" }, { id: "moving-up", label: "Moving up" },
-    { id: "payments", label: "Payments" }, { id: "win", label: "Send a win" }, { id: "questions", label: "Their questions" }, { id: "settings", label: "Settings" },
-    ...(c.joined ? [{ id: "access", label: "Access" }] : []),
-  ];
-
   return (
     <div className="cl-page">
-      <JumpMenu items={jumps} label={`Jump to part of ${c.name}'s page`} />
+      <RevealClientSection />
       {!c.joined && access}
-
+      {waiting > 0 && <a href="#checkins" className="review-next">
+        <span>{waiting===1?"Check-in waiting":waiting+" check-ins waiting"}<small>Sent {fmtDate(checkins[0]!.submittedAt,"day")}</small></span>
+        <span className="btn btn-accent">Review</span>
+      </a>}
+      {week && <><CoachWeek stats={week} />
+        <Link className="coach-trend-link" href={`/rhys/clients/${id}/trends`}>Explore trends and check-ins</Link></>}
+      <div className="review-list">
+      <details className="review-fold"><summary>Check-ins<small>{waiting ? waiting+" waiting" : checkins.length ? "Last sent "+fmtDate(checkins[0]!.submittedAt) : "None yet"}</small></summary>
       <section className="lv-sec" aria-label="Check-ins" id="checkins">
         <h2 className="d-s">{waiting ? "Check-in to reply to" : "Check-ins"}</h2>
         {checkins.length === 0 && <p className="sub">None yet.</p>}
         {checkins.slice(0, 1).map((k) => <CheckinView key={k.id} c={k} review={review} />)}
         {checkins.length > 1 && <div className="lv-list-top" style={{ marginTop: 6 }}>{checkins.slice(1).map((k) => <CheckinView key={k.id} c={k} folded />)}</div>}
       </section>
-
+      </details>
+      <details className="review-fold"><summary>Training log<small>{sessions[0] ? fmtDate(sessions[0].startedAt)+", "+sessions[0].title : "No sessions yet"}</small></summary>
       <section className="lv-sec" aria-label="Training log" id="training">
         <h2 className="d-s">Training log</h2>
         {sessions.length === 0 && <p className="sub">No sessions yet.</p>}
@@ -119,28 +117,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </details>
         )}
       </section>
-
+      </details>
+      <details className="review-fold review-optional"><summary>Daily answers and changes</summary>
       <div id="daily"><DailyAnswersSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} /></div>
       <div id="off-plan"><OffPlanSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} /></div>
-
+      </details>
+      <details className="review-fold"><summary>Food and targets<small>{soFar ? "Today, "+soFar.kcal.toLocaleString("en-GB")+" kcal, "+soFar.proteinG+" g protein" : "No food logged today"}</small></summary>
       <section className="lv-sec" aria-label="Food targets" id="food">
         <h2 className="d-s">Food targets</h2>
         <TargetDraft clientId={c.id} name={c.name} draft={tOrigin?.draft ?? null} />
         <div className="lv-card" style={{ maxWidth: 640 }}>
           {targets && <p className="t-xs dim" style={{ marginTop: 0 }}>Version {targets.version}, since {fmtDate(targets.since)}.{tOrigin?.published && <> {tOrigin.published.source.templateName}, v{tOrigin.published.source.version}{tOrigin.published.edited ? ", changed since" : ""}.</>}</p>}
           <p className="lv-msg num" style={{ marginTop: 0 }} data-testid="food-so-far">
-            {soFar ? <>Today so far: {soFar.kcal.toLocaleString("en-GB")} kcal · {soFar.proteinG}g protein · {soFar.carbsG}g carbs · {soFar.fatG}g fat{soFar.entries ? ` · ${soFar.entries} ${soFar.entries === 1 ? "entry" : "entries"}` : ""}.</> : "Nothing logged today yet."}
+            {soFar ? <>Today so far: {soFar.kcal.toLocaleString("en-GB")} kcal, {soFar.proteinG}g protein, {soFar.carbsG}g carbs, {soFar.fatG}g fat{soFar.entries ? `, ${soFar.entries} ${soFar.entries === 1 ? "entry" : "entries"}` : ""}.</> : "Nothing logged today yet."}
           </p>
           {/* publishing a draft from a template starts the form afresh with the new numbers */}
           <TargetsForm key={tOrigin?.draft ? "with-draft" : "live"} id={c.id} initial={targets?.targets ?? null} />
         </div>
       </section>
-
+      </details>
+      <details className="review-fold"><summary>Programme and goals<small>{proposed ? proposed+" goals to review" : prog?.name || "View plan"}</small></summary>
       <section className="lv-sec" aria-label="Programme" id="programme">
         <h2 className="d-s">Programme</h2>
         <div className="lv-card">
           {prog?.publishedAt ? (
-            <p className="lv-msg" style={{ margin: 0 }}><b>{prog.name}</b> · version {prog.version}, published {fmtDate(prog.publishedAt)} · {prog.titles.join(", ")}</p>
+            <p className="lv-msg" style={{ margin: 0 }}><b>{prog.name}</b>, version {prog.version}, published {fmtDate(prog.publishedAt)}, {prog.titles.join(", ")}</p>
           ) : <p className="lv-msg" style={{ margin: 0 }}>Nothing published yet. Write it on the Programme tab.</p>}
           {prog?.draft && <p className="lv-msg" style={{ marginBottom: 0 }}>There&apos;s an unpublished draft.</p>}
         </div>
@@ -150,19 +151,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <h2 className="d-s">Goals</h2>
         <p className="lv-msg" style={{ margin: 0 }}>
           {agreed.length ? agreed.map(goalLine).join("; ") : "No goals yet."}
-          {proposed > 0 && <> · <Link className="lv-link" href="/rhys/goals">{proposed} waiting for a yes</Link></>}
-          {" · "}<Link className="lv-link" href={`/rhys/goals?client=${c.id}#set-goal`}>Set a goal</Link>
+          {proposed > 0 && <>, <Link className="lv-link" href="/rhys/goals">{proposed} waiting for a yes</Link></>}
+          {", "}<Link className="lv-link" href={`/rhys/goals?client=${c.id}#set-goal`}>Set a goal</Link>
         </p>
       </section>
-
+      </details>
+      <details className="review-fold"><summary>Send a win</summary>
+      <section className="lv-sec" aria-label="Send a win" id="win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
+      </details>
+      <details className="review-fold"><summary>Manage client<small>Settings, questions, payments and access</small></summary>
+        {c.email && <p className="dim" style={{overflowWrap:"anywhere"}}>{c.email}</p>}
       <LadderSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} name={c.name} />
 
       <PaymentsSection coach={{ userId: s.userId, role: "coach" }} clientId={c.id} />
 
-      <section className="lv-sec" aria-label="Send a win" id="win"><h2 className="d-s">Send a win</h2><WinBox clientId={c.id} name={c.name} wins={wins} /></section>
       <div id="questions"><ClientQuestions clientId={c.id} name={c.name} /></div>
       <section className="lv-sec" aria-label="Settings" id="settings"><h2 className="d-s">Settings</h2><ClientSettings id={c.id} name={c.fullName} tierId={c.tierId} status={c.status} tiers={tiers} joined={c.joined} /></section>
       {c.joined && access}
+      </details>
+      </div>
     </div>
   );
 }

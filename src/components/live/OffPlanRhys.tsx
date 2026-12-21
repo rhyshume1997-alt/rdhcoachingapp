@@ -31,8 +31,8 @@ export async function OffPlanSection({ coach, clientId, name }: { coach: Who; cl
                   <span>
                     <b>{what.charAt(0).toUpperCase() + what.slice(1)}</b>
                     <span className="t-xs dim">
-                      {` · ${e.minutes} min`}{e.distanceKm ? ` · ${e.distanceKm} km` : ""}
-                      {e.rpe ? ` · effort ${e.rpe}/10` : e.effort ? ` · ${EFFORT_LABEL[e.effort].split(",")[0]!.toLowerCase()}` : ""}
+                      {`, ${e.minutes} min`}{e.distanceKm ? `, ${e.distanceKm} km` : ""}
+                      {e.rpe ? `, effort ${e.rpe}/10` : e.effort ? `, ${EFFORT_LABEL[e.effort].split(",")[0]!.toLowerCase()}` : ""}
                     </span>
                     {e.note && <span className="op-rhys-note">&ldquo;{e.note}&rdquo;</span>}
                   </span>

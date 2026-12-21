@@ -47,7 +47,7 @@ export function RoadmapMapView({ map }: { map: RoadmapMap }) {
         const h = PAD_TOP + (rows - 1) * ROW + R + 12;
         return (
           <section key={a.id} className="gm-area" aria-label={`${a.title}, ${a.kind}`}>
-            <div className="gm-area-head"><span className="label">Phase {ai + 1} · {a.kind}</span><span className="t">{a.title}</span><span className="d num">{fmt(a.startsOn)} to {fmt(a.endsOn)}</span></div>
+            <div className="gm-area-head"><span className="label">Phase {ai + 1}, {a.kind}</span><span className="t">{a.title}</span><span className="d num">{fmt(a.startsOn)} to {fmt(a.endsOn)}</span></div>
             <svg viewBox={`0 0 ${W} ${h}`} role="list" aria-label={`${a.stops.length} weeks`}>
               {a.stops.slice(0, -1).map((s, i) => {
                 const reached = a.stops[i + 1]!.state !== "ahead";
@@ -81,11 +81,11 @@ export function RoadmapMapView({ map }: { map: RoadmapMap }) {
           <span className="flag" aria-hidden>
             <svg width="16" height="18" viewBox="0 0 16 18"><path d="M3 1v16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M4 2h9l-2.5 3.5L13 9H4z" fill="currentColor" /></svg>
           </span>
-          <span><span className="t" style={{ display: "block" }}>{map.goal.title}</span><span className="s num">The end of the path · {fmt(map.goal.on)}</span></span>
+          <span><span className="t" style={{ display: "block" }}>{map.goal.title}</span><span className="s num">The end of the path, {fmt(map.goal.on)}</span></span>
         </div>
       )}
       <p className="gm-stop-info" aria-live="polite">
-        {picked ? <><b>Week {picked.s.week} of {picked.a.title}</b>, {fmt(picked.s.from)} to {fmt(picked.s.to)}{picked.s.planned ? <> · <span className="num">{picked.s.done} of {picked.s.planned}</span> planned sessions</> : null}. {SAY[picked.s.state]}</> : "Tap a week to see it."}
+        {picked ? <><b>Week {picked.s.week} of {picked.a.title}</b>, {fmt(picked.s.from)} to {fmt(picked.s.to)}{picked.s.planned ? <>, <span className="num">{picked.s.done} of {picked.s.planned}</span> planned sessions</> : null}. {SAY[picked.s.state]}</> : "Tap a week to see it."}
       </p>
       <div className="gm-legend" aria-hidden><span><i className="lit" />Lit</span><span><i className="passed" />Passed</span><span><i className="ahead" />To come</span></div>
     </div>

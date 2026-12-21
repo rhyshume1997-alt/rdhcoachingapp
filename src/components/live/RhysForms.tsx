@@ -272,6 +272,7 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
         // it's gone off screen, so Rhys reading down it isn't pulled back.
         const go = (first = false) => {
           const card = document.getElementById(`ck-${nextId}`);
+          if (card instanceof HTMLDetailsElement && first) card.open = true;
           const r = card?.getBoundingClientRect();
           if (card && r && (first || r.bottom < 80 || r.top > innerHeight - 120)) card.scrollIntoView({ block: "start" });
           const t = document.querySelector<HTMLTextAreaElement>(`textarea[data-reply-for="${nextId}"]`);

@@ -44,13 +44,13 @@ export default async function Page() {
             {history.map((h) => {
               const r = byId.get(h.id);
               if (r && r.status === "active" && r.templateId) {
-                return <ListRow key={h.id} href={`/app/workout/${r.templateId}`} title={r.title} sub={`${fmt(r.date)} · in progress · ${r.sets} sets`} trailing={<span className="ui-go">Carry on</span>} />;
+                return <ListRow key={h.id} href={`/app/workout/${r.templateId}`} title={r.title} sub={`${fmt(r.date)}, in progress, ${r.sets} sets`} trailing={<span className="ui-go">Carry on</span>} />;
               }
               return (
                 <div key={h.id} className="ui-row ui-row-static">
                   <span className="ui-row-text">
                     <span className="ui-row-t">{h.title}{h.offPlan && <span className="op-tag">Off plan</span>}</span>
-                    <span className="ui-row-s">{fmt(h.date)}{h.sub ? ` · ${h.sub}` : ""}</span>
+                    <span className="ui-row-s">{fmt(h.date)}{h.sub ? `, ${h.sub}` : ""}</span>
                   </span>
                   {!h.offPlan && <span className="t-xs muted num">{r?.sets ?? 0} sets</span>}
                 </div>

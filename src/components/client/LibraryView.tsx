@@ -48,13 +48,13 @@ export function LibraryView({ items: mine, hydrated, live = false, protoBar }: L
               <li key={i.id} style={{ display: "block" }}>
                 {i.kind === "link" ? (
                   <a className="lb-row" href={i.url} target="_blank" rel="noopener noreferrer">
-                    <span><span className="t">{i.title}</span><span className="s" style={{ display: "block" }}>{i.category} · Link{i.summary ? ` · ${i.summary}` : ""}</span></span>
+                    <span><span className="t">{i.title}</span><span className="s" style={{ display: "block" }}>{i.category}, Link{i.summary ? `, ${i.summary}` : ""}</span></span>
                     <I.chevron />
                   </a>
                 ) : (
                   <>
                     <button className="lb-row" aria-expanded={open === i.id} onClick={() => { emit("selection"); setOpen(open === i.id ? null : i.id); }}>
-                      <span><span className="t">{i.title}</span><span className="s" style={{ display: "block" }}>{i.category} · {KIND_TEXT[i.kind]}{i.minutes ? ` · ${i.minutes} min` : ""}</span></span>
+                      <span><span className="t">{i.title}</span><span className="s" style={{ display: "block" }}>{i.category}, {KIND_TEXT[i.kind]}{i.minutes ? `, ${i.minutes} min` : ""}</span></span>
                       <I.chevron />
                     </button>
                     {open === i.id && (
