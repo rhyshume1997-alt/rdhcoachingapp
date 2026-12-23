@@ -5,6 +5,7 @@ import { useSafeTransition } from "@/components/feedback/useSafeTransition";
 import { SubmitButton, useActionPhase, useSubmitState } from "@/components/feedback/Submit";
 import { useConfirm } from "@/components/ui/Confirm";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import { keepForm } from "./keep-form";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
@@ -219,7 +220,7 @@ export function TargetsForm({ id, initial }: { id: string; initial: Targets | nu
  * Rhys's reply to a check-in. Ctrl or Cmd + Enter sends. Once it's sent, focus goes straight to
  * the next check-in still waiting, so Rhys can work down the list without the mouse.
  */
-export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets }: { checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions; snippets?: Snippet[] }) {
+export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach, snippets }: { inboxNext?: string; checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions; snippets?: Snippet[] }) {
   const { emit, reduced } = useFeedback();
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -236,7 +237,9 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
   const loomOk = !loom.trim() || !!parseLoomUrl(loom);
   const ready = !recording && (!voice || !!text.trim()) && (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
   // "Send & next" shows while another check-in on the page is still waiting; every send rechecks
-  const [hasNext, setHasNext] = useState(false);
+  const router = useRouter();
+  const [otherBox, setHasNext] = useState(false);
+  const hasNext = !!inboxNext || otherBox;
   const [which, setWhich] = useState<"one" | "next">("one");
   // this one's sent: it stops counting as waiting straight away, before the page redraws
   const [gone, setGone] = useState(false);
@@ -263,9 +266,10 @@ export function ReplyBox({ checkinId, clientId, name, initial, attach, snippets 
       if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
       // the last one waiting: the empty list that comes next draws itself in, because of this tap
-      if (!sent && !next) markTap("replied");
+      if (!sent && !next && !inboxNext) markTap("replied");
       toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
       if (!sent) setGone(true);
+      if (!sent && goNext && inboxNext) router.replace(inboxNext);
       if (nextId) {
         // the next check-in jumps to the top of the screen (no smooth scroll) and its reply box gets the
         // cursor. Checked again once the list has redrawn without this one, but only scrolled back if

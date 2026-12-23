@@ -76,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         <section className="lv-sec coach-inbox" aria-label="Check-ins to reply to">
           <h2 className="d-s">Check-ins <span>{b.checkins.length} waiting</span></h2>
           {b.checkins.map((k, index) => (
-            <Link key={k.id} href={`/rhys/check-ins#ck-${k.id}`} className="lv-row">
+            <Link key={k.id} href={`/rhys/check-ins?id=${k.id}`} className="lv-row">
               <div>
                 <div className="t">{k.name}</div>
                 <div className="s">Sent {ago(k.submittedAt)}</div>

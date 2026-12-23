@@ -46,7 +46,7 @@ const localTime = (col: string) => `to_char(${col} at time zone 'Europe/London',
 const waitingCheckins = (c: Tx) => all<TodayBoard["checkins"][number]>(c, `
   select k.id, k.client_id "clientId", coalesce(cl.full_name, cl.preferred_name) name, to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt"
     from checkin k join client cl on cl.id = k.client_id
-   where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived'
+   where k.status = 'submitted' and k.coach_reply is null and k.reviewed_at is null and cl.status <> 'archived'
    order by k.submitted_at`);
 /** Goals a client has suggested, waiting for a yes. */
 const proposedGoals = (c: Tx) => all<TodayBoard["goals"][number]>(c, `

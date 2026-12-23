@@ -1,0 +1,93 @@
+.lv .main:has(>.ci-desk){max-width:1230px}
+.ci-desk{padding:8px 0 50px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ci-desk>header,.ci-person,.ci-context,.ci-panel summary,.ci-reading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ci-desk>header{margin-bottom:26px;flex-wrap:wrap}
+.ci-desk h1{margin:0}
+.ci-desk nav,.ci-switch{display:flex;gap:20px}
+.ci-desk nav a,.ci-switch button,.ci-context a,.ci-scroll button,.ci-empty a{min-height:46px;display:flex;align-items:center;font-size:15px;color:var(--accent-ink);font-weight:600}
+.ci-desk nav a[aria-current],.ci-switch button[aria-pressed=true]{color:var(--ink);box-shadow:0 2px var(--accent)}
+.ci-layout{display:grid;grid-template-columns:minmax(200px,26%) minmax(0,1fr);gap:clamp(24px,4vw,60px)}
+.ci-index{position:sticky;top:24px;align-self:start}
+.ci-desk .ci-index input{width:100%;min-width:0;font-size:16px;background:var(--raise);padding:12px;border-radius:10px;color:var(--ink);border:none}
+.ci-scroll{max-height:70dvh;overflow:auto;margin-top:12px}
+.ci-scroll a{display:grid;padding:14px 12px;gap:4px}
+.ci-scroll a[aria-current]{background:var(--accent-wash);border-radius:9px;color:var(--accent-ink)}
+.ci-scroll span,.ci-desk small,.ci-panel>p,.ci-index p,.ci-context{color:var(--muted);font-size:14px;line-height:1.5}
+.ci-desk small{display:block;font-size:13px;margin-top:3px}
+.ci-desk article{min-width:0;scroll-margin-top:calc(12px + var(--safe-t))}
+.ci-person a{font-size:clamp(20px,2vw,27px);letter-spacing:-.035em;font-weight:700;line-height:1.2}
+.ci-person .btn{white-space:nowrap;padding-inline:14px;font-size:14px}
+.ci-context{flex-wrap:wrap;margin:12px 0}
+.ci-desk .ci-compare select{width:auto;margin-left:6px;padding:6px;color:var(--ink);background:var(--raise);border:none;border-radius:7px;font-size:16px;min-height:44px}
+.ci-switch{border-bottom:1px solid var(--line);margin-bottom:14px;gap:clamp(10px,2vw,30px)}
+.ci-switch button{color:var(--muted)}
+.ci-panel{margin-bottom:30px}
+.ci-panel>p{margin:12px 0}
+.ci-answer>div,.ci-captions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;white-space:pre-wrap}
+.ci-answer>div span:only-child{grid-column:1/-1}
+.ci-captions,.ci-answer>div span+span,.ci-values span+span{color:var(--muted)}
+.ci-captions{font-size:13px}
+.ci-answer,.ci-panel details,.ci-values{border-bottom:1px solid var(--line)}
+.ci-answer{padding:16px 0;line-height:1.55;font-size:16px}
+.ci-answer h3{font-size:14px;color:var(--accent-ink);margin:0 0 6px;font-weight:600}
+.ci-panel summary,.ci-reading,.ci-values{padding:14px 0}
+.ci-panel summary{cursor:pointer;list-style:none;border:0}
+.ci-panel summary strong{color:var(--accent-ink)}
+.ci-panel summary::-webkit-details-marker{display:none}
+.ci-reading{color:var(--muted);font-size:14px;padding:8px 0}
+.ci-panel .ci-values{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.ci-panel .ci-focus{font-size:17px;color:var(--ink)}
+@media(max-width:900px){
+ .ci-layout{display:block}
+ .ci-index{position:static;margin-bottom:24px}
+ .ci-scroll{display:flex;max-height:none;gap:8px}
+ .ci-scroll a{min-width:max-content;padding:9px 12px}
+ .ci-scroll button{flex:none}
+ .ci-desk>header{margin-bottom:12px}
+ .ci-switch{justify-content:space-between;gap:6px}
+ .ci-switch button,.ci-context a{font-size:clamp(12px,3.55vw,15px)}
+ .ci-context{gap:4px}
+ .ci-person .btn{padding-inline:10px}
+ .ci-answer>div,.ci-captions{gap:12px}
+}
+
+.lv .ci-desk a{text-decoration:none}
+.lv .ci-desk a:hover{text-decoration:underline}
+.ci-panel summary:hover strong{color:var(--ink)}
+.ci-panel .ci-values span{text-align:right}
+.ci-desk .ci-answer small{font-weight:500}
+@media(max-width:900px){
+  .ci-desk .ci-scroll{margin-top:6px}
+  .ci-desk .ci-index{margin-bottom:18px}
+  .ci-desk .ci-context{margin:6px 0}
+  .ci-desk .ci-answer{padding:12px 0}
+  .ci-desk .ci-compare{font-size:13px}
+  .ci-desk .ci-compare select{max-width:138px}
+}
+.ci-desk .food-week,.food-item{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.food-week button{font-size:14px;font-weight:600;min-height:44px;color:var(--accent-ink)}
+.food-review .food-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:14px 0 22px}
+.food-days button{display:grid;justify-items:center;align-content:center;gap:5px;min-height:62px;font-size:17px;background:var(--raise);border-radius:8px}
+.food-days button span{font-size:12px}
+.food-days button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.food-review :is(h3,h4,dd){margin:0}
+.food-review h3{font-size:16px;font-weight:600}
+.food-total{font-size:30px;letter-spacing:-.04em;font-weight:700;margin:8px 0}
+.food-review dl{display:flex;gap:clamp(24px,6vw,60px);margin:14px 0 26px}
+.food-review dt,.food-review p{font-size:14px;color:var(--muted)}
+.food-review dd{font-size:17px;font-weight:600}
+.food-period{margin-top:18px}
+.food-period h4{color:var(--accent-ink);font-size:14px;padding-bottom:6px}
+.food-item{padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.food-item span{white-space:nowrap}
+.food-item small{white-space:pre-wrap}
+.ci-desk .ci-switch{position:sticky;top:var(--safe-t);z-index:3;background:var(--bg);gap:clamp(8px,1.7vw,24px)}
+.ci-desk .ci-switch button{white-space:nowrap}
+@media(max-width:600px){
+ .ci-desk .ci-switch{gap:3px}
+ .ci-desk .ci-switch button{font-size:clamp(12px,3.6vw,15px)}
+ .ci-switch .watch-prefix{display:none}
+ .ci-switch .watch-word{text-transform:capitalize}
+ .food-week button{font-size:13px}
+ .food-week strong{font-size:14px}
+}

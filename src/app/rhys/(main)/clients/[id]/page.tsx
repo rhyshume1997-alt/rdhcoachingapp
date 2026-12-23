@@ -40,10 +40,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar, week] = await together(s, () => Promise.all([
     tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id), c.joined ? coachFortnight(s,id) : null,
   ]));
-  const waiting = checkins.filter((k) => k.reply == null).length;
-  // A video-only reply has an empty string. Only null is waiting.
-  checkins.sort((a,b)=>Number(a.reply!=null)-Number(b.reply!=null));
-  const review = checkins[0] && checkins[0].reply == null ? await checkinReview(s, checkins[0].id) : null;
+  const waiting = checkins.filter((k) => k.reply == null && !k.reviewedAt).length;
+
+  const review = checkins[0] && !checkins[0].reviewedAt && checkins[0].reply == null ? await checkinReview(s, checkins[0].id) : null;
   const proposed = goals.filter((g) => g.status === "proposed").length;
   const agreed = goals.filter((g) => g.status !== "proposed");
   const session = (x: (typeof sessions)[number]) => {
@@ -90,7 +89,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <div className="cl-page">
       <RevealClientSection />
       {!c.joined && access}
-      {waiting > 0 && <a href="#checkins" className="review-next">
+      {waiting > 0 && <a href={`/rhys/check-ins?id=${checkins[0]!.id}`} className="review-next">
         <span>{waiting===1?"Check-in waiting":waiting+" check-ins waiting"}<small>Sent {fmtDate(checkins[0]!.submittedAt,"day")}</small></span>
         <span className="btn btn-accent">Review</span>
       </a>}
@@ -100,6 +99,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <details className="review-fold"><summary>Check-ins<small>{waiting ? waiting+" waiting" : checkins.length ? "Last sent "+fmtDate(checkins[0]!.submittedAt) : "None yet"}</small></summary>
       <section className="lv-sec" aria-label="Check-ins" id="checkins">
         <h2 className="d-s">{waiting ? "Check-in to reply to" : "Check-ins"}</h2>
+        <Link className="lv-link" href={`/rhys/check-ins?history=1&client=${id}`}>Check-in history</Link>
         {checkins.length === 0 && <p className="sub">None yet.</p>}
         {checkins.slice(0, 1).map((k) => <CheckinView key={k.id} c={k} review={review} />)}
         {checkins.length > 1 && <div className="lv-list-top" style={{ marginTop: 6 }}>{checkins.slice(1).map((k) => <CheckinView key={k.id} c={k} folded />)}</div>}

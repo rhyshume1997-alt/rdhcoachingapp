@@ -405,9 +405,14 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(phone.getByText("points for sending it")).toBeVisible();
 
   await rhys.goto("/rhys/check-ins");
-  await expect.poll(async () => { await rhys.reload(); return rhys.locator(".lv-card").count(); }, { timeout: 20_000 }).toBe(1);
-  await expect(rhys.getByRole("group", { name: "Their week" })).toBeVisible();
-  if (process.env.SHOTS_DIR) await rhys.locator(".lv-card").first().screenshot({ path: `${process.env.SHOTS_DIR}/r-review.png` });
+  const review = rhys.locator("#review");
+  await expect(review.getByRole("button", { name: "Questions" })).toBeVisible();
+  if (process.env.SHOTS_DIR) await review.screenshot({ path: `${process.env.SHOTS_DIR}/r-review.png` });
+  await review.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(rhys.getByText("Nothing waiting")).toBeVisible();
+  await rhys.getByRole("link", { name: "History", exact:true }).click();
+  await review.getByRole("button", { name: "Reopen" }).click();
+  await expect(review.getByRole("button", { name: "Mark reviewed" })).toBeVisible();
   if (hasPhoto) {
     // the photo uploads from the phone's outbox on its own, so it can land just after the answers
     await expect.poll(async () => {
@@ -417,7 +422,16 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
       return img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; });
     }, { timeout: 20_000 }).toBeGreaterThan(100);
   }
-  // their last 4 weeks sit beside the reply, worked out from what they logged
+  for (const name of ["Habits", "Food", "Metrics", "What to watch"]) {
+    await review.getByRole("button", { name, exact: true }).click();
+    await expect(review.getByRole("region", { name, exact: true })).toBeVisible();
+    if (name === "Food") {
+      const days=review.getByRole("group",{name:"Food diary dates"}).getByRole("button");
+      await expect(days).toHaveCount(7);
+      await days.first().click();
+      await expect(days.first()).toHaveAttribute("aria-pressed","true");
+    }
+  }
   await expect(rhys.getByRole("region", { name: "Sam's last 4 weeks" })).toContainText("Lifts gone up");
   await rhys.getByLabel("Reply").fill("Strong week, Sam. Keep it going.");
   // a Loom link is checked as Rhys types
@@ -435,12 +449,7 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   }
   await rhys.getByRole("button", { name: "Send reply" }).click();
   await expect(rhys.getByRole("status").filter({ hasText: "Reply sent" })).toBeVisible();
-  // it moves to Replied, folded to one line
-  await expect(rhys.getByRole("region", { name: "Replied" }).locator("details")).toHaveCount(1);
-  // that was the last one waiting: the notebook and "All replied at HH:MM" draw in, because of the tap
-  const waitingList = rhys.getByRole("region", { name: "Waiting" });
-  await expect(waitingList.getByText(/^All replied at \d\d:\d\d$/)).toBeVisible();
-  await expect(waitingList.locator(".lv-quiet-line")).toHaveAttribute("data-moment", "play");
+  await expect(rhys.getByText("Nothing waiting")).toBeVisible();
 
   await phone.goto("/app");
   const note = phone.getByRole("region", { name: "Rhys's reply" });
@@ -456,9 +465,10 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
   await expect(phone.getByText("Check-ins on time: 1 of 1")).toBeVisible();
   // the reply is marked as having a video in Rhys's history
   await rhys.goto("/rhys/check-ins");
-  // coming back isn't a tap: all replied, still
-  await expect(rhys.getByRole("region", { name: "Waiting" }).locator(".lv-quiet-line")).toHaveAttribute("data-moment", "still");
-  await expect(rhys.getByRole("region", { name: "Replied" }).locator("summary").getByText("Video", { exact: true })).toBeVisible();
+  await expect(rhys.getByText("Nothing waiting")).toBeVisible();
+  await rhys.getByRole("link", { name: "History", exact:true }).click();
+  await expect(review.getByRole("button", { name: "Play Rhys's video" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Reopen" })).toHaveCount(0);
 });
 
 test("Sam sees Rhys's video, and nothing loads from Loom until Sam taps it", async () => {
@@ -495,13 +505,11 @@ test("Sam sees Rhys's video, and nothing loads from Loom until Sam taps it", asy
 test("Rhys reads Sam's check-in against the questions Sam was asked", async () => {
   test.skip(!samPage);
   await rhys.goto("/rhys/check-ins");
-  // Rhys has replied, so since coach-ui it's folded under Replied: open it
-  const card = rhys.getByRole("region", { name: "Replied" }).locator(".ck").first();
-  await card.locator("summary").click();
-  await expect(card).toContainText("How's the new job going?");
+  await rhys.getByRole("link", { name: "History", exact:true }).click();
+  const card = rhys.locator("#review");
   await expect(card).toContainText("Energy at work");
-  await expect(card.locator("dt", { hasText: /^Sleep$/ })).toHaveCount(0);
-  await expect(card.locator("dt", { hasText: "How's the new job going?" }).locator("xpath=following-sibling::dd[1]")).toHaveText("Good week");
+  await expect(card.getByRole("heading", { name: "Sleep", exact:true })).toHaveCount(0);
+  await expect(card.locator(".ci-answer").filter({ hasText: "How's the new job going?" })).toContainText("Good week");
 });
 
 test("Rhys publishes a short Q&A and asks Sam; Sam answers it; Rhys reads it", async () => {

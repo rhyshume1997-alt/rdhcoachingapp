@@ -1,5 +1,6 @@
 "use server";
 
+import { setReviewed } from "@/server/live/review";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -107,6 +108,13 @@ export async function saveTargetsAction(id: string, t: Targets, note: string) {
   const r = await saveTargets(await rhys(), id, t, note);
   revalidatePath(`/rhys/clients/${id}`);
   return r;
+}
+
+export async function reviewAction(id: string, reviewed: boolean) {
+  const who = await rhys();
+  if (typeof reviewed !== "boolean" || !await setReviewed(who, id, reviewed)) return false;
+  revalidatePath("/rhys", "layout");
+  return true;
 }
 
 export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach, loom?: string, voice?: Blob) {

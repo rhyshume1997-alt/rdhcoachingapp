@@ -40,7 +40,7 @@ export async function listClients(coach: Who): Promise<ClientRow[]> {
            cl.user_id is not null joined, to_char(cl.last_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "lastSeen",
            (select to_char(max((coalesce(s.finished_at, s.started_at) at time zone 'Europe/London')::date), 'YYYY-MM-DD') from workout_session s where s.client_id = cl.id and s.status = 'finished') "lastSession",
            (select count(*)::int from workout_session s where s.client_id = cl.id and s.status = 'finished' and s.started_at > now() - interval '14 days') "sessions14",
-           (select count(*)::int from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) "checkinWaiting",
+           (select count(*)::int from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null and k.reviewed_at is null) "checkinWaiting",
            (select to_char(max(k.submitted_at), 'YYYY-MM-DD') from checkin k where k.client_id = cl.id and k.status = 'submitted') "lastCheckin",
            exists (select 1 from programme p join programme_version v on v.programme_id = p.id and v.status = 'published' where p.client_id = cl.id and p.active) "hasProgramme",
            exists (select 1 from nutrition_target_version v where v.client_id = cl.id and v.status = 'published') "hasTargets",
@@ -48,7 +48,7 @@ export async function listClients(coach: Who): Promise<ClientRow[]> {
              nullif((select d.days_per_week from nutrition_day_target d join nutrition_target_version v on v.id = d.version_id and v.status = 'published' where v.client_id = cl.id and d.day_type = 'training' limit 1), 0),
              (select count(*)::int from workout_template t join programme_version v on v.id = t.programme_version_id and v.status = 'published' join programme p on p.id = v.programme_id and p.active where p.client_id = cl.id)))::int "plannedWeek"
       from client cl left join coaching_tier t on t.id = cl.tier_id
-     order by (cl.status = 'archived'), (select count(*) from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null) desc, cl.preferred_name`));
+     order by (cl.status = 'archived'), (select count(*) from checkin k where k.client_id = cl.id and k.status = 'submitted' and k.coach_reply is null and k.reviewed_at is null) desc, cl.preferred_name`));
 }
 
 const emailOk = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200;
@@ -452,7 +452,7 @@ export interface CheckinRow {
 }
 
 /** Each check-in against the questions that client was asked: the tier's, less any Rhys took away, plus theirs. */
-export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number } = {}): Promise<CheckinRow[]> {
+export async function listCheckins(coach: Who, opts: { clientId?: string; waitingOnly?: boolean; limit?: number; id?: string; compare?: string } = {}): Promise<CheckinRow[]> {
   const rows = await asUser(coach, (c) => all<CheckinRow & { tweak: QuestionTweak | null; prevTweak: QuestionTweak | null }>(c, `
     select k.id, k.client_id "clientId", cl.preferred_name "clientName", coalesce(cl.full_name, cl.preferred_name) "clientFullName", to_char(k.due_on, 'YYYY-MM-DD') "dueOn",
            to_char(k.submitted_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') "submittedAt", k.answers, v.body template, k.tweak, k.coach_reply reply,
@@ -465,9 +465,9 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
                        from media m where m.checkin_id = prev.id and m.deleted_at is null), '[]') end "prevPhotos"
       from checkin k join client cl on cl.id = k.client_id join checkin_template_version v on v.id = k.template_version_id
       left join lateral (select p.id, p.due_on, p.answers, p.tweak, pv.body template from checkin p join checkin_template_version pv on pv.id = p.template_version_id
-                          where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by p.due_on desc limit 1) prev on true
-     where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and (not $2 or k.coach_reply is null)
-     order by (k.coach_reply is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50]));
+                          where p.client_id = k.client_id and p.status = 'submitted' and p.due_on < k.due_on order by (p.id = $5::uuid) desc, p.due_on desc limit 1) prev on true
+     where k.status = 'submitted' and ($1::uuid is null or k.client_id = $1) and ($4::uuid is null or k.id=$4) and (not $2 or k.coach_reply is null and k.reviewed_at is null)
+     order by (k.coach_reply is null and k.reviewed_at is null) desc, k.submitted_at desc limit $3`, [opts.clientId && isUuid(opts.clientId) ? opts.clientId : null, !!opts.waitingOnly, opts.limit ?? 50, opts.id && isUuid(opts.id) ? opts.id : null, opts.compare && isUuid(opts.compare) ? opts.compare : null]));
   return rows.map(({ tweak, prevTweak, ...r }) => ({ ...r, template: mergeForm(r.template, tweak), prevTemplate: r.prevTemplate ? mergeForm(r.prevTemplate, prevTweak) : null }));
 }
 

@@ -1,45 +1,81 @@
-import { RevealClientSection } from "@/components/live/RevealClientSection";
-import { CheckinView } from "@/components/live/CheckinView";
-import { CoachHeader } from "@/components/live/CoachIdentity";
+import Link from "next/link";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
-import { checkinReviews, weekStrips } from "@/server/live/review";
+import { checkinReview, inboxIndex, reviewWeek, type InboxItem } from "@/server/live/review";
 import { listSnippets } from "@/server/live/snippets";
-import { together } from "@/server/db";
-import { AllReplied } from "@/components/live/Quiet";
+import { ReviewList, ReviewTabs, ReviewToggle, CompareDate } from "@/components/live/ReviewControls";
+import { FoodReview } from "@/components/live/FoodReview";
+import { Habits, Metrics, Watch } from "@/components/live/ReviewWeeks";
+import { Photos, withUnit } from "@/components/live/CheckinView";
+import { ReplyBox } from "@/components/live/RhysForms";
+import { ReplyExtras } from "@/components/live/ReplyExtras";
+import { ReviewPanel } from "@/components/live/ReviewPanel";
+import { answerRows } from "@/domain/coaching/review";
+import { fmtDate } from "@/lib/dates";
+import "./inbox.css";
 
-export const metadata = { title: "Check-ins" };
-
-const RECENT = 30;
-/** "Their last 4 weeks" is worked out for this many waiting check-ins; the rest get it when they move up */
-const REVIEWED = 15;
-
-export default async function Page() {
-  const s = await requireCoach();
-  const [waiting, recent] = await together(s, () => Promise.all([listCheckins(s, { waitingOnly: true, limit: 100 }), listCheckins(s, { limit: RECENT + 100 })]));
-  const replied = recent.filter((r) => r.reply != null).slice(0, RECENT);
-  const lastReplyAt = replied.map((r) => r.repliedAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
-  const [reviews, strips, snippets] = await Promise.all([
-    checkinReviews(s, waiting.slice(0, REVIEWED).map((r) => r.id)),
-    weekStrips(s, waiting.map((r) => r.id)),
-    listSnippets(s),
-  ]);
-  return (
-    <>
-      <RevealClientSection />
-      <CoachHeader title="Check-ins" summary={waiting.length ? `${waiting.length} waiting for a reply.` : "Nothing waiting for a reply."} />
-      {waiting.length > 1 && <p className="sub coach-keys">Send &amp; next (Ctrl + Enter) takes you to the next check-in.</p>}
-      <section className="lv-sec" aria-label="Waiting">
-        {waiting.length === 0 && <AllReplied lastReplyAt={lastReplyAt} />}
-        {waiting.map((r) => <CheckinView key={r.id} c={r} showName folded={waiting.length>1} review={reviews.get(r.id)} strip={strips.get(r.id)} snippets={snippets} />)}
-      </section>
-      {replied.length > 0 && (
-        <section className="lv-sec" aria-label="Replied">
-          <h2 className="d-s">Replied</h2>
-          <p className="t-xs dim" style={{ margin: "-6px 0 10px" }}>{replied.length === RECENT ? `The last ${RECENT}, newest first.` : "Newest first."} Click one to open it.</p>
-          <div className="lv-list-top">{replied.map((r) => <CheckinView key={r.id} c={r} showName folded snippets={snippets} />)}</div>
-        </section>
-      )}
-    </>
-  );
+export const metadata={title:"Check-ins"};
+const base="/rhys/check-ins";
+export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+  const coach=await requireCoach();
+  const q=await searchParams;
+  const all=await inboxIndex(coach);
+  const history=q.history==="1";
+  const items=all.filter(x=>x.reviewed===history && (!q.client || x.client===q.client));
+  const chosen=items.find(x=>x.id===q.id)??items[0];
+  const next=chosen?items[items.indexOf(chosen)+1]??items.find(x=>x!==chosen):undefined;
+  const href=(item?:InboxItem)=>item?base+"?id="+item.id:base;
+  const older=chosen?all.filter(x=>x.client===chosen.client && x.due<chosen.due && x.sent<=chosen.sent).sort((a,b)=>b.due.localeCompare(a.due)):[];
+  const prior=older.find(x=>x.id===q.compare)??older[0];
+  const [rows,review,w,prev,snippets]=chosen?await Promise.all([
+    listCheckins(coach,{id:chosen.id,compare:prior?.id,limit:1}),
+    checkinReview(coach,chosen.id),reviewWeek(coach,chosen),
+    prior?reviewWeek(coach,prior):null,listSnippets(coach)
+  ]):[[],null,null,null,[]] as const;
+  const c=rows[0];
+  const answers=c?answerRows({questions:c.template.sections.flatMap(s=>s.questions),answers:c.answers},
+    prior&&c.prevTemplate?{questions:c.prevTemplate.sections.flatMap(s=>s.questions),answers:c.prevAnswers}:null):[];
+  return <div className="ci-desk">
+    <header><h1 className="d-l">Check-ins</h1><nav aria-label="Check-in inbox">
+      <Link href={base} aria-current={!history?"page":undefined}>Review {all.filter(x=>!x.reviewed).length}</Link>
+      <Link href={base+"?history=1"} aria-current={history?"page":undefined}>History</Link>
+    </nav></header>
+    <div className="ci-layout">
+      <ReviewList key={String(history)+String(q.client)} items={items} selected={chosen?.id} history={history} client={typeof q.client==="string"?q.client:undefined}/>
+      {chosen&&c&&w?<article id="review" key={c.id}>
+        <div className="ci-person"><div><Link href={"/rhys/clients/"+c.clientId}>{c.clientFullName}</Link>
+          <small>Sent {fmtDate(c.submittedAt,"year")}{history?(c.reply!=null?", replied":", reviewed"):""}</small></div>
+          {c.reply==null && <ReviewToggle id={c.id} history={history} next={href(history?chosen:next)}/>}
+        </div>
+        <div className="ci-context">
+          {prior?<CompareDate dates={older} current={prior.id}/>:<span>First submission</span>}
+          {next && <Link href={href(next)+(history?"&history=1"+(q.client?"&client="+next.client:""):"")+"#review"}>Next check-in</Link>}
+        </div>
+        <ReviewTabs panels={[
+          {name:"Questions",body:<>
+            {prior && <div className="ci-captions"><span>This check-in</span><span>{fmtDate(prior.sent,"year")}</span></div>}
+            {answers.map(a=><section key={a.id} className="ci-answer">
+              <h3>{a.label}</h3>
+              <div><span>{withUnit(a,a.now)}{a.change && a.change!=="same" && <small>Change {a.change} {a.unit}</small>}</span>
+                {prior && <span>{withUnit(a,a.then)}</span>}</div>
+            </section>)}
+            <Photos c={prior?c:{...c,prevPhotos:[]}} when={prior?fmtDate(prior.sent,"year"):""}/>
+          </>},
+          {name:"Habits",body:<Habits w={w} prev={prev}/>},
+          {name:"Food",body:<FoodReview days={w.food} previous={prev?.food}/>},
+          {name:"Metrics",body:<Metrics w={w} prev={prev}/>},
+          {name:"What to watch",body:<>
+            <Watch w={w} prev={prev}/>
+            {review && <ReviewPanel r={review.review} name={c.clientName} offPlan={review.offPlan}/>}
+            <Link className="lv-link" href={`/rhys/clients/${c.clientId}/trends`}>Open full trends</Link>
+          </>}
+        ]}/>
+        {c.extras && <ReplyExtras x={c.extras}/>}
+        <ReplyBox key={c.id} checkinId={c.id} clientId={c.clientId} name={c.clientName} initial={c.reply}
+          snippets={[...snippets]} inboxNext={!history&&next?href(next):undefined}
+          attach={review&&c.reply==null?{thisId:c.id,charts:review.review.charts.map(({id,label,weight})=>({id,label,weight})),photoSets:review.photoSets}:undefined}/>
+      </article>:<section className="ci-empty"><h2>{history?"No history yet":"Nothing waiting"}</h2>
+        <Link href={history?base:base+"?history=1"}>{history?"Back to review":"Open history"}</Link></section>}
+    </div>
+  </div>;
 }

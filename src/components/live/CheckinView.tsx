@@ -9,7 +9,7 @@ import { ReplyExtras } from "./ReplyExtras";
 import type { CheckinReview } from "@/server/live/review";
 
 const val = (v: unknown) => (v == null || v === "" ? "–" : typeof v === "object" ? JSON.stringify(v) : String(v));
-const withUnit = (r: AnswerRow, v: unknown) => `${val(v)}${r.kind === "number" && r.unit && v != null && v !== "" ? ` ${r.unit}` : ""}`;
+export const withUnit = (r: AnswerRow, v: unknown) => `${val(v)}${r.kind === "number" && r.unit && v != null && v !== "" ? ` ${r.unit}` : ""}`;
 const pct = (a: number, b: number) => Math.round((a / b) * 100);
 const slotWord = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -54,7 +54,7 @@ function WeekStrip({ w, clientId }: { w: WeekNumbers; clientId: string }) {
 const Pic = ({ id, alt }: { id: string; alt: string }) => <a href={`/api/media/${id}`} target="_blank" rel="noopener noreferrer"><img src={`/api/media/${id}`} alt={alt} loading="lazy" /></a>;
 
 /** This week's photos, each beside last week's in the same pose when there is one. */
-function Photos({ c, when }: { c: CheckinRow; when: string }) {
+export function Photos({ c, when }: { c: CheckinRow; when: string }) {
   if (!c.photos.length) return null;
   const prev = c.prevPhotos ?? [];
   if (!prev.length) return <div className="lv-photos">{c.photos.map((p) => <Pic key={p.id} id={p.id} alt={`${p.slot} photo`} />)}</div>;
@@ -82,7 +82,7 @@ function Body({ c, review, strip, snippets }: { c: CheckinRow; review?: CheckinR
   const hasPrev = !!(c.prevAnswers && c.prevDueOn);
   const rows = answerRows({ questions, answers: c.answers }, hasPrev ? { questions: prevQs, answers: c.prevAnswers } : null);
   const when = hasPrev ? previousLabel(c.dueOn, c.prevDueOn!) ?? fmtDate(c.prevDueOn) : "";
-  const waiting = c.reply == null;
+  const waiting = c.reply == null && !c.reviewedAt;
   return (
     <>
       {strip && waiting && <WeekStrip w={strip} clientId={c.clientId} />}
@@ -119,8 +119,8 @@ const Chevron = () => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
  */
 export function CheckinView({ c, showName = false, folded = false, review, strip, snippets }: { c: CheckinRow; showName?: boolean; folded?: boolean; review?: CheckinReview | null; strip?: WeekNumbers | null; snippets?: Snippet[] }) {
   const title = `${showName ? `${c.clientFullName}, ` : ""}Due ${fmtDate(c.dueOn, "day")}`;
-  const meta = `Sent ${fmtDate(c.submittedAt, "day")}${c.reviewedAt ? `, replied ${fmtDate(c.reviewedAt, "day")}` : ""}`;
-  if (showName && c.reply == null) {
+  const meta = `Sent ${fmtDate(c.submittedAt, "day")}${c.reviewedAt ? `, ${c.reply == null ? "reviewed" : "replied"} ${fmtDate(c.reviewedAt, "day")}` : ""}`;
+  if (showName && c.reply == null && !c.reviewedAt) {
     return <details className="ck lv-card review-fold queue-entry" id={`ck-${c.id}`} open={!folded}>
       <summary className="ck-h"><span>{c.clientFullName}<small>{meta}, Due {fmtDate(c.dueOn)}</small></span></summary>
       <Body c={c} review={review} strip={strip} snippets={snippets} />
@@ -129,7 +129,7 @@ export function CheckinView({ c, showName = false, folded = false, review, strip
   if (folded) {
     return (
       <details id={`ck-${c.id}`} className="ck ck-fold">
-        <summary><Chevron /><span><b>{title}</b>{c.reply == null && <span className="chip accent" style={{ marginLeft: 8 }}>Waiting</span>}{c.extras?.loom && <span className="chip" style={{ marginLeft: 8 }}>Video</span>}</span><span className="s">{meta}</span></summary>
+        <summary><Chevron /><span><b>{title}</b>{c.reply == null && !c.reviewedAt && <span className="chip accent" style={{ marginLeft: 8 }}>Waiting</span>}{c.extras?.loom && <span className="chip" style={{ marginLeft: 8 }}>Video</span>}</span><span className="s">{meta}</span></summary>
         <div className="ck-body"><Body c={c} snippets={snippets} /></div>
       </details>
     );

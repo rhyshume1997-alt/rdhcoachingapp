@@ -160,7 +160,7 @@ async function build(c: Tx, period: Period, today: string): Promise<Insights> {
   const waitingRows = await all<{ client_id: string; name: string; submitted_at: string }>(c, `
     select k.client_id, cl.preferred_name name, ${iso("k.submitted_at")} submitted_at
       from checkin k join client cl on cl.id = k.client_id
-     where k.status = 'submitted' and k.coach_reply is null and cl.status <> 'archived' order by k.submitted_at`);
+     where k.status = 'submitted' and k.coach_reply is null and k.reviewed_at is null and cl.status <> 'archived' order by k.submitted_at`);
   const oldest = waitingRows[0] ? { clientId: waitingRows[0].client_id, name: waitingRows[0].name, hours: Math.max(0, Math.round((Date.now() - Date.parse(waitingRows[0].submitted_at)) / 3_600_000)) } : null;
 
   /* ---------- results ---------- */

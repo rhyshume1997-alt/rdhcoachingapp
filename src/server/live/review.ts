@@ -1,4 +1,6 @@
 import "server-only";
+import {weekdayOf} from "@/domain/coaching/plans";
+import {habitReadings} from "./metric-sql";
 import { all, asUser, one, type Tx, type Who } from "../db";
 import { isUuid } from "../crypto";
 import type { CheckinTemplate } from "@/domain/coaching/plans";
@@ -191,4 +193,62 @@ export async function weekStrips(coach: Who, checkinIds: string[]): Promise<Map<
     }
   });
   return out;
+}
+
+/** A silent review never sends a message or overwrites an actual reply. */
+export async function setReviewed(coach:Who,id:string,reviewed:boolean) {
+  if(coach.role!=="coach" || !isUuid(id)) return false;
+  return asUser(coach,async c=>!!await one(c,`
+    update checkin k set reviewed_at=case when $2 then now() else null end
+    from client cl where cl.id=k.client_id and cl.coach_id=$3 and k.id=$1
+      and k.status='submitted' and k.coach_reply is null and (k.reviewed_at is null)=$2
+    returning k.id`,[id,reviewed,coach.userId]));
+}
+
+export type InboxItem={id:string;client:string;name:string;sent:string;due:string;reviewed:boolean;replied:boolean};
+export function inboxIndex(coach:Who){
+  return asUser(coach,c=>all<InboxItem>(c,`
+    select k.id, cl.id client, coalesce(cl.full_name,cl.preferred_name) as name,
+      to_char(k.submitted_at at time zone 'Europe/London','YYYY-MM-DD') sent,
+      to_char(k.due_on,'YYYY-MM-DD') due,k.reviewed_at is not null or k.coach_reply is not null reviewed,
+      k.coach_reply is not null replied
+    from checkin k join client cl on cl.id=k.client_id
+    where cl.coach_id=$1 and k.status='submitted' order by k.submitted_at desc,k.id`,[coach.userId]));
+}
+
+export async function reviewWeek(coach:Who,item:InboxItem){
+  return asUser(coach,async c=>{
+    const f=await weekFacts(c,item.id);
+    if(!f)return null;
+    const week=weekNumbers(f);
+    const days=Array.from({length:7},(_,i)=>addDays(week.from,i));
+    const habits=f.habits.map(h=>{
+      const entries=days.map(day=>({
+        day,due:(!f.startedOn || day>=f.startedOn) && (!h.days.length || h.days.includes(weekdayOf(day))),
+        done:f.habitDone.some(x=>x.key===h.id && x.day===day),
+        value:f.habitValues.find(x=>x.key===h.id && x.day===day)?.value
+      }));
+      return {id:h.id,label:h.label,unit:h.unit,entries,due:entries.filter(e=>e.due).length,done:entries.filter(e=>e.due&&e.done).length};
+    });
+    const metrics=await all<{day:string;weight:number|null;sleep:number|null;steps:number|null;kcal:number|null;protein:number|null;carbs:number|null;fat:number|null;complete:boolean}>(c,`
+      with dates as (select $2::date-i d from generate_series(0,6) i)
+      select to_char(d,'YYYY-MM-DD') as "day",coalesce(b.weight_kg::float8,hm.weight) weight,
+        coalesce(b.sleep_hours::float8,hm.sleep) sleep,coalesce(b.steps,hm.steps) steps,
+        coalesce(n.kcal,4*(n.protein_g+n.carbs_g)+9*n.fat_g)::float8 kcal,
+        n.protein_g::float8 protein,n.carbs_g::float8 carbs,n.fat_g::float8 fat,
+        exists(select 1 from food_day_done fd where fd.client_id=$1 and fd.day=d) complete
+      from dates left join body_metric b on b.client_id=$1 and b.day=d
+      left join nutrition_log n on n.client_id=$1 and n.day=d
+      ${habitReadings} order by d`,[item.client,week.to]);
+    const entries=await all<{day:string;at:string;name:string|null;amount:number|null;unit:string|null;
+      kind:string;protein:number|null;carbs:number|null;fat:number|null;kcal:number}>(c,`
+      select to_char(day,'YYYY-MM-DD') as "day",to_char(created_at at time zone 'Europe/London','HH24:MI') as "at",
+        food_name as name,amount::float8 as amount,amount_unit as unit,kind,protein_g as protein,
+        carbs_g as carbs,fat_g as fat,kcal from nutrition_entry
+      where client_id=$1 and day between $2 and $3 order by day,created_at,id`,[item.client,week.from,week.to]);
+    const food=metrics.map(({day,kcal,protein,carbs,fat,complete})=>({
+      day,kcal,protein,carbs,fat,complete,entries:entries.filter(e=>e.day===day)
+    }));
+    return {week,habits,metrics,food,sessions:f.sessionDates.filter(d=>d>=week.from && d<=week.to).length};
+  });
 }
