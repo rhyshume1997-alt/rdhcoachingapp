@@ -43,7 +43,7 @@ export function AutoMessages({ rules: saved, lock, whatsappOn }: { rules: AutoRu
       <ul className="au-rules am-rules">
         <li>One message per workout. If a PB finishes off their week, the PB comes first in the same message.</li>
         <li>If they mention pain or a setback, nothing goes. You get a private note in Activity.</li>
-        <li>{whatsappOn ? "Each one has a Reply to Rhys link that opens WhatsApp." : "WhatsApp isn't on, so there's no way to reply from the message. Add your number under Bookings before you ask a question in one."}</li>
+        <li>{whatsappOn ? "Each one has a Reply to Rhys link that opens WhatsApp." : <>There&apos;s no way to reply from a message until your WhatsApp link is on. <a className="cs-link" href="/rhys/bookings?settings#whatsapp">Add your number</a></>}</li>
       </ul>
       {err && <p className="lv-msg err" role="alert">{err}</p>}
       <div className="am-save">

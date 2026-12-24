@@ -4,7 +4,7 @@
 .av-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .av-form .wide{grid-column:1/-1}
 .av-form>*{min-width:0}
-.av-form input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:44px}
+.av-form input:not([type=checkbox]){width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:44px}
 .av-list li>span{min-width:0;overflow-wrap:anywhere}
 .av-list li .cs-link{flex:none;min-height:44px;padding:0 6px}
 .av-box .lv-acts{flex-wrap:wrap}

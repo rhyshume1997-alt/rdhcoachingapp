@@ -174,6 +174,11 @@ export function ukMobile(raw: string): string | null {
   return n && /^447\d{9}$/.test(n) ? n : null;
 }
 
+/** The saved digits the way Rhys would type them: 07700 900123. */
+export function ukMobileShown(n: string): string {
+  return /^447\d{9}$/.test(n) ? `0${n.slice(2, 6)} ${n.slice(6)}` : n;
+}
+
 /** Click-to-chat. Free, opens WhatsApp with a short hello. Never put health details in the text. */
 export function whatsAppLink(number: string, firstName: string): string | null {
   const n = ukMobile(number);

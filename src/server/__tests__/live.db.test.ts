@@ -1005,11 +1005,20 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
 
     // a WhatsApp link for moving a booking, only once Rhys has switched it on, and only Rhys's own
     expect((await bk.myBooking(wa)).whatsapp).toBeNull();
-    await db.asUser(rhys, (c) => c.query("insert into coach_contact (coach_id, whatsapp, whatsapp_on) values ($1, '447700900123', false)", [rhys.userId]));
+    const ct = await import("../live/contact");
+    expect(await ct.whatsappContact(rhys)).toEqual({ number: null, on: false });
+    expect(await ct.saveWhatsappContact(rhys, "020 7946 0000", true)).toMatchObject({ ok: false });
+    expect(await ct.saveWhatsappContact(rhys, " ", true)).toMatchObject({ ok: false });
+    expect(await ct.whatsappContact(rhys)).toEqual({ number: null, on: false });
+    expect(await ct.saveWhatsappContact(rhys, "+44 7700 900123", false)).toEqual({ ok: true, saved: { number: "447700900123", on: false } });
     expect((await bk.myBooking(wa)).whatsapp).toBeNull();
-    await db.asUser(rhys, (c) => c.query("update coach_contact set whatsapp_on = true where coach_id = $1", [rhys.userId]));
+    expect(await ct.saveWhatsappContact(rhys, "07700 900123", true)).toEqual({ ok: true, saved: { number: "447700900123", on: true } });
     expect((await bk.myBooking(wa)).whatsapp).toBe(`https://wa.me/447700900123?text=${encodeURIComponent("Hi Rhys, it's Alex.")}`);
     await expect(db.asUser(wa, (c) => c.query("update coach_contact set whatsapp = '447700900999'"))).resolves.toMatchObject({ rowCount: 0 });
+    await expect(ct.saveWhatsappContact(wa, "07700 900999", true)).rejects.toThrow(); // a client can't set one
+    // taking the number off takes the link with it
+    expect(await ct.saveWhatsappContact(rhys, "", false)).toEqual({ ok: true, saved: { number: null, on: false } });
+    expect((await bk.myBooking(wa)).whatsapp).toBeNull();
     await db.asUser(rhys, (c) => c.query("delete from coach_contact where coach_id = $1", [rhys.userId]));
   });
 
