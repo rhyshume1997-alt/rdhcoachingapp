@@ -35,10 +35,12 @@ export interface CoachBookingsViewProps {
   editNames?: boolean;
   /** more settings beside the hours, e.g. time off and the calendar feed (live) */
   settingsExtra?: ReactNode;
+  /** Settings open from the start: a link came here for one of them (live) */
+  settingsOpen?: boolean;
 }
 
 /** Rhys's diary: who's booked, what's free, and greying out what isn't. */
-export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameOf, onToggleBlock, onToggleDay, onPatchType, onSaveHours, onCancelBooking, typesFooter, editNames = false, settingsExtra }: CoachBookingsViewProps) {
+export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameOf, onToggleBlock, onToggleDay, onPatchType, onSaveHours, onCancelBooking, typesFooter, editNames = false, settingsExtra, settingsOpen = false }: CoachBookingsViewProps) {
   const { emit } = useFeedback();
   const shortName = (id?: string) => { const [f, l] = nameOf(id).split(" "); return l ? `${f} ${l[0]}.` : f!; };
   const monday = addDays(addDays(now.date, 1 - weekdayOf(now.date)), 7 * week);
@@ -49,7 +51,7 @@ export function CoachBookingsView({ setup: s, now, hydrated, week, onWeek, nameO
   const calls = s.bookings.filter((b) => b.status === "booked" && b.typeId !== pt?.id && b.date >= days[0]! && b.date <= days[6]!);
   const patchType = onPatchType;
   // session types and hours sit behind Settings; open to start with if there's nothing to book yet
-  const [settings, setSettings] = useState(!pt);
+  const [settings, setSettings] = useState(settingsOpen || !pt);
   if (!hydrated) return <div style={{ minHeight: 400 }} />;
 
   return (

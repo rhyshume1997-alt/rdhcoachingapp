@@ -6,6 +6,7 @@ import { kindFor, offPlanProblems, type OffPlanInput } from "@/domain/engagement
 import { appUrl, isLive, londonDate } from "../env";
 import { calendarFeedMadeAt, newCalendarFeed, requireClient, requireCoach, stopCalendarFeed } from "../auth";
 import { addTimeOff, coachMoveBooking, moveMyBooking, removeTimeOff, type TimeOffInput } from "../live/calendar";
+import { saveWhatsappContact } from "../live/contact";
 import { logCardio } from "../live/goals";
 import { notifyCoach, notifyEvent } from "../live/reminders";
 
@@ -93,4 +94,12 @@ export async function stopCalendarFeedAction() {
   await stopCalendarFeed(await rhys());
   revalidatePath("/rhys/bookings");
   return { ok: true as const };
+}
+
+/** Rhys's WhatsApp number: the link clients get on automatic messages and when it's too late to move a booking. */
+export async function saveWhatsappAction(number: string, on: boolean) {
+  const who = await rhys();
+  const r = await saveWhatsappContact(who, String(number ?? ""), on === true);
+  if (r.ok) { revalidatePath("/rhys/bookings"); revalidatePath("/rhys/automations"); }
+  return r;
 }

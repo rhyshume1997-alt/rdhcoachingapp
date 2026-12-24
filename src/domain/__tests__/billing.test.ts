@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, giveNotice, inCoolingOff, noticeEndDate, portalLinkProblem, paymentLinkFor, paymentLinkProblem, referralCode, referralProblem, referralSummary, rewardDue, stripeFee, ukMobile, whatsAppLink, withdrawNotice, type Subscription } from "../business/billing";
+import { addMonths, giveNotice, inCoolingOff, noticeEndDate, portalLinkProblem, paymentLinkFor, paymentLinkProblem, referralCode, referralProblem, referralSummary, rewardDue, stripeFee, ukMobile, ukMobileShown, whatsAppLink, withdrawNotice, type Subscription } from "../business/billing";
 
 const sub: Subscription = { clientId: "c1", tierId: "tier_2", amountPence: 15000, nextPaymentOn: "2026-12-14", startedOn: "2025-09-08", method: { kind: "card", brand: "Visa", last4: "4242" }, status: "active" };
 
@@ -92,6 +92,8 @@ describe("links", () => {
   it("builds WhatsApp links from UK mobiles only", () => {
     expect(ukMobile("07700 900123")).toBe("447700900123");
     expect(ukMobile("+44 (0)20 7946 0000")).toBeNull();
+    expect(ukMobileShown("447700900123")).toBe("07700 900123");
+    expect(ukMobile(ukMobileShown("447700900123"))).toBe("447700900123");
     expect(whatsAppLink("07700900123", "Jamie")).toBe("https://wa.me/447700900123?text=Hi%20Rhys%2C%20it's%20Jamie.");
   });
 });

@@ -81,7 +81,7 @@ Loom's [embed guide](https://support.atlassian.com/loom/docs/make-embedded-video
 
 1. Take a backup (`deploy/homelab/README.md`).
 2. Deploy as usual. 0051, 0052 and 0053 run on start. They add three tables, one index and new switch names, and change no existing rows.
-3. On Reminders, read the PB words, then switch on any other milestones. Add a WhatsApp number under Bookings, or messages have no reply link.
+3. On Reminders, read the PB words, then switch on any other milestones. Add a WhatsApp number in Bookings, Settings, or messages have no reply link.
 
 ## Rolling back
 

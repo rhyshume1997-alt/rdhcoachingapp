@@ -10,13 +10,15 @@ import { cancelBookingAction, saveHoursAction, saveTypesAction, toggleBlockActio
 import { coachMoveBookingAction } from "@/server/actions/calendar";
 import type { Diary } from "@/server/live/booking";
 import type { TimeOff } from "@/server/live/calendar";
+import type { WhatsAppContact } from "@/server/live/contact";
 import { DiaryBookingDrawer } from "./DiaryBookingDrawer";
 import { CalendarFeedBox, TimeOffBox } from "./RhysAvailability";
+import { WhatsAppBox } from "./WhatsAppBox";
 
 const blank = (): SessionType => ({ id: `new_${Date.now().toString(36)}`, name: "PT session", minutes: 60, where: "", noticeHours: 12, cancelHours: 24, perWeek: 2, tierIds: [], on: true });
 
 /** Rhys's live diary. Greying out and hours save straight away; session types save with the button. */
-export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null; openBooking?: string }) {
+export function LiveDiary({ diary, week, timeOff, feedMadeAt, whatsapp, openBooking, settingsOpen }: { diary: Diary; week: number; timeOff: TimeOff[]; feedMadeAt: string | null; whatsapp: WhatsAppContact; openBooking?: string; settingsOpen?: boolean }) {
   const router = useRouter();
   const { emit } = useFeedback();
   const [pending, start] = useSafeTransition();
@@ -38,7 +40,7 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { d
   return (
     <div className="cs cu au bkc">
       <CoachBookingsView
-        setup={{ ...diary.setup, types }} now={diary.now} hydrated week={week} editNames
+        setup={{ ...diary.setup, types }} now={diary.now} hydrated week={week} editNames settingsOpen={settingsOpen}
         onWeek={(w) => router.push(`/rhys/bookings?week=${w}`)}
         nameOf={nameOf}
         onToggleBlock={(d, from, to) => run(() => toggleBlockAction(d, from, to))}
@@ -51,7 +53,7 @@ export function LiveDiary({ diary, week, timeOff, feedMadeAt, openBooking }: { d
           } finally { done(); }
         }))}
         onCancelBooking={(id, label) => { emit("selection"); setOpen({ id, label }); }}
-        settingsExtra={<><TimeOffBox items={timeOff} today={diary.now.date} /><CalendarFeedBox madeAt={feedMadeAt} /></>}
+        settingsExtra={<><WhatsAppBox contact={whatsapp} /><TimeOffBox items={timeOff} today={diary.now.date} /><CalendarFeedBox madeAt={feedMadeAt} /></>}
         typesFooter={
           <div style={{ marginTop: 12 }}>
             <button className="cs-link" onClick={() => { setTypes((ts) => [...ts, blank()]); setDirty(true); }}>+ Add a session type</button>
