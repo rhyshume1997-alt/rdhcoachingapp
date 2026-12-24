@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useState,useTransition,type ReactNode} from "react";
-import {reviewAction} from "@/server/actions/coach";
+import {focusAction,reviewAction} from "@/server/actions/coach";
 import type {InboxItem} from "@/server/live/review";
 import {fmtDate} from "@/lib/dates";
 
@@ -32,7 +32,7 @@ export function ReviewTabs({panels}:{panels:{name:string;body:ReactNode}[]}){
         const nav=e.currentTarget.parentElement!;
         if(nav.getBoundingClientRect().top<=parseFloat(getComputedStyle(nav).top)+1)nav.parentElement?.scrollIntoView({block:"start"});
         set(i);
-      }}>{name==="What to watch"?<><span className="watch-prefix">What to&nbsp;</span><span className="watch-word">watch</span></>:name}</button>)}
+      }}>{name}</button>)}
     </div>
     {panels.map(({name,body},i)=><section key={name} className="ci-panel" hidden={index!==i} aria-label={name}>{body}</section>)}
   </>;
@@ -62,4 +62,33 @@ export function ReviewToggle({id,history,next}:{id:string;history:boolean;next:s
     })}>{busy?"Saving…":history?"Reopen":"Mark reviewed"}</button>
     {error && <small role="alert">Couldn’t update. Refresh and try again.</small>}
   </div>
+}
+
+export function FocusEditor({id,focus}:{id:string;focus:{note:string;measure:string;target:number|null}|null}){
+  const [measure,setMeasure]=useState(focus?.measure??"manual");
+  const [message,setMessage]=useState("");
+  const [pending,start]=useTransition();
+  return <details className="review-focus">
+    <summary>{focus?"Edit next week’s focus":"Set next week’s focus"}</summary>
+    <form onChange={()=>setMessage("")} onSubmit={e=>{
+      e.preventDefault();
+      const values=new FormData(e.currentTarget);
+      start(async()=>{
+        const ok=await focusAction(id,String(values.get("note")??""),measure,measure==="manual"?null:Number(values.get("target"))).catch(()=>false);
+        setMessage(ok?"Saved":"Couldn’t save. Try again.");
+      });
+    }}>
+      <label>What did you agree?
+        <textarea name="note" maxLength={500} defaultValue={focus?.note} placeholder="Agree one thing to work on" required={!focus}/>
+      </label>
+      <label>Check against
+        <select value={measure} onChange={e=>setMeasure(e.target.value)}>
+          <option value="manual">Ask next time</option><option value="sessions">Workouts completed</option><option value="food">Days with food logged</option>
+        </select>
+      </label>
+      {measure!=="manual"&&<label>Weekly target<input type="number" name="target" min={1} max={7} required defaultValue={focus?.target??undefined}/></label>}
+      <small>Only you can see this note.{focus?" Clear it and save to remove it.":""}</small>
+      <button className="btn btn-accent" disabled={pending}>Save focus</button> <span role="status">{message}</span>
+    </form>
+  </details>;
 }

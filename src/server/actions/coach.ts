@@ -1,6 +1,6 @@
 "use server";
 
-import { setReviewed } from "@/server/live/review";
+import { saveFocus, setReviewed } from "@/server/live/review";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -440,4 +440,10 @@ export async function saveNudgeAction(groupId: string, n: NudgeSetting) {
   const r = await saveNudge(await rhys(), groupId, n);
   revalidatePath(`/rhys/groups/${groupId}`);
   return r;
+}
+
+export async function focusAction(id:string,note:string,measure:string,target:number|null){
+  const saved=await saveFocus(await rhys(),id,note,measure,target);
+  if(saved)revalidatePath("/rhys/check-ins");
+  return saved;
 }

@@ -26,12 +26,10 @@ export async function POST(req: Request) {
   }
   if (!body.op || typeof body.op.kind !== "string") return json({ error: "no op" }, 400);
   try {
-    const result = await applyOp({ userId: s.userId, role: "client", clientId: s.clientId }, body.op, body.session);
-    if(result==="applied" && body.session?.status==="finished" && body.op.kind.startsWith("session.")){
-      const who={userId:s.userId,role:"client" as const,clientId:s.clientId};
-      const id=body.session.id;
-      after(async()=>{try{await celebrateSession(who,id)}catch{console.error("PR notification failed")}});
-    }
+    const who={userId:s.userId,role:"client" as const,clientId:s.clientId};
+    const result = await applyOp(who,body.op,body.session,id=>{
+      after(async()=>{try{await celebrateSession(who,id)}catch{console.error("PB notification failed")}});
+    });
     return json({ ok: true, result });
   } catch (e) {
     if (e instanceof SyncRefused) return json({ error: e.message }, 422);

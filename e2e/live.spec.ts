@@ -422,7 +422,7 @@ test("Sam sends a check-in with a photo; Rhys sees it and replies", async () => 
       return img.evaluate(async (e: HTMLImageElement) => { await e.decode().catch(() => {}); return e.naturalWidth; });
     }, { timeout: 20_000 }).toBeGreaterThan(100);
   }
-  for (const name of ["Habits", "Food", "Metrics", "What to watch"]) {
+  for (const name of ["Training", "Habits", "Food", "Metrics", "Analysis"]) {
     await review.getByRole("button", { name, exact: true }).click();
     await expect(review.getByRole("region", { name, exact: true })).toBeVisible();
     if (name === "Food") {

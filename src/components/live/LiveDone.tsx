@@ -13,7 +13,7 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { openOfflineDB, type OfflineSession } from "@/lib/offline/db";
 import { finishSummary } from "@/domain/engagement/finish";
-import { recordEvents, recordText, type DatedSet } from "@/domain/engagement/motivation";
+import { pbMessage, recordEvents, recordText, type DatedSet } from "@/domain/engagement/motivation";
 import { levelName, sessionGame, type HabitDay } from "@/domain/engagement/game";
 import { BadgeCard, CountUp, LevelBar, useSeenBadges } from "@/components/client/game/Game";
 import { game as beats } from "@/lib/motion/tokens";
@@ -152,7 +152,7 @@ export function LiveDone({ ownerKey, ctx, game, owner }: { ownerKey: string; ctx
             {f.records.length > 0 && (
               <motion.section className="cp-prs" aria-label="Personal records" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.snap, delay: d(0.95) }}>
                 <div className="cp-prs-h"><span className="chip solid">PR ×{f.records.length}</span><span className="label" style={{ color: "var(--paper-accent)" }}>Personal records</span></div>
-                <p className="pr-message"><strong>Well done on {f.records[0]!.name}.</strong> {f.records.length>1?"More than one personal best today. Brilliant work.":"That’s a new personal best. Be proud of that one."}<small>Rhys, Automatic PR message</small></p>
+                <p className="pr-message">{pbMessage(f.records[0]!.name,f.records[0]!.record,f.records.length)}<small>Rhys (automatic PB message)</small></p>
                 {f.records.map((p) => (
                   <div key={p.exerciseId} className="cp-pr"><div className="n">{p.name}</div><div className="dt">{recordText(p.record)}</div><SharePr exercise={p.name} loadKg={p.record.loadKg} reps={p.record.reps} date={ctx.today} liftingLab /></div>
                 ))}

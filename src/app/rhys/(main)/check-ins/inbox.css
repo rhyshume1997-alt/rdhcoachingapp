@@ -91,3 +91,25 @@
  .food-week button{font-size:13px}
  .food-week strong{font-size:14px}
 }
+
+.record-mode{display:flex;align-items:center;gap:8px;min-height:44px;margin:-10px 0 12px;font-size:14px;cursor:pointer}
+.record-mode span{color:var(--muted)}
+.ci-desk .record-mode input{accent-color:var(--accent);width:18px;height:18px}
+.ci-desk:has(.record-mode input:checked) .ci-index,.ci-desk:has(.record-mode input:checked) .ci-context a{display:none}
+.ci-desk:has(.record-mode input:checked) .ci-layout{display:block;max-width:800px;margin:auto}
+.ci-panel>h3{font-size:18px;margin:24px 0 8px;letter-spacing:-.03em}
+.ci-reading b{white-space:nowrap;color:var(--ink)}
+.ci-panel .review-focus{margin:24px 0;border-block:1px solid var(--line)}
+.review-focus summary{font-weight:600;color:var(--accent-ink)}
+.review-focus form{display:grid;gap:12px;padding-bottom:16px}
+.review-focus label{display:grid;gap:6px}
+.review-focus :is(textarea,input,select){color:var(--ink);background:var(--raise);border:none;border-radius:8px;padding:12px;font-size:16px;width:100%}
+@media(max-width:650px){
+ .ci-desk .ci-switch{display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:4px}
+ .ci-desk .ci-switch button{justify-content:center;font-size:14px;min-height:44px}
+ .ci-desk .ci-switch button[aria-pressed=true]{background:var(--accent-wash);box-shadow:none;color:var(--accent-ink);border-radius:7px}
+ .record-mode{margin:0 0 10px}
+}
+
+.ci-desk:has(.record-mode input:checked) :is(.ci-person>div:last-child:not(:first-child),.coach-compose,.review-focus,header nav){display:none}
+.ci-desk:has(.record-mode input:checked) .ci-person a{pointer-events:none}

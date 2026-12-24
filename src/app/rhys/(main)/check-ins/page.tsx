@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { requireCoach } from "@/server/auth";
 import { listCheckins } from "@/server/live/coach";
-import { checkinReview, inboxIndex, reviewWeek, type InboxItem } from "@/server/live/review";
+import { weekRecords, checkinReview, inboxIndex, reviewWeek, type InboxItem } from "@/server/live/review";
 import { listSnippets } from "@/server/live/snippets";
 import { ReviewList, ReviewTabs, ReviewToggle, CompareDate } from "@/components/live/ReviewControls";
 import { FoodReview } from "@/components/live/FoodReview";
+import {Training,Analysis} from "@/components/live/TrainingReview";
 import { Habits, Metrics, Watch } from "@/components/live/ReviewWeeks";
 import { Photos, withUnit } from "@/components/live/CheckinView";
 import { ReplyBox } from "@/components/live/RhysForms";
@@ -27,11 +28,11 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
   const href=(item?:InboxItem)=>item?base+"?id="+item.id:base;
   const older=chosen?all.filter(x=>x.client===chosen.client && x.due<chosen.due && x.sent<=chosen.sent).sort((a,b)=>b.due.localeCompare(a.due)):[];
   const prior=older.find(x=>x.id===q.compare)??older[0];
-  const [rows,review,w,prev,snippets]=chosen?await Promise.all([
+  const [rows,review,w,prev,snippets,pbs]=chosen?await Promise.all([
     listCheckins(coach,{id:chosen.id,compare:prior?.id,limit:1}),
     checkinReview(coach,chosen.id),reviewWeek(coach,chosen),
-    prior?reviewWeek(coach,prior):null,listSnippets(coach)
-  ]):[[],null,null,null,[]] as const;
+    prior?reviewWeek(coach,prior):null,listSnippets(coach),weekRecords(coach,chosen)
+  ]):[[],null,null,null,[],[]] as const;
   const c=rows[0];
   const answers=c?answerRows({questions:c.template.sections.flatMap(s=>s.questions),answers:c.answers},
     prior&&c.prevTemplate?{questions:c.prevTemplate.sections.flatMap(s=>s.questions),answers:c.prevAnswers}:null):[];
@@ -40,6 +41,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       <Link href={base} aria-current={!history?"page":undefined}>Review {all.filter(x=>!x.reviewed).length}</Link>
       <Link href={base+"?history=1"} aria-current={history?"page":undefined}>History</Link>
     </nav></header>
+    <label className="record-mode"><input type="checkbox"/> Recording view <span>Hide client list and reply controls</span></label>
     <div className="ci-layout">
       <ReviewList key={String(history)+String(q.client)} items={items} selected={chosen?.id} history={history} client={typeof q.client==="string"?q.client:undefined}/>
       {chosen&&c&&w?<article id="review" key={c.id}>
@@ -61,13 +63,15 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
             </section>)}
             <Photos c={prior?c:{...c,prevPhotos:[]}} when={prior?fmtDate(prior.sent,"year"):""}/>
           </>},
+          {name:"Training",body:<Training w={w} prev={prev}/>},
           {name:"Habits",body:<Habits w={w} prev={prev}/>},
           {name:"Food",body:<FoodReview days={w.food} previous={prev?.food}/>},
           {name:"Metrics",body:<Metrics w={w} prev={prev}/>},
-          {name:"What to watch",body:<>
+          {name:"Analysis",body:<>
+            <Analysis w={w} prev={prev} pbs={[...pbs]} id={c.id}/>
             <Watch w={w} prev={prev}/>
             {review && <ReviewPanel r={review.review} name={c.clientName} offPlan={review.offPlan}/>}
-            <Link className="lv-link" href={`/rhys/clients/${c.clientId}/trends`}>Open full trends</Link>
+
           </>}
         ]}/>
         {c.extras && <ReplyExtras x={c.extras}/>}

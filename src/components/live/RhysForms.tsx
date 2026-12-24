@@ -252,7 +252,7 @@ export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach
     return () => window.removeEventListener(REPLIED, check);
   }, [sent]);
   const send = (goNext: boolean) => {
-    if (pending || !ready) return;
+    if (pending || !ready || box.current?.closest(".ci-desk")?.querySelector(".record-mode input:checked")) return;
     emit("confirm");
     setMsg({});
     setWhich(goNext ? "next" : "one");

@@ -1,5 +1,5 @@
 import "server-only";
-import {recordEvents,recordText} from "@/domain/engagement/motivation";
+import {recordEvents,pbMessage} from "@/domain/engagement/motivation";
 import {all,asUser,one,type Who} from "../db";
 import {workingSets,refs} from "./motivation";
 import {noteActivity} from "./reminders";
@@ -19,9 +19,9 @@ export async function celebrateSession(who:ClientWho,id:string){
   });
   if(!result?.records.length)return;
   const first=result.records[0]!;
-  const line=`Well done on ${first.name}! ${recordText(first.record)}. ${result.records.length>1 ? result.records.length+" personal bests this session. " : ""}Keep it going.`;
+  const line=pbMessage(first.name,first.record,result.records.length);
   await asUser({role:"coach",userId:result.coach},async c=>{
-    await c.query("select record_notification($1,'pr_congrats',$2,$3,$4,'inbox')",[who.clientId,"pr_congrats:"+id,"Automatic PR message from Rhys",line]);
+    await c.query("select record_notification($1,'pr_congrats',$2,$3,$4,'inbox')",[who.clientId,"pr_congrats:"+id,"PB from Rhys (automatic)",line]);
   });
   await noteActivity(who,"pr",id);
 }

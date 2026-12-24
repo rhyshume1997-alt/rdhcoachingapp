@@ -333,14 +333,31 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     // a swap: the set records the exercise actually done, and where it came from
     const swapped = session(4, 3, "finished");
     swapped.sets[2] = { ...swapped.sets[2]!, performedExerciseId: alt } as never;
-    expect(await client.applyOp(wa, op("session.finish", sid), swapped)).toBe("applied");
+    const finished:string[]=[];
+    expect(await client.applyOp(wa, op("session.finish", sid), swapped,id=>finished.push(id))).toBe("applied");
     rows = await coach.listSessions(rhys, ids.a!);
     expect(rows[0]!.status).toBe("finished");
     // Rhys hears it's done, once: the name and the workout, nothing lifted
     const done = async () => (await db.asUser(rhys, (c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where kind = 'coach_session_done' and dedupe_key like $1", [`%${sid}`])));
     expect((await done()).map((x) => x.body)).toEqual(["It's on their page."]);
     expect((await done())[0]!.title).toMatch(/ finished Upper$/);
-    expect(await client.applyOp(wa, op("session.finish", sid), { ...swapped, rev: 5 })).toBe("applied");
+    expect(await client.applyOp(wa, op("session.finish", sid), { ...swapped, rev: 5 },id=>finished.push(id))).toBe("applied");
+    expect(finished).toEqual([sid]);
+    const {celebrateSession}=await import("../live/activity");
+    const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await su.connect();
+    try {
+    const old=crypto.uuid();
+    await su.query("insert into workout_session(id,client_id,title_snapshot,status,started_at,finished_at) values($1,$2,'Test','finished',now()-interval '8 days',now()-interval '8 days')",[old,ids.a]);
+    await su.query("insert into logged_set(id,client_id,session_id,exercise_id,type,position,load_kg,reps,completed_at) values(gen_random_uuid(),$1,$2,$3,'working',0,60,8,now()-interval '8 days')",[ids.a,old,ex]);
+    await celebrateSession(wa,sid);
+    await celebrateSession(wa,sid);
+    const notes=await su.query("select body from notification where client_id=$1 and dedupe_key=$2",[ids.a,"pr_congrats:"+sid]);
+    expect(notes.rows).toHaveLength(1);
+    expect(notes.rows[0].body).toContain("70 kg");
+    await su.query("delete from logged_set where session_id=$1",[old]);
+    await su.query("delete from workout_session where id=$1",[old]);
+    } finally { await su.end(); }
     expect(await done()).toHaveLength(1);
     const after = (await coach.listClients(rhys)).find((x) => x.id === ids.a)!;
     expect(after.lastSession).not.toBeNull();

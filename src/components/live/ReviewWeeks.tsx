@@ -56,6 +56,7 @@ export function Watch({w,prev}:Pair){
     if(w.sessions<prev.sessions)watch.push(`${w.sessions} workouts logged, down from ${prev.sessions}. Was the lighter week planned?`);
   }
   return <>
+    <h3>Things to ask about</h3>
     {watch.length>0 && <p>Compared with the week ending {prev && fmtDate(prev.week.to,"year")}</p>}
     {watch.map((line,i)=><p className="ci-focus" key={i}>{line}</p>)}
     {!watch.length && <p>{prev?"No changes flagged in the available logs.":"No earlier week to compare yet."}</p>}

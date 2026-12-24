@@ -47,15 +47,17 @@ export const MAX_SETS = 20_000;
  * Completed working sets from finished sessions (never a discarded or unfinished one), oldest
  * first, dated in London time. The newest MAX_SETS, put back in order.
  */
-export async function workingSets(c: Tx, exceptSession?: string): Promise<DatedSet[]> {
+export async function workingSets(c: Tx, exceptSession?: string, scope?:{client:string;end:string}): Promise<DatedSet[]> {
   const rows = await all<{ id: string; exercise_id: string; d: string; type: string; load_kg: string | null; reps: number; completed_at: string; position: number }>(c, `
     select id, exercise_id, d, type, load_kg, reps, completed_at, position from (
       select l.id, l.exercise_id, to_char((s.started_at at time zone '${TZ}')::date, 'YYYY-MM-DD') d, l.type::text type, l.load_kg::text, l.reps,
              to_char(l.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') completed_at, l.position, s.started_at
         from logged_set l join workout_session s on s.id = l.session_id
-       where s.status = 'finished' and l.completed_at is not null and l.reps > 0 and l.type <> 'warmup' ${exceptSession ? "and s.id <> $1" : ""}
+       where s.status = 'finished' and l.completed_at is not null and l.reps > 0 and l.type <> 'warmup'
+       and ($1::uuid is null or s.id<>$1)
+       and ($2::uuid is null or (s.client_id=$2 and l.client_id=$2 and s.started_at < (($3::date+1)::timestamp at time zone 'Europe/London')))
        order by s.started_at desc, l.position desc limit ${MAX_SETS}) x
-     order by started_at, position`, exceptSession ? [exceptSession] : []);
+     order by started_at, position`, [exceptSession??null,scope?.client??null,scope?.end??null]);
   return rows.map((r) => ({
     id: r.id, exerciseId: r.exercise_id, setIndex: r.position, type: fromDbSetType(r.type),
     loadKg: r.load_kg != null ? Number(r.load_kg) : null, reps: r.reps, completedAt: r.completed_at, date: r.d,

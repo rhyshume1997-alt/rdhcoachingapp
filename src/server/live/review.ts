@@ -1,4 +1,7 @@
 import "server-only";
+import {workingSets,refs,MAX_SETS} from "./motivation";
+import {recordEvents,recordText} from "@/domain/engagement/motivation";
+import type {LiftRow} from "@/domain/coaching/review-training";
 import {weekdayOf} from "@/domain/coaching/plans";
 import {habitReadings} from "./metric-sql";
 import { all, asUser, one, type Tx, type Who } from "../db";
@@ -249,6 +252,41 @@ export async function reviewWeek(coach:Who,item:InboxItem){
     const food=metrics.map(({day,kcal,protein,carbs,fat,complete})=>({
       day,kcal,protein,carbs,fat,complete,entries:entries.filter(e=>e.day===day)
     }));
-    return {week,habits,metrics,food,sessions:f.sessionDates.filter(d=>d>=week.from && d<=week.to).length};
+    const training=await all<LiftRow>(c,`
+      select s.id as session,s.title_snapshot title,to_char(s.started_at at time zone 'Europe/London','YYYY-MM-DD') as "day",
+        l.id,l.exercise_id "exerciseId",e.name,l.type::text as "type",l.load_kg::float8 "loadKg",l.reps
+      from workout_session s join logged_set l on l.session_id=s.id and l.client_id=s.client_id
+      join exercise e on e.id=l.exercise_id
+      where s.client_id=$1 and s.status='finished' and l.completed_at is not null
+        and s.started_at>=($2::date::timestamp at time zone 'Europe/London')
+        and s.started_at<(($3::date+1)::timestamp at time zone 'Europe/London')
+      order by s.started_at desc,l.position,l.completed_at`,[item.client,week.from,week.to]);
+    const focus=await one<{note:string;measure:string;target:number|null}>(c,"select note,measure,target from review_focus where checkin_id=$1",[item.id]);
+    const reply=await one<{text:string|null}>(c,"select coach_reply as text from checkin where id=$1",[item.id]);
+    return {week,habits,metrics,food,training,focus,reply:reply?.text,sessions:f.sessionDates.filter(d=>d>=week.from && d<=week.to).length};
+  });
+}
+
+export function weekRecords(coach:Who,item:InboxItem){
+  return asUser(coach,async c=>{
+    const sets=await workingSets(c,undefined,{client:item.client,end:item.sent});
+    if(!sets.length || sets.length>=MAX_SETS)return [];
+    return recordEvents(sets,await refs(coach,c)).filter(x=>x.date>=addDays(item.sent,-6))
+      .map(x=>x.name+", "+recordText(x.record));
+  });
+}
+
+export function saveFocus(coach:Who,id:string,note:string,measure:string,target:number|null){
+  if(!isUuid(id)||typeof note!=="string"||note.length>500||!["sessions","food","manual"].includes(measure))return false;
+  if(measure!=="manual" && (target==null || !Number.isInteger(target) || target<1 || target>7))return false;
+  return asUser(coach,async c=>{
+    if(!note.trim()){
+      await c.query("delete from review_focus where checkin_id=$1",[id]);
+      return true;
+    }
+    await c.query(`insert into review_focus(checkin_id,note,measure,target) values($1,$2,$3,$4)
+      on conflict(checkin_id) do update set note=excluded.note,measure=excluded.measure,target=excluded.target`,
+      [id,note.trim(),measure,measure==="manual"?null:target]);
+    return true;
   });
 }
