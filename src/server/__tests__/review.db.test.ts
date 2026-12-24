@@ -28,6 +28,8 @@ describe.skipIf(!ADMIN)("Check-in review against Postgres", () => {
   let coach: typeof import("../live/coach");
   let snippets: typeof import("../live/snippets");
   let review: typeof import("../live/review");
+  let focus: typeof import("../live/focus");
+  let client: typeof import("../live/client");
   let crypto: typeof import("../crypto");
   let seed: typeof import("../seed");
   let db: typeof import("../db");
@@ -59,6 +61,8 @@ describe.skipIf(!ADMIN)("Check-in review against Postgres", () => {
     coach = await import("../live/coach");
     snippets = await import("../live/snippets");
     review = await import("../live/review");
+    focus = await import("../live/focus");
+    client = await import("../live/client");
     crypto = await import("../crypto");
     seed = await import("../seed");
     db = await import("../db");
@@ -164,5 +168,72 @@ describe.skipIf(!ADMIN)("Check-in review against Postgres", () => {
     expect((await review.weekStrips(other, [ids.now!])).size).toBe(0);
     expect((await review.weekStrips(ash as never, [ids.now!])).size).toBe(0);
     expect(await coach.listCheckins(other, { waitingOnly: true })).toEqual([]);
+  });
+
+  /* ------------------------------ the focus that goes out with a reply ------------------------------ */
+
+  const LOOM = `https://www.loom.com/share/${"ab12".repeat(8)}`;
+  const mine = async () => (await client.myCheckins(ash)).find((x) => x.id === ids.prev)!;
+
+  it("a private note never reaches the client, and nothing goes out unless it's asked for", async () => {
+    expect(await review.saveFocus(rhys, ids.prev!, "Seems flat. Check sleep.", "manual", null)).toBe(true);
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week.", undefined, LOOM, undefined, { body: "Hit protein", kind: "habit", ref: "made_up", target: 5, loomAt: null })).toEqual({ ok: false, error: "That habit isn't on their plan. Pick another." });
+    // the reply waited with it: nothing was saved
+    expect((await su.query("select coach_reply from checkin where id = $1", [ids.prev])).rows[0].coach_reply).toBeNull();
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week.", undefined, LOOM)).toEqual({ ok: true });
+    expect(await mine()).toMatchObject({ reply: "Good week.", focus: null });
+    expect((await db.asUser(ash, (c) => c.query("select * from review_focus"))).rowCount).toBe(0);
+    expect(JSON.stringify([await client.getToday(ash), await client.myCheckins(ash)])).not.toMatch(/Seems flat/);
+  });
+
+  it("publishes one focus, linked to the video, that only this client can read and only Rhys can write", async () => {
+    const f = { body: "Protein with breakfast", kind: "habit" as const, ref: "h_protein", target: 5, loomAt: 80 };
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week.", undefined, undefined, undefined, f)).toEqual({ ok: true });
+    expect((await mine()).focus).toMatchObject({ ...f, from: london(), href: "/app#habits", action: "Open your habits" });
+    expect((await client.getToday(ash)).reply?.focus).toMatchObject({ body: f.body });
+    await expect(db.asUser(ash, (c) => c.query("insert into published_focus (checkin_id, client_id, body, kind, starts_on) values ($1, $2, 'x', 'other', current_date)", [ids.now, ids.ash]))).rejects.toThrow();
+    expect((await db.asUser(ash, (c) => c.query("update published_focus set body = 'x'"))).rowCount).toBe(0);
+    expect((await db.asUser(other, (c) => c.query("select * from published_focus"))).rowCount).toBe(0);
+    expect((await coach.replyToCheckin(other, ids.prev!, "Mine now", undefined, undefined, undefined, f)).ok).toBe(false);
+    // no video on that reply, no video time
+    expect(await coach.replyToCheckin(rhys, ids.now!, "Hello", undefined, undefined, undefined, f)).toMatchObject({ ok: false });
+    // editing the words alone leaves it, and changing it later keeps its seven days
+    await su.query("update published_focus set starts_on = starts_on - 3");
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week, Ash.")).toEqual({ ok: true });
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week, Ash.", undefined, undefined, undefined, { ...f, target: 4 })).toEqual({ ok: true });
+    expect((await mine()).focus).toMatchObject({ target: 4, from: plusDays(london(), -3) });
+  });
+
+  it("comes back at the next review with what was logged, and gaps kept apart from misses", async () => {
+    const t = london(), from = plusDays(t, -6);
+    await su.query("update published_focus set starts_on = $1", [from]);
+    const pv = (await su.query("select id from habit_plan_version where status = 'published' limit 1")).rows[0].id;
+    await su.query("alter table habit_log disable trigger all");
+    for (const [d, key, done] of [[0, "h_protein", true], [1, "h_protein", true], [2, "h_steps", true]] as const) await su.query("insert into habit_log (client_id, day, habit_key, plan_version_id, done) values ($1,$2,$3,$4,$5)", [ids.ash, plusDays(from, d), key, pv, done]);
+    await su.query("alter table habit_log enable trigger all");
+    await su.query("insert into habit_day_done (client_id, day) values ($1, $2)", [ids.ash, plusDays(from, 2)]);
+    const item = (await review.inboxIndex(rhys)).find((x) => x.id === ids.now)!;
+    const r = await focus.focusForReview(rhys, item);
+    // day 3 was finished with protein left unticked: an answer. Days 4 to 7: nothing at all
+    expect(r.last!.days.map((d) => d.state)).toEqual(["hit", "hit", "short", "none", "none", "none", "none"]);
+    expect(r.now).toBeNull();
+    expect((await focus.focusForReview(other, item)).last).toBeNull();
+    // the client's own view doesn't count today against them while it's still going
+    expect((await mine()).focus!.days.at(-1)!.state).toBe("todo");
+  });
+
+  it("food: part of a day is neither a hit nor a miss", async () => {
+    const from = plusDays(london(), -6), v = crypto.uuid();
+    await su.query("insert into nutrition_target_version (id, client_id, version, status, created_by, effective_from) values ($1,$2,1,'published',$3,current_date - 30)", [v, ids.ash, rhys.userId]);
+    for (const d of ["training", "rest"]) await su.query("insert into nutrition_day_target (version_id, client_id, day_type, protein_g, carbs_g, fat_g, days_per_week) values ($1,$2,$3,150,200,60,3)", [v, ids.ash, d]);
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week, Ash.", undefined, undefined, undefined, { body: "Protein first", kind: "protein", ref: null, target: 5, loomAt: null })).toEqual({ ok: true });
+    await su.query("alter table nutrition_entry disable trigger user"); await su.query("alter table nutrition_log disable trigger user"); await su.query("alter table food_day_done disable trigger user");
+    for (const [d, g] of [[0, 152], [1, 80], [2, 60]]) await su.query("insert into nutrition_log (client_id, day, protein_g, carbs_g, fat_g) values ($1,$2,$3,100,30)", [ids.ash, plusDays(from, d!), g]);
+    await su.query("insert into food_day_done (client_id, day) values ($1,$2)", [ids.ash, plusDays(from, 1)]);
+    const item = (await review.inboxIndex(rhys)).find((x) => x.id === ids.now)!;
+    expect((await focus.focusForReview(rhys, item)).last!.days.map((d) => d.state)).toEqual(["hit", "short", "part", "none", "none", "none", "none"]);
+    // and it can be taken down again
+    expect(await coach.replyToCheckin(rhys, ids.prev!, "Good week, Ash.", undefined, undefined, undefined, null)).toEqual({ ok: true });
+    expect((await mine()).focus).toBeNull();
   });
 });

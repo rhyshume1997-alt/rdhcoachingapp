@@ -5,6 +5,7 @@ import { ClientShell } from "@/components/client/ClientShell";
 import { ReplyExtras } from "@/components/live/ReplyExtras";
 import { requireClient } from "@/server/auth";
 import { together } from "@/server/db";
+import { londonDate } from "@/server/env";
 import { getCheckinContext, myCheckins } from "@/server/live/client";
 import { checkinHelp } from "@/server/live/checkin-prefill";
 import { ownerKeyFor } from "@/server/live/owner";
@@ -38,7 +39,7 @@ export default async function Page() {
               <div>
                 <div className="pl">{c.reply == null ? "Sent" : "Check-in"}, {dayMonth(c.dueOn)}</div>
                 <p style={{ whiteSpace: "pre-wrap" }}>{c.reply ?? "Rhys hasn't replied yet."}</p>
-                {c.reply != null && <ReplyExtras x={c.extras} />}
+                {c.reply != null && <ReplyExtras x={c.extras} focus={c.focus} today={londonDate()} />}
               </div>
             </div>
           ))}

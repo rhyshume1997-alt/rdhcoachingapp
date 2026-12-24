@@ -1,4 +1,6 @@
 "use client";
+import { readDraft, writeDraft } from "@/lib/drafts";
+import { draftOf, EMPTY_FOCUS, FocusComposer, readFocus, type FocusDraft, type ReplyFocusProps } from "./FocusComposer";
 import { VoiceRecorder } from "./VoiceNote";
 
 import { useSafeTransition } from "@/components/feedback/useSafeTransition";
@@ -220,7 +222,7 @@ export function TargetsForm({ id, initial }: { id: string; initial: Targets | nu
  * Rhys's reply to a check-in. Ctrl or Cmd + Enter sends. Once it's sent, focus goes straight to
  * the next check-in still waiting, so Rhys can work down the list without the mouse.
  */
-export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach, snippets }: { inboxNext?: string; checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions; snippets?: Snippet[] }) {
+export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach, snippets, focus, hasVideo }: { focus?: ReplyFocusProps; /** a sent reply with a Loom on it */ hasVideo?: boolean; inboxNext?: string; checkinId: string; clientId: string; name?: string; initial: string | null; attach?: AttachOptions; snippets?: Snippet[] }) {
   const { emit, reduced } = useFeedback();
   const toast = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
@@ -234,15 +236,37 @@ export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach
   const [loom, setLoom] = useState("");
   // a video-only reply is sent with no words ("")
   const sent = initial != null;
+  // this one's sent: it stops counting as waiting straight away, before the page redraws
+  const [gone, setGone] = useState(false);
   const loomOk = !loom.trim() || !!parseLoomUrl(loom);
-  const ready = !recording && (!voice || !!text.trim()) && (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
+  const video = sent ? !!hasVideo : !!loom.trim() && loomOk;
+  const was = draftOf(focus?.now ?? null);
+  const [agreed, setAgreed] = useState<FocusDraft | null>(was);
+  const agreedNow = agreed ? readFocus(agreed, video) : null;
+  const focusOk = !agreed || !!agreedNow?.ok;
+  // half-written replies stay in this tab. Read after the first paint, so the server's page matches
+  const draftKey = `reply:${checkinId}`;
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    const d = readDraft<{ text?: string; loom?: string; extras?: ReplyAttach; agreed?: FocusDraft | null }>(draftKey);
+    if (d) {
+      if (typeof d.text === "string") setText(d.text);
+      if (typeof d.loom === "string") setLoom(d.loom);
+      if (d.extras) setExtras(d.extras);
+      if (d.agreed !== undefined) setAgreed(d.agreed);
+    }
+    setKept(true);
+  }, [draftKey]);
+  const changed = text !== (initial ?? "") || (!sent && (!!loom.trim() || Object.values(extras).some(Boolean))) || JSON.stringify(agreed) !== JSON.stringify(was);
+  useEffect(() => {
+    if (kept && !gone) writeDraft(draftKey, changed ? { text, loom, extras, agreed } : null);
+  });
+  const ready = !recording && focusOk && (!voice || !!text.trim()) && (!!text.trim() || (!sent && !!loom.trim())) && loomOk;
   // "Send & next" shows while another check-in on the page is still waiting; every send rechecks
   const router = useRouter();
   const [otherBox, setHasNext] = useState(false);
   const hasNext = !!inboxNext || otherBox;
   const [which, setWhich] = useState<"one" | "next">("one");
-  // this one's sent: it stops counting as waiting straight away, before the page redraws
-  const [gone, setGone] = useState(false);
   useEffect(() => { if (gone) window.dispatchEvent(new Event(REPLIED)); }, [gone]);
   useEffect(() => {
     if (sent) return;
@@ -252,7 +276,7 @@ export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach
     return () => window.removeEventListener(REPLIED, check);
   }, [sent]);
   const send = (goNext: boolean) => {
-    if (pending || !ready || box.current?.closest(".ci-desk")?.querySelector(".record-mode input:checked")) return;
+    if (pending || !ready || document.documentElement.dataset.recording === "1") return;
     emit("confirm");
     setMsg({});
     setWhich(goNext ? "next" : "one");
@@ -262,9 +286,10 @@ export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach
     const nextId = goNext ? next?.dataset.replyFor : undefined;
     void sub.run(async () => {
       // a sent reply being edited keeps what it had; a new one sends what's ticked
-      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom, sent ? undefined : voice ?? undefined).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
+      const r = await replyAction(checkinId, text, clientId, attach && !sent ? extras : undefined, sent ? undefined : loom, sent ? undefined : voice ?? undefined, focus ? (agreedNow?.ok ? agreedNow.focus : null) : undefined).catch(() => ({ ok: false as const, error: "That didn't go. Your reply's still here; try again." }));
       if (!r.ok) { setMsg({ error: r.error }); return r; }
       setMsg({ ok: true });
+      writeDraft(draftKey, null);
       // the last one waiting: the empty list that comes next draws itself in, because of this tap
       if (!sent && !next && !inboxNext) markTap("replied");
       toast({ title: sent ? "Reply updated" : "Reply sent", body: name ? `${name} sees it on Today.` : "They see it on Today." });
@@ -322,6 +347,9 @@ export function ReplyBox({ inboxNext, checkinId, clientId, name, initial, attach
         <LoomField value={loom} onChange={(v) => { setLoom(v); setMsg({}); }} id={checkinId} name={name} />
         {attach && <AttachPicker o={attach} value={extras} onChange={setExtras} />}
       </details>}
+      {voice && !sent && <p className="t-xs dim">Voice notes aren&apos;t kept if you leave before sending.</p>}
+      {focus && (agreed ? <FocusComposer id={checkinId} d={agreed} onChange={setAgreed} video={video} name={name} p={focus} />
+        : <button type="button" className="btn btn-line focus-add" onClick={() => { emit("selection"); setAgreed(was ?? EMPTY_FOCUS); }}>Add a focus {name ?? "they"} will see</button>)}
       <div className="lv-acts" style={{ marginTop: 8 }}>
         {!sent && hasNext && (
           <SubmitButton type="button" phase={which === "next" ? sub.phase : "idle"} haptic={null} disabled={(pending && which !== "next") || (!ready && sub.phase === "idle")} onClick={() => send(true)} busyLabel="Sending…" doneLabel="Sent">Send &amp; next</SubmitButton>

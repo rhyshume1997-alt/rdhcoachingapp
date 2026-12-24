@@ -42,7 +42,7 @@ export function Watch({w,prev}:Pair){
   const watch:string[]=[];
   if(prev){
     const foodDays=(x:Week)=>x.metrics.filter(m=>m.kcal!=null || m.protein!=null).length;
-    if(foodDays(w)<foodDays(prev))watch.push(`Food logged on ${foodDays(w)} days, down from ${foodDays(prev)}. Check whether any entries are missing.`);
+    if(foodDays(prev)-foodDays(w)>=2)watch.push(`Food logged on ${foodDays(w)} days, down from ${foodDays(prev)}. Check whether any entries are missing.`);
     const sleep=(x:Week)=>x.metrics.flatMap(m=>m.sleep==null?[]:[m.sleep]);
     const now=sleep(w),before=sleep(prev);
     const avg=(xs:number[])=>xs.reduce((a,b)=>a+b,0)/xs.length;
@@ -50,15 +50,15 @@ export function Watch({w,prev}:Pair){
       watch.push(`Sleep averaged ${avg(now).toFixed(1)} hours over ${now.length} nights, down from ${avg(before).toFixed(1)} over ${before.length}. How did training feel?`);
     for(const h of w.habits){
       const old=prev.habits.find(x=>x.id===h.id && x.unit===h.unit);
-      if(old && h.due>0 && h.due===old.due && h.done<old.done)
+      if(old && h.due>0 && h.due===old.due && old.done-h.done>=2)
         watch.push(`${h.label} was marked done on ${h.done} of ${h.due} days, down from ${old.done}. Ask how those days went.`);
     }
     if(w.sessions<prev.sessions)watch.push(`${w.sessions} workouts logged, down from ${prev.sessions}. Was the lighter week planned?`);
   }
   return <>
     <h3>Things to ask about</h3>
-    {watch.length>0 && <p>Compared with the week ending {prev && fmtDate(prev.week.to,"year")}</p>}
+    {watch.length>0 && <p>{fmtDate(w.week.from)} to {fmtDate(w.week.to)}, compared with {prev && dates(prev)}</p>}
     {watch.map((line,i)=><p className="ci-focus" key={i}>{line}</p>)}
-    {!watch.length && <p>{prev?"No changes flagged in the available logs.":"No earlier week to compare yet."}</p>}
+    {!watch.length && <p>{prev?"No clear changes in what was logged.":"No earlier week to compare yet."}</p>}
   </>;
 }

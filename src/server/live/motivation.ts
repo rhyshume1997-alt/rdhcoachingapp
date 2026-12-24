@@ -65,7 +65,7 @@ export async function workingSets(c: Tx, exceptSession?: string, scope?:{client:
 }
 
 /** Days in the range where every habit due that day was ticked, against their habits (the tier's list with Rhys's changes for them). */
-async function habitDays(c: Tx, clientId: string, from: string, to: string): Promise<string[]> {
+export async function habitDays(c: Tx, clientId: string, from: string, to: string): Promise<string[]> {
   const plan = await habitsFor(c, clientId);
   if (!plan) return [];
   const logs = await all<{ d: string; k: string }>(c, "select to_char(day, 'YYYY-MM-DD') d, habit_key k from habit_log where done and day between $1 and $2", [from, to]);

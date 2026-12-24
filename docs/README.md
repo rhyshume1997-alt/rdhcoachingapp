@@ -17,6 +17,7 @@ Prepared 5 Dec 2026. **Status: Phase 1 live mode built** (D-38, D-39). The live 
 | 10 | [Datasets and platform facts](10-datasets-and-platform-facts.md) | Licences, food data rules |
 | 11 | [Testing](11-testing.md) | QA strategy |
 | 13 | [Other coaching apps](13-other-apps.md) | What was taken from Everfit, HubFit, Trainerize, TrueCoach and 1Fit, and what was left out |
+| 14 | [Who did what](14-who-did-what.md) | Named alerts, automatic messages, published focus and recording: what goes out, the review, and how to go live or roll back |
 | 12 | [Short-on-time sessions, demos, calculator, notes, check-ins, roadmaps, meal plans](12-training-and-check-ins.md) | Features added after the Phase 0 review |
 | — | [Homelab runbook](../deploy/homelab/README.md) | Running the live app at home: Docker, tunnel, backups, restore, updates |
 | — | [Research sources](appendix-research-sources.md) | Prices, licences and facts, with URLs and verification level |

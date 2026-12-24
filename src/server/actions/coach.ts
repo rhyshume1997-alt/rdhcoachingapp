@@ -1,5 +1,7 @@
 "use server";
 
+import type { FocusInput } from "@/domain/coaching/published-focus";
+import { saveAutoMessages } from "../live/auto-messages";
 import { saveFocus, setReviewed } from "@/server/live/review";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -117,10 +119,10 @@ export async function reviewAction(id: string, reviewed: boolean) {
   return true;
 }
 
-export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach, loom?: string, voice?: Blob) {
+export async function replyAction(checkinId: string, text: string, clientId: string, attach?: ReplyAttach, loom?: string, voice?: Blob, focus?: FocusInput | null) {
   const who = await rhys();
   // the notification stays data-free: what's attached (a Loom video too) is only ever read from the check-in itself
-  const r = await replyToCheckin(who, checkinId, text, attach, typeof loom === "string" ? loom.slice(0, 500) : undefined, voice);
+  const r = await replyToCheckin(who, checkinId, text, attach, typeof loom === "string" ? loom.slice(0, 500) : undefined, voice, focus);
   if (r.ok) tell(who, [clientId], "rhys_replied", `checkin:${checkinId}`);
   revalidatePath(`/rhys/clients/${clientId}`);
   revalidatePath("/rhys/check-ins");
@@ -319,6 +321,13 @@ export async function addLabelFoodAction(food: LabelFoodInput) {
 
 export async function saveAutomationsAction(autos: unknown) {
   const r = await saveAutomations(await rhys(), autos);
+  revalidatePath("/rhys/automations");
+  return r;
+}
+
+/** The words for automatic messages, and which ones are on. */
+export async function saveAutoMessagesAction(rules: unknown) {
+  const r = await saveAutoMessages(await rhys(), rules);
   revalidatePath("/rhys/automations");
   return r;
 }

@@ -12,12 +12,13 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { spring } from "@/lib/motion/tokens";
 import { fmtDate } from "@/lib/dates";
 import { BackLink } from "@/components/ui/BackLink";
+import { activityWords, PRIVATE_PREVIEW } from "@/domain/coaching/coach-alerts";
 import {
-  automationProblems, clientAutomations, coachAlerts, coachAutomations, coachDigest, DEFAULT_QUIET, effectiveAutomations, fill, MAX_PER_DAY, META, PLACEHOLDERS, previewWeek, ruleText,
-  type Automation, type AutomationId, type ClientFacts, type CoachFacts, type Placeholder, type Reminder,
+  ACTIVITY_SWITCHES, automationProblems, clientAutomations, coachAlerts, coachAutomations, coachDigest, DEFAULT_QUIET, effectiveAutomations, fill, MAX_PER_DAY, META, PLACEHOLDERS, previewWeek, ruleText,
+  type Automation, type AutomationId, type ClientFacts, type CoachAutomationId, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
 
-export type AutoTab = "clients" | "you";
+export type AutoTab = "clients" | "messages" | "you";
 
 const EXAMPLE: Record<Placeholder, string> = { first: "Jamie", day: "Sunday", minutes: "6", session: "Upper 3", step: "Have a look round", left: "3", what: "meal plan", count: "3 people", when: "Tue 16 Dec, 14:00", reaction: "Love this" };
 const dayLabel = (iso: string) => fmtDate(iso, "day");
@@ -51,6 +52,8 @@ export interface CoachAutomationsViewProps {
   notice?: ReactNode;
   /** on the "To you" tab: Rhys's own phone */
   phone?: ReactNode;
+  /** live only: the automatic messages in Rhys's words, on a tab of their own */
+  messages?: ReactNode;
   toast: string | null;
 }
 
@@ -70,9 +73,10 @@ export function CoachAutomationsView(p: CoachAutomationsViewProps) {
       {p.notice}
       <div className="cs-tabs" role="tablist">
         <button role="tab" aria-selected={p.tab === "clients"} onClick={() => p.onTab("clients")}>To clients</button>
+        {p.messages && <button role="tab" aria-selected={p.tab === "messages"} onClick={() => p.onTab("messages")}>Automatic messages</button>}
         <button role="tab" aria-selected={p.tab === "you"} onClick={() => p.onTab("you")}>To you</button>
       </div>
-      {!p.hydrated ? <div style={{ minHeight: 400 }} /> : p.tab === "clients" ? <ToClients {...p} /> : <ToYou {...p} />}
+      {!p.hydrated ? <div style={{ minHeight: 400 }} /> : p.tab === "messages" && p.messages ? p.messages : p.tab !== "you" ? <ToClients {...p} /> : <ToYou {...p} />}
     </>
   );
   const toast = (
@@ -88,8 +92,8 @@ export function CoachAutomationsView(p: CoachAutomationsViewProps) {
   );
 }
 
-function ToClients({ autos, patch, clients, clientId, onPick, facts, factsNote, today }: CoachAutomationsViewProps) {
-  const mine = clientAutomations(autos);
+function ToClients({ autos, patch, messages, clients, clientId, onPick, facts, factsNote, today }: CoachAutomationsViewProps) {
+  const mine = clientAutomations(autos).filter((a) => a.id !== "auto_rhys" || messages);
   const client = clients.find((c) => c.id === clientId) ?? clients[0];
   const week = facts ? previewWeek(effectiveAutomations(autos), facts, today) : [];
   const byDay = Object.entries(week.reduce<Record<string, Reminder[]>>((m, r) => ((m[r.date] ??= []).push(r), m), {}));
@@ -163,7 +167,7 @@ export function Row({ a, patch }: { a: Automation; patch: (id: AutomationId, p: 
   return (
     <li className={`au-row${a.on ? "" : " off"}`}>
       <div className="au-head">
-        <label className="cs-check"><input type="checkbox" checked={a.on} onChange={(e) => { emit("selection"); patch(a.id, { on: e.target.checked }); }} aria-label={`Send "${m.name}"`} /></label>
+        <label className="cs-check"><input type="checkbox" checked={a.on} onChange={(e) => { emit("selection"); patch(a.id, { on: e.target.checked }); }} aria-label={a.id === "coach_private" ? m.name : `Send "${m.name}"`} /></label>
         <div>
           <b>{m.name}</b>{m.required && <><br /><span className="au-tag">Clients can&apos;t turn this off</span></>}
           <div className="t-xs muted">{ruleText(a)}</div>
@@ -197,7 +201,7 @@ export function Row({ a, patch }: { a: Automation; patch: (id: AutomationId, p: 
   );
 }
 
-function Lock({ title, body, example = true }: { title: string; body: string; example?: boolean }) {
+export function Lock({ title, body, example = true }: { title: string; body: string; example?: boolean }) {
   return (
     <figure className="au-lock" aria-label="How it looks on a lock screen">
       <div className="au-lh"><span className="au-app">RDH</span><span>RDH Coaching</span><span className="dim">now</span></div>
@@ -209,6 +213,7 @@ function Lock({ title, body, example = true }: { title: string; body: string; ex
 }
 
 function ToYou({ autos, patch, coachFacts, today, clientHref, phone }: CoachAutomationsViewProps) {
+  const mine = coachAutomations(autos);
   const live = effectiveAutomations(autos);
   const alerts = coachAlerts(live, coachFacts, today);
   const digest = coachDigest(live, alerts);
@@ -220,10 +225,18 @@ function ToYou({ autos, patch, coachFacts, today, clientHref, phone }: CoachAuto
     <div className="au-cols">
       <div>
         <p className="t-s muted" style={{ margin: "14px 0 0" }}>One notification a morning with everyone who needs you, never one per client. Bookings and goal suggestions come as they happen, never in quiet hours.</p>
-        <ul className="au-list">{coachAutomations(autos).map((a) => <Row key={a.id} a={a} patch={patch} />)}</ul>
+        <ul className="au-list">{mine.filter((a) => !ACTIVITY_SWITCHES.includes(a.id as CoachAutomationId) && a.id !== "coach_private").map((a) => <Row key={a.id} a={a} patch={patch} />)}</ul>
+        <h2 className="label au-h">Who did what</h2>
+        <p className="t-s muted" style={{ margin: "0 0 8px" }}>These buzz with their name and what they did. Switch one off and it still goes in Activity.</p>
+        <ul className="au-list">{[...ACTIVITY_SWITCHES, "coach_private" as const].map((id) => mine.find((a) => a.id === id)!).filter(Boolean).map((a) => <Row key={a.id} a={a} patch={patch} />)}</ul>
       </div>
       <aside className="au-side">
         {phone}
+        <section className="au-box" aria-label="How an alert looks">
+          <div className="label">How an alert looks</div>
+          <Lock {...(autos.find((a) => a.id === "coach_private")?.on ? PRIVATE_PREVIEW : activityWords("Sam", { kind: "session_done", workout: "Upper A", day: today }, today))} example={false} />
+          <p className="t-xs dim" style={{ margin: "10px 0 0" }}>Sam&apos;s made up. Weights, food and answers never show.</p>
+        </section>
         <section className="au-box" aria-label="This morning's list">
           <div className="label">This morning&apos;s list</div>
           {digest ? <Lock title={digest.title} body={digest.body} example={false} /> : <p className="t-s muted">Nobody needs you this morning, so nothing goes.</p>}

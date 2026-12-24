@@ -6,6 +6,8 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { automationProblems, type Automation, type AutomationId } from "@/domain/coaching/automations";
 import type { LiveClientFacts } from "@/server/live/reminders";
 import { saveAutomationsAction } from "@/server/actions/coach";
+import type { AutoRule } from "@/domain/coaching/auto-messages";
+import { AutoMessages } from "./AutoMessages";
 import { PhonePush } from "./LiveReminders";
 import { SETUP } from "./PageHead";
 import { BACK_TO_SETUP } from "./setup-pages";
@@ -13,7 +15,7 @@ import { BACK_TO_SETUP } from "./setup-pages";
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** Rhys's reminders, live. Edits stay on this page until Save; the tick reads what's saved. */
-export function LiveAutomations({ autos: saved, clients, today, pushReady, emailReady, vapidKey }: { autos: Automation[]; clients: LiveClientFacts[]; today: string; pushReady: boolean; emailReady: boolean; vapidKey: string }) {
+export function LiveAutomations({ autos: saved, clients, today, pushReady, emailReady, vapidKey, rules, whatsappOn }: { autos: Automation[]; clients: LiveClientFacts[]; today: string; pushReady: boolean; emailReady: boolean; vapidKey: string; rules: AutoRule[]; whatsappOn: boolean }) {
   const { emit } = useFeedback();
   const [autos, setAutos] = useState(saved);
   const [base, setBase] = useState(saved);
@@ -49,7 +51,7 @@ export function LiveAutomations({ autos: saved, clients, today, pushReady, email
       clientHref={(id) => `/rhys/clients/${id}`}
       eyebrow={SETUP} title="Reminders" back={BACK_TO_SETUP}
       headerAction={
-        <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+        tab === "messages" && !dirty ? null : <div style={{ display: "grid", gap: 6, justifyItems: "end" }}>
           {dirty || busy
             ? <button className="btn btn-accent" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
             : <span className="t-s dim" role="status" style={{ minHeight: 48, display: "inline-flex", alignItems: "center" }}>Saved</span>}
@@ -69,6 +71,7 @@ export function LiveAutomations({ autos: saved, clients, today, pushReady, email
         </>
       }
       phone={<section aria-label="Your phone" style={{ marginBottom: 14 }}><PhonePush ready={pushReady} vapidKey={vapidKey} who="rhys" /></section>}
+      messages={<AutoMessages rules={rules} lock={base.find((a) => a.id === "auto_rhys")!} whatsappOn={whatsappOn} />}
       toast={toast}
     />
   );

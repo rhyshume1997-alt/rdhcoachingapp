@@ -51,5 +51,5 @@ export function loomFromEmbed(embed: unknown): LoomVideo | null {
   return fromId(embed.slice(embed.lastIndexOf("/") + 1));
 }
 
-/** What the iframe loads once the client taps play. */
-export const loomPlayerSrc = (v: LoomVideo) => `${v.embed}?hide_owner=true&hide_title=true&autoplay=1`;
+/** What the iframe loads once the client taps play, from a second in if there is one. */
+export const loomPlayerSrc = (v: LoomVideo, at = 0) => `${v.embed}?hide_owner=true&hide_title=true&autoplay=1${at > 0 ? `&t=${Math.floor(at)}` : ""}`;

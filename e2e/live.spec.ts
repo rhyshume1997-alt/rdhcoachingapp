@@ -70,7 +70,7 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   await expect(rhys).toHaveURL(/\/rhys\/colour$/);
   await expect(rhys.getByRole("heading", { name: "Pick your colour" })).toBeVisible();
   await rhys.getByRole("radio", { name: /^Rose/ }).click();
-  expect(await accentOf(rhys)).toBe("#D68AA4");
+  expect(await accentOf(rhys)).toBe("#E6A6BD");
   await rhys.getByRole("button", { name: "Use this" }).click();
   await expect(rhys).toHaveURL(/\/rhys$/);
   // his first login: the walkthrough starts by itself, one thing at a time, the rail's Today first
@@ -87,7 +87,7 @@ test("Rhys sets up the account with an authenticator", async ({ browser }) => {
   // it's his from the first paint now, and the picker isn't shown again
   await rhys.reload();
   expect(await rhys.locator("html").getAttribute("data-accent")).toBe("rose");
-  expect(await accentOf(rhys)).toBe("#D68AA4");
+  expect(await accentOf(rhys)).toBe("#E6A6BD");
   await rhys.goto("/rhys/colour");
   await expect(rhys).toHaveURL(/\/rhys$/);
   await expect(rhys.getByText("Nobody needs you right now.")).toBeVisible();
@@ -208,7 +208,7 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   expect(await phone.locator("html").getAttribute("data-accent")).toBe("slate");
   // a colour Sam didn't save doesn't stick: tap Rose, leave, and it's back to slate
   await phone.getByRole("radio", { name: /^Rose/ }).click();
-  expect(await accentOf(phone)).toBe("#D68AA4");
+  expect(await accentOf(phone)).toBe("#E6A6BD");
   await phone.goto("/app");
   expect(await accentOf(phone)).toBe("#8A98AE");
   // Sam's first time on Today: the walkthrough starts by itself. Next and Back move one step; Skip closes it for good
@@ -245,7 +245,7 @@ test("Sam joins, trains, and the session reaches Rhys", async ({ browser }) => {
   await iphone.context().close();
   // Rhys's choice is Rhys's: his own page is still rose
   await rhys.reload();
-  expect(await accentOf(rhys)).toBe("#D68AA4");
+  expect(await accentOf(rhys)).toBe("#E6A6BD");
 
   await phone.goto("/app");
   await expect(phone.getByRole("heading", { name: "Upper A" })).toBeVisible();
@@ -1419,7 +1419,7 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
   expect(png.subarray(1, 4).toString()).toBe("PNG");
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
   // Rhys picked rose for his own screens, but the picture is RDH blue: the solid accent rule is
-  // brand blue (#6A93D5) and nothing in it is his rose (#D68AA4)
+  // brand blue (#6A93D5) and nothing in it is his rose (#E6A6BD)
   const colours = await rhys.evaluate(async (b64) => {
     const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
     const c = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
@@ -1432,7 +1432,7 @@ test("Rhys asks Sam for a few words and to use a PR; nothing's usable until Sam 
     }
     return { blue, rose };
   }, png.toString("base64"));
-  expect(await accentOf(rhys)).toBe("#D68AA4");
+  expect(await accentOf(rhys)).toBe("#E6A6BD");
   expect(colours.blue).toBeGreaterThan(12 * 120);
   expect(colours.rose).toBe(0);
   await rhys.screenshot({ path: "test-results/live-proof.png", fullPage: true });

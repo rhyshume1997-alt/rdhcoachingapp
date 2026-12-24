@@ -16,7 +16,11 @@ import { canEditHabitDay, habitEditableDays, type HabitEntryIn } from "@/domain/
 import { linkedPrefill, writeLinkedAnswers } from "./daily";
 import { uniqueHabits } from "@/domain/coaching/client-habits";
 import { habitsFor, readTweak } from "./questions";
-import { noteActivity, notifyCoach } from "./reminders";
+import { needsRhys } from "@/domain/coaching/auto-messages";
+import type { FocusView } from "@/domain/coaching/published-focus";
+import { focusesIn } from "./focus";
+import { noteActivity } from "./reminders";
+import type { HabitChange } from "@/domain/coaching/coach-alerts";
 import { eatenFrom, entryProblems, toEntry, type EntryKind, type FoodEntry } from "@/domain/nutrition/food-left";
 import { RECENT_DAYS, recentFoods, type RecentFood, type RecentRow } from "@/domain/nutrition/recent-foods";
 
@@ -64,7 +68,7 @@ export interface Today {
   week: { date: string; trained: boolean }[];
   sessionsThisWeek: number;
   checkin: { state: CheckinState; dueOn: string | null; minutes: number };
-  reply: { dueOn: string; text: string; at: string; extras: ReplyExtras | null } | null;
+  reply: { dueOn: string; text: string; at: string; extras: ReplyExtras | null; focus?: FocusView | null } | null;
   targets: Targets | null;
   foodToday: { proteinG: number | null; carbsG: number | null; fatG: number | null; kcal: number | null } | null;
 }
@@ -137,7 +141,8 @@ export async function getToday(who: ClientWho): Promise<Today> {
       const qs = mergeForm(plan.checkin.body, await readTweak(c, who.clientId, "checkin")).sections.reduce((n, s) => n + s.questions.length, 0);
       checkin = { state: sent ? "sent" : today < dueOn ? "upcoming" : today === dueOn ? "due" : "late", dueOn, minutes: Math.max(3, Math.round(qs * 0.4 + plan.checkin.body.photos.slots.length * 0.5)) };
     }
-    const reply = await one<{ dueOn: string; text: string; at: string; extras: ReplyExtras | null }>(c, "select to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at, reply_extras extras from checkin where coach_reply is not null order by reviewed_at desc limit 1");
+    const replied = await one<{ id: string; dueOn: string; text: string; at: string; extras: ReplyExtras | null }>(c, "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply text, to_char(reviewed_at, 'YYYY-MM-DD') at, reply_extras extras from checkin where coach_reply is not null order by reviewed_at desc limit 1");
+    const reply = replied && { ...replied, focus: (await focusesIn(c, [replied.id]))[replied.id] ?? null };
     const targets = (await loadTargets(who, who.clientId, c))?.targets ?? null;
     const food = await one<{ protein_g: number | null; carbs_g: number | null; fat_g: number | null; kcal: number | null }>(c, "select protein_g, carbs_g, fat_g, coalesce(kcal, coalesce(protein_g,0)*4 + coalesce(carbs_g,0)*4 + coalesce(fat_g,0)*9) kcal from nutrition_log where day = $1", [today]);
     return {
@@ -204,7 +209,7 @@ export async function setHabit(who: ClientWho, habitKey: string, done: boolean, 
  * weigh-in written), a plain tick takes what they tapped. Only habits due on that weekday on the plan
  * from habitsFor() are kept, keyed by habit id. All or none, so a retry is harmless.
  */
-export async function saveHabitDay(who: ClientWho, day: string, entries: HabitEntryIn[], complete: boolean): Promise<{ ok: true; day: HabitDayView } | { ok: false; error: string }> {
+export async function saveHabitDay(who: ClientWho, day: string, entries: HabitEntryIn[], complete: boolean): Promise<{ ok: true; day: HabitDayView; change: HabitChange } | { ok: false; error: string }> {
   const today = londonDate();
   if (typeof day !== "string" || !canEditHabitDay(today, day)) return { ok: false, error: "You can only fill in today and the last two days." };
   if (!Array.isArray(entries) || entries.length > 60) return { ok: false, error: "Something's off with those habits." };
@@ -217,6 +222,10 @@ export async function saveHabitDay(who: ClientWho, day: string, entries: HabitEn
     if (!plan.habits) return { ok: false as const, error: "There are no habits on your plan." };
     const due = new Map(habitsForDay(plan.habits.body, weekdayOf(day)).map((h) => [h.id, h]));
     const seen = new Set<string>();
+    // what was there before, so Rhys only hears about what actually changed
+    await c.query("select pg_advisory_xact_lock(hashtext('rdh.habits'), hashtext($1))", [`${who.clientId}:${day}`]);
+    const rows = () => all<{ k: string; done: boolean; value: string | null }>(c, "select habit_key k, done, value::text from habit_log where client_id = $1 and day = $2", [who.clientId, day]);
+    const before = new Map((await rows()).map((r) => [r.k, r]));
     for (const e of entries) {
       const def = due.get(e.habitKey);
       if (!def || seen.has(e.habitKey)) return { ok: false as const, error: "That habit isn't on your plan for that day." };
@@ -237,7 +246,16 @@ export async function saveHabitDay(who: ClientWho, day: string, entries: HabitEn
     await writeLinkedAnswers(c, who.clientId, day, entries.filter((e) => due.get(e.habitKey)?.kind !== "tick").map((e) => ({ habitKey: e.habitKey, value: e.value })));
     if (complete) await c.query("insert into habit_day_done (client_id, day) values ($1, $2) on conflict (client_id, day) do nothing", [who.clientId, day]);
     const view = (await habitDayViews(c, who.clientId, today, plan.habits.body)).find((d) => d.day === day)!;
-    return { ok: true as const, day: view };
+    const now = new Map((await rows()).map((r) => [r.k, r]));
+    const doneIn = (m: typeof now) => [...due.keys()].filter((k) => m.get(k)?.done).length;
+    let ticks = 0, measures = 0;
+    for (const [k, def] of due) {
+      const was = before.get(k), is = now.get(k);
+      if (!!was?.done === !!is?.done && (was?.value ?? null) === (is?.value ?? null)) continue;
+      if (def.kind === "log") measures += 1; else ticks += 1;
+    }
+    const change: HabitChange = { day, ticks, measures, done: doneIn(now), due: due.size, wasAll: due.size > 0 && doneIn(before) === due.size };
+    return { ok: true as const, day: view, change };
   });
 }
 
@@ -477,7 +495,8 @@ const SET_TYPES: SetType[] = ["warmup", "top", "backoff", "straight", "drop", "r
 /** Applies one op from the phone's outbox. Safe to repeat: an op id is processed once. */
 export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession, onFinished?: (id:string)=>void): Promise<"applied" | "duplicate"> {
   if (!isUuid(op.opId)) throw new SyncRefused("bad op id");
-  let finished: { coachId: string; name: string; title: string; sessionId: string } | null = null;
+  let finished: { id: string; workout: string | null; day: string } | null = null;
+  let checkedIn: { id: string; dueOn: string; answers: unknown } | null = null;
   const result = await asUser(who, async (c): Promise<"applied" | "duplicate"> => {
     const seen = await c.query("insert into processed_op (op_id, client_id, kind) values ($1,$2,$3) on conflict do nothing", [op.opId, who.clientId, String(op.kind).slice(0, 30)]);
     if (seen.rowCount === 0) {
@@ -487,8 +506,10 @@ export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession,
     if (op.kind.startsWith("session.") || op.kind.startsWith("set.")) {
       if (!session) throw new SyncRefused("session snapshot missing");
       if (await saveSession(c, who, session)) {
-        const me = await one<{ coach_id: string; name: string }>(c, "select coach_id, preferred_name name from client where id = $1", [who.clientId]);
-        if (me) finished = { coachId: me.coach_id, name: me.name, title: String(session.title ?? "").slice(0, 40) || "a workout", sessionId: session.id };
+        // the workout's name comes from Rhys's programme, not the phone, and the day is when it was finished (a session synced late keeps its own date)
+        finished = await one<{ id: string; workout: string | null; day: string }>(c, `
+          select s.id, t.title workout, to_char((s.finished_at at time zone 'Europe/London')::date, 'YYYY-MM-DD') "day"
+            from workout_session s left join workout_template t on t.id = s.workout_template_id where s.id = $1 and s.finished_at is not null`, [session.id]);
       }
     } else if (op.kind === "note.upsert") {
       const p = op.payload as { exerciseId?: unknown; text?: unknown };
@@ -498,18 +519,22 @@ export async function applyOp(who: ClientWho, op: SyncOp, session?: SyncSession,
       else await c.query("delete from client_exercise_note where client_id = $1 and exercise_id = $2", [who.clientId, p.exerciseId]);
     } else if (op.kind === "checkin.submit") {
       await saveCheckin(c, who, op.payload);
+      checkedIn = await one<{ id: string; dueOn: string; answers: unknown }>(c, "select id, answers, to_char(due_on, 'YYYY-MM-DD') \"dueOn\" from checkin where id = $1 and client_id = $2 and status = 'submitted'", [(op.payload as { id: string }).id, who.clientId]);
     } else {
       throw new SyncRefused(`unknown op ${String(op.kind).slice(0, 30)}`);
     }
     return "applied";
   });
-  // once the session's saved: Rhys hears it's done (once per session, by its id). A failed note never fails the sync.
-  const f = finished as { coachId: string; name: string; title: string; sessionId: string } | null;
-  if (f) onFinished?.(f.sessionId);
-  if (f) await notifyCoach(f.coachId, who.clientId, { kind: "session_done", name: f.name, session: f.title }, f.sessionId).catch((e) => console.error("session note failed", (e as Error).message));
-  if(result==="applied" && op.kind==="checkin.submit"){
-    const ref=String((op.payload as {id:string}).id);
-    await noteActivity(who,"checkin",ref).catch(()=>console.error("check-in notification failed"));
+  // once it's saved: Rhys hears, once per session or check-in (by its id). A failed note never fails the sync.
+  const f = finished as { id: string; workout: string | null; day: string } | null;
+  if (f) {
+    onFinished?.(f.id);
+    await noteActivity(who, { kind: "session_done", workout: f.workout, day: f.day }, f.id).catch((e) => console.error("session note failed", (e as Error).message));
+  }
+  const k = checkedIn as { id: string; dueOn: string; answers: Record<string, unknown> } | null;
+  if (k) {
+    await noteActivity(who, { kind: "checkin", dueOn: k.dueOn }, k.id).catch(() => console.error("check-in notification failed"));
+    if (needsRhys(Object.values(k.answers ?? {}).map((v) => (typeof v === "string" ? v : null)))) await noteActivity(who, { kind: "flag_checkin" }, k.id).catch(() => console.error("check-in note failed"));
   }
   return result;
 }
@@ -622,8 +647,12 @@ export async function getCheckinContext(who: ClientWho) {
 }
 
 export async function myCheckins(who: ClientWho) {
-  return asUser(who, (c) => all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null; extras: ReplyExtras | null }>(c,
-    "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\", reply_extras extras from checkin where status = 'submitted' order by due_on desc limit 12"));
+  return asUser(who, async (c) => {
+    const rows = await all<{ id: string; dueOn: string; reply: string | null; repliedOn: string | null; extras: ReplyExtras | null }>(c,
+      "select id, to_char(due_on, 'YYYY-MM-DD') \"dueOn\", coach_reply reply, to_char(reviewed_at, 'YYYY-MM-DD') \"repliedOn\", reply_extras extras from checkin where status = 'submitted' order by due_on desc limit 12");
+    const f = await focusesIn(c, rows.map((r) => r.id));
+    return rows.map((r) => ({ ...r, focus: f[r.id] ?? null }));
+  });
 }
 
 /* ------------------------------ progress ------------------------------ */

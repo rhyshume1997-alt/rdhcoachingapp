@@ -89,7 +89,7 @@ describe("patterns", () => {
 
   it("needs at least three points", () => {
     expect(findPatterns([chart("energy", "Energy", [4, 7])], none)).toEqual([]);
-    expect(findPatterns([chart("energy", "Energy", [4, 6, 7])], none)).toEqual(["Energy: up 3 points since 10 Nov (4 to 7)."]);
+    expect(findPatterns([chart("energy", "Energy", [4, 6, 7])], none)).toEqual(["Energy: up 3 points, from 4 on 10 Nov to 7 on 24 Nov, over 3 check-ins. What's changed?"]);
   });
   it("says nothing when the change didn't hold", () => {
     // up at the end, but only one later point is above the first
@@ -100,14 +100,17 @@ describe("patterns", () => {
   });
   it("notes two answers moving together, without saying one caused the other", () => {
     const p = findPatterns([chart("sleep", "Sleep", [8, 7, 6]), chart("energy", "Energy", [6, 5, 4])], none);
-    expect(p).toContain("Sleep and energy have both dropped over the last 3 check-ins.");
+    expect(p).toContain("Sleep (8, 7, 6) and energy (6, 5, 4) have both dropped over the last 3 check-ins, 10 Nov to 24 Nov. Have they noticed?");
   });
   it("links short sleep to missed training days only with three or more of them", () => {
-    // Mondays and Wednesdays picked; nothing trained in the window
-    const days = ["2026-11-16", "2026-11-18", "2026-11-23"];
-    const f = { ...none, trainingDays: [1, 3], sleep: days.map((day) => ({ day, hours: 5.5 })) };
-    expect(findPatterns([], f)).toEqual(["Sleep was under 6h the night before 3 of the 3 training days they missed."]);
-    expect(findPatterns([], { ...f, sleep: f.sleep.slice(0, 2) })).toEqual([]);
+    // Mondays and Wednesdays picked: three missed after short nights, three trained after longer ones
+    const missed = ["2026-11-16", "2026-11-18", "2026-11-23"], trained = ["2026-11-25", "2026-11-30", "2026-12-02"];
+    const f = { ...none, trainingDays: [1, 3], sessionDates: trained, sleep: [...missed.map((day) => ({ day, hours: 5.5 })), ...trained.map((day) => ({ day, hours: 7 }))] };
+    expect(findPatterns([], f)[0]).toMatch(/^Sleep was under 6h the night before 3 of the 3 training days they missed and 0 of the 3 they trained, \d+ \w+ to \d+ \w+\. How were those days\?$/);
+    expect(findPatterns([], { ...f, sleep: f.sleep.slice(1) })).toEqual([]);
+    // nothing to compare with, or short nights either way: nothing's said
+    expect(findPatterns([], { ...f, sleep: f.sleep.slice(0, 3) })).toEqual([]);
+    expect(findPatterns([], { ...f, sleep: f.sleep.map((s) => ({ ...s, hours: 5.5 })) })).toEqual([]);
   });
 });
 

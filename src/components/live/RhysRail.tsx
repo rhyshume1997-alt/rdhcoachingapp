@@ -7,6 +7,8 @@ import { Wordmark } from "@/components/brand/Wordmark";
 import { PhoneNav } from "@/components/ui/PhoneNav";
 import { I } from "@/components/client/icons";
 import { signOutAction } from "@/server/actions/auth";
+import { clearDrafts } from "@/lib/drafts";
+import { setRecording } from "./RecordMode";
 import { turnOffPush } from "./push-client";
 import { SETUP_PAGES, type NavIcon } from "./setup-pages";
 import { useIdleAssets } from "./useIdleAssets";
@@ -69,7 +71,7 @@ export function RhysRail({ counts }: { counts?: Partial<Record<Count, number>> }
   };
   const tour = <Link prefetch={false} href="/rhys?tour=1" className="nav-i nav-big">Coach tour</Link>;
   const signOut = (
-    <form action={async () => { await turnOffPush().catch(() => {}); await signOutAction(); }}>
+    <form action={async () => { clearDrafts(); setRecording(false); await turnOffPush().catch(() => {}); await signOutAction(); }}>
       <button className="nav-i nav-ico nav-big" style={{ width: "100%" }}><span className="nav-ico-w"><I.exit size={20} /><span>Sign out</span></span></button>
     </form>
   );

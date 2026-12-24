@@ -104,15 +104,6 @@ export function recentRecords(events: RecordEvent[], today: string, days = 28, m
   return { count: inWindow.length, latest };
 }
 
-export function pbMessage(name:string,r:PersonalRecord,total:number) {
-  const intro=total>1?`${total} PBs today. `:"";
-  const lift=name.length>58?name.slice(0,57)+"…":name;
-  const set=r.loadKg>0?`${r.loadKg} kg for ${r.reps} ${r.reps===1?"rep":"reps"}`:`${r.reps} reps`;
-  const change=r.previous!=null && r.kind==="heaviest" ? `That's up from ${r.previous} kg.` :
-    r.previous!=null && r.kind==="reps_at_load" ? `Your previous best was ${r.previous} reps.` : "Your strongest set yet.";
-  return `${intro}${lift} PB! ${set}. ${change} Love seeing that progress.`;
-}
-
 export function recordText(r: PersonalRecord): string {
   const kg = (n: number) => `${n}kg`;
   if (r.kind === "heaviest") return `${kg(r.loadKg)} × ${r.reps}, heaviest yet (was ${kg(r.previous ?? 0)})`;

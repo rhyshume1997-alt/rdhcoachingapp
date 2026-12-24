@@ -1,4 +1,6 @@
 import "server-only";
+import { checkFocus, type FocusInput } from "@/domain/coaching/published-focus";
+import { writeFocus } from "./focus";
 import { prepareNote } from "./voice";
 import { cache } from "react";
 import { all, asUser, one, type Tx, type Who } from "../db";
@@ -476,8 +478,11 @@ export async function listCheckins(coach: Who, opts: { clientId?: string; waitin
  * reply). A reply needs words, a Loom video, or both. The Loom link is checked here and again by
  * Postgres, and only its embed URL is kept.
  */
-export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string, voice?: Blob): Promise<{ ok: boolean; error?: string }> {
+class FocusRefused extends Error {}
+export async function replyToCheckin(coach: Who, checkinId: string, reply: string, attach?: ReplyAttach, loom?: string, voice?: Blob, focus?: FocusInput | null): Promise<{ ok: boolean; error?: string }> {
   const r = reply.trim();
+  const agreed = focus ? checkFocus(focus) : null;
+  if (agreed && !agreed.ok) return { ok: false, error: agreed.error };
   const video = loom?.trim() ? parseLoomUrl(loom) : null;
   if (loom?.trim() && !video) return { ok: false, error: LOOM_ERROR };
   if (r.length > 4000) return { ok: false, error: "That's a long one. Keep it under 4,000 characters." };
@@ -500,11 +505,16 @@ export async function replyToCheckin(coach: Who, checkinId: string, reply: strin
       ? await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now() where id = $1 and status = 'submitted' returning client_id", [checkinId, r])
       : await one<{ client_id: string }>(c, "update checkin set coach_reply = $2, reviewed_at = now(), reply_extras = $3 where id = $1 and status = 'submitted' and coach_reply is null returning client_id", [checkinId, r, extras]);
     if (!row) return { ok: false, error: "No such check-in." };
+    if (focus !== undefined) {
+      const wrong = await writeFocus(c, checkinId, row.client_id, focus);
+      if (wrong) throw new FocusRefused(wrong); // nothing's saved: the reply waits with its focus
+    }
     await audit(c, coach, row.client_id, "checkin.reply");
     await note?.write();
     return { ok: true };
   }).catch(async error => {
     await note?.discard();
+    if (error instanceof FocusRefused) return { ok: false, error: error.message };
     throw error;
   });
 }

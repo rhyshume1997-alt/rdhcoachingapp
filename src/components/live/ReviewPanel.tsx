@@ -28,7 +28,7 @@ export function ReviewPanel({ r, name, offPlan }: { r: Review; name: string; off
       )}
       {offPlan && <OffPlanLine o={offPlan} />}
       {r.patterns.length > 0 && (
-        <ul className="rv-list rv-pat" aria-label="Patterns">{r.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
+        <ul className="rv-list rv-pat off-record" aria-label="Patterns">{r.patterns.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
       {r.charts.length > 0 && <details className="review-fold trend-charts">
         <summary>View trends ({r.charts.length})</summary>

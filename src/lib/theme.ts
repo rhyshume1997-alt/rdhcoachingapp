@@ -3,6 +3,8 @@ import { ACCENT_KEY, ACCENTS, PALETTE_FORMAT, isAccent, isPalette, DEFAULT_ACCEN
 
 // Existing theme preferences are retained for compatibility. The interface always paints dark.
 export const THEME_KEY = "rdh:theme:v1";
+/** Rhys's recording view: on for this tab until it's switched off (RecordMode.tsx) */
+export const RECORDING_KEY = "rdh:recording";
 export const THEME_COLORS = { dark: paletteTokens(DEFAULT_ACCENT, true).bg } as const;
 
 const ACCENT_RE = `^(${ACCENTS.join("|")}|${PALETTE_FORMAT})$`;
@@ -27,6 +29,7 @@ export const themeBootScript = `(function(){
   try {
     if((JSON.parse(localStorage.getItem("rdh:feedback-settings:v1")||"null")||{}).reducedMotion)h.dataset.motion="less";
   } catch {}
+  try { if(location.pathname.indexOf("/rhys")===0&&sessionStorage.getItem("${RECORDING_KEY}")==="1")h.dataset.recording="1"; } catch {}
   try {
     if(s){
       localStorage.setItem("${THEME_KEY}",s);

@@ -14,7 +14,8 @@ export const pushConfigured = () => Boolean(process.env.VAPID_PUBLIC_KEY && proc
 export const vapidPublicKey = () => process.env.VAPID_PUBLIC_KEY ?? "";
 
 export interface PushTarget { id: string; endpoint: string; p256dh: string; auth: string }
-export interface PushMessage { title: string; body: string; url: string; tag: string }
+/** `tag` is opaque: two with the same one share a slot on the lock screen. `renotify` buzzes again when one replaces another. */
+export interface PushMessage { title: string; body: string; url: string; tag: string; renotify?: boolean }
 export type PushOutcome = "ok" | "gone" | "failed";
 
 type Sender = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string, opts: webpush.RequestOptions) => Promise<{ statusCode: number }>;

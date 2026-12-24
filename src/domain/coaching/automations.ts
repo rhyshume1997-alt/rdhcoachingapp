@@ -22,11 +22,12 @@
 export type ClientAutomationId =
   | "checkin_eve" | "checkin_day" | "checkin_late"
   | "session_morning" | "habits_evening" | "onboarding_nudge"
-  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
+  | "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks" | "auto_rhys";
 export type CoachAutomationId = "coach_digest" | "coach_checkin_late" | "coach_quiet" | "coach_onboarding_stuck" | "coach_phase_ending"
-  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof" | "coach_moved_up" | "coach_notice" | "coach_session_done";
+  | "coach_booking" | "coach_goal_proposed" | "coach_intake_answered" | "coach_proof" | "coach_moved_up" | "coach_notice" | "coach_session_done"
+  | "coach_habits" | "coach_measure" | "coach_food" | "coach_checkin" | "coach_pr" | "coach_cardio" | "coach_daily" | "coach_private";
 /** Client notifications that go when Rhys does something, rather than on a schedule. */
-export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks";
+export type ClientEventId = "rhys_replied" | "from_rhys" | "plan_changed" | "booking_cancelled" | "booking_moved" | "goal_agreed" | "rhys_reacted" | "rhys_asks" | "auto_rhys";
 export type AutomationId = ClientAutomationId | CoachAutomationId;
 
 export type When = "scheduled" | "event";
@@ -88,6 +89,7 @@ export const META: Record<AutomationId, AutomationMeta> = {
   goal_agreed: { audience: "client", when: "event", name: "A goal's agreed", rule: "When you agree a goal they suggested, or set one for them", placeholders: ["first"], priority: 0 },
   rhys_reacted: { audience: "client", when: "event", name: "You've reacted to a PR", rule: "When you tap Love this or Strong AF on one of their PRs. Only ever when you tap", placeholders: ["first", "reaction"], priority: 0 },
   rhys_asks: { audience: "client", when: "event", name: "You've asked them something", rule: "When you ask for a few words, a Google review or to use a win", placeholders: ["first"], priority: 0 },
+  auto_rhys: { audience: "client", when: "event", name: "Automatic messages", rule: "The lock screen words when one of your automatic messages goes. The messages themselves are in Automatic messages", placeholders: ["first"], priority: 0 },
   coach_digest: { audience: "coach", when: "scheduled", name: "Morning list", rule: "Every day at {time}, if anyone needs you. One notification, never one per client", placeholders: ["count"], priority: 0 },
   coach_checkin_late: { audience: "coach", when: "scheduled", name: "Check-in late", rule: "The day after someone's check-in was due and it's not in", placeholders: [], priority: 0 },
   coach_quiet: { audience: "coach", when: "scheduled", name: "Gone quiet", rule: "No session logged for {days} days (paused clients left out)", placeholders: [], priority: 0 },
@@ -98,9 +100,20 @@ export const META: Record<AutomationId, AutomationMeta> = {
   coach_intake_answered: { audience: "coach", when: "event", name: "Q&A answered", rule: "Straight away when someone sends your Initial Q&A. Never what they wrote", placeholders: [], priority: 0 },
   coach_proof: { audience: "coach", when: "event", name: "Proof answers", rule: "Straight away when someone answers an ask, or changes what you can use", placeholders: [], priority: 0 },
   coach_moved_up: { audience: "coach", when: "event", name: "Moved up", rule: "When someone meets your rules and moves up a tier on their own. Just their name and the tier", placeholders: [], priority: 0 },
-  coach_session_done: { audience: "coach", when: "event", name: "Workout done", rule: "Straight away when someone finishes a workout. Their name and the workout, nothing they lifted", placeholders: [], priority: 0 },
+  coach_session_done: { audience: "coach", when: "event", name: "Workout done", rule: "When someone finishes a workout. Their name and the workout, nothing they lifted", placeholders: [], priority: 0 },
   coach_notice: { audience: "coach", when: "event", name: "Notice", rule: "Straight away when someone gives notice or takes it back. Their name and the end date, never the reason", placeholders: [], priority: 0 },
+  coach_habits: { audience: "coach", when: "event", name: "Habits", rule: "When someone ticks some of their habits, and again when they've done them all", placeholders: [], priority: 0 },
+  coach_measure: { audience: "coach", when: "event", name: "Measurements", rule: "When someone logs a weigh-in or another number. Never the number", placeholders: [], priority: 0 },
+  coach_food: { audience: "coach", when: "event", name: "Food", rule: "When someone logs food. At most one buzz each in half an hour", placeholders: [], priority: 0 },
+  coach_checkin: { audience: "coach", when: "event", name: "Check-in sent", rule: "When someone sends their check-in. Never what's in it", placeholders: [], priority: 0 },
+  coach_pr: { audience: "coach", when: "event", name: "New PB", rule: "When a finished workout has a new PB. The lift, never the load", placeholders: [], priority: 0 },
+  coach_cardio: { audience: "coach", when: "event", name: "Cardio", rule: "When someone logs cardio", placeholders: [], priority: 0 },
+  coach_daily: { audience: "coach", when: "event", name: "Daily questions", rule: "When someone answers your daily questions. Never the answers", placeholders: [], priority: 0 },
+  coach_private: { audience: "coach", when: "event", name: "Private previews", rule: "Your lock screen says something's in, with no names. Activity still has the full line", placeholders: [], priority: 0 },
 };
+
+/** Client activity. Switched off, it doesn't buzz but it still goes in Activity. */
+export const ACTIVITY_SWITCHES: CoachAutomationId[] = ["coach_checkin", "coach_session_done", "coach_pr", "coach_habits", "coach_measure", "coach_food", "coach_cardio", "coach_daily"];
 
 export const MAX_PER_DAY = 2;
 export const DEFAULT_QUIET = { from: "21:30", to: "07:30" };
@@ -120,6 +133,7 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "goal_agreed", on: true, title: "Goal's in", body: "Rhys has agreed a goal with you. It's on your Goals page.", emailIfNoPush: false },
   { id: "rhys_reacted", on: true, title: "{reaction} from Rhys", body: "Rhys has seen your new PR.", emailIfNoPush: false },
   { id: "rhys_asks", on: true, title: "Rhys has a quick ask", body: "Have a look when you've a minute. It's on your Today screen.", emailIfNoPush: false },
+  { id: "auto_rhys", on: true, title: "From Rhys (automatic)", body: "There's a message for you in the app.", emailIfNoPush: false },
   { id: "coach_digest", on: true, time: "08:30", title: "{count} need you today", body: "Check-ins, quiet ones and anyone stuck.", emailIfNoPush: true },
   { id: "coach_checkin_late", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_quiet", on: true, days: 5, title: "", body: "", emailIfNoPush: false },
@@ -132,6 +146,14 @@ export const DEFAULT_AUTOMATIONS: Automation[] = [
   { id: "coach_moved_up", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_notice", on: true, title: "", body: "", emailIfNoPush: false },
   { id: "coach_session_done", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_habits", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_measure", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_food", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_checkin", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_pr", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_cardio", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_daily", on: true, title: "", body: "", emailIfNoPush: false },
+  { id: "coach_private", on: false, title: "", body: "", emailIfNoPush: false },
 ];
 
 /* ---------------- dates ---------------- */
@@ -362,9 +384,7 @@ export type CoachEvent =
   | { kind: "moved_up"; name: string; tier: string }
   /** gave notice, or took it back. `ends` is written out, like "Sunday 14 February". Never the reason */
   | { kind: "notice_given"; name: string; ends: string }
-  | { kind: "notice_withdrawn"; name: string }
-  /** finished a workout. The workout's name and nothing else: no sets, loads or how long it took */
-  | { kind: "session_done"; name: string; session: string };
+  | { kind: "notice_withdrawn"; name: string };
 
 export function coachEventNotification(autos: Automation[], e: CoachEvent): { id: CoachAutomationId; title: string; body: string } | null {
   const id: CoachAutomationId = e.kind === "goal_proposed" ? "coach_goal_proposed"
@@ -372,7 +392,6 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
     : e.kind === "proof_answered" || e.kind === "proof_changed" ? "coach_proof"
     : e.kind === "moved_up" ? "coach_moved_up"
     : e.kind === "notice_given" || e.kind === "notice_withdrawn" ? "coach_notice"
-    : e.kind === "session_done" ? "coach_session_done"
     : "coach_booking";
   if (!autos.find((x) => x.id === id && x.on)) return null;
   const name = first(e.name);
@@ -382,7 +401,6 @@ export function coachEventNotification(autos: Automation[], e: CoachEvent): { id
   if (e.kind === "moved_up") return { id, title: `${name} moved up to ${e.tier}.`.slice(0, 60), body: "Their new check-in and habits start now." };
   if (e.kind === "notice_given") return { id, title: `${name} has given notice`.slice(0, 60), body: `Their coaching ends on ${e.ends}.` };
   if (e.kind === "notice_withdrawn") return { id, title: `${name} has withdrawn their notice`.slice(0, 60), body: "Their coaching carries on as normal." };
-  if (e.kind === "session_done") return { id, title: `${name} finished ${e.session}`.slice(0, 60), body: "It's on their page." };
   if (e.kind === "goal_proposed") return { id, title: `${name} has suggested a goal`.slice(0, 60), body: "It's waiting for you on Goals." };
   if (e.kind === "moved") return { id, title: `${name} moved their session to ${e.to}`.slice(0, 60), body: `${e.session}, ${e.when}.` };
   return e.kind === "booked"
@@ -421,6 +439,7 @@ export function automationProblems(a: Automation): string[] {
   if (a.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)) out.push("Use a time like 09:00.");
   else if (a.time && m.when === "scheduled" && inQuietHours(a.time, DEFAULT_QUIET)) out.push(`That's inside most people's quiet hours (${DEFAULT_QUIET.from}–${DEFAULT_QUIET.to}), so most won't get it.`);
   if (a.days !== undefined && (a.days < 1 || a.days > 30)) out.push("Pick between 1 and 30 days.");
+  if (a.id === "auto_rhys" && !/automatic/i.test(a.title)) out.push("Keep the word automatic in the title, so nobody thinks you've just typed it.");
   return out;
 }
 

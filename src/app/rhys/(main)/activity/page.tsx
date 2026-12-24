@@ -26,8 +26,11 @@ export default async function Activity(){
       <form action={mark}><button className="lv-link">Mark all read</button></form></div>
     {notes.length===0 && <p>No recent activity.</p>}
     {notes.map(n=>{
-      const line=<span><b>{n.title}</b> {n.kind==="coach_session_done"?"":n.body}<small>{fmtDate(n.at,"time")}{n.unread?", New":""}</small></span>;
-      return n.client ? <Link className="read-row" key={n.id} href={activityPath(n.client,n.kind.replace(/^activity_/,""))}>{line}</Link> : <div className="read-row" key={n.id}>{line}</div>;
+      const kind=n.kind.replace(/^activity_/,"");
+      // lines from before names went in the sentence have the name and the action in two parts
+      const old=n.kind.startsWith("activity_") && !/[.]$/.test(n.title);
+      const line=<span>{old ? <><b>{n.title}</b> {n.body}</> : <><b>{n.title}</b> {n.body!=="It's on their page." && <span className="dim">{n.body}</span>}</>}<small>{fmtDate(n.at,"time")}{n.unread?", New":""}</small></span>;
+      return n.client ? <Link className="read-row" key={n.id} href={activityPath(n.client,kind,n.ref)}>{line}</Link> : <div className="read-row" key={n.id}>{line}</div>;
     })}
   </div>;
 }
