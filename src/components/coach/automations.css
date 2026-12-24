@@ -37,3 +37,17 @@
 .au-people li{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line-2)}
 .au-people a{color:var(--ink)}
 @media (max-width:1180px){.au-cols{grid-template-columns:1fr}.au-side{position:static}.au-edit{margin-left:0}}
+/* Automatic messages: the words, and what a client would read. */
+.am{max-width:760px}
+.am-lede{margin:14px 0}
+.am-edit textarea{width:100%;padding:10px}
+.am-line{display:grid;gap:10px;justify-items:start}
+.am-line>*{width:100%}
+.am-line>button{width:auto}
+.am-prev{margin:0;padding:12px 14px;border-left:2px solid var(--line-3)}
+.am-prev b{display:block;margin-top:4px;font-size:14px}
+.am-prev p{margin:2px 0 0;font-size:15px;line-height:1.5}
+.am-add{justify-self:start}
+.am-rules{margin:18px 0}
+.am-save{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:700px){.cs-tabs:has(>:nth-child(3)){grid-template-columns:1fr 1.5fr 1fr}.am-save .btn{flex:1}}

@@ -20,6 +20,7 @@ export const REMINDER_LABEL: Record<ClientAutomationId, string> = {
   goal_agreed: "Rhys agrees a goal",
   rhys_reacted: "Rhys reacts to a PR",
   rhys_asks: "Rhys asks you something",
+  auto_rhys: "Automatic messages from Rhys",
 };
 const WHEN: Partial<Record<ClientAutomationId, (a: Automation) => string>> = {
   checkin_eve: (a) => `${a.time}, the evening before`,
@@ -31,7 +32,7 @@ const WHEN: Partial<Record<ClientAutomationId, (a: Automation) => string>> = {
 };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export interface SentItem { key: string; title: string; body: string; sentAt: string; via: string }
+export interface SentItem { key: string; title: string; body: string; sentAt: string; via: string; /** WhatsApp, on Rhys's automatic messages */ replyHref?: string | null }
 
 export interface RemindersViewProps {
   today: string;
@@ -117,7 +118,7 @@ export function RemindersView(p: RemindersViewProps) {
         </div>
       </section>
       <div className="sec-gap" />
-      <section className="section" aria-label="Sent to you">
+      <section className="section" aria-label="Sent to you" id="sent">
         <div className="sec-head"><span className="label">Sent to you</span><span className="t-xs dim">{p.listNote ?? "Last 3 days"}</span></div>
         {!p.ready ? <div style={{ minHeight: 120 }} /> : p.items.length === 0 ? (
           <Empty>Nothing yet. When something&apos;s due, it lands here and on your phone.</Empty>
@@ -129,6 +130,7 @@ export function RemindersView(p: RemindersViewProps) {
                   <div className="rm-t">{r.title}</div>
                   <div className="rm-b">{r.body}</div>
                   <div className="t-xs dim">{when(r.sentAt)}, {r.via}</div>
+                  {r.replyHref && <a className="rm-reply" href={r.replyHref} target="_blank" rel="noopener noreferrer">Reply to Rhys on WhatsApp</a>}
                 </li>
               ))}
             </ul>

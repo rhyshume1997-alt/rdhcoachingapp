@@ -35,7 +35,7 @@
 .rv-pick select{width:auto;max-width:200px}
 
 /* on the client's paper note */
-.rx{display:grid;gap:14px;margin-top:4px;padding-top:12px;border-top:1px solid var(--paper-line);
+.rx{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:4px;padding-top:12px;border-top:1px solid var(--paper-line);
   --mc-ink:var(--paper-ink);--mc-muted:var(--paper-muted);--mc-line:var(--paper-line);--mc-surface:var(--paper)}
 .rx .mc{--mc-ink:var(--paper-ink);--mc-muted:var(--paper-muted);--mc-line:var(--paper-line);--mc-surface:var(--paper)}
 .rx .mc-grid{margin-top:0;gap:12px;grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
@@ -69,3 +69,11 @@
 .rx-loom-open{justify-self:start;font-size:13.5px;font-weight:700;color:var(--paper-accent);text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center}
 /* on Rhys's side the extras sit on his own card, not on paper: use the page's colours so they read in dark too */
 .ck-sent .rx{--paper-ink:var(--ink);--paper-muted:var(--muted);--paper-line:var(--line);--paper-2:var(--bg-2)}
+
+/* The agreed focus, beside the video where there's room and under it on a phone */
+.rx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;align-items:start}
+.fc .fc-b{margin:2px 0 4px;font-size:17px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.fc .fc-p{margin:0;font-size:14px;color:var(--paper-muted,var(--muted))}
+.fc-acts{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:6px}
+.fc-acts :is(a,button,span){display:inline-flex;align-items:center;min-height:44px;font:inherit;font-size:14px;font-weight:700;color:var(--paper-accent,var(--accent-ink));background:none;border:0;padding:0}
+.fc-acts .fc-go{padding:0 16px;border-radius:var(--r-sm);background:var(--accent);color:var(--on-accent);text-decoration:none}

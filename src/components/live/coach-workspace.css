@@ -196,3 +196,15 @@
 .compare-logs{margin:0 0 20px}
 .compare-logs select{margin-bottom:8px}
 .lv .read-trends .compare-logs select{color:var(--accent-ink)}
+
+/* Recording view (RecordMode.tsx): on <html>, so it holds while pages load. Nothing about another
+   client, and none of Rhys's own notes, is drawn while it's on. */
+.rec-guard{display:none}
+html[data-recording] .cw.lv{display:block}
+html[data-recording] .lv :is(.rail,.pn-bar,.pn-sheet,.pn-scrim,.ci-index,.ci-desk>header,.ci-context a,.ci-person>div:last-child:not(:first-child),.coach-compose,.review-focus,.off-record){display:none!important}
+html[data-recording] .ci-layout{display:block;max-width:800px;margin:auto}
+html[data-recording] .ci-person a{pointer-events:none}
+html[data-recording] .off-camera:not([data-show])>div{display:none}
+html[data-recording] .off-camera:not([data-show])>button{display:inline-flex;margin:14px 0}
+html[data-recording] .lv .main:not(:has(>.ci-desk)){display:none}
+html[data-recording] .lv .main:not(:has(>.ci-desk))~.rec-guard{display:grid;gap:14px;place-content:center;justify-items:center;min-height:70dvh;padding:24px;text-align:center}

@@ -72,7 +72,7 @@ describe("pattern spotter", () => {
   it("reuses the check-in finder for drops, keeps one line per question, and drops what Rhys said Got it to", () => {
     const four = (e: number[]) => SUNDAYS.map((d, i) => ck(d, { energy: e[i], stress: 3, sleep: 7, waist: [90, 85, 80, 75][i] }));
     // 8, 7, 7, 5: down since the first, but not 3 running
-    expect(insightPatterns(base({ checkins: four([8, 7, 7, 5]) }), TODAY)).toEqual([{ key: "trend:energy", text: "Energy: down 3 points since 15 Nov (8 to 5).", overlaps: "mood" }]);
+    expect(insightPatterns(base({ checkins: four([8, 7, 7, 5]) }), TODAY)).toEqual([{ key: "trend:energy", text: expect.stringMatching(/^Energy: down 3 points, from 8 on 15 Nov to 5 on \d+ Dec, over 4 check-ins\. What's changed\?$/), overlaps: "mood" }]);
     // a body measurement going down is never read
     expect(JSON.stringify(spotPatterns(base({ checkins: four([7, 7, 7, 7]) }), TODAY))).not.toMatch(/Waist/);
     // 9, 8, 7, 6: both rules fire, one line shows

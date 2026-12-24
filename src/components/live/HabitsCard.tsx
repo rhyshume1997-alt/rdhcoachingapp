@@ -149,7 +149,7 @@ export function HabitsCard({ days: initial, today, save, closedKey, onTodayTicks
     : `${cur.habits.length - doneNow} to tick${isToday ? `, ${POINTS.habit} points each` : ""}`;
 
   return (
-    <section className="section hc" aria-label="Daily habits" data-tour="habits">
+    <section className="section hc" id="habits" aria-label="Daily habits" data-tour="habits">
       <div className="gm-ring-head">
         <HabitRing done={ringDone} total={todayView.habits.length} closedKey={closedKey} />
         <div>

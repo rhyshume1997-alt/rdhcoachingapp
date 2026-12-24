@@ -103,7 +103,7 @@ export function LiveToday({ t, ownerKey, news, booking, unread = 0, m, g, owner,
               <div>
                 <div className="pl">Your check-in from Rhys</div>
                 {t.reply.text && <ReplyText text={t.reply.text} />}
-                <ReplyExtras x={t.reply.extras} />
+                <ReplyExtras x={t.reply.extras} focus={t.reply.focus} today={t.today} />
               </div>
             </section>
           )}

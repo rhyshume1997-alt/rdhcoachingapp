@@ -1,9 +1,12 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import {
   addDays, coachAlerts, coachDigest, coachEventNotification, DEFAULT_AUTOMATIONS, DEFAULT_QUIET, effectiveAutomations, eventNotification, inQuietHours, META,
   remindersForDay, weekdayOf, automationProblems, SCHEDULED_CLIENT_KINDS,
   type Automation, type AutomationId, type ClientAutomationId, type ClientEventId, type ClientFacts, type CoachEvent, type CoachAlert, type CoachFacts, type Placeholder, type Reminder,
 } from "@/domain/coaching/automations";
+import { activityWords, ALERT_SWITCH, PRIVATE_PREVIEW, type Activity, type ActivityKind } from "@/domain/coaching/coach-alerts";
+import { whatsAppLink } from "@/domain/business/billing";
 import { habitsForDay, type CheckinTemplate } from "@/domain/coaching/plans";
 import type { ProgrammeWorkout } from "@/domain/coaching/programme";
 import { estimateSeconds, type FitExercise } from "@/domain/training/time-fit";
@@ -39,7 +42,7 @@ const mins = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); ret
 
 interface AutoRow { kind: AutomationId; enabled: boolean; time: string | null; days: number | null; title: string; body: string; email_if_no_push: boolean }
 
-async function readAutos(c: Tx, coachId: string): Promise<Automation[]> {
+export async function readAutos(c: Tx, coachId: string): Promise<Automation[]> {
   const rows = await all<AutoRow>(c, "select kind, enabled, to_char(send_at, 'HH24:MI') \"time\", days, title, body, email_if_no_push from automation where coach_id = $1", [coachId]);
   return DEFAULT_AUTOMATIONS.map((d) => {
     const r = rows.find((x) => x.kind === d.id);
@@ -253,7 +256,12 @@ export async function morningList(coach: Who): Promise<CoachAlert[]> {
 
 /* ------------------------------ sending ------------------------------ */
 
-export interface Delivery { clientId: string | null; kind: string; title: string; body: string; channel: Reminder["channel"]; key: string; email: string | null; url: string }
+export interface Delivery { clientId: string | null; kind: string; title: string; body: string; channel: Reminder["channel"]; key: string; email: string | null; url: string;
+  /** which slot on the lock screen it takes. Left out, it's the kind */
+  tag?: string; renotify?: boolean }
+
+/** An opaque lock-screen slot for one event, so two clients doing the same thing never replace each other. */
+export const slot = (event: string) => createHash("sha256").update(event).digest("hex").slice(0, 20);
 
 /** Push to every device; if none took it and Rhys allows email for this one, email instead. */
 export async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): Promise<"push" | "email" | "inbox"> {
@@ -262,7 +270,7 @@ export async function deliver(coach: Who, d: Delivery, emailAllowed: boolean): P
   if (d.channel === "push" && pushConfigured()) {
     const targets = await asUser(coach, (c) => all<PushTarget>(c, "select * from push_targets($1)", [d.clientId]));
     for (const t of targets) {
-      const r = await sendPush(t, { title: d.title, body: d.body, url: d.url, tag: d.kind });
+      const r = await sendPush(t, { title: d.title, body: d.body, url: d.url, tag: d.tag ?? d.kind, ...(d.renotify ? { renotify: true } : {}) });
       if (r === "ok") pushed = true;
       if (r !== "failed") await asUser(coach, (c) => c.query("select push_result($1, $2)", [t.id, r === "ok"]));
     }
@@ -344,6 +352,15 @@ export async function runTick(now = new Date()): Promise<{ coaches: number; sent
   return { coaches: ids.length, sent, written, movedUp };
 }
 
+/** One client's name, switches, quiet hours and whether a phone's set up, for a message about something that's just happened. */
+export async function clientFactsForEvent(c: Tx, cid: string): Promise<{ facts: ClientFacts; email: string | null } | null> {
+  const cl = await one<{ name: string; user_id: string | null; email: string | null; status: string }>(c, "select preferred_name name, user_id, email, status::text status from client where id = $1 and status <> 'archived'", [cid]);
+  if (!cl) return null;
+  const prefs = await readPrefs(c, cid);
+  const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cid]))?.p);
+  return { email: cl.email, facts: { id: cid, first: cl.name.split(/\s+/)[0] ?? cl.name, status: cl.status === "paused" ? "paused" : "active", joined: Boolean(cl.user_id), prefs: { off: prefs.off, quiet: prefs.quiet, push }, checkinDay: 0, checkinMinutes: 0, checkinsIn: [], plan: {}, sessionMinutes: 0, sessionsDone: [] } };
+}
+
 /**
  * Something Rhys did reached a client: a reply, an announcement, a file, a win or a plan change.
  * Not capped, but in their quiet hours it only goes in the list (no buzz, no email).
@@ -360,11 +377,9 @@ export async function notifyEvent(coach: Who, clientIds: string[], id: ClientEve
     const a = autos.find((x) => x.id === id)!;
     const out: { d: Delivery; emailIfNoPush: boolean }[] = [];
     for (const cid of ids) {
-      const cl = await one<{ name: string; user_id: string | null; email: string | null; status: string }>(c, "select preferred_name name, user_id, email, status::text status from client where id = $1 and status <> 'archived'", [cid]);
+      const cl = await clientFactsForEvent(c, cid);
       if (!cl) continue;
-      const prefs = await readPrefs(c, cid);
-      const push = Boolean((await one<{ p: boolean }>(c, "select client_has_push($1) p", [cid]))?.p);
-      const facts: ClientFacts = { id: cid, first: cl.name.split(/\s+/)[0] ?? cl.name, status: cl.status === "paused" ? "paused" : "active", joined: Boolean(cl.user_id), prefs: { off: prefs.off, quiet: prefs.quiet, push }, checkinDay: 0, checkinMinutes: 0, checkinsIn: [], plan: {}, sessionMinutes: 0, sessionsDone: [] };
+      const { facts } = cl, { prefs } = facts;
       const e = eventNotification(autos, facts, id, `${ref}:${date}`, vars);
       if (!e) continue;
       const n = words ? { ...e, title: words.title, body: words.body } : e;
@@ -403,15 +418,20 @@ export type CoachNote = Delivery;
 export async function coachNoteInTx(c: Tx, coachUserId: string, clientId: string, event: CoachEvent, ref: string, now = new Date()): Promise<CoachNote | null> {
   if (!isUuid(coachUserId) || !isUuid(clientId)) return null;
   if (!(await one(c, "select 1 from client where id = $1", [clientId]))) return null;
-  const n = coachEventNotification(effectiveAutomations(await readAutos(c, coachUserId)), event);
+  const autos = effectiveAutomations(await readAutos(c, coachUserId));
+  const n = coachEventNotification(autos, event);
   if (!n) return null;
   const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coachUserId]));
   const channel: Reminder["channel"] = hasPush && !inQuietHours(londonTime(now), DEFAULT_QUIET) ? "push" : "inbox";
   const key = `${n.id}:${clientId}:${ref}`;
   const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [n.id, key, n.title, n.body, channel]);
-  const url = n.id === "coach_intake_answered" || n.id === "coach_moved_up" || n.id === "coach_notice" || n.id === "coach_session_done" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys";
-  return row?.id ? { clientId: null, kind: n.id, title: n.title, body: n.body, channel, key, email: null, url } : null;
+  const url = n.id === "coach_intake_answered" || n.id === "coach_moved_up" || n.id === "coach_notice" ? `/rhys/clients/${clientId}` : URL_FOR[n.id] ?? "/rhys";
+  // the list keeps the full line; with private previews on, the lock screen has no name
+  return row?.id ? { clientId: null, kind: n.id, ...onLockScreen(autos, n), channel, key, email: null, url, tag: slot(key) } : null;
 }
+
+const onLockScreen = (autos: Automation[], n: { title: string; body: string }) =>
+  autos.find((a) => a.id === "coach_private")?.on ? PRIVATE_PREVIEW : { title: n.title, body: n.body };
 
 export async function sendCoachNote(coachUserId: string, d: CoachNote): Promise<void> {
   await deliver({ userId: coachUserId, role: "coach" }, d, false);
@@ -431,7 +451,9 @@ export async function announcementReach(coach: Who, announcementId: string): Pro
 export interface MyReminders {
   autos: Automation[];
   prefs: LivePrefs;
-  sent: { id: string; title: string; body: string; at: string; channel: Reminder["channel"]; read: boolean }[];
+  sent: { id: string; title: string; body: string; at: string; channel: Reminder["channel"]; read: boolean; auto: boolean }[];
+  /** "Reply to Rhys" on an automatic message: WhatsApp, or null when Rhys hasn't switched it on */
+  replyHref: string | null;
   devices: number;
   pushReady: boolean;
   vapidKey: string;
@@ -442,11 +464,14 @@ export async function myReminders(who: Me): Promise<MyReminders> {
     const coach = await one<{ coach_id: string }>(c, "select coach_id from client where id = $1", [who.clientId]);
     const autos = effectiveAutomations(await readAutos(c, coach!.coach_id));
     const prefs = await readPrefs(c, who.clientId);
-    const sent = await all<{ id: string; title: string; body: string; at: string; channel: Reminder["channel"]; read: boolean }>(c, `
-      select id, title, body, to_char(sent_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') at, channel, read_at is not null read
+    const sent = await all<{ id: string; title: string; body: string; at: string; channel: Reminder["channel"]; read: boolean; auto: boolean }>(c, `
+      select id, (kind = 'pr_congrats' or kind like 'auto\\_%') auto, title, body, to_char(sent_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') at, channel, read_at is not null read
         from notification where user_id = $1 and sent_at > now() - interval '14 days' order by sent_at desc limit 40`, [who.userId]);
     const devices = (await one<{ n: number }>(c, "select count(*)::int n from push_subscription where user_id = $1", [who.userId]))?.n ?? 0;
-    return { autos, prefs, sent, devices, pushReady: pushConfigured(), vapidKey: vapidPublicKey() };
+    const wa = await one<{ whatsapp: string; name: string }>(c, `
+      select cc.whatsapp, me.preferred_name name from client me join coach_contact cc on cc.coach_id = me.coach_id
+       where me.id = $1 and cc.whatsapp_on and cc.whatsapp is not null`, [who.clientId]);
+    return { autos, prefs, sent, replyHref: wa ? whatsAppLink(wa.whatsapp, wa.name) : null, devices, pushReady: pushConfigured(), vapidKey: vapidPublicKey() };
   });
 }
 
@@ -491,49 +516,91 @@ export async function myTrainingDays(who: Me): Promise<number[]> {
   return asUser(who, async (c) => (await readPrefs(c, who.clientId)).trainingDays);
 }
 
+/* ------------------------------ who did what ------------------------------ */
 
-const activityCopy={
-  food: "logged food",
-  food_done: "completed their food diary",
-  habits: "updated their habits or measurements",
-  habits_done: "completed their habits for the day",
-  daily: "answered daily questions",
-  cardio: "logged cardio",
-  checkin: "submitted a check-in",
-  pr: "set a personal record",
-  swap: "changed a meal",
-} as const;
-type ActivityKind=keyof typeof activityCopy;
+/** Food logged in one sitting buzzes once. Every entry still goes in Activity. */
+const FOOD_GROUP_MIN = 30;
+/** Changes to a habit day inside this long of the last line about it are the same log. */
+const HABIT_GROUP_MIN = 15;
 
-export function activityPath(id:string,kind:string){
-  const base=`/rhys/clients/${id}`;
-  switch(kind){
-    case "checkin":return base+"#checkins";
-    case "food":case "food_done":return base+"/trends#food-history";
-    case "swap":return base+"/meals";
-    case "habits":case "habits_done":return base+"/trends#habits";
-    case "cardio":return base+"/trends#cardio-log";
-    case "daily":return base+"/trends";
-    case "pr":case "coach_session_done":return base+"#training";
-    default:return base;
+/** Where a line in Activity, or the notification, opens: that client's record of it. Every page checks the client is Rhys's. */
+export function activityPath(id: string, kind: string, ref = ""): string {
+  const base = `/rhys/clients/${id}`;
+  switch (kind) {
+    case "checkin": return isUuid(ref) ? `/rhys/check-ins?id=${ref}` : `${base}#checkins`;
+    case "food": case "food_done": return `${base}/trends#food-history`;
+    case "swap": return `${base}/meals`;
+    case "habits": case "habits_done": case "habits_edit": case "measure": return `${base}/trends#habits`;
+    case "cardio": return `${base}/trends#cardio-log`;
+    case "daily": return `${base}/trends`;
+    case "pr": case "session_done": case "coach_session_done": return isUuid(ref) ? `${base}#session-${ref}` : `${base}#training`;
+    case "flag_session": return isUuid(ref) ? `${base}#session-${ref}` : `${base}#training`;
+    case "flag_checkin": return isUuid(ref) ? `/rhys/check-ins?id=${ref}` : `${base}#checkins`;
+    default: return base;
   }
 }
 
-// Resolve both ends from the authenticated client's membership. The phone
-// never supplies a recipient, display name, message or arbitrary destination.
-export async function noteActivity(who:Who & {clientId:string},kind:ActivityKind,ref:string){
-  if(who.role!=="client" || !ref || ref.length>120)return;
-  const member=await asUser(who,c=>one<{coach:string}>(c,"select coach_id coach from client where id=$1 and user_id=$2 and status='active'",[who.clientId,who.userId]));
-  if(!member)return;
-  const coach:Who={role:"coach",userId:member.coach};
-  const d=await asUser(coach,async c=>{
-    const cl=await one<{name:string}>(c,"select preferred_name as name from client where id=$1 and coach_id=$2 and user_id=$3 and status='active'",[who.clientId,coach.userId,who.userId]);
-    if(!cl)return null;
-    const key=`${kind}:${who.clientId}:${ref}`;
-    const hasPush=await one(c,"select 1 from push_subscription where user_id=$1 limit 1",[coach.userId]);
-    const channel:Reminder["channel"]=hasPush && !inQuietHours(londonTime(new Date()),DEFAULT_QUIET)?"push":"inbox";
-    const row=await one<{id:string|null}>(c,"select record_notification(null,$1,$2,$3,$4,$5) id",["activity_"+kind,key,cl.name,activityCopy[kind],channel]);
-    return row?.id ? {key,channel} : null;
+/**
+ * Something a client saved, for Rhys: a line in Activity with their name and what they did, and a
+ * buzz with the same words if that kind's switched on and it isn't quiet hours. `ref` is the id of
+ * what was saved (or its day), so a retry or an offline replay never tells Rhys twice.
+ *
+ * Both ends come from the signed-in client's own row. The phone never supplies a recipient, a name,
+ * the words or where it opens. Someone paused still shows in Activity, without a buzz.
+ */
+export async function noteActivity(who: Me, a: Activity, ref: string, now = new Date()): Promise<boolean> {
+  if (who.role !== "client" || !ref || ref.length > 120) return false;
+  const member = await asUser(who, (c) => one<{ coach: string }>(c, "select coach_id coach from client where id = $1 and user_id = $2 and status in ('active', 'paused')", [who.clientId, who.userId]));
+  if (!member) return false;
+  const coach: Who = { role: "coach", userId: member.coach };
+  const d = await asUser(coach, async (c): Promise<Delivery | null> => {
+    const cl = await one<{ name: string; paused: boolean }>(c, "select preferred_name name, status = 'paused' paused from client where id = $1 and coach_id = $2 and user_id = $3", [who.clientId, coach.userId, who.userId]);
+    if (!cl) return null;
+    // one at a time per client, so two saves at once can't both think they're first
+    await c.query("select pg_advisory_xact_lock(hashtext('rdh.activity'), hashtext($1))", [who.clientId]);
+    const autos = effectiveAutomations(await readAutos(c, coach.userId));
+    const hasPush = Boolean(await one(c, "select 1 from push_subscription where user_id = $1 limit 1", [coach.userId]));
+    const gate = ALERT_SWITCH[a.kind];
+    let loud = hasPush && !cl.paused && Boolean(gate && autos.find((x) => x.id === gate)?.on) && !inQuietHours(londonTime(now), DEFAULT_QUIET);
+    const today = londonDate(now);
+    const mine = (kinds: ActivityKind[], extra: string, args: unknown[] = []) => one<{ n: number; recent: boolean }>(c, `
+      select count(*)::int n, coalesce(bool_or(${extra}), false) recent from notification
+       where user_id = $1 and client_id is null and kind = any($2::text[]) and split_part(dedupe_key, ':', 2) = $3`,
+      [coach.userId, kinds.map((k) => `activity_${k}`), who.clientId, ...args]);
+    const write = async (act: Activity, key: string, buzz: boolean): Promise<Delivery | null> => {
+      const kind = act.kind === "session_done" ? "coach_session_done" : `activity_${act.kind}`;
+      const w = activityWords(cl.name, act, today);
+      const channel: Reminder["channel"] = buzz ? "push" : "inbox";
+      const row = await one<{ id: string | null }>(c, "select record_notification(null, $1, $2, $3, $4, $5) id", [kind, key, w.title, w.body, channel]);
+      if (!row?.id) return null;
+      return { clientId: null, kind, ...onLockScreen(autos, w), channel, key, email: null, url: activityPath(who.clientId, act.kind, ref), tag: slot(key) };
+    };
+
+    if (a.kind === "habits" || a.kind === "habits_done" || a.kind === "habits_edit" || a.kind === "measure") {
+      const day = a.habits.day;
+      const log: ActivityKind[] = ["habits", "habits_done", "habits_edit"];
+      const about = await one<{ n: number; edits: number; recent: boolean }>(c, `
+        select count(*)::int n, count(*) filter (where kind = 'activity_habits_edit')::int edits, coalesce(max(sent_at) > now() - make_interval(mins => $5), false) recent
+          from notification where user_id = $1 and client_id is null and kind = any($2::text[])
+           and split_part(dedupe_key, ':', 2) = $3 and split_part(dedupe_key, ':', 3) = $4`,
+        [coach.userId, log.map((k) => `activity_${k}`), who.clientId, day, HABIT_GROUP_MIN]);
+      const started = (about?.n ?? 0) > 0;
+      if (a.kind !== "habits_edit" && !(a.kind === "habits" && started)) {
+        const first = await write(a, `${a.kind}:${who.clientId}:${day}`, loud);
+        // a day finished after it was started takes the same slot as "logged their daily habits", and buzzes
+        if (first) return a.kind === "measure" ? first : { ...first, tag: slot(`habits:${who.clientId}:${day}`), ...(a.kind === "habits_done" ? { renotify: true } : {}) };
+      }
+      // a change to a day Rhys has already heard about: one line, never a buzz
+      if (!started || about!.recent) return null;
+      return write({ kind: "habits_edit", habits: a.habits }, `habits_edit:${who.clientId}:${day}:${about!.edits + 1}`, false);
+    }
+    if (a.kind === "food" && loud) {
+      const f = await mine(["food"], "channel = 'push' and sent_at > now() - make_interval(mins => $4)", [FOOD_GROUP_MIN]);
+      if (f?.recent) loud = false;
+    }
+    return write(a, `${a.kind === "session_done" ? "coach_session_done" : a.kind}:${who.clientId}:${ref}`, loud);
   });
-  if(d?.channel==="push")await deliver(coach,{...d,clientId:null,kind:"activity_"+kind,title:"RDH Coaching",body:"New client activity. Open RDH to review.",email:null,url:activityPath(who.clientId,kind)},false);
+  if (!d) return false;
+  if (d.channel === "push") await deliver(coach, d, false);
+  return true;
 }

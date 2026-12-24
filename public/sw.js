@@ -9,7 +9,7 @@ self.addEventListener("push", (e) => {
   const body = typeof m.body === "string" ? m.body.slice(0, 200) : "";
   const url = typeof m.url === "string" && m.url.startsWith("/") && !m.url.startsWith("//") ? m.url : "/app";
   e.waitUntil(self.registration.showNotification(title, {
-    body, tag: typeof m.tag === "string" ? m.tag : undefined, data: { url },
+    body, tag: typeof m.tag === "string" ? m.tag : undefined, renotify: m.renotify === true && typeof m.tag === "string" && m.tag !== "", data: { url },
     icon: "/icons/royal/icon-192.png?v=2", badge: "/icons/royal/icon-192.png?v=2",
   }));
 });

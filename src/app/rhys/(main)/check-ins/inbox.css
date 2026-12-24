@@ -93,10 +93,9 @@
 }
 
 .record-mode{display:flex;align-items:center;gap:8px;min-height:44px;margin:-10px 0 12px;font-size:14px;cursor:pointer}
+.record-mode b{white-space:nowrap;font-weight:600}
 .record-mode span{color:var(--muted)}
 .ci-desk .record-mode input{accent-color:var(--accent);width:18px;height:18px}
-.ci-desk:has(.record-mode input:checked) .ci-index,.ci-desk:has(.record-mode input:checked) .ci-context a{display:none}
-.ci-desk:has(.record-mode input:checked) .ci-layout{display:block;max-width:800px;margin:auto}
 .ci-panel>h3{font-size:18px;margin:24px 0 8px;letter-spacing:-.03em}
 .ci-reading b{white-space:nowrap;color:var(--ink)}
 .ci-panel .review-focus{margin:24px 0;border-block:1px solid var(--line)}
@@ -111,5 +110,20 @@
  .record-mode{margin:0 0 10px}
 }
 
-.ci-desk:has(.record-mode input:checked) :is(.ci-person>div:last-child:not(:first-child),.coach-compose,.review-focus,header nav){display:none}
-.ci-desk:has(.record-mode input:checked) .ci-person a{pointer-events:none}
+/* What was agreed last time. The client has seen this one, so it stays on camera. */
+.agreed{padding:14px 0 18px;border-top:1px solid var(--line);margin-bottom:6px}
+.agreed h2{font-size:14px;font-weight:600;color:var(--accent-ink);margin:0 0 4px}
+.agreed .ci-focus{font-size:17px;margin:0 0 4px;color:var(--ink)}
+.agreed p{margin:0;font-size:14px;line-height:1.55;color:var(--muted)}
+.off-camera>button{display:none}
+
+/* The focus that goes out with a reply */
+.focus-add{justify-self:start;margin-top:10px;min-height:44px}
+.focus-out{display:grid;gap:10px;margin-top:14px;padding:14px 0;border-block:1px solid var(--line)}
+.focus-out label{font-size:14px;font-weight:600;display:grid;gap:6px}
+.focus-out :is(textarea,select,input){width:100%;min-height:46px;font-size:16px;padding:10px 12px;color:var(--ink);background:var(--raise);border:1px solid var(--line-3);border-radius:8px}
+.focus-out>button{justify-self:start;min-height:44px}
+.focus-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.focus-prev{margin:4px 0 0}
+.focus-prev figcaption{font-size:13px;color:var(--muted);margin-bottom:6px}
+.focus-prev .fc{--paper-muted:var(--muted);--paper-accent:var(--accent-ink);--paper-line:var(--line);background:var(--raise);border-radius:var(--r-sm);padding:14px 16px}

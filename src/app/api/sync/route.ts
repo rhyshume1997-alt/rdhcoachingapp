@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { celebrateSession } from "@/server/live/activity";
+import { afterSession } from "@/server/live/auto-messages";
 import { getSession } from "@/server/auth";
 import { json, sameOrigin } from "@/server/http/guard";
 import { applyOp, SyncRefused, type SyncOp, type SyncSession } from "@/server/live/client";
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   try {
     const who={userId:s.userId,role:"client" as const,clientId:s.clientId};
     const result = await applyOp(who,body.op,body.session,id=>{
-      after(async()=>{try{await celebrateSession(who,id)}catch{console.error("PB notification failed")}});
+      after(async()=>{try{await afterSession(who,id)}catch{console.error("after-session messages failed")}});
     });
     return json({ ok: true, result });
   } catch (e) {

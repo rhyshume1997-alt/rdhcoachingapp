@@ -339,19 +339,19 @@ describe.skipIf(!ADMIN)("live server against Postgres", () => {
     expect(rows[0]!.status).toBe("finished");
     // Rhys hears it's done, once: the name and the workout, nothing lifted
     const done = async () => (await db.asUser(rhys, (c) => db.all<{ title: string; body: string }>(c, "select title, body from notification where kind = 'coach_session_done' and dedupe_key like $1", [`%${sid}`])));
-    expect((await done()).map((x) => x.body)).toEqual(["It's on their page."]);
-    expect((await done())[0]!.title).toMatch(/ finished Upper$/);
+    expect((await done()).map((x) => x.body)).toEqual(["Upper."]);
+    expect((await done())[0]!.title).toBe("Alex completed a workout.");
     expect(await client.applyOp(wa, op("session.finish", sid), { ...swapped, rev: 5 },id=>finished.push(id))).toBe("applied");
     expect(finished).toEqual([sid]);
-    const {celebrateSession}=await import("../live/activity");
+    const {afterSession}=await import("../live/auto-messages");
     const su = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await su.connect();
     try {
     const old=crypto.uuid();
     await su.query("insert into workout_session(id,client_id,title_snapshot,status,started_at,finished_at) values($1,$2,'Test','finished',now()-interval '8 days',now()-interval '8 days')",[old,ids.a]);
     await su.query("insert into logged_set(id,client_id,session_id,exercise_id,type,position,load_kg,reps,completed_at) values(gen_random_uuid(),$1,$2,$3,'working',0,60,8,now()-interval '8 days')",[ids.a,old,ex]);
-    await celebrateSession(wa,sid);
-    await celebrateSession(wa,sid);
+    await afterSession(wa,sid);
+    await afterSession(wa,sid);
     const notes=await su.query("select body from notification where client_id=$1 and dedupe_key=$2",[ids.a,"pr_congrats:"+sid]);
     expect(notes.rows).toHaveLength(1);
     expect(notes.rows[0].body).toContain("70 kg");

@@ -243,7 +243,7 @@ export function findPatterns(charts: Chart[], f: Pick<ReviewFacts, "end" | "star
     const dir = delta > 0 ? "up" : "down";
     const amount = c.scale ? `${Math.abs(Math.round(delta * 10) / 10)} point${Math.abs(delta) === 1 ? "" : "s"}`
       : c.unit === "%" ? `${Math.abs(Math.round(delta))} points` : `${Math.abs(Math.round((delta / first.v) * 100))}%`;
-    out.push(`${c.label}: ${dir} ${amount} since ${fmtDate(first.d)} (${show(first.v, c.unit)} to ${show(last.v, c.unit)}).`);
+    out.push(`${c.label}: ${dir} ${amount}, from ${show(first.v, c.unit)} on ${fmtDate(first.d)} to ${show(last.v, c.unit)} on ${fmtDate(last.d)}, over ${c.points.length} ${c.id.startsWith("log:") ? "weeks of logs" : "check-ins"}. What's changed?`);
   }
 
   // two answers that moved the same way over the same last three check-ins
@@ -259,7 +259,8 @@ export function findPatterns(charts: Chart[], f: Pick<ReviewFacts, "end" | "star
     for (let j = i + 1; j < fromCheckins.length; j++) {
       const a = fromCheckins[i]!, b = fromCheckins[j]!;
       const d = dirOf(a);
-      if (d && d === dirOf(b) && sameDays(a, b)) { out.push(`${a.label} and ${lower(b.label)} have both ${d} over the last 3 check-ins.`); break pair; }
+      if (d && d === dirOf(b) && sameDays(a, b)) { const run = (x: Chart) => x.points.slice(-3).map((p) => show(p.v, x.unit)).join(", ");
+        out.push(`${a.label} (${run(a)}) and ${lower(b.label)} (${run(b)}) have both ${d} over the last 3 check-ins, ${fmtDate(a.points.at(-3)!.d)} to ${fmtDate(a.points.at(-1)!.d)}. Have they noticed?`); break pair; }
     }
   }
 
@@ -268,13 +269,17 @@ export function findPatterns(charts: Chart[], f: Pick<ReviewFacts, "end" | "star
     const from = addDays(f.end, -(WINDOW_WEEKS * 7 - 1));
     const trained = new Set(f.sessionDates);
     const sleep = new Map(f.sleep.map((s) => [s.day, s.hours]));
-    let missed = 0, short = 0;
+    // the nights before days they did train too, or there's nothing to compare with
+    let missed = 0, short = 0, went = 0, wentShort = 0;
     for (let d = from; d < f.end; d = addDays(d, 1)) {
-      if (!started(f, d) || !f.trainingDays.includes(weekdayOf(d)) || trained.has(d) || !sleep.has(d)) continue;
+      if (!started(f, d) || !f.trainingDays.includes(weekdayOf(d)) || !sleep.has(d)) continue;
+      if (trained.has(d)) { went++; if (sleep.get(d)! < 6) wentShort++; continue; }
       missed++;
       if (sleep.get(d)! < 6) short++;
     }
-    if (missed >= 3 && short >= 3) out.push(`Sleep was under 6h the night before ${short} of the ${missed} training days they missed.`);
+    if (missed >= 3 && short >= 3 && went >= 3 && short / missed > wentShort / went) {
+      out.push(`Sleep was under 6h the night before ${short} of the ${missed} training days they missed and ${wentShort} of the ${went} they trained, ${fmtDate(from)} to ${fmtDate(f.end)}. How were those days?`);
+    }
   }
   return out.slice(0, 3);
 }

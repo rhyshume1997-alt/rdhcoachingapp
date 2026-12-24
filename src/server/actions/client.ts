@@ -14,6 +14,8 @@ import type { SavedMeal } from "@/domain/nutrition/saved-meals";
 import { saveDaily } from "../live/daily";
 import { bookSession, cancelMyBooking, myBookingNote } from "../live/booking";
 import { setMealSwap } from "../live/meals";
+import { afterHabits } from "../live/auto-messages";
+import { habitAlert } from "@/domain/coaching/coach-alerts";
 import { noteActivity, markAllRead, notifyCoach, saveMyPrefs } from "../live/reminders";
 import { logCardio, myCoachAndName, proposeGoal, removeCardio, withdrawGoal, type CardioInput, type GoalInput } from "../live/goals";
 
@@ -38,15 +40,21 @@ export async function saveHabitDayAction(day: string, entries: { habitKey: strin
   const who=await me();
   const r = await saveHabitDay(who, String(day), clean, !!complete);
   revalidatePath("/app");
-  if (r.ok && (complete || clean.some(e=>e.done || e.value!=null))) {const ref=String(day);tellRhys(()=>noteActivity(who,complete?"habits_done":"habits",ref));}
-  return r;
+  if (!r.ok) return r;
+  // Rhys hears what's saved, not which button was tapped
+  const kind = habitAlert(r.change);
+  if (kind) tellRhys(async () => {
+    await noteActivity(who, { kind, habits: r.change }, r.change.day);
+    if (kind === "habits_done") await afterHabits(who, r.change.day);
+  });
+  return { ok: true as const, day: r.day };
 }
 
 /** Today's (or yesterday's) answers to Rhys's daily questions, as they stand. No points. */
 export async function saveDailyAction(day: string, answers: Record<string, string | number | null>) {
   const who=await me();
   const r=await saveDaily(who,String(day),answers??{});
-  if(r.ok && r.saved>0)tellRhys(()=>noteActivity(who,"daily",String(day)));
+  if(r.ok && r.saved>0)tellRhys(()=>noteActivity(who,{kind:"daily",day:String(day)},String(day)));
   return r;
 }
 
@@ -56,7 +64,8 @@ export async function logFoodAction(_: { error?: string; ok?: boolean }, f: Form
   const r = await logFood(who, { proteinG: n("protein"), carbsG: n("carbs"), fatG: n("fat") });
   revalidatePath("/app/food");
   revalidatePath("/app");
-  if (r.ok) {const ref=londonDate();tellRhys(()=>noteActivity(who,"food",ref));}
+  // clearing the day isn't logging food
+  if (r.ok && ["protein","carbs","fat"].some(k=>n(k)!=null)) {const ref=londonDate();tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r.ok ? { ok: true } : { error: r.error };
 }
 
@@ -67,7 +76,7 @@ export async function addFoodAction(v: { id?: string | null; kind: "macros" | "k
   const r = await addFoodEntry(who, { id: v?.id == null ? null : String(v.id), kind: v?.kind === "kcal" ? "kcal" : "macros", proteinG: num(v?.proteinG), carbsG: num(v?.carbsG), fatG: num(v?.fatG), kcal: num(v?.kcal) });
   revalidatePath("/app");
   revalidatePath("/app/food");
-  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r;
 }
 
@@ -84,7 +93,7 @@ export async function addScannedFoodAction(v: { id?: string | null; code: string
   const r = await addScannedFood(who, { id: v?.id == null ? null : String(v.id), code: String(v?.code ?? ""), amount });
   revalidatePath("/app");
   revalidatePath("/app/food");
-  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r;
 }
 
@@ -129,7 +138,7 @@ export async function logCardioAction(entry: CardioInput) {
   const who=await me();
   const r = await logCardio(who, entry ?? {});
   revalidatePath("/app/cardio");
-  if (r.ok && (!!r.id)) {const ref=r.id!;tellRhys(()=>noteActivity(who,"cardio",ref));}
+  if (r.ok && (!!r.id)) {const ref=r.id!;tellRhys(()=>noteActivity(who,{kind:"cardio",day:String(entry.date)},ref));}
   return r;
 }
 
@@ -160,7 +169,7 @@ export async function setMealSwapAction(mealId: string, position: number, foodId
   const who=await me();
   const r = await setMealSwap(who, String(mealId), Number(position), foodId == null ? null : String(foodId));
   revalidatePath("/app/meals");
-  if (r.ok) {const ref=londonDate()+":"+mealId+":"+position;tellRhys(()=>noteActivity(who,"swap",ref));}
+  if (r.ok) {const ref=londonDate()+":"+mealId+":"+position;tellRhys(()=>noteActivity(who,{kind:"swap"},ref));}
   return r;
 }
 
@@ -192,7 +201,7 @@ export async function addSourcedFoodAction(v: { id?: string | null; source: stri
   const who=await me();
   const r = await addSourcedFood(who, { id: v?.id == null ? null : String(v.id), source: String(v?.source ?? ""), ref: String(v?.ref ?? ""), amount });
   foodChanged();
-  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,"food",ref));}
+  if (r.ok) {const ref=r.entry.id;tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r;
 }
 
@@ -201,7 +210,7 @@ export async function copyYesterdayAction(batchId: string): Promise<Many> {
   const who=await me();
   const r = await copyYesterday(who, String(batchId ?? ""));
   foodChanged();
-  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,"food",ref));}
+  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r;
 }
 
@@ -224,7 +233,7 @@ export async function addSavedMealAction(mealId: string, batchId: string): Promi
   const who=await me();
   const r = await addSavedMeal(who, String(mealId ?? ""), String(batchId ?? ""));
   foodChanged();
-  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,"food",ref));}
+  if (r.ok && (r.entries.length>0)) {const ref=String(batchId);tellRhys(()=>noteActivity(who,{kind:"food"},ref));}
   return r;
 }
 
@@ -240,6 +249,6 @@ export async function completeFoodDayAction(done: boolean): Promise<{ ok: true }
   const r = await setFoodDayComplete(who, !!done);
   revalidatePath("/app/food");
   revalidatePath("/app");
-  if (r.ok && (done)) {const ref=londonDate();tellRhys(()=>noteActivity(who,"food_done",ref));}
+  if (r.ok && (done)) {const ref=londonDate();tellRhys(()=>noteActivity(who,{kind:"food_done",day:ref},ref));}
   return r;
 }

@@ -1,6 +1,8 @@
 import { numbersLine, quote, type ReplyExtras as Extras } from "@/domain/coaching/checkin-insights";
+import type { FocusView } from "@/domain/coaching/published-focus";
 import { fmtDate } from "@/lib/dates";
 import { MiniChart } from "./MiniChart";
+import { FocusCard } from "./FocusCard";
 import { LoomReply } from "./LoomReply";
 import "./review.css";
 import { VoicePlayer } from "./VoiceNote";
@@ -10,12 +12,14 @@ import { VoicePlayer } from "./VoiceNote";
  * pair. The client's own data only. Photos load through /api/media, which checks the photo is
  * theirs. The video loads from Loom only when they tap it.
  */
-export function ReplyExtras({ x }: { x: Extras | null | undefined }) {
-  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length && !x.voice && !x.loom)) return null;
+export function ReplyExtras({ x, focus, today }: { x: Extras | null | undefined; focus?: FocusView | null; today?: string }) {
+  const alone = focus && today && !x?.loom ? <FocusCard f={focus} today={today} /> : null;
+  if (!x || (!x.numbers && !x.charts?.length && !x.photos?.items.length && !x.voice && !x.loom)) return alone && <div className="rx">{alone}</div>;
   return (
     <div className="rx">
       {x.voice && <VoicePlayer id={x.voice.id} />}
-      {x.loom && <LoomReply embed={x.loom} />}
+      {x.loom && <LoomReply embed={x.loom} focus={focus} today={today} />}
+      {alone}
       {x.numbers && numbersLine(x.numbers).length > 0 && (
         <section aria-label="Your numbers">
           <div className="rx-h">Your last 4 weeks, {fmtDate(x.numbers.from)} to {fmtDate(x.numbers.to)}</div>

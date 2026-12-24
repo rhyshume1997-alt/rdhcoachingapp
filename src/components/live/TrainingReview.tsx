@@ -50,10 +50,10 @@ export function Analysis({w,prev,pbs,id}:Pair & {pbs:string[];id:string}){
   }
   const lower=lifts.filter(l=>l.change<0);
   return <>
-    {prev&&<><h3>Last time, {fmtDate(prev.week.to,"year")}</h3>
-      {focus&&<><p>{focus.note}</p>{actual!=null&&focus.target!=null&&<p>{actual} of {focus.target} {focus.measure==="sessions"?"workouts completed":"days with food logged"} this week. {actual>=focus.target?"Target reached.":"Check what happened before adjusting the plan."}</p>}</>}
+    {prev&&<div className="off-record"><h3>Last time, {fmtDate(prev.week.to,"year")}</h3>
+      {focus&&<><p>{focus.note}<small>Your private note</small></p>{actual!=null&&focus.target!=null&&<p>{actual} of {focus.target} {focus.measure==="sessions"?"workouts completed":"days with food logged"} this week. {actual>=focus.target?"Target reached.":"Ask whether anything went unlogged."}</p>}</>}
       {prev.reply&&<details><summary>Previous reply</summary><p style={{whiteSpace:"pre-wrap"}}>{prev.reply}</p></details>}
-      {!focus&&!prev.reply&&<p>No written focus or reply saved for that week.</p>}</>}
+      {!focus&&!prev.reply&&<p>No written focus or reply saved for that week.</p>}</div>}
     <h3>What went well</h3>
     {wins.length?wins.map((x,i)=><p key={i} className="ci-focus">{x}</p>):<p>No new bests or improvements to highlight from these logs.</p>}
     {lower.length>0&&<><h3>Lower working sets</h3>
@@ -68,11 +68,11 @@ function FoodPattern({w}:{w:Week}){
   const trained=new Set(w.training.map(x=>x.day));
   const logged=w.food.filter(d=>d.complete&&d.protein!=null&&!d.entries.some(e=>e.kind==="kcal"));
   const on=logged.filter(d=>trained.has(d.day)),off=logged.filter(d=>!trained.has(d.day));
-  if(!trained.size || trained.size!==w.sessions || on.length<2 || off.length<2)return null;
+  if(!trained.size || trained.size!==w.sessions || on.length<3 || off.length<3)return null;
   const avg=(days:typeof logged)=>Math.round(days.reduce((n,d)=>n+d.protein!,0)/days.length);
   return <>
     <h3>Food and training</h3>
-    <p>On days marked complete, protein averaged {avg(on)} g across {on.length} training days and {avg(off)} g across {off.length} days without a logged workout.</p>
+    <p>{fmtDate(w.week.from)} to {fmtDate(w.week.to)}, on days marked complete: protein averaged {avg(on)} g across {on.length} training days and {avg(off)} g across {off.length} days without a logged workout.</p>
     <p>Which meals were easiest to fit around training?</p>
   </>;
 }

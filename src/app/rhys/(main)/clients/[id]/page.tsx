@@ -22,6 +22,7 @@ import { checkinReview } from "@/server/live/review";
 import { getClient, listCheckins, listSessions, programmeSummary, tierOptions, loadTargets } from "@/server/live/coach";
 import { TargetDraft } from "@/components/live/Templates";
 import { targetsOrigin } from "@/server/live/templates";
+import { autoSentTo } from "@/server/live/auto-messages";
 import { foodSoFar } from "@/server/live/client";
 
 export const metadata = { title: "Client" };
@@ -37,8 +38,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const invite = (await searchParams).invite;
   const c = await getClient(s, id);
   if (!c) notFound();
-  const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar, week] = await together(s, () => Promise.all([
-    tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id), c.joined ? coachFortnight(s,id) : null,
+  const [tiers, prog, targets, checkins, sessions, wins, goals, tOrigin, soFar, auto, week] = await together(s, () => Promise.all([
+    tierOptions(s), programmeSummary(s, id), loadTargets(s, id), listCheckins(s, { clientId: id, limit: 12 }), listSessions(s, id, 15), winsFor(s, id), goalsForOverview(s, id), targetsOrigin(s, id), foodSoFar(s, id), autoSentTo(s, id), c.joined ? coachFortnight(s,id) : null,
   ]));
   const waiting = checkins.filter((k) => k.reply == null && !k.reviewedAt).length;
 
@@ -48,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const session = (x: (typeof sessions)[number]) => {
     const lines = summariseSets(x.sets);
     return (
-      <div key={x.id} className="lv-session">
+      <div key={x.id} id={`session-${x.id}`} className="lv-session">
         <div className="ck-h">
           <b>{x.title}</b>
           <span className="t-xs dim">{fmtDate(x.startedAt, "time")}{x.status === "active" ? ", in progress" : x.status === "abandoned" ? ", stopped" : ""}{x.minutes ? `, fitted to ${x.minutes} min` : ""}</span>
@@ -154,6 +155,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {proposed > 0 && <>, <Link className="lv-link" href="/rhys/goals">{proposed} waiting for a yes</Link></>}
           {", "}<Link className="lv-link" href={`/rhys/goals?client=${c.id}#set-goal`}>Set a goal</Link>
         </p>
+      </section>
+      </details>
+      <details className="review-fold"><summary>Automatic messages<small>{auto[0] ? "Last sent "+fmtDate(auto[0].at) : "None sent yet"}</small></summary>
+      <section className="lv-sec" aria-label="Sent automatically" id="automatic">
+        <h2 className="d-s">Sent automatically</h2>
+        {auto.length === 0 && <p className="sub">Nothing&apos;s gone to {c.name} by itself.</p>}
+        {auto.map((m) => <div className="read-row" key={m.id}><span>{m.body}<small>{fmtDate(m.at, "time")}, {m.channel === "push" ? "phone and app" : m.channel === "email" ? "email and app" : "in the app"}{m.read ? ", opened" : ""}</small></span></div>)}
+        <Link className="lv-link" href="/rhys/automations">Change the words</Link>
       </section>
       </details>
       <details className="review-fold"><summary>Send a win</summary>
